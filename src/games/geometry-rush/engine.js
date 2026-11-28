@@ -104,6 +104,18 @@ export const LEVELS = [
   { id: 'overdrive', name: 'Overdrive', length: 5800, difficultyCap: 0.8, seed: 1004 },
   { id: 'full-rush', name: 'Full Rush', length: 7200, difficultyCap: 1.0, seed: 1005 },
 ]
+// Level Pack (a GameHub expansion): five bonus levels. They unlock one after
+// another like the main ones (the first needs Full Rush beaten).
+// difficultyFloor = how hard it is right from the start; speedRamp = how fast
+// it reaches top speed (top speed itself never changes, so every jump the
+// level generator makes stays possible).
+export const PACK_LEVELS = [
+  { id: 'neon-night', name: 'Neon Night', length: 5200, difficultyCap: 0.6, difficultyFloor: 0.3, seed: 2001, pack: true },
+  { id: 'speed-demon', name: 'Speed Demon', length: 6200, difficultyCap: 0.7, difficultyFloor: 0.3, speedRamp: 3, seed: 2002, pack: true },
+  { id: 'portal-party', name: 'Portal Party', length: 6800, difficultyCap: 0.85, difficultyFloor: 0.45, sectionScale: 0.55, seed: 2003, pack: true },
+  { id: 'marathon', name: 'Mega Marathon', length: 12000, difficultyCap: 1.0, difficultyFloor: 0.4, seed: 2004, pack: true },
+  { id: 'impossible', name: '💀 IMPOSSIBLE', length: 9000, difficultyCap: 1.0, difficultyFloor: 0.95, speedRamp: 4, sectionScale: 0.7, seed: 2005, pack: true },
+]
 
 const DIST_COIN_RATE = 50 // 1 coin per 50 distance travelled
 const LEVEL_FIRST_CLEAR_BONUS = 150
@@ -200,6 +212,9 @@ export function resetRun(state, options = {}) {
   state.rng = options.seed != null ? mulberry32(options.seed) : Math.random
   state.length = options.length ?? Infinity
   state.difficultyCap = options.difficultyCap ?? 1
+  state.difficultyFloor = options.difficultyFloor ?? 0
+  state.speedRamp = options.speedRamp ?? 1
+  state.sectionScale = options.sectionScale ?? 1
   state.levelId = options.levelId ?? null
   state.coins = loadCoins()
   state.earnedCoins = 0
@@ -218,7 +233,7 @@ export function stepGame(state, input, dt) {
   ensureGenerated(state)
 
   state.distance += state.speed * dt
-  state.speed = BASE_SPEED + (MAX_SPEED - BASE_SPEED) * Math.min(1, state.distance / SPEED_RAMP_DIST)
+  state.speed = BASE_SPEED + (MAX_SPEED - BASE_SPEED) * Math.min(1, (state.distance * (state.speedRamp || 1)) / SPEED_RAMP_DIST)
 
   // Reaching the finish line is an unconditional win — no hazard check —
   // so a level can never be lost to "died right on the finish line."
@@ -439,7 +454,7 @@ function ensureGenerated(state) {
   let guard = 0
   while (state.genX < state.distance + LOOKAHEAD && state.genX < state.length && guard++ < 200) {
     if (state.genX >= state.sectionEndAt) { startNewSection(state); continue }
-    const difficulty = Math.min(state.difficultyCap, state.distance / DIFFICULTY_DIST)
+    const difficulty = Math.min(state.difficultyCap, Math.max(state.difficultyFloor || 0, state.distance / DIFFICULTY_DIST))
     if (state.sectionMode === 'cube') genCubeChunk(state, difficulty)
     else if (state.sectionMode === 'ship') genShipChunk(state, difficulty)
     else genBallChunk(state, difficulty)
@@ -456,7 +471,7 @@ function startNewSection(state) {
   if (nextMode === 'ship') state.shipMidY = PLAYFIELD_H_SHIP / 2
   state.genX += PORTAL_BUFFER
   const [lo, hi] = SECTION_LENGTHS[nextMode]
-  state.sectionEndAt = state.genX + lo + state.rng() * (hi - lo)
+  state.sectionEndAt = state.genX + (lo + state.rng() * (hi - lo)) * (state.sectionScale || 1)
 }
 
 function patternSpikeRow(startX, difficulty, speed, rng) {

@@ -63,6 +63,13 @@ const READERS = {
     if (!kinds) return null
     return { medal: medal(kinds / 60), stats: [`🍪 ${kinds} different cards`, `🪙 ${s.coins} coins`] }
   },
+  'soggy-sock': () => {
+    const s = json('soggy-sock-save-v1')
+    if (!s) return null
+    const bosses = Object.keys(s.bosses || {}).length
+    if (s.champion) return { medal: 'gold', stats: ['🏆 Royal Pet Show CHAMPION!', `📖 ${s.dex.length}/17 forms`] }
+    return { medal: bosses >= 4 ? 'silver' : medal(s.dex.length / 6), stats: [`🧦 ${s.name} · Lv ${s.level}`, `📖 ${s.dex.length}/17 forms`, bosses ? `👑 ${bosses}/7 bosses` : null].filter(Boolean) }
+  },
   'mr-pidgy-boi': () => {
     const s = json('mr-pidgy-boi-save-v1')
     if (!s) return null

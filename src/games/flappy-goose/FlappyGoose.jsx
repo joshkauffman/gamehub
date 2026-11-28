@@ -1,6 +1,8 @@
 import { useEffect, useRef, useCallback, useState } from 'react'
 import { Link } from 'react-router-dom'
 import styles from './FlappyGoose.module.css'
+import { ownedPacks } from '../../hub/coins.js'
+import PackLine from '../../hub/PackLine.jsx'
 
 // ── Fixed constants ──────────────────────────────────────────────────
 const GRAVITY    = 0.44
@@ -47,6 +49,104 @@ function getSkinColors(skin, frame) {
   return { WH:hslHex(h,80,65), WG:hslHex(h+40,70,55), TG:hslHex(h+20,75,70),
            HR:hslHex(h+120,90,35), DR:hslHex(h+150,90,22), HW:'#ffffff',
            PR:hslHex(h+180,95,55), PB:hslHex(h+240,95,60), HH:'#888888', BK:'#1a1a1a' }
+}
+
+// ── Goose Outfits pack (a GameHub expansion) ────────────────────────
+const OUTFITS = [
+  { id: 'none', name: 'No outfit' },
+  { id: 'astronaut', name: '🧑‍🚀 Astronaut' },
+  { id: 'pirate', name: '🏴‍☠️ Pirate' },
+  { id: 'superhero', name: '🦸 Superhero' },
+]
+// the bonus world that comes with the pack: low gravity, stars, moon rocks
+const SPACE_LEVEL = {
+  id: 'space', name: 'Space Goose', difficulty: 'Medium', builtin: true, length: 6200, theme: 'space', pack: true,
+  obstacles: [
+    { type:'pipe',   x:600,  gapY:0.45, gapH:0.26 },
+    { type:'coin',   x:880,  y:0.30 },
+    { type:'pipe',   x:1050, gapY:0.30, gapH:0.25 },
+    { type:'moving', x:1500, gapY:0.55, gapH:0.24, amp:0.18, speed:1.0 },
+    { type:'coin',   x:1780, y:0.70 },
+    { type:'pipe',   x:1960, gapY:0.65, gapH:0.24 },
+    { type:'wind',   x:2200, width:600, force:-0.12 },
+    { type:'pipe',   x:2480, gapY:0.35, gapH:0.23 },
+    { type:'moving', x:2950, gapY:0.45, gapH:0.23, amp:0.22, speed:1.2 },
+    { type:'coin',   x:3250, y:0.50 },
+    { type:'pipe',   x:3420, gapY:0.60, gapH:0.22 },
+    { type:'moving', x:3880, gapY:0.35, gapH:0.22, amp:0.2, speed:1.4 },
+    { type:'wind',   x:4150, width:500, force:0.12 },
+    { type:'pipe',   x:4420, gapY:0.50, gapH:0.22 },
+    { type:'coin',   x:4700, y:0.25 },
+    { type:'moving', x:4900, gapY:0.40, gapH:0.21, amp:0.22, speed:1.5 },
+    { type:'pipe',   x:5380, gapY:0.60, gapH:0.21 },
+    { type:'pipe',   x:5780, gapY:0.35, gapH:0.21 },
+  ],
+}
+const STARS = Array.from({ length: 120 }, (_, i) => ({ x: (i * 97.3) % 1, y: (i * 61.7) % 1, r: 0.6 + (i % 3) * 0.5 }))
+function drawSpaceSky(ctx, W, H, off) {
+  const g = ctx.createLinearGradient(0, 0, 0, H - GROUND_H)
+  g.addColorStop(0, '#05051a'); g.addColorStop(1, '#2a1a5a')
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H - GROUND_H)
+  ctx.fillStyle = '#ffffff'
+  for (const st of STARS) {
+    const x = ((st.x * W * 2 - off * 0.15) % (W * 2) + W * 2) % (W * 2) - W * 0.5
+    ctx.globalAlpha = 0.5 + st.r * 0.3
+    ctx.fillRect(x, st.y * (H - GROUND_H), st.r * 2, st.r * 2)
+  }
+  ctx.globalAlpha = 1
+  // a ringed planet and the Earth far away
+  ctx.fillStyle = '#e9cf9a'; ctx.beginPath(); ctx.arc(W * 0.78, H * 0.2, 46, 0, Math.PI * 2); ctx.fill()
+  ctx.strokeStyle = 'rgba(240,220,180,0.8)'; ctx.lineWidth = 6
+  ctx.beginPath(); ctx.ellipse(W * 0.78, H * 0.2, 80, 18, -0.3, 0, Math.PI * 2); ctx.stroke()
+  ctx.fillStyle = '#3a8ad0'; ctx.beginPath(); ctx.arc(W * 0.2, H * 0.14, 22, 0, Math.PI * 2); ctx.fill()
+  ctx.fillStyle = '#5bd13a'; ctx.beginPath(); ctx.arc(W * 0.2 - 6, H * 0.14 - 4, 9, 0, Math.PI * 2); ctx.fill()
+}
+function drawMoonGround(ctx, off, W, H) {
+  const gy = H - GROUND_H
+  ctx.fillStyle = '#9a9aaa'; ctx.fillRect(0, gy, W, GROUND_H)
+  ctx.fillStyle = '#b8b8c8'; ctx.fillRect(0, gy, W, 8)
+  ctx.fillStyle = '#7a7a8a'
+  for (let x = -(off % 90); x < W + 90; x += 90) { ctx.beginPath(); ctx.ellipse(x + 30, gy + 30, 18, 6, 0, 0, Math.PI * 2); ctx.fill() }
+}
+function drawSpacePipe(ctx, x, gapTop, gapBottom, H) {
+  // purple space-rock columns with glowing rims
+  const gy = H - GROUND_H, CAP = 16, EX = 6
+  const bG = ctx.createLinearGradient(x, 0, x + PIPE_W, 0)
+  bG.addColorStop(0,'#3a2a5a'); bG.addColorStop(0.4,'#6a5a9a'); bG.addColorStop(1,'#2a1a4a')
+  ctx.fillStyle = bG; ctx.fillRect(x, 0, PIPE_W, gapTop - CAP); ctx.fillRect(x, gapBottom + CAP, PIPE_W, gy - gapBottom - CAP)
+  ctx.fillStyle = '#7fe3ff'; ctx.fillRect(x - EX, gapTop - CAP, PIPE_W + EX*2, CAP); ctx.fillRect(x - EX, gapBottom, PIPE_W + EX*2, CAP)
+  ctx.fillStyle = '#c8f4ff'; ctx.fillRect(x - EX, gapTop - 5, PIPE_W + EX*2, 3); ctx.fillRect(x - EX, gapBottom + 2, PIPE_W + EX*2, 3)
+}
+
+// outfit pieces drawn on top of the pixel goose (same 3px grid)
+function drawOutfit(ctx, b, P, outfit, layer) {
+  if (outfit === 'superhero') {
+    if (layer === 'back') {
+      // a red cape flowing behind
+      b(-13,-4,9,1,'#d12a2a'); b(-14,-3,10,1,'#d12a2a'); b(-15,-2,10,2,'#b01a1a'); b(-16,0,9,2,'#d12a2a'); b(-15,2,6,1,'#b01a1a')
+    } else {
+      b(5,-11,6,2,'#1a1a8a') // mask
+      b(-3,-2,4,3,'#ffd447'); b(-2,-1,2,1,'#d12a2a') // chest emblem
+    }
+  } else if (outfit === 'pirate') {
+    if (layer === 'front') {
+      b(6,-11,2,2,'#111111'); b(4,-12,7,1,'#111111') // eye patch + strap
+      // a black bandana over the beanie, with a skull
+      b(3,-17,9,4,'#1a1a1a'); b(6,-16,3,2,'#ffffff'); b(6,-15,1,1,'#1a1a1a'); b(8,-15,1,1,'#1a1a1a')
+      b(12,-15,2,1,'#1a1a1a'); b(13,-14,2,1,'#1a1a1a')
+    }
+  } else if (outfit === 'astronaut') {
+    if (layer === 'back') {
+      b(-8,-4,3,6,'#d8dde4'); b(-8,-3,3,1,'#d12a2a') // backpack
+    } else {
+      // a round glass helmet around the head
+      ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2
+      ctx.fillStyle = 'rgba(160,220,255,0.28)'
+      ctx.beginPath(); ctx.arc(8*P, -12*P, 9*P, 0, Math.PI * 2); ctx.fill(); ctx.stroke()
+      ctx.fillStyle = 'rgba(255,255,255,0.7)'; ctx.fillRect(4*P, -18*P, 2*P, 3*P)
+      b(1,-5,7,2,'#d8dde4') // collar ring
+    }
+  }
 }
 
 function randInt(min, max) { return Math.floor(Math.random() * (max - min + 1)) + min }
@@ -251,7 +351,7 @@ function drawPillButton(ctx, rect, label) {
   ctx.fillText(label, rect.x + rect.w / 2, rect.y + rect.h / 2)
 }
 
-function drawGoosePixel(ctx, cx, cy, vel, propAngle, colors) {
+function drawGoosePixel(ctx, cx, cy, vel, propAngle, colors, outfit = 'none') {
   const P = 3
   ctx.save()
   ctx.translate(Math.round(cx), Math.round(cy))
@@ -262,6 +362,7 @@ function drawGoosePixel(ctx, cx, cy, vel, propAngle, colors) {
 
   const { WH, WG, TG, HR, DR, HW, PR, PB, HH, BK } = colors
   const OO = '#ff8800', DO = '#c05200'
+  drawOutfit(ctx, b, P, outfit, 'back')
 
   // Tail
   b(-9,-1,1,3,TG); b(-10,-1,2,1,TG); b(-10,0,2,1,WH); b(-10,1,2,1,TG); b(-11,0,1,1,TG)
@@ -298,6 +399,7 @@ function drawGoosePixel(ctx, cx, cy, vel, propAngle, colors) {
   // Feet
   b(-2,4,2,2,OO); b(2,4,2,2,OO); b(-4,6,5,1,OO); b(2,6,4,1,OO)
   b(-5,6,1,1,DO); b(5,6,1,1,DO)
+  drawOutfit(ctx, b, P, outfit, 'front')
 
   // Propeller
   ctx.save()
@@ -520,6 +622,8 @@ export default function FlappyGoose() {
   const sizeRef     = useRef({ w: window.innerWidth, h: window.innerHeight })
   const skinIdxRef  = useRef(0)
   const unlockedRef = useRef(['classic'])
+  const packsRef    = useRef(ownedPacks('flappy-goose'))
+  const outfitRef   = useRef(packsRef.current.includes('packOutfits') ? (localStorage.getItem('flappyGooseOutfit') || 'none') : 'none')
 
   const customLevelsRef  = useRef([])
   const levelBestsRef    = useRef({})
@@ -548,7 +652,12 @@ export default function FlappyGoose() {
     clouds: [],
   })
 
-  function allLevels() { return [...BUILTIN_LEVELS, ...customLevelsRef.current] }
+  function allLevels() { return [...BUILTIN_LEVELS, ...(packsRef.current.includes('packOutfits') ? [SPACE_LEVEL] : []), ...customLevelsRef.current] }
+  function nextOutfit() {
+    const i = OUTFITS.findIndex(o => o.id === outfitRef.current)
+    outfitRef.current = OUTFITS[(i + 1) % OUTFITS.length].id
+    try { localStorage.setItem('flappyGooseOutfit', outfitRef.current) } catch {}
+  }
 
   // Load persisted data
   useEffect(() => {
@@ -711,6 +820,7 @@ export default function FlappyGoose() {
     if (phase === 'builder') return
 
     if (phase === 'idle') {
+      if (hit(hs.outfitBtn)) { nextOutfit(); return }
       if (hit(hs.levelsBtn)) { setPhase('levelSelect'); return }
       if (hit(hs.buildBtn)) { openBuilder(); return }
       if (e.clientX < W * 0.18) { prevSkin(); return }
@@ -802,7 +912,7 @@ export default function FlappyGoose() {
 
       // Update
       if (g.state === 'playing') {
-        g.vel = Math.min(g.vel + GRAVITY, 11); g.y += g.vel
+        g.vel = Math.min(g.vel + (g.level.theme === 'space' ? GRAVITY * 0.75 : GRAVITY), 11); g.y += g.vel
         g.frame++; g.groundOff += PIPE_SPEED
         g.propSpeed = Math.max(0.07, g.propSpeed - 0.003)
         if (g.bannerTimer > 0) g.bannerTimer--
@@ -876,12 +986,14 @@ export default function FlappyGoose() {
       const skin   = SKINS[skinIdxRef.current] || SKINS[0]
       const colors = getSkinColors(skin, g.frame)
 
-      drawSky(ctx, W, H)
-      if (g.level && !g.level.endless && g.level.theme) {
+      const space = g.level && g.level.theme === 'space'
+      if (space) drawSpaceSky(ctx, W, H, g.groundOff)
+      else drawSky(ctx, W, H)
+      if (g.level && !g.level.endless && g.level.theme && !space) {
         ctx.fillStyle = g.level.theme === 'night' ? 'rgba(10,10,45,0.42)' : 'rgba(255,110,40,0.18)'
         ctx.fillRect(0, 0, W, gy)
       }
-      for (const c of g.clouds) drawCloud(ctx, c.x, c.y, c.s)
+      if (!space) for (const c of g.clouds) drawCloud(ctx, c.x, c.y, c.s)
 
       if (g.level.endless) {
         for (const p of g.pipes) drawPipe(ctx, p.x, p.gapTop, p.gapTop + PIPE_GAP, H)
@@ -898,20 +1010,22 @@ export default function FlappyGoose() {
             if (!o.collected) drawCoin(ctx, screenX, 40 + (o.def.y ?? 0.5) * (gy - 80), g.frame)
           } else {
             const { gapTop, gapBottom } = computeGap(o.def, gy, g.dist, true)
-            drawPipe(ctx, screenX, gapTop, gapBottom, H)
+            if (space) drawSpacePipe(ctx, screenX, gapTop, gapBottom, H)
+            else drawPipe(ctx, screenX, gapTop, gapBottom, H)
           }
         }
         const fx = GOOSE_X + (g.level.length - g.dist)
         if (fx > -40 && fx < W + 40) drawFinishFlag(ctx, fx, gy)
       }
 
-      drawGround(ctx, g.groundOff, W, H)
+      if (space) drawMoonGround(ctx, g.groundOff, W, H)
+      else drawGround(ctx, g.groundOff, W, H)
 
       if (g.state === 'dead' && g.flashTimer > 0) {
         ctx.fillStyle = `rgba(255,255,255,${g.flashTimer/14})`; ctx.fillRect(0, 0, W, H)
       }
 
-      drawGoosePixel(ctx, GOOSE_X, g.y, g.vel, g.propAngle, colors)
+      drawGoosePixel(ctx, GOOSE_X, g.y, g.vel, g.propAngle, colors, outfitRef.current)
 
       // Score HUD
       if (g.state === 'playing') {
@@ -995,6 +1109,12 @@ export default function FlappyGoose() {
         const btnY = H - 46, btnH = 30
         const levelsBtnRect = { x: W/2 - 150, y: btnY, w: 140, h: btnH }
         const buildBtnRect  = { x: W/2 + 10,  y: btnY, w: 140, h: btnH }
+        if (packsRef.current.includes('packOutfits')) {
+          const of = OUTFITS.find(o => o.id === outfitRef.current) || OUTFITS[0]
+          const outfitRect = { x: W/2 - 110, y: btnY - 40, w: 220, h: 30 }
+          hotspotsRef.current.outfitBtn = outfitRect
+          drawPillButton(ctx, outfitRect, `👕 ${of.name}  (O)`)
+        } else hotspotsRef.current.outfitBtn = null
         hotspotsRef.current.levelsBtn = levelsBtnRect
         hotspotsRef.current.buildBtn  = buildBtnRect
         drawPillButton(ctx, levelsBtnRect, '🗺 LEVELS')
@@ -1204,6 +1324,7 @@ export default function FlappyGoose() {
       if (e.code === 'ArrowLeft')  { if (g.state === 'idle') prevSkin(); else if (g.state === 'levelSelect') prevLevel() }
       if (e.code === 'ArrowRight') { if (g.state === 'idle') nextSkin(); else if (g.state === 'levelSelect') nextLevel() }
       if (e.code === 'Enter' && g.state === 'levelSelect') playSelectedLevel()
+      if (e.code === 'KeyO' && g.state === 'idle' && packsRef.current.includes('packOutfits')) nextOutfit()
       if (e.code === 'Escape' && g.state === 'levelSelect') setPhase('idle')
       if (e.code === 'Escape' && g.state === 'builder') { builderRef.current.selected = -1; bump() }
       if ((e.code === 'Delete' || e.code === 'Backspace') && g.state === 'builder') {
@@ -1241,6 +1362,7 @@ export default function FlappyGoose() {
   return (
     <div className={styles.wrapper}>
       <canvas ref={canvasRef} className={styles.canvas} onClick={handleClick} />
+      {gameRef.current.state === 'idle' && <PackLine game="flappy-goose" className={styles.packs} />}
       {gameRef.current.state !== 'builder' && gameRef.current.state !== 'levelSelect' && (
         <Link to="/" className={styles.homeLink}>← GameHub</Link>
       )}

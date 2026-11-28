@@ -5,6 +5,8 @@ import { W, H } from './constants.js'
 import { freshState, stepGame } from './engine.js'
 import { renderGame } from './render.js'
 import { CHARACTERS } from './characters.js'
+import { ownedPacks } from '../../hub/coins.js'
+import PackLine from '../../hub/PackLine.jsx'
 
 // ── The Obvious Crossy Road Knockoff ──────────────────────────────────
 // Everything here is original code and procedurally-drawn shapes (no
@@ -23,6 +25,14 @@ const DEATH_LINES = {
   train: 'Flattened by a train. Rail crossings do not mess around.',
   hawk: 'Snatched by a hawk for standing still too long.',
   fell: 'Carried off the edge by the current.',
+}
+
+const CANDY_DEATH_LINES = {
+  squashed: 'Squished by a rolling candy!',
+  drowned: 'Splashed into the chocolate river. Delicious, but deadly.',
+  train: 'Bonked by the gummy train!',
+  hawk: 'Snatched by a hungry cotton-candy hawk.',
+  fell: 'The wafer floated right off the edge!',
 }
 
 function DeathIcon() { return <span aria-hidden="true">💥</span> }
@@ -97,9 +107,15 @@ function CharacterSelect({ heading, sub, onPick, onBack }) {
   )
 }
 
-function ModeSelect({ onPick }) {
+function ModeSelect({ onPick, world, setWorld, hasCandy }) {
   return (
     <div className={styles.selectWrap}>
+      {hasCandy && (
+        <div className={styles.row}>
+          <button className={`${styles.worldBtn} ${world === 'classic' ? styles.worldOn : ''}`} onClick={() => setWorld('classic')}>🌳 Classic World</button>
+          <button className={`${styles.worldBtn} ${world === 'candy' ? styles.worldOn : ''}`} onClick={() => setWorld('candy')}>🍭 Candy Land</button>
+        </div>
+      )}
       <h1 className={styles.title}>How Many Hoppers?</h1>
       <div className={styles.row}>
         <button className={styles.modeCard} onClick={() => onPick(1)}>
@@ -136,14 +152,14 @@ function readInputs(keys, twoPlayer) {
   return [input1, input2]
 }
 
-function GameCanvas({ character1Id, character2Id, onFinish }) {
+function GameCanvas({ character1Id, character2Id, onFinish, world }) {
   const canvasRef = useRef(null)
   const stateRef = useRef(null)
   const keysRef = useRef(new Set())
   const rafRef = useRef(null)
   const finishedRef = useRef(false)
   const twoPlayer = !!character2Id
-  if (!stateRef.current) stateRef.current = freshState(character1Id, character2Id)
+  if (!stateRef.current) { stateRef.current = freshState(character1Id, character2Id); stateRef.current.world = world }
 
   useEffect(() => {
     const canvas = canvasRef.current
@@ -187,7 +203,7 @@ function ResultCard({ label, result }) {
     <div className={styles.resultCard}>
       {label && <div className={styles.resultLabel}>{label}</div>}
       <div className={styles.resultScore}>{result.score}m</div>
-      <div className={styles.resultReason}>{DEATH_LINES[result.reason] || 'Run over.'}</div>
+      <div className={styles.resultReason}>{(result.world === 'candy' ? CANDY_DEATH_LINES : DEATH_LINES)[result.reason] || 'Run over.'}</div>
       {result.newRecord && <div className={styles.resultBadge}>New best!</div>}
     </div>
   )
@@ -200,6 +216,9 @@ export default function ObviousCrossyRoadKnockoff() {
   const [char2, setChar2] = useState(CHARACTERS[1].id)
   const [result, setResult] = useState(null)
   const [gameKey, setGameKey] = useState(0)
+  const [hasCandy] = useState(() => ownedPacks('obvious-crossyroad-knockoff').includes('packCandy'))
+  const [world, setWorldState] = useState(() => (hasCandy && localStorage.getItem('crossyWorld') === 'candy' ? 'candy' : 'classic'))
+  const setWorld = (w) => { setWorldState(w); try { localStorage.setItem('crossyWorld', w) } catch { /* ignore */ } }
 
   function pickMode(count) {
     setTwoPlayer(count === 2)
@@ -217,7 +236,7 @@ export default function ObviousCrossyRoadKnockoff() {
     setResult({
       twoPlayer: state.twoPlayer,
       highScore: state.highScore,
-      players: state.players.map(p => ({ score: p.maxRowReached, reason: p.deathReason, newRecord: p.newRecord })),
+      players: state.players.map(p => ({ score: p.maxRowReached, reason: p.deathReason, newRecord: p.newRecord, world: state.world })),
     })
     setScreen('dead')
   }
@@ -242,12 +261,13 @@ export default function ObviousCrossyRoadKnockoff() {
           <p className={styles.controls}>
             🛡️ Shield · ⚡ Speed Boost · ❄️ Freeze · ❤️ Extra Life — hop onto one to grab it
           </p>
+          <PackLine game="obvious-crossyroad-knockoff" className={styles.packs} />
           <button className={styles.bigBtn} onClick={() => setScreen('mode')}>▶ Start Knocking Off</button>
           <Link to="/" className={styles.backLink}>← Back to GameHub</Link>
         </div>
       )}
 
-      {screen === 'mode' && <ModeSelect onPick={pickMode} />}
+      {screen === 'mode' && <ModeSelect onPick={pickMode} world={world} setWorld={setWorld} hasCandy={hasCandy} />}
 
       {screen === 'select-solo' && (
         <CharacterSelect
@@ -282,6 +302,7 @@ export default function ObviousCrossyRoadKnockoff() {
           character1Id={char1}
           character2Id={twoPlayer ? char2 : null}
           onFinish={handleFinish}
+          world={world}
         />
       )}
 

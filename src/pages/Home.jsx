@@ -219,6 +219,13 @@ export const CATEGORIES = [
         path: '/avatar',
       },
       {
+        id: 'soggy-sock',
+        title: 'Soggy Sock: The Ugliest Pet Ever',
+        description: "Nobody wanted this stinky, soggy old sock… except you. Feed it hot peppers, sushi, carrots, bolt biscuits and lightning lemonade, dress it in bucket helmets, iron armor and thunder hammers, then take it on adventures from the Laundry Room to the Sky Castle and battle monsters. At Lv 5, 12 and 20 it EVOLVES, and what it ate and what it's wearing decides what it becomes: a fire pup that grows into an Inferno Dragon, an otter that becomes an Ocean Leviathan, a Mecha Titan, a Thunder Phoenix… 16 forms, plus one secret. Then win the Royal Pet Show where everyone once laughed at your sock.",
+        emoji: '🧦',
+        path: '/soggy-sock',
+      },
+      {
         id: 'mr-pidgy-boi',
         title: 'Mr. Pidgy Boi: Big Apple Builder',
         description: "You're Mr. Pidgy Boi, a pigeon in a tiny business suit with BIG plans for New York City. Waddle the streets, flap up to the rooftops and ride the subway to collect bricks, steel, glass, wood and pizza crusts, then build anything: skyscrapers, pizza shops, a castle, a cheese factory, even a roller coaster. Build a Pigeon Coop for a flock of pigeon friends, spend coins on a jetpack, super speed, Giant Size and fancy hats, win the Pigeon Race, and save the city from Big Tony the Sewer Gator, spaghetti and poop floods, and a giant Meatball Meteor. Finish all 11 quests… but don't trust the suspicious talking hot dog.",

@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { Link } from 'react-router-dom'
 import styles from './SnakeClash.module.css'
+import { ownedPacks } from '../../hub/coins.js'
 
 // ── Constants ─────────────────────────────────────────────────────────
 const ARENA      = 4000
@@ -47,7 +48,45 @@ const SKINS = [
   { id:'galaxy',    name:'Galaxy',       cost:2600,
     colors:{ b:'#3B1E6B', h:'#8B5FE6', o:'#170A33' }, accent:'stars',
     ability:'gravity', abilityLabel:'Gravity — bigger pickup range' },
+  // ── Snake Party Pack (a GameHub expansion): free once you own the pack ──
+  { id:'rainbowsnake', name:'Rainbow Snake', cost:0, pack:'packSnake',
+    colors:{ b:'#FF3B3B', h:'#3BC8FF', o:'#5a2a8a' }, accent:'rainbow',
+    ability:'slick', abilityLabel:'Slick — 40% less boost drain' },
+  { id:'pizzasnake', name:'Pizza Snake', cost:0, pack:'packSnake',
+    colors:{ b:'#F2C04B', h:'#F7D77A', o:'#B0702A' }, accent:'pizza',
+    ability:'regen', abilityLabel:'Regen — slowly regrows length' },
+  { id:'robosnake', name:'Robo Snake', cost:0, pack:'packSnake',
+    colors:{ b:'#9AA4AE', h:'#C8D0D8', o:'#3A4048' }, accent:'robot',
+    ability:'precision', abilityLabel:'Precision — sharper turning' },
 ]
+
+// ── Rocky Lagoon arena (Snake Party Pack): islands of rock to steer around ──
+function mkRocks() {
+  const rocks = []
+  let seed = 7
+  const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647 }
+  for (let t = 0; t < 400 && rocks.length < 22; t++) {
+    const r = 60 + rnd() * 90
+    const x = 250 + rnd() * (ARENA - 500)
+    const y = 250 + rnd() * (ARENA - 500)
+    if (Math.hypot(x - ARENA / 2, y - ARENA / 2) < 420) continue
+    if (rocks.some(o => Math.hypot(o.x - x, o.y - y) < o.r + r + 160)) continue
+    rocks.push({ x, y, r })
+  }
+  return rocks
+}
+const ROCKS = mkRocks()
+const inRock = (rocks, x, y, pad = 0) => rocks.some(o => (x - o.x) ** 2 + (y - o.y) ** 2 < (o.r + pad) ** 2)
+function drawRock(ctx, o) {
+  ctx.fillStyle = 'rgba(240,220,160,0.75)'
+  ctx.beginPath(); ctx.arc(o.x, o.y, o.r + 14, 0, Math.PI * 2); ctx.fill()
+  ctx.fillStyle = '#7a6a5a'; ctx.strokeStyle = '#4a3a2a'; ctx.lineWidth = 3
+  ctx.beginPath(); ctx.arc(o.x, o.y, o.r, 0, Math.PI * 2); ctx.fill(); ctx.stroke()
+  ctx.fillStyle = '#9a8a7a'
+  ctx.beginPath(); ctx.arc(o.x - o.r * 0.25, o.y - o.r * 0.25, o.r * 0.55, 0, Math.PI * 2); ctx.fill()
+  ctx.font = `${Math.round(o.r * 0.5)}px Arial`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'
+  ctx.fillText('🌴', o.x + o.r * 0.2, o.y - o.r * 0.1)
+}
 
 // ── Map power-ups ────────────────────────────────────────────────────
 const POWERUP_TYPES = [
@@ -109,8 +148,9 @@ function mkSnake({ player, boss, ci, x, y, len, score = 0, pal = null }) {
   }
 }
 
-function mkState(pal) {
+function mkState(pal, arena = 'open') {
   const mid = ARENA / 2
+  const rocks = arena === 'rocks' ? ROCKS : []
   const snakes = [
     mkSnake({ player:true, ci:0, x:mid, y:mid, len:30, score:0, pal }),
     ...Array.from({ length: 7 }, (_, i) => {
@@ -122,7 +162,9 @@ function mkState(pal) {
     mkSnake({ boss:true, ci:8, x:mid+800, y:mid-600, len:700, score:1400 }),
   ]
   return {
-    snakes, foods: mkFood(FOOD_N), powerups: mkPowerups(POWERUP_N),
+    snakes, rocks,
+    foods: mkFood(FOOD_N).filter(f => !inRock(rocks, f.x, f.y, 20)),
+    powerups: mkPowerups(POWERUP_N).filter(pw => !inRock(rocks, pw.x, pw.y, 30)),
     camX: mid, camY: mid,
     timer: 180, lastSec: Date.now(),
     dead: false, deadT: 0, over: false, frame: 0,
@@ -192,10 +234,18 @@ function drawSnakeBody(ctx, snake, W, H, camX, camY) {
       ctx.beginPath(); ctx.arc(s.x, s.y, r * 2.2, 0, Math.PI * 2); ctx.fill()
     }
 
-    ctx.fillStyle = (i % 2 === 0) ? pal.b : pal.h
+    ctx.fillStyle = pal.accent === 'rainbow' ? `hsl(${(i * 9 + Date.now() / 12) % 360}, 90%, 60%)` : (i % 2 === 0) ? pal.b : pal.h
     ctx.strokeStyle = pal.o
     ctx.beginPath(); ctx.arc(s.x, s.y, r, 0, Math.PI * 2)
     ctx.fill(); ctx.stroke()
+    if (pal.accent === 'pizza' && i % 3 === 0) {
+      ctx.fillStyle = '#C8352A'
+      ctx.beginPath(); ctx.arc(s.x + r * 0.2, s.y - r * 0.15, r * 0.35, 0, Math.PI * 2); ctx.fill()
+    }
+    if (pal.accent === 'robot' && i % 2 === 1) {
+      ctx.fillStyle = '#3A4048'
+      for (const [dx, dy] of [[-0.45, -0.45], [0.45, 0.45]]) { ctx.beginPath(); ctx.arc(s.x + dx * r, s.y + dy * r, r * 0.13, 0, Math.PI * 2); ctx.fill() }
+    }
 
     if (pal.accent === 'gears' && i % 2 === 0) {
       ctx.fillStyle = pal.o
@@ -256,6 +306,18 @@ function drawSnakeHead(ctx, snake) {
     ctx.beginPath(); ctx.ellipse(head.x, head.y - r * 1.9, r * 0.85, r * 0.32, 0, 0, Math.PI * 2)
     ctx.stroke()
     ctx.restore()
+  }
+  if (pal.accent === 'robot') {
+    // a blinking antenna light
+    ctx.strokeStyle = '#3A4048'; ctx.lineWidth = 2
+    ctx.beginPath(); ctx.moveTo(head.x, head.y - r * 1.2); ctx.lineTo(head.x, head.y - r * 2); ctx.stroke()
+    ctx.fillStyle = Math.sin(Date.now() / 150) > 0 ? '#ff3b3b' : '#ffaa3b'
+    ctx.beginPath(); ctx.arc(head.x, head.y - r * 2.1, r * 0.25, 0, Math.PI * 2); ctx.fill()
+  }
+  if (pal.accent === 'pizza') {
+    ctx.font = `${Math.round(r * 1.1)}px Arial`
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle'
+    ctx.fillText('🍕', head.x, head.y - r * 1.7)
   }
   if (pal.accent === 'shades') {
     ctx.font = `${Math.round(r * 1.3)}px Arial`
@@ -336,7 +398,7 @@ function drawSkinPreview(ctx, cx, cy, pal) {
   }
 }
 
-function drawMenuScreen(ctx, W, H, skinIdx, unlocked, high, coins, flashTimer) {
+function drawMenuScreen(ctx, W, H, skinIdx, unlocked, high, coins, flashTimer, packOwned, arena) {
   const bg = ctx.createLinearGradient(0, 0, 0, H)
   bg.addColorStop(0, '#1a6688'); bg.addColorStop(1, '#0a2c40')
   ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H)
@@ -375,7 +437,10 @@ function drawMenuScreen(ctx, W, H, skinIdx, unlocked, high, coins, flashTimer) {
   ctx.font = '12px Arial'; ctx.fillStyle = '#9BE7FF'
   ctx.fillText(skin.abilityLabel || 'No special ability', W / 2, cy + 68)
 
-  if (owned) {
+  if (skin.pack && !packOwned) {
+    ctx.font = 'bold 13px Arial'; ctx.fillStyle = '#ffb0d0'
+    ctx.fillText('🎁 Get the Snake Party Pack in the GameHub Shop!', W / 2, cy + 94)
+  } else if (owned || skin.pack) {
     ctx.font = 'bold 13px Arial'; ctx.fillStyle = '#7CFF9E'
     ctx.fillText('OWNED — click / Enter to play', W / 2, cy + 94)
   } else {
@@ -402,6 +467,14 @@ function drawMenuScreen(ctx, W, H, skinIdx, unlocked, high, coins, flashTimer) {
     ctx.fill()
   }
 
+  if (packOwned) {
+    ctx.fillStyle = 'rgba(0,0,0,0.4)'
+    ctx.fillRect(W / 2 - 175, H * 0.775, 350, 34)
+    ctx.font = 'bold 15px Arial'; ctx.fillStyle = '#ffffff'
+    ctx.fillText(`🗺️ Arena: ${arena === 'rocks' ? '🌴 Rocky Lagoon' : '🌊 Open Water'}   (A / click to switch)`, W / 2, H * 0.775 + 17)
+  }
+  ctx.font = 'bold 13px Arial'; ctx.fillStyle = packOwned ? '#7CFF9E' : 'rgba(255,224,102,0.75)'
+  ctx.fillText(packOwned ? '🎁 Snake Party Pack installed!' : '🎁 Snake Party Pack: 3 skins + a new arena (🪙 60 in the GameHub Shop)', W / 2, H * 0.94)
   const pulse = 0.55 + 0.45 * Math.sin(Date.now() / 480)
   ctx.font = '14px Arial'; ctx.fillStyle = `rgba(255,255,255,${pulse})`
   ctx.fillText('Power-ups in the arena: 🛡️ Shield  ⚡ Speed  🧲 Magnet  ✨ Score x2', W / 2, H * 0.87)
@@ -422,6 +495,13 @@ export default function SnakeClash() {
   const highRef     = useRef(0)
   const coinsRef    = useRef(0)
   const flashRef    = useRef(0)
+  const packOwned   = useRef(ownedPacks('snake-clash').includes('packSnake'))
+  const arenaRef    = useRef(packOwned.current ? (localStorage.getItem('snakeClashArena') || 'open') : 'open')
+  function toggleArena() {
+    if (!packOwned.current) return
+    arenaRef.current = arenaRef.current === 'rocks' ? 'open' : 'rocks'
+    try { localStorage.setItem('snakeClashArena', arenaRef.current) } catch {}
+  }
 
   // Load persisted skin/unlock/coin data
   useEffect(() => {
@@ -431,7 +511,7 @@ export default function SnakeClash() {
       const skins = JSON.parse(localStorage.getItem('snakeClashSkins') || '["classic"]')
       unlockedRef.current = Array.isArray(skins) ? skins : ['classic']
       const savedId = localStorage.getItem('snakeClashSkin')
-      const idx = SKINS.findIndex(s => s.id === savedId && unlockedRef.current.includes(s.id))
+      const idx = SKINS.findIndex(s => s.id === savedId && (unlockedRef.current.includes(s.id) || (s.pack && packOwned.current)))
       if (idx >= 0) skinIdxRef.current = idx
     } catch {}
   }, [])
@@ -459,14 +539,15 @@ export default function SnakeClash() {
 
   function startGame() {
     const skin = SKINS[skinIdxRef.current] || SKINS[0]
-    stateRef.current = mkState({ ...skin.colors, accent: skin.accent || null, ability: skin.ability || null })
+    stateRef.current = mkState({ ...skin.colors, accent: skin.accent || null, ability: skin.ability || null }, arenaRef.current)
     phaseRef.current  = 'playing'
   }
 
   // Buy the currently-browsed skin if unowned, or play with it if owned
   function selectAction() {
     const skin  = SKINS[skinIdxRef.current] || SKINS[0]
-    const owned = unlockedRef.current.includes(skin.id)
+    if (skin.pack && !packOwned.current) return
+    const owned = unlockedRef.current.includes(skin.id) || !!skin.pack
     if (owned) {
       try { localStorage.setItem('snakeClashSkin', skin.id) } catch {}
       startGame()
@@ -494,6 +575,7 @@ export default function SnakeClash() {
         if (e.code === 'ArrowLeft')  prevSkin()
         if (e.code === 'ArrowRight') nextSkin()
         if (e.code === 'Enter')      selectAction()
+        if (e.code === 'KeyA')       toggleArena()
       }
     }
     const onKeyUp    = e => { if (e.code === 'Space') boostRef.current = false }
@@ -573,7 +655,7 @@ export default function SnakeClash() {
 
       if (phaseRef.current === 'menu') {
         if (flashRef.current > 0) flashRef.current--
-        drawMenuScreen(ctx, W, H, skinIdxRef.current, unlockedRef.current, highRef.current, coinsRef.current, flashRef.current)
+        drawMenuScreen(ctx, W, H, skinIdxRef.current, unlockedRef.current, highRef.current, coinsRef.current, flashRef.current, packOwned.current, arenaRef.current)
         rafRef.current = requestAnimationFrame(step)
         return
       }
@@ -600,7 +682,7 @@ export default function SnakeClash() {
         g.deadT--
         if (g.deadT <= 0) {
           const skin = SKINS[skinIdxRef.current] || SKINS[0]
-          stateRef.current = mkState({ ...skin.colors, accent: skin.accent || null, ability: skin.ability || null })
+          stateRef.current = mkState({ ...skin.colors, accent: skin.accent || null, ability: skin.ability || null }, arenaRef.current)
           rafRef.current = requestAnimationFrame(step)
           return
         }
@@ -647,6 +729,9 @@ export default function SnakeClash() {
             const f = nearestFood(head.x, head.y, sn.boss ? 280 : 190, g.foods)
             if (f) ta = Math.atan2(f.y - head.y, f.x - head.x)
             const M = 280
+            for (const o of g.rocks) {
+              if ((head.x - o.x) ** 2 + (head.y - o.y) ** 2 < (o.r + 110) ** 2) { ta = Math.atan2(head.y - o.y, head.x - o.x); sn.wangle = ta; break }
+            }
             if (head.x < M || head.x > ARENA-M || head.y < M || head.y > ARENA-M) {
               ta = Math.atan2(ARENA/2 - head.y, ARENA/2 - head.x)
               sn.wangle = ta
@@ -660,8 +745,19 @@ export default function SnakeClash() {
 
           // Move
           const spd = speedActive ? SPD_BST : sn.boss ? 2.0 : SPD
-          const nx  = Math.max(5, Math.min(ARENA - 5, head.x + Math.cos(sn.angle) * spd))
-          const ny  = Math.max(5, Math.min(ARENA - 5, head.y + Math.sin(sn.angle) * spd))
+          let nx  = Math.max(5, Math.min(ARENA - 5, head.x + Math.cos(sn.angle) * spd))
+          let ny  = Math.max(5, Math.min(ARENA - 5, head.y + Math.sin(sn.angle) * spd))
+          // bonk off the rocks (no dying, just a bounce)
+          for (const o of g.rocks) {
+            const min = o.r + segR(sn)
+            const d = Math.hypot(nx - o.x, ny - o.y)
+            if (d < min) {
+              nx = o.x + ((nx - o.x) / (d || 1)) * min
+              ny = o.y + ((ny - o.y) / (d || 1)) * min
+              const away = Math.atan2(ny - o.y, nx - o.x)
+              sn.angle = away + adiff(sn.angle, away) * 0.4
+            }
+          }
           sn.segs.unshift({ x: nx, y: ny })
           if (manualBoost) {
             const drainMult = sn.pal?.ability === 'slick' ? 0.6 : 1
@@ -759,6 +855,13 @@ export default function SnakeClash() {
 
       // Water background
       drawWater(ctx, g.camX, g.camY, W, H, g.frame)
+
+      // Rocks (Rocky Lagoon)
+      for (const o of g.rocks) {
+        const ox = o.x - g.camX + W / 2, oy = o.y - g.camY + H / 2
+        if (ox < -o.r - 40 || ox > W + o.r + 40 || oy < -o.r - 40 || oy > H + o.r + 40) continue
+        drawRock(ctx, o)
+      }
 
       // Arena border
       ctx.strokeStyle = 'rgba(0,80,160,0.55)'; ctx.lineWidth = 8
@@ -910,6 +1013,8 @@ export default function SnakeClash() {
     const { w: W } = sizeRef.current
 
     if (phaseRef.current === 'menu') {
+      const { h: H } = sizeRef.current
+      if (packOwned.current && e.clientY > H * 0.775 && e.clientY < H * 0.775 + 34) { toggleArena(); return }
       if (e.clientX < W * 0.18) { prevSkin(); return }
       if (e.clientX > W * 0.82) { nextSkin(); return }
       selectAction()

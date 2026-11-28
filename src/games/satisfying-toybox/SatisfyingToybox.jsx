@@ -18,6 +18,11 @@ import GearTrain from './toys/GearTrain.jsx'
 import SpinningTop from './toys/SpinningTop.jsx'
 import MarbleLabyrinth from './toys/MarbleLabyrinth.jsx'
 import DominoRally from './toys/DominoRally.jsx'
+import PopIt from './toys/PopIt.jsx'
+import BubbleWand from './toys/BubbleWand.jsx'
+import SnowGlobe from './toys/SnowGlobe.jsx'
+import { ownedPacks } from '../../hub/coins.js'
+import PackLine from '../../hub/PackLine.jsx'
 
 // ── Satisfying Toybox — a no-score sensory sandbox ──────────────────────
 // Seventeen self-contained little toys, each its own component under
@@ -40,11 +45,17 @@ const TOYS = [
   { id: 'top', name: 'Spinning Top', emoji: '🔺', Component: SpinningTop },
   { id: 'labyrinth', name: 'Marble Labyrinth', emoji: '🔵', Component: MarbleLabyrinth },
   { id: 'dominoes', name: 'Domino Rally', emoji: '🟫', Component: DominoRally },
+  // ── Toy Pack (a GameHub expansion) ──
+  { id: 'popit', name: 'Pop-It', emoji: '🌈', Component: PopIt, pack: 'packToys' },
+  { id: 'wand', name: 'Bubble Wand', emoji: '🫧', Component: BubbleWand, pack: 'packToys' },
+  { id: 'globe', name: 'Snow Globe', emoji: '❄️', Component: SnowGlobe, pack: 'packToys' },
 ]
 
 export default function SatisfyingToybox() {
   const [active, setActive] = useState(TOYS[0].id)
-  const Toy = TOYS.find(t => t.id === active)?.Component
+  const [packs] = useState(() => ownedPacks('satisfying-toybox'))
+  const toys = TOYS.filter(t => !t.pack || packs.includes(t.pack))
+  const Toy = toys.find(t => t.id === active)?.Component
 
   return (
     <div className={styles.page}>
@@ -57,10 +68,11 @@ export default function SatisfyingToybox() {
       <header className={styles.header}>
         <h1 className={styles.title}>SATISFYING <span className={styles.accent}>TOYBOX</span></h1>
         <p className={styles.tagline}>Pop it, squish it, spin it. No score, no goal — just mess around.</p>
+        <PackLine game="satisfying-toybox" className={styles.packs} />
       </header>
 
       <nav className={styles.tabs}>
-        {TOYS.map(t => (
+        {toys.map(t => (
           <button
             key={t.id}
             className={`${styles.tab} ${active === t.id ? styles.tabActive : ''}`}

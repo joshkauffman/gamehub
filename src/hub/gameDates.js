@@ -22,6 +22,7 @@ export const GAME_DATES = {
   'loot-and-scoot': { added: '2026-08-27', updated: '2026-11-23' },
   'mr-hoppypants': { added: '2026-11-28', updated: '2026-11-28' },
   'mr-pidgy-boi': { added: '2026-11-28', updated: '2026-11-28' },
+  'soggy-sock': { added: '2026-11-28', updated: '2026-11-28' },
   'obvious-crossyroad-knockoff': { added: '2026-10-17', updated: '2026-10-18' },
   'obvious-donkeykong-knockoff': { added: '2026-10-17', updated: '2026-10-17' },
   'obvious-guitar-hero-knockoff': { added: '2026-10-17', updated: '2026-10-17' },

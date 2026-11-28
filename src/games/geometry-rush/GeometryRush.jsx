@@ -1,8 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import styles from './GeometryRush.module.css'
+import { ownedPacks } from '../../hub/coins.js'
+import PackLine from '../../hub/PackLine.jsx'
+const HAS_PACK = () => ownedPacks('geometry-rush').includes('packLevels')
+const allLevels = () => (HAS_PACK() ? [...LEVELS, ...PACK_LEVELS] : LEVELS)
 import {
-  createGameState, resetRun, stepGame, PLAYER_SIZE, LEVELS,
+  createGameState, resetRun, stepGame, PLAYER_SIZE, LEVELS, PACK_LEVELS,
   loadCoins, spendCoins, loadCompletedLevels,
 } from './engine.js'
 import { SKINS, loadOwnedSkinIds, loadEquippedSkinId, ownSkin, equipSkin, getEquippedColors } from './skins.js'
@@ -272,7 +276,7 @@ export default function GeometryRush() {
   }
 
   function startLevel(level) {
-    configRef.current = { seed: level.seed, length: level.length, difficultyCap: level.difficultyCap, levelId: level.id }
+    configRef.current = { seed: level.seed, length: level.length, difficultyCap: level.difficultyCap, difficultyFloor: level.difficultyFloor, speedRamp: level.speedRamp, sectionScale: level.sectionScale, levelId: level.id }
     resetRun(stateRef.current, configRef.current)
     setScreen('game')
   }
@@ -282,8 +286,8 @@ export default function GeometryRush() {
   }
 
   function nextLevel() {
-    const idx = LEVELS.findIndex(l => l.id === configRef.current.levelId)
-    const next = LEVELS[idx + 1]
+    const idx = allLevels().findIndex(l => l.id === configRef.current.levelId)
+    const next = allLevels()[idx + 1]
     if (next) startLevel(next); else setScreen('menu')
   }
 
@@ -399,8 +403,8 @@ export default function GeometryRush() {
   const ownedSkinIds = loadOwnedSkinIds()
   const equippedSkinId = loadEquippedSkinId()
   const equippedColors = getEquippedColors()
-  const currentLevel = LEVELS.find(l => l.id === configRef.current.levelId)
-  const hasNextLevel = currentLevel && LEVELS.indexOf(currentLevel) < LEVELS.length - 1
+  const currentLevel = allLevels().find(l => l.id === configRef.current.levelId)
+  const hasNextLevel = currentLevel && allLevels().indexOf(currentLevel) < allLevels().length - 1
 
   return (
     <div className={styles.page}>
@@ -448,10 +452,10 @@ export default function GeometryRush() {
             <h1 className={styles.title}>GEOMETRY <span className={styles.rush}>RUSH</span></h1>
             <p className={styles.blurb}>Tap, click, or press SPACE to jump — hold it down. Fly through portals to switch modes.</p>
             <button className={styles.primaryBtn} onClick={startEndless}>▶ Play Endless</button>
-            <div className={styles.levelGrid}>
-              {LEVELS.map((lvl, i) => {
+            <div className={`${styles.levelGrid} ${allLevels().length > LEVELS.length ? styles.levelGridWide : ''}`}>
+              {allLevels().map((lvl, i, list) => {
                 const done = completed.includes(lvl.id)
-                const locked = i > 0 && !completed.includes(LEVELS[i - 1].id)
+                const locked = i > 0 && !completed.includes(list[i - 1].id)
                 return (
                   <button
                     key={lvl.id}
@@ -467,6 +471,7 @@ export default function GeometryRush() {
               })}
             </div>
             <button className={styles.shopBtn} onClick={() => setScreen('shop')}>🛍 Shop</button>
+            <PackLine game="geometry-rush" className={styles.hint} />
             <p className={styles.hint}>SPACE / CLICK TO QUICK-START ENDLESS</p>
           </div>
         )}

@@ -102,6 +102,31 @@ export const SHOP = [
     flag: 'packHats', name: 'Fancy Hat Pack', icon: '🏴‍☠️', price: 60,
     desc: "Three new hats for Mr. Pidgy Boi, free at Pidgy's Pigeon Shop.",
     contents: ['🏴‍☠️ Pirate hat', '🤠 Cowboy hat', '🥳 Party hat'],
+  },  {
+    id: 'pack:goose-outfits', kind: 'pack', game: 'flappy-goose', gameName: 'Flappy Goose', path: '/flappy-goose',
+    flag: 'packOutfits', name: 'Goose Outfits', icon: '🧑‍🚀', price: 50,
+    desc: 'Dress up your goose, and fly a brand-new level in outer space.',
+    contents: ['🧑‍🚀 Astronaut outfit', '🏴‍☠️ Pirate outfit', '🦸 Superhero outfit (with a cape!)', '🪐 Space Goose level (floaty low gravity!)'],
+  },  {
+    id: 'pack:snake-party', kind: 'pack', game: 'snake-clash', gameName: 'Snake Clash', path: '/snake-clash',
+    flag: 'packSnake', name: 'Snake Party Pack', icon: '🌈', price: 60,
+    desc: 'Three silly snake skins and a brand-new arena full of rocky islands.',
+    contents: ['🌈 Rainbow Snake skin', '🍕 Pizza Snake skin', '🤖 Robo Snake skin', '🌴 Rocky Lagoon arena (steer around the islands!)'],
+  },  {
+    id: 'pack:toybox-toys', kind: 'pack', game: 'satisfying-toybox', gameName: 'Satisfying Toybox', path: '/satisfying-toybox',
+    flag: 'packToys', name: 'Toy Pack', icon: '🌈', price: 60,
+    desc: 'Three brand-new toys for the Toybox.',
+    contents: ['🌈 Rainbow Pop-It (flip it over and pop again!)', '🫧 Bubble Wand (blow shimmery bubbles, then pop them)', '❄️ Snow Globe (shake it and watch it snow)'],
+  },  {
+    id: 'pack:crossy-candy', kind: 'pack', game: 'obvious-crossyroad-knockoff', gameName: 'Crossy Road Knockoff', path: '/obvious-crossyroad-knockoff',
+    flag: 'packCandy', name: 'Candy Land', icon: '🍭', price: 70,
+    desc: 'A whole new world to hop across, made entirely of candy.',
+    contents: ['🍓 Frosting fields with lollipops and gumdrops', '🍬 Licorice roads with rolling candies', '🍫 Chocolate rivers (hop on the wafers!)', '🍬 Candy-cane tracks and a gummy train'],
+  },  {
+    id: 'pack:geo-levels', kind: 'pack', game: 'geometry-rush', gameName: 'Geometry Rush', path: '/geometry-rush',
+    flag: 'packLevels', name: 'Level Pack', icon: '💀', price: 80,
+    desc: 'Five bonus levels after Full Rush, ending with one that is basically impossible.',
+    contents: ['🌃 Neon Night', '⚡ Speed Demon', '🌀 Portal Party', '🏃 Mega Marathon', '💀 IMPOSSIBLE'],
   },
 ]
 export const shopItem = (id) => SHOP.find(i => i.id === id)

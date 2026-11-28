@@ -90,6 +90,86 @@ function drawLog(ctx, screenX, w, y) {
   ctx.beginPath(); ctx.ellipse(screenX + w - 5, cy, 5, 10, 0, 0, Math.PI * 2); ctx.fill()
 }
 
+// ── Candy Land world (a GameHub expansion pack) ──
+const CANDY_COLORS = {
+  grass: { base: '#ffb6d9', alt: '#ffc8e2' },   // strawberry frosting
+  road: { base: '#3a2a2a', alt: '#33241f' },    // licorice road
+  river: { base: '#6a3a1a', alt: '#7a4422' },   // chocolate river
+  rail: { base: '#f2e6c8', alt: '#e8dcbc' },    // wafer track bed
+}
+function drawLollipop(ctx, cx, cy, seed) {
+  ctx.fillStyle = '#f5f5f5'
+  ctx.fillRect(cx - 2, cy - 4, 4, TILE / 2)
+  const hue = (seed * 97) % 360
+  ctx.fillStyle = `hsl(${hue},85%,60%)`
+  ctx.beginPath(); ctx.arc(cx, cy - 8, TILE * 0.3, 0, Math.PI * 2); ctx.fill()
+  ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2.5
+  ctx.beginPath(); ctx.arc(cx, cy - 8, TILE * 0.17, 0.5, Math.PI * 1.7); ctx.stroke()
+}
+function drawGumdrop(ctx, cx, cy, seed) {
+  ctx.fillStyle = `hsl(${(seed * 53) % 360},80%,55%)`
+  ctx.beginPath(); ctx.ellipse(cx, cy + 4, 13, 12, 0, Math.PI, 0); ctx.fill()
+  ctx.fillRect(cx - 13, cy + 3, 26, 6)
+  ctx.fillStyle = 'rgba(255,255,255,0.6)'
+  for (let i = 0; i < 5; i++) ctx.fillRect(cx - 9 + i * 4, cy - 4 + (i % 2) * 5, 2, 2)
+}
+function drawCandyCar(ctx, screenX, w, colorSeed, y, dir) {
+  // a rolling candy: wrapped bonbon or a donut on wheels
+  const cx = screenX + w / 2, cy = y + TILE / 2
+  ctx.save()
+  ctx.translate(cx, cy)
+  if (dir < 0) ctx.scale(-1, 1)
+  if (colorSeed < 0.5) {
+    const hue = colorSeed * 720
+    ctx.fillStyle = `hsl(${hue},80%,60%)`
+    ctx.beginPath(); ctx.ellipse(0, 0, w / 2 - 6, 12, 0, 0, Math.PI * 2); ctx.fill()
+    ctx.beginPath(); ctx.moveTo(-w / 2 + 8, 0); ctx.lineTo(-w / 2 - 2, -10); ctx.lineTo(-w / 2 - 2, 10); ctx.closePath(); ctx.fill()
+    ctx.beginPath(); ctx.moveTo(w / 2 - 8, 0); ctx.lineTo(w / 2 + 2, -10); ctx.lineTo(w / 2 + 2, 10); ctx.closePath(); ctx.fill()
+    ctx.strokeStyle = 'rgba(255,255,255,0.7)'; ctx.lineWidth = 3
+    for (let i = -1; i <= 1; i++) { ctx.beginPath(); ctx.moveTo(i * 8 - 3, -10); ctx.lineTo(i * 8 + 3, 10); ctx.stroke() }
+  } else {
+    ctx.fillStyle = '#d9a066'
+    ctx.beginPath(); ctx.arc(0, 0, 14, 0, Math.PI * 2); ctx.fill()
+    ctx.fillStyle = `hsl(${colorSeed * 360},80%,70%)`
+    ctx.beginPath(); ctx.arc(0, 0, 12, 0, Math.PI * 2); ctx.fill()
+    ctx.fillStyle = '#3a2a2a'
+    ctx.beginPath(); ctx.arc(0, 0, 4.5, 0, Math.PI * 2); ctx.fill()
+  }
+  ctx.fillStyle = '#ffffff'
+  ctx.beginPath(); ctx.arc(-w / 2 + 10, 12, 4, 0, Math.PI * 2); ctx.arc(w / 2 - 10, 12, 4, 0, Math.PI * 2); ctx.fill()
+  ctx.restore()
+}
+function drawWafer(ctx, screenX, w, y) {
+  const cy = y + TILE / 2
+  ctx.fillStyle = '#f2c070'
+  ctx.fillRect(screenX, cy - 11, w, 22)
+  ctx.strokeStyle = 'rgba(160,100,30,0.6)'; ctx.lineWidth = 1.5
+  for (let gx = screenX + 6; gx < screenX + w - 2; gx += 8) { ctx.beginPath(); ctx.moveTo(gx, cy - 11); ctx.lineTo(gx, cy + 11); ctx.stroke() }
+  ctx.beginPath(); ctx.moveTo(screenX, cy); ctx.lineTo(screenX + w, cy); ctx.stroke()
+  ctx.fillStyle = '#ffffff'
+  ctx.fillRect(screenX, cy - 13, w, 3) // icing on top
+}
+function drawCandyRail(ctx, viewport, y) {
+  for (let wx = 4; wx < PLAY_W; wx += 24) {
+    ctx.fillStyle = wx % 48 === 4 ? '#e83a3a' : '#ffffff'
+    ctx.fillRect(colToScreenX(viewport, wx), y + 6, 14, TILE - 12)
+  }
+  ctx.fillStyle = '#8a5a3a'
+  ctx.fillRect(viewport.x0, y + TILE * 0.32, viewport.w, 4)
+  ctx.fillRect(viewport.x0, y + TILE * 0.64, viewport.w, 4)
+}
+function drawGummyTrain(ctx, viewport, y, frame) {
+  const cy = y + TILE / 2
+  const scroll = (frame * 6) % 60
+  for (let x = viewport.x0 - scroll; x < viewport.x0 + viewport.w; x += 60) {
+    const hue = ((x - viewport.x0 + scroll) / 60) * 50
+    ctx.fillStyle = `hsla(${hue},85%,55%,0.92)`
+    ctx.beginPath(); ctx.roundRect?.(x + 2, cy - 16, 56, 32, 10); ctx.fill()
+    ctx.fillStyle = 'rgba(255,255,255,0.45)'
+    ctx.beginPath(); ctx.arc(x + 20, cy - 4, 4, 0, Math.PI * 2); ctx.arc(x + 38, cy - 4, 4, 0, Math.PI * 2); ctx.fill()
+  }
+}
+
 function drawRailTies(ctx, viewport, y) {
   ctx.fillStyle = '#6a5a3a'
   for (let wx = 4; wx < PLAY_W; wx += 24) {
@@ -120,14 +200,16 @@ function drawLanes(ctx, state, viewport) {
     const lane = state.lanes[r]
     if (!lane) continue
     const y = rowToScreenY(viewport, r)
-    const colors = LANE_COLORS[lane.type]
+    const candy = state.world === 'candy'
+    const colors = (candy ? CANDY_COLORS : LANE_COLORS)[lane.type]
     ctx.fillStyle = r % 2 === 0 ? colors.base : colors.alt
     ctx.fillRect(viewport.x0, y, viewport.w, TILE)
 
     if (lane.type === 'grass') {
       for (const col of lane.obstacles) {
         const cx = colToScreenX(viewport, col * TILE + TILE / 2), cy = y + TILE / 2
-        if ((col + r) % 2 === 0) drawTree(ctx, cx, cy); else drawRock(ctx, cx, cy)
+        if (candy) { if ((col + r) % 2 === 0) drawLollipop(ctx, cx, cy, col + r); else drawGumdrop(ctx, cx, cy, col * 3 + r) }
+        else if ((col + r) % 2 === 0) drawTree(ctx, cx, cy); else drawRock(ctx, cx, cy)
       }
       if (lane.powerup && !lane.powerup.taken) {
         drawPowerup(ctx, colToScreenX(viewport, lane.powerup.col * TILE + TILE / 2), y + TILE / 2, lane.powerup.type, state.frame)
@@ -135,21 +217,21 @@ function drawLanes(ctx, state, viewport) {
     } else if (lane.type === 'road') {
       ctx.fillStyle = 'rgba(255,255,255,0.55)'
       for (let wx = 0; wx < PLAY_W; wx += 36) ctx.fillRect(colToScreenX(viewport, wx), y + TILE / 2 - 2, 20, 4)
-      for (const v of lane.vehicles) drawVehicle(ctx, colToScreenX(viewport, v.x), v.w, v.colorSeed, y, lane.dir)
+      for (const v of lane.vehicles) (candy ? drawCandyCar : drawVehicle)(ctx, colToScreenX(viewport, v.x), v.w, v.colorSeed, y, lane.dir)
     } else if (lane.type === 'river') {
       const shimmer = 0.5 + 0.5 * Math.sin(state.frame * 0.06 + r)
       ctx.fillStyle = `rgba(255,255,255,${0.06 + shimmer * 0.05})`
       ctx.fillRect(viewport.x0, y, viewport.w, TILE)
-      for (const l of lane.logs) drawLog(ctx, colToScreenX(viewport, l.x), l.w, y)
+      for (const l of lane.logs) (candy ? drawWafer : drawLog)(ctx, colToScreenX(viewport, l.x), l.w, y)
     } else if (lane.type === 'rail') {
-      drawRailTies(ctx, viewport, y)
+      if (candy) drawCandyRail(ctx, viewport, y); else drawRailTies(ctx, viewport, y)
       const warning = lane.phase > 0 && lane.phase <= lane.warnFrames
       const active = lane.phase <= 0 && lane.phase > -lane.activeFrames
       if (warning && Math.floor(state.frame / 6) % 2 === 0) {
         ctx.fillStyle = 'rgba(255,60,40,0.4)'
         ctx.fillRect(viewport.x0, y, viewport.w, TILE)
       }
-      if (active) drawTrain(ctx, viewport, y, state.frame)
+      if (active) (candy ? drawGummyTrain : drawTrain)(ctx, viewport, y, state.frame)
     }
   }
   if (frozen) {
@@ -386,7 +468,7 @@ function renderOneViewport(ctx, state, viewport, ownerPlayer, label) {
   ctx.rect(viewport.x0, 0, viewport.w, H)
   ctx.clip()
 
-  ctx.fillStyle = LANE_COLORS.grass.base
+  ctx.fillStyle = (state.world === 'candy' ? CANDY_COLORS : LANE_COLORS).grass.base
   ctx.fillRect(viewport.x0, 0, viewport.w, H)
   drawLanes(ctx, state, viewport)
   drawHawk(ctx, state, viewport, ownerPlayer)

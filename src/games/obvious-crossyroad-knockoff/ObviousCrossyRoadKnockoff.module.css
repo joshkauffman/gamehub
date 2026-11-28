@@ -150,3 +150,8 @@
   .title { font-size: 20px; }
   .characterGrid { grid-template-columns: repeat(2, 1fr); }
 }
+
+/* Candy Land pack */
+.packs { display: flex; gap: 12px; justify-content: center; font-weight: 700; color: #ff9ac1; margin: 6px 0 10px; }
+.worldBtn { font: inherit; font-weight: 800; font-size: 1rem; padding: 10px 18px; border-radius: 14px; border: 3px solid transparent; background: rgba(255,255,255,0.1); color: inherit; cursor: pointer; }
+.worldOn { border-color: #ff9ac1; background: rgba(255,154,193,0.25); }
