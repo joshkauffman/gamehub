@@ -1870,6 +1870,170 @@ function buildLamplighter() {
   return { group: g, legs: [], arms: [], sitDrop: 0, noStool: true, head, animate }
 }
 
+// ── Mr. Smokestack: a tall man made of chimney smoke, behind the hotel.
+// A column of drifting soot-puffs that thins to a wisp where his legs should
+// be, puff-chain arms with ember fists, glowing eyes, an ember grin, and a
+// battered top hat. Floats; never sits. Pose opts: windup (0..1, right arm
+// back and fist glowing), weak (slumped and out of breath), strike (hit flash). ──
+function buildSmokestack() {
+  const g = new THREE.Group()
+  const rig = new THREE.Group(); g.add(rig)
+  // solid (not see-through: overlapping translucent puffs render as patchy blotches)
+  const smoke = toon(0x625e6c)
+  const smokeLight = toon(0x7c7787)
+  const ember = new THREE.MeshBasicMaterial({ color: 0xff8a2a })
+  const eyeMat = new THREE.MeshBasicMaterial({ color: 0xffd84a })
+  const puffs = [] // { m, bx, by, bz, ph }
+  const puff = (parent, r, x, y, z, mat = smoke) => {
+    const m = sphere(r, mat, x, y, z, 14)
+    parent.add(m)
+    puffs.push({ m, bx: x, by: y, bz: z, ph: Math.random() * 6.28 })
+    return m
+  }
+  // body: rings of puffs from a thin wisp up to broad shoulders
+  const levels = [[0.25, 0.1, 1], [0.5, 0.16, 2], [0.8, 0.24, 3], [1.1, 0.32, 4], [1.4, 0.38, 5], [1.7, 0.42, 5], [1.98, 0.4, 5]]
+  levels.forEach(([y, r, n], li) => {
+    for (let k = 0; k < n; k++) {
+      const a = (k / n) * Math.PI * 2 + li
+      const off = n === 1 ? 0 : r * 0.55
+      puff(rig, r * (n === 1 ? 1 : 0.9), Math.cos(a) * off, y, Math.sin(a) * off * 0.8, k % 2 ? smokeLight : smoke)
+    }
+  })
+  // head
+  const head = new THREE.Group(); head.position.set(0, 2.42, 0); rig.add(head)
+  puff(head, 0.34, 0, 0, 0)
+  for (let k = 0; k < 5; k++) { const a = k * 1.25; puff(head, 0.16, Math.cos(a) * 0.26, -0.08 + (k % 2) * 0.12, Math.sin(a) * 0.2 - 0.04, smokeLight) }
+  const eyes = [-1, 1].map(sx => {
+    const e = sphere(0.09, eyeMat, sx * 0.135, 0.06, 0.33, 12); e.scale.set(1, 1.35, 0.5); head.add(e)
+    return e
+  })
+  const brows = [-1, 1].map(sx => { const b = boxm(0.15, 0.035, 0.03, toon(0x1a181e), sx * 0.135, 0.21, 0.34); b.rotation.z = sx * -0.25; head.add(b); return b })
+  const grin = new THREE.Mesh(new THREE.TorusGeometry(0.13, 0.025, 6, 16, Math.PI), ember)
+  grin.position.set(0, -0.1, 0.34); grin.rotation.x = -0.25; grin.rotation.z = Math.PI; head.add(grin)
+  // top hat, a little crooked, with an ember-orange band
+  const hat = new THREE.Group(); hat.position.set(0.03, 0.3, 0); hat.rotation.z = -0.12; head.add(hat)
+  const hatMat = toon(0x121014)
+  hat.add(cyl(0.42, 0.42, 0.04, hatMat, 0, 0, 0, 24))
+  hat.add(cyl(0.25, 0.27, 0.56, hatMat, 0, 0.3, 0, 20))
+  hat.add(cyl(0.275, 0.275, 0.09, ember, 0, 0.08, 0, 20))
+  // arms: chains of puffs hanging from the shoulders, ember fists
+  const fists = []
+  const arms = [-1, 1].map(sx => {
+    const pv = new THREE.Group(); pv.position.set(sx * 0.5, 1.95, 0); rig.add(pv)
+    for (let k = 0; k < 4; k++) puff(pv, 0.15 - k * 0.012, sx * 0.04 * k, -0.15 - k * 0.17, 0, k % 2 ? smokeLight : smoke)
+    const fist = sphere(0.13, smokeLight, 0, -0.85, 0.02, 14); pv.add(fist)
+    const glow = sphere(0.055, ember.clone(), 0, -0.85, 0.12, 10); pv.add(glow)
+    fists.push(glow)
+    pv.rotation.z = sx * 0.2
+    return pv
+  })
+  // a few embers floating around him
+  const sparks = Array.from({ length: 6 }, (_, k) => { const s = sphere(0.03, ember, 0, 0, 0, 6); rig.add(s); return { s, ph: k * 1.05 } })
+  const allSmoke = [smoke, smokeLight]
+
+  function animate(t, { windup = 0, weak = false, strike = 0, moving = false } = {}) {
+    // everything drifts like smoke does
+    for (const p of puffs) {
+      p.m.position.set(p.bx + Math.sin(t * 1.7 + p.ph) * 0.03, p.by + Math.sin(t * 2.3 + p.ph) * 0.035, p.bz + Math.cos(t * 1.9 + p.ph) * 0.03)
+      const s = 1 + Math.sin(t * 2.9 + p.ph) * 0.06
+      p.m.scale.setScalar(weak ? s * (0.78 + Math.sin(t * 7 + p.ph) * 0.05) : s) // thins out when he's out of breath
+    }
+    sparks.forEach(({ s, ph }) => {
+      const a = t * 0.8 + ph, y = ((t * 0.5 + ph * 0.37) % 1)
+      s.position.set(Math.cos(a) * 0.6, 0.4 + y * 2.4, Math.sin(a) * 0.5)
+      s.scale.setScalar(1 - y)
+    })
+    const wk = weak ? 1 : 0
+    rig.position.y = 0.25 + Math.sin(t * 1.6) * 0.12 - wk * 0.35 // floats; sinks when he's out of breath
+    rig.rotation.x = wk * 0.45 + Math.sin(t * 1.1) * 0.03
+    rig.rotation.z = moving ? Math.sin(t * 3) * 0.08 : 0
+    void allSmoke
+    eyes.forEach(e => { e.scale.y = weak ? 0.45 : (Math.sin(t * 0.7) > 0.97 ? 0.2 : 1.35) }) // droopy when tired, otherwise an occasional blink
+    eyeMat.color.setHex(strike > 0 ? 0xffffff : weak ? 0xb08a3a : 0xffd84a)
+    brows.forEach((b, i) => { b.rotation.z = (i ? 1 : -1) * (windup > 0 ? 0.45 : weak ? -0.2 : 0.25) })
+    grin.scale.set(1, weak ? 0.4 : 1, 1)
+    // right arm: wind up behind his head, then fling forward
+    arms[1].rotation.x = windup > 0 ? -2.6 * windup : weak ? 0.3 : Math.sin(t * 1.4) * 0.15
+    arms[0].rotation.x = weak ? 0.3 : Math.sin(t * 1.4 + 2) * 0.15
+    fists[1].scale.setScalar(1 + windup * 2.6)
+    fists[1].material.color.setHex(windup > 0 ? 0xffc84a : 0xff8a2a)
+    rig.scale.setScalar(strike > 0 ? 1 + strike * 0.25 : 1)
+  }
+  return { group: g, legs: [], arms: [], sitDrop: 0, noStool: true, head, animate }
+}
+
+// ── Floor 5 (The Pool pack) ──
+// Wanda: a big friendly walrus lifeguard in red shorts with a shiny whistle.
+function buildWanda() {
+  const g = new THREE.Group()
+  const rig = new THREE.Group(); g.add(rig)
+  const hide = toon(0x9a6a4a), hideLight = toon(0xc89a72), red = toon(0xe02a2a), white = toon(0xfffaf0), dark = toon(0x2a1a14)
+  const body = sphere(0.55, hide, 0, 0.75, 0, 22); body.scale.set(1.05, 1.15, 0.95); rig.add(body)
+  rig.add(sphere(0.38, hideLight, 0, 0.7, 0.28, 18))
+  const shorts = cyl(0.56, 0.6, 0.32, red, 0, 0.35, 0, 22); rig.add(shorts)
+  rig.add(boxm(0.2, 0.06, 0.02, white, 0, 0.45, 0.58)) // "GUARD" patch
+  const head = new THREE.Group(); head.position.set(0, 1.5, 0.05); rig.add(head)
+  head.add(sphere(0.36, hide, 0, 0, 0, 20))
+  const muzzle = sphere(0.22, hideLight, 0, -0.1, 0.27, 16); muzzle.scale.set(1.35, 0.8, 0.8); head.add(muzzle)
+  head.add(sphere(0.07, dark, 0, -0.02, 0.44, 10)) // nose
+  for (const sx of [-1, 1]) {
+    const tusk = cone(0.045, 0.34, white, sx * 0.1, -0.33, 0.33, 8); tusk.rotation.x = Math.PI; head.add(tusk)
+    const e = eye(0.08, 0x2a4a6a); e.position.set(sx * 0.15, 0.12, 0.29); head.add(e)
+    head.add(sphere(0.05, toon(0xff9ab8), sx * 0.27, -0.03, 0.22, 8))
+    for (let k = 0; k < 3; k++) { const w = cyl(0.006, 0.006, 0.28, dark, sx * 0.28, -0.1 + k * 0.04, 0.3, 4); w.rotation.z = Math.PI / 2 + sx * (k - 1) * 0.15; head.add(w) }
+  }
+  // sun visor
+  head.add(cyl(0.37, 0.37, 0.06, red, 0, 0.22, 0, 22))
+  head.add(boxm(0.4, 0.02, 0.22, red, 0, 0.2, 0.36))
+  // the whistle, on a lanyard
+  const lanyard = new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.012, 6, 24, Math.PI), toon(0xffd23a)); lanyard.position.set(0, 1.2, 0.2); lanyard.rotation.set(0.3, 0, Math.PI); rig.add(lanyard)
+  const whistle = new THREE.Group(); whistle.position.set(0, 0.92, 0.48); rig.add(whistle)
+  whistle.add(cyl(0.05, 0.05, 0.1, toon(0xd8dce4), 0, 0, 0, 12))
+  whistle.add(boxm(0.04, 0.04, 0.1, toon(0xd8dce4), 0, 0, 0.07))
+  // flippers (arms) and back flippers (legs)
+  const arms = [-1, 1].map(sx => {
+    const f = sphere(0.16, hide, 0, -0.18, 0, 12); f.scale.set(0.5, 1.4, 0.9)
+    const piv = limbPivot(rig, sx * 0.55, 1.0, 0.05, f); piv.rotation.z = sx * 0.4; return piv
+  })
+  for (const sx of [-1, 1]) { const ff = sphere(0.18, hide, sx * 0.3, 0.07, 0.25, 12); ff.scale.set(1.2, 0.35, 1.5); rig.add(ff) }
+  function animate(t, { pose }) {
+    head.rotation.z = Math.sin(t * 1.2) * 0.06
+    rig.position.y = Math.sin(t * 2) * 0.02
+    if (pose === 'whistle') { whistle.position.y = 1.2 + Math.sin(t * 30) * 0.01; whistle.position.z = 0.55; arms[1].rotation.x = -2.2 }
+    else { whistle.position.y = 0.92; whistle.position.z = 0.48 }
+  }
+  return { group: g, legs: [], arms, sitDrop: 0.32, head, animate }
+}
+
+// Sir Quacksalot: a rubber duck that got left in the pool overnight and grew. A lot.
+function buildQuack() {
+  const g = new THREE.Group()
+  const rig = new THREE.Group(); g.add(rig)
+  const yellow = toon(0xffd83a), orange = toon(0xff8a1a), blue = toon(0x2a5ab8), white = toon(0xffffff)
+  const body = sphere(0.75, yellow, 0, 0.65, -0.1, 24); body.scale.set(1, 0.8, 1.25); rig.add(body)
+  const tail = cone(0.3, 0.5, yellow, 0, 0.95, -0.95, 14); tail.rotation.x = -2.2; rig.add(tail)
+  for (const sx of [-1, 1]) { const wing = sphere(0.35, yellow, sx * 0.72, 0.7, -0.1, 16); wing.scale.set(0.3, 0.7, 1.1); rig.add(wing) }
+  const head = new THREE.Group(); head.position.set(0, 1.55, 0.35); rig.add(head)
+  head.add(sphere(0.5, yellow, 0, 0, 0, 22))
+  const beak = sphere(0.24, orange, 0, -0.08, 0.45, 16); beak.scale.set(1.3, 0.45, 1.1); head.add(beak)
+  for (const sx of [-1, 1]) {
+    const e = eye(0.12, 0x1a1a1a); e.position.set(sx * 0.2, 0.12, 0.38); head.add(e)
+    head.add(sphere(0.07, toon(0xffa0b8), sx * 0.33, -0.06, 0.32, 8))
+  }
+  // a little sailor hat, very small on a very big duck
+  const hat = new THREE.Group(); hat.position.set(0.12, 0.47, 0); hat.rotation.z = -0.25; head.add(hat)
+  hat.add(cyl(0.2, 0.24, 0.14, white, 0, 0, 0, 16))
+  hat.add(cyl(0.25, 0.25, 0.03, blue, 0, -0.05, 0, 16))
+  // swim ring around the middle
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.85, 0.13, 10, 28), toon(0xff5a8a)); ring.rotation.x = Math.PI / 2; ring.position.y = 0.4; rig.add(ring)
+  function animate(t, { moving, pose }) {
+    rig.rotation.z = Math.sin(t * 1.8) * 0.06
+    rig.position.y = pose === 'jump' ? Math.abs(Math.sin(t * 3)) * 1.6 : Math.sin(t * 2.2) * 0.05
+    head.rotation.x = moving ? Math.sin(t * 6) * 0.1 : 0
+  }
+  return { group: g, legs: [], arms: [], sitDrop: 0.1, noStool: true, head, animate }
+}
+
 export function buildMonsters(assets) {
   return {
     barry: buildBarry(),
@@ -1904,6 +2068,9 @@ export function buildMonsters(assets) {
     gardener: buildGardener(),
     harvester: buildHarvester(),
     lamplighter: buildLamplighter(),
+    smokestack: buildSmokestack(),
+    wanda: buildWanda(),
+    quack: buildQuack(),
   }
 }
 

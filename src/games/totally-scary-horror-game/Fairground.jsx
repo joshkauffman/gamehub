@@ -7,8 +7,10 @@ import { nextTalk } from './talk.js'
 import { makeWindowFace } from './windowFace.js'
 import { createAssets } from './scene.js'
 import { buildMonsters, poseMonster, disposeMonsters } from './models.js'
-import { loadJournal } from './journal.js'
-import { updateProgress } from './progress.js'
+import { loadJournal, recordFaceOff } from './journal.js'
+import { updateProgress, loadProgress, savePhoto } from './progress.js'
+import { snapPhoto } from './photo.js'
+import { buildSmokeYard, createFight, yardAllows, inYard, HOME as SMOKE_HOME, GAP_EXIT } from './smokeYard.js'
 import { newlyEarned } from './achievements.js'
 import * as sfx from './sfx.js'
 
@@ -18,6 +20,7 @@ import * as sfx from './sfx.js'
 // the way to the top, a carousel, a fireworks cart, Doug's pizza stand,
 // and a bonfire where every monster you've met dances. Nobody chases
 // anybody out here. Walk back through the garden door to return.
+// (Except behind the hotel — through the gap in the hedge. See smokeYard.js.)
 
 const FW = { x: -15, z: -24, R: 9, hub: 10.8 } // Ferris wheel
 const CA = { x: 15, z: -22, r: 4.6 } // carousel
@@ -110,7 +113,10 @@ export default function Fairground({ onBack }) {
   const [riding, setRiding] = useState(null)
   const [dialogue, setDialogue] = useState(null)
   const [fade, setFade] = useState(1)
+  const [fightHud, setFightHud] = useState(null) // { hp, hearts } while fighting Mr. Smokestack
+  const [hurtKey, setHurtKey] = useState(0)
   const leaving = useRef(false)
+  const choiceRef = useRef(() => {})
 
   useEffect(() => {
     const mount = mountRef.current
@@ -443,7 +449,7 @@ export default function Fairground({ onBack }) {
     const monsters = buildMonsters(A)
     Object.values(monsters).forEach(m => { m.group.visible = false; scene.add(m.group) })
     const jour = loadJournal()
-    const met = Object.keys(monsters).filter(id => jour.entries[id]?.faced && !['harvester', 'bea', 'lamplighter', 'gardener'].includes(id))
+    const met = Object.keys(monsters).filter(id => jour.entries[id]?.faced && !['harvester', 'bea', 'lamplighter', 'gardener', 'smokestack'].includes(id))
     const dancers = met.map((id, k) => {
       const a = (k / Math.max(1, met.length)) * Math.PI * 2
       const r = 4.2 + (k % 2) * 1.1
@@ -522,7 +528,11 @@ export default function Fairground({ onBack }) {
 
     // ── Achievements (riding the wheel, setting off fireworks) ──
     function earn(stat) {
-      let prog = updateProgress(pp => { pp.stats[stat] = true })
+      updateProgress(pp => { pp.stats[stat] = true })
+      checkAchievements()
+    }
+    function checkAchievements() {
+      let prog = loadProgress()
       const got = newlyEarned({ run: null, journal: jour, progress: prog })
       if (!got.length) return
       prog = updateProgress(pp => { for (const a of got) pp.achievements[a.id] = Date.now() })
@@ -531,15 +541,33 @@ export default function Fairground({ onBack }) {
       got.forEach(a => setTimeout(() => setToasts(ts => ts.filter(t => t.id !== a.id)), 4000))
     }
 
+    // ── Behind the hotel: Mr. Smokestack ──
+    const yard = buildSmokeYard({ scene, own, toon, glow })
+    const smoky = monsters.smokestack
+    const friends = !!loadProgress().unlocks.smokestack // he's in your pocket now; never back here again
+    const man = { present: !friends, leaving: null, x: SMOKE_HOME.x, z: SMOKE_HOME.z, yaw: 0 }
+    smoky.group.visible = man.present
+    smoky.group.position.set(man.x, 0, man.z)
+    yard.note.visible = friends
+    const YARD_STATIONS = [
+      { id: 'smokestack', label: '💬 Talk to the smoky man', x: SMOKE_HOME.x, z: SMOKE_HOME.z, ly: 3.6, reach: 3.4 },
+      { id: 'smokeNote', label: '📜 Read the note', x: SMOKE_HOME.x + 0.8, z: 14.2, ly: 2.9, reach: 3 },
+    ]
+    const yardStations = () => (inYard(p.x, p.z) && !fight.f.on ? YARD_STATIONS.filter(st => (st.id === 'smokestack' ? man.present && !man.leaving : friends)) : [])
+    const fight = createFight({ balls: yard.balls, onEvent: (e) => onFightEvent(e) })
+
     // ── Collision ──
     const circles = [
       { x: FW.x + 1.2, z: FW.z, r: 2.4 }, { x: FW.x, z: FW.z - 3.4, r: 0.6 }, { x: FW.x, z: FW.z + 3.4, r: 0.6 },
       { x: CA.x, z: CA.z, r: CA.r + 0.6 }, { x: BF.x, z: BF.z, r: 1.4 }, { x: CART.x, z: CART.z, r: 0.9 },
       { x: PIZZA.x, z: PIZZA.z, r: 1.5 },
       ...strandPosts.map(([x, z]) => ({ x, z, r: 0.25 })),
+      ...yard.circles,
     ]
     function blocked(x, z) {
-      if (x < BOUNDS.minX || x > BOUNDS.maxX || z < BOUNDS.minZ || z > BOUNDS.maxZ) return true
+      const inFair = x >= BOUNDS.minX && x <= BOUNDS.maxX && z >= BOUNDS.minZ && z <= BOUNDS.maxZ
+      if (!inFair && !yardAllows(x, z, R, fight.f.on)) return true
+      if (man.present && !man.leaving && !fight.f.on && Math.hypot(x - man.x, z - man.z) < 0.7 + R) return true
       for (const c of circles) if (Math.hypot(x - c.x, z - c.z) < c.r + R) return true
       for (const d of dancers) if (Math.hypot(x - d.m.group.position.x, z - d.m.group.position.z) < 0.5 + R) return true
       return false
@@ -551,23 +579,103 @@ export default function Fairground({ onBack }) {
       lamp && { id: 'lamplighter', label: '💬 Talk to the Lamplighter', m: lamp, yaw: LAMP_YAW, x: -4.2, z: -26, ly: 2.9, reach: 2.8 },
     ].filter(Boolean)
     circles.push(...speakers.map(sp => ({ x: sp.x, z: sp.z, r: 0.5 })))
-    let talking = null // { sp, lines, i }
-    function startTalk(sp) {
-      talking = { sp, lines: nextTalk(sp.id), i: 0 }
+    let talking = null // { sp, lines, i, onDone?, choice? }
+    function startTalk(sp, lines = nextTalk(sp.id), onDone = null) {
+      talking = { sp, lines, i: 0, onDone }
       p.yaw = Math.atan2(-(sp.x - p.x), -(sp.z - p.z)) // face him
-      p.pitch = 0.1
-      setDialogue({ monster: MONSTER_DEFS[sp.id], line: talking.lines[0], isLast: talking.lines.length === 1 })
+      p.pitch = sp.id === 'smokestack' ? 0.32 : 0.1 // he's tall
+      setDialogue({ monster: MONSTER_DEFS[sp.id], line: talking.lines[0], isLast: talking.lines.length === 1 && !onDone })
       sfx.chime()
     }
     function advanceTalk() {
+      if (talking.choice) return // waiting on yes / no
       talking.i += 1
       if (talking.i < talking.lines.length) {
-        setDialogue({ monster: MONSTER_DEFS[talking.sp.id], line: talking.lines[talking.i], isLast: talking.i === talking.lines.length - 1 })
+        setDialogue({ monster: MONSTER_DEFS[talking.sp.id], line: talking.lines[talking.i], isLast: talking.i === talking.lines.length - 1 && !talking.onDone })
         sfx.pageFlip()
         return
       }
+      const done = talking.onDone
       talking = null
       setDialogue(null)
+      done?.()
+    }
+
+    // ── Mr. Smokestack: one question, two answers ──
+    const SMOKE = MONSTER_DEFS.smokestack
+    const smokeSp = () => ({ id: 'smokestack', x: man.x, z: man.z })
+    let photoPending = 0
+    function startSmoke() {
+      const first = !loadJournal().entries.smokestack?.faced
+      recordFaceOff('smokestack') // into the journal
+      photoPending = 14 // and the photo album, once he's turned to face you
+      startTalk(smokeSp(), first ? SMOKE.lines : [SMOKE.repeatLine], askPizza)
+    }
+    function askPizza() {
+      talking = { sp: smokeSp(), lines: [], i: 0, choice: true }
+      setDialogue({ monster: SMOKE, line: SMOKE.question, choices: true })
+      document.exitPointerLock?.() // so you can click an answer
+    }
+    function choose(agree) {
+      if (!talking?.choice) return
+      talking = null
+      setDialogue(null)
+      relock()
+      if (agree) {
+        sfx.chime()
+        startTalk(smokeSp(), SMOKE.agreeLines, () => {
+          updateProgress(pp => { pp.unlocks.smokestack = true; pp.settings.smokestack = true })
+          man.leaving = { kind: 'pocket', t: 0 }
+          sfx.pop()
+          say('🎩 Mr. Smokestack shrinks into a little puff of smoke and zips into your pocket. SMOKESTACK MODE unlocked: find it in the elevator!', 7000)
+          checkAchievements()
+        })
+      } else {
+        sfx.roar()
+        startTalk(smokeSp(), SMOKE.fightLines, () => {
+          fight.start(p)
+          setFightHud({ hp: fight.f.hp, hearts: fight.f.hearts })
+          say('🥊 Dodge his smoke balls: step sideways when his fist glows! When he runs out of breath, run up and BONK him (E)!', 6000)
+        })
+      }
+    }
+    choiceRef.current = choose
+    function onFightEvent(e) {
+      const f = fight.f
+      if (e === 'throw') sfx.whoosh()
+      else if (e === 'hit') { sfx.hiss(0.5); setHurtKey(k => k + 1); say(`💥 *cough cough* You got smoked! ${'❤️'.repeat(f.hearts)} left.`, 2200) }
+      else if (e === 'tired') say("😮‍💨 He's out of breath! Run up and BONK him! (E)", 3500)
+      else if (e === 'recovered') say('💨 He caught his breath. Here come more smoke balls!', 2500)
+      else if (e === 'bonk') { sfx.pop(); say(f.hp === 1 ? '🥊 BONK! One more!' : '🥊 BONK! He puffs up, angrier than ever…', 2500) }
+      else if (e === 'whiff') say('Too far away. Get closer!', 1200)
+      else if (e === 'tooFresh') say("He's all puffed up. Wait until he's out of breath!", 1500)
+      else if (e === 'won' || e === 'lost') { endFight(e === 'won'); return }
+      setFightHud({ hp: f.hp, hearts: f.hearts })
+    }
+    function endFight(won) {
+      fight.stop()
+      setFightHud(null)
+      man.x = fight.f.x; man.z = fight.f.z
+      if (won) {
+        recordFaceOff('smokestack', { dodged: 1 })
+        updateProgress(pp => { pp.stats.smokeWins = (pp.stats.smokeWins || 0) + 1 })
+        sfx.chime()
+        startTalk(smokeSp(), SMOKE.loseLines, () => {
+          man.leaving = { kind: 'chimney', t: 0 }
+          say('🎩 He swirls back up into the chimney. You won! (He will be back next time, still wrong about pizza.)', 6000)
+          checkAchievements()
+        })
+      } else {
+        recordFaceOff('smokestack', { caught: 1 })
+        updateProgress(pp => { pp.stats.smokeLosses = (pp.stats.smokeLosses || 0) + 1 })
+        sfx.sadTrombone()
+        startTalk(smokeSp(), SMOKE.winLines, () => {
+          // he blows you back out through the hedge, and floats home
+          p.x = GAP_EXIT.x; p.z = GAP_EXIT.z; p.yaw = 0; p.pitch = 0
+          man.x = SMOKE_HOME.x; man.z = SMOKE_HOME.z
+          say('💨 WHOOSH. He blew you right back out through the hedge. Go back for a rematch whenever you like!', 5000)
+        })
+      }
     }
 
     // ── Input ──
@@ -581,6 +689,7 @@ export default function Fairground({ onBack }) {
       if (['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault()
       sfx.unlockAudio(); ensureOrgan()
       if (e.repeat) return
+      if (talking?.choice) { if (e.code === 'Digit1' || e.code === 'KeyY') choose(true); else if (e.code === 'Digit2' || e.code === 'KeyN') choose(false); return }
       if (talking) { if (e.code === 'Space' || e.code === 'Enter' || e.code === 'KeyE') advanceTalk(); return }
       if (e.code === 'KeyE') input.use = true
       keys.add(e.code)
@@ -594,6 +703,7 @@ export default function Fairground({ onBack }) {
     function relock() { renderer.domElement.requestPointerLock?.()?.catch?.(() => {}) }
     function onClick() {
       sfx.unlockAudio(); ensureOrgan()
+      if (talking?.choice) return
       if (talking) { advanceTalk(); return }
       if (document.pointerLockElement === renderer.domElement) { input.use = true; return }
       relock()
@@ -613,7 +723,7 @@ export default function Fairground({ onBack }) {
     let capTimer = null
     const say = (text, ms = 4500) => { setCaption(text); clearTimeout(capTimer); capTimer = setTimeout(() => setCaption(null), ms) }
 
-    let wheelAngle = 0, carouselAngle = 0, nextAmbient = 4
+    let wheelAngle = 0, carouselAngle = 0, nextAmbient = 4, yardSeen = false
     const gondolaPos = (k) => {
       const a = wheelAngle + (k / GONDOLAS) * Math.PI * 2
       return { x: FW.x + 1.55, y: FW.hub + Math.sin(a) * FW.R, z: FW.z - Math.cos(a) * FW.R, a }
@@ -628,8 +738,11 @@ export default function Fairground({ onBack }) {
         endRide()
         return
       }
+      if (fight.f.on) { fight.bonk(p); return }
       if (!focus) return
       if (focus.id === 'door') { leave(); return }
+      if (focus.id === 'smokestack') { startSmoke(); return }
+      if (focus.id === 'smokeNote') { say('📜 A note, written in soot: "Out working with my best friend. Pineapple forever! — Mr. S." 🎩', 5000); return }
       if (focus.speaker) { startTalk(focus.speaker); return }
       if (focus.id === 'ferris') {
         // board whichever gondola is closest to the bottom
@@ -686,6 +799,7 @@ export default function Fairground({ onBack }) {
       p.yaw += input.yaw + ((keys.has('ArrowLeft') ? 1 : 0) - (keys.has('ArrowRight') ? 1 : 0)) * KEY_TURN_SPEED * dt
       p.pitch = Math.max(-1.3, Math.min(1.3, p.pitch + input.pitch))
       input.yaw = 0; input.pitch = 0
+      const px0 = p.x, pz0 = p.z
       if (!ride && !leaving.current && !talking) {
         const f = (keys.has('KeyW') || keys.has('ArrowUp') ? 1 : 0) - (keys.has('KeyS') || keys.has('ArrowDown') ? 1 : 0)
         const s = (keys.has('KeyD') ? 1 : 0) - (keys.has('KeyA') ? 1 : 0)
@@ -698,6 +812,38 @@ export default function Fairground({ onBack }) {
           if (!blocked(nx, p.z)) p.x = nx
           if (!blocked(p.x, nz)) p.z = nz
         }
+      }
+
+      p.vx = dt > 0 ? (p.x - px0) / dt : 0; p.vz = dt > 0 ? (p.z - pz0) / dt : 0
+
+      // behind the hotel
+      if (!talking) fight.step(dt, p)
+      yard.update(dt, t)
+      if (inYard(p.x, p.z) && !yardSeen) {
+        yardSeen = true
+        say(friends ? "💨 Behind the hotel. It's very quiet back here now…" : '💨 Behind the hotel. It smells like a campfire back here… and someone is humming.', 4500)
+      }
+      if (fight.f.on) { man.x = fight.f.x; man.z = fight.f.z; man.yaw = fight.f.yaw }
+      else if (man.present) {
+        let dy = Math.atan2(p.x - man.x, p.z - man.z) - man.yaw
+        dy = Math.atan2(Math.sin(dy), Math.cos(dy))
+        man.yaw += dy * Math.min(1, dt * 3) // always watching you
+      }
+      if (man.present) {
+        smoky.group.position.set(man.x, 0, man.z)
+        smoky.group.rotation.y = man.yaw
+        smoky.group.scale.setScalar(1)
+        if (man.leaving) {
+          const L = man.leaving
+          L.t += dt
+          const u = Math.min(1, L.t / (L.kind === 'pocket' ? 1.3 : 2.4))
+          if (L.kind === 'pocket') smoky.group.position.set(man.x + (p.x - man.x) * u, 0, man.z + (p.z - man.z) * u)
+          else smoky.group.position.y = u * u * 14
+          smoky.group.scale.setScalar(Math.max(0.01, 1 - u))
+          if (u >= 1) { man.present = false; smoky.group.visible = false }
+        }
+        const f = fight.f
+        poseMonster(smoky, t, { moving: fight.f.on && f.moving, windup: f.on ? f.windup : 0, weak: f.on && f.phase === 'tired', strike: f.on ? f.strike / 0.35 : 0 })
       }
 
       // rides turning
@@ -773,25 +919,30 @@ export default function Fairground({ onBack }) {
       if (!ride) {
         const fx = -Math.sin(p.yaw), fz = -Math.cos(p.yaw)
         let bestD = 99
-        for (const st of [...STATIONS, ...speakers.map(sp => ({ ...sp, speaker: sp }))]) {
+        const fairSide = inYard(p.x, p.z) ? [] : [...STATIONS, ...speakers.map(sp => ({ ...sp, speaker: sp }))] // the hotel's in the way
+        for (const st of [...fairSide, ...yardStations()]) {
           const dx = st.x - p.x, dz = st.z - p.z, d = Math.hypot(dx, dz)
           if (d > st.reach) continue
           if (d > 0.4 && (dx * fx + dz * fz) / d < 0.4) continue
           if (d < bestD) { bestD = d; focus = st }
         }
       }
-      const pr = talking ? null : ride ? '[E] Hop off' : focus ? `[E] ${focus.label}` : null
+      const pr = talking ? null : ride ? '[E] Hop off' : fight.f.on ? (fight.f.phase === 'tired' ? '[E] BONK!' : null) : focus ? `[E] ${focus.label}` : null
       if (pr !== lastPrompt) { lastPrompt = pr; setPrompt(pr) }
       if (input.use) { input.use = false; if (!talking) use(focus) }
 
       renderer.render(scene, camera)
+      if (photoPending > 0 && --photoPending === 0) {
+        const url = snapPhoto(renderer.domElement)
+        if (url) { savePhoto('smokestack', url); checkAchievements() }
+      }
 
       labelT -= dt
       if (labelT <= 0) {
         labelT = 0.12
         const w = mount.clientWidth, h = mount.clientHeight
         const out = []
-        if (!ride && !talking) for (const st of [...STATIONS, ...speakers]) {
+        if (!ride && !talking && !fight.f.on) for (const st of [...(inYard(p.x, p.z) ? [] : [...STATIONS, ...speakers]), ...yardStations()]) {
           tmp.set(st.x, st.ly, st.z)
           const d = tmp.distanceTo(camera.position)
           tmp.project(camera)
@@ -805,7 +956,7 @@ export default function Fairground({ onBack }) {
     say(met.length
       ? '🌙 The Moonlight Fair. The staff come out here after their shifts. Nobody chases anybody tonight.'
       : "🌙 The Moonlight Fair. It's quiet — the staff only come out once you've met them inside.", 6000)
-    if (import.meta.env.DEV) window.__fair = { windowFace, p, use: () => { input.use = true }, get ride() { return ride }, get talking() { return talking }, next: () => { if (talking) advanceTalk() } }
+    if (import.meta.env.DEV) window.__fair = { windowFace, p, use: () => { input.use = true }, get ride() { return ride }, get talking() { return talking }, next: () => { if (talking) advanceTalk() }, fight, man, choose, startSmoke }
 
     return () => {
       cancelAnimationFrame(raf)
@@ -844,11 +995,25 @@ export default function Fairground({ onBack }) {
               <span className={styles.dialogueTitle}>{dialogue.monster.title}</span>
             </div>
             <p className={styles.dialogueText}>{dialogue.line}</p>
-            <span className={styles.dim}>{dialogue.isLast ? 'Space to say goodbye' : 'Space to continue'}</span>
+            {dialogue.choices ? (
+              <div className={styles.choiceBtns}>
+                <button className={styles.dialogueBtn} onClick={() => choiceRef.current(true)}>🍍 Yes! Pineapple belongs on pizza. (1)</button>
+                <button className={`${styles.dialogueBtn} ${styles.dialogueBtnNo}`} onClick={() => choiceRef.current(false)}>🙅 NO WAY. (2)</button>
+              </div>
+            ) : (
+              <span className={styles.dim}>{dialogue.isLast ? 'Space to say goodbye' : 'Space to continue'}</span>
+            )}
           </div>
         </div>
       )}
       {prompt && !dialogue && <div className={styles.prompt}>{prompt}</div>}
+      {fightHud && (
+        <div className={styles.bossBar}>
+          <span>🎩 {'▰'.repeat(fightHud.hp)}{'▱'.repeat(Math.max(0, 5 - fightHud.hp))}</span>
+          <span>{'❤️'.repeat(Math.max(0, fightHud.hearts))}{'🖤'.repeat(Math.max(0, 3 - fightHud.hearts))}</span>
+        </div>
+      )}
+      {hurtKey > 0 && <div key={hurtKey} className={styles.hurt} />}
       {caption && <div className={`${styles.caption} ${styles.capGood}`}>{caption}</div>}
       {!locked && <div className={styles.lockHint}>Click to look around · WASD move (Shift to run) · E to use · the glowing door goes back inside</div>}
       <div className={styles.hudTop}><span>🎡 The Moonlight Fair</span>{riding && <span>{riding === 'ferris' ? '🎡 Riding the wheel' : '🎠 Riding the carousel'}</span>}</div>

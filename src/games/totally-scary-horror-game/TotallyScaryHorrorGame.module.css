@@ -508,3 +508,80 @@
 
 .candleBox { background: rgba(20, 12, 4, 0.97); border-color: rgba(255, 176, 96, 0.55); }
 .candleBox p { font-size: 16px; color: #ffe2b8; font-style: italic; }
+
+/* ── Monster journal: one monster per page ── */
+.journalTabs { display: flex; flex-wrap: wrap; gap: 3px; justify-content: center; }
+.journalTab {
+  font-size: 16px;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border-radius: 6px;
+  background: rgba(255, 215, 107, 0.1);
+  border: 1px solid rgba(255, 215, 107, 0.35);
+  cursor: pointer;
+}
+.journalTab:hover { background: rgba(255, 215, 107, 0.25); }
+.journalTabUnknown { opacity: 0.45; }
+.journalTabOn { opacity: 1; background: rgba(255, 215, 107, 0.45); border-color: #ffd76b; box-shadow: 0 0 0 2px #ffd76b; }
+.journalBook { display: flex; align-items: stretch; gap: 8px; }
+.journalArrow {
+  flex: 0 0 40px;
+  font-size: 34px;
+  font-weight: bold;
+  color: #ffd76b;
+  background: rgba(255, 215, 107, 0.08);
+  border: 1px solid rgba(255, 215, 107, 0.4);
+  border-radius: 10px;
+  cursor: pointer;
+}
+.journalArrow:hover { background: rgba(255, 215, 107, 0.22); }
+.journalSheet {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  text-align: left;
+  padding: 14px 16px;
+  border-radius: 10px;
+  background: linear-gradient(170deg, rgba(70, 50, 30, 0.6), rgba(40, 28, 18, 0.6));
+  border: 1px solid rgba(255, 215, 107, 0.3);
+}
+.journalPhoto { width: 100%; }
+.journalPhotoImg { width: 100%; aspect-ratio: 8 / 5; object-fit: cover; border-radius: 8px; border: 3px solid #ffd76b; display: block; box-sizing: border-box; }
+.journalPhotoBlank {
+  width: 100%;
+  aspect-ratio: 8 / 5;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.35);
+  border: 2px dashed rgba(255, 215, 107, 0.35);
+  border-radius: 8px;
+  box-sizing: border-box;
+  text-align: center;
+  padding: 10px;
+}
+.journalPhotoBlank span { font-size: 56px; }
+.journalPhotoBlank small { font-size: 12px; color: rgba(255, 255, 255, 0.6); }
+.journalSection { display: flex; flex-direction: column; gap: 5px; }
+.journalSection > b { font-size: 13px; color: #ffd76b; }
+.journalAgain { color: rgba(232, 220, 200, 0.7); font-style: italic; }
+.journalPageNum { font-size: 11px; color: rgba(255, 255, 255, 0.55); text-align: center; }
+.journalBox .journalSpread { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; align-items: start; }
+.journalInfo { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+@media (max-width: 620px) { .journalBox .journalSpread { grid-template-columns: 1fr; } }
+.journalBox.journalWide { width: min(96vw, 860px); }
+
+/* ── Mr. Smokestack ── */
+.choiceBtns { display: flex; gap: 10px; justify-content: flex-end; flex-wrap: wrap; }
+.choiceBtns .dialogueBtn { font-size: 14px; padding: 10px 16px; }
+.dialogueBtnNo { background: #ff8a6a; }
+.dialogueBtnNo:hover { background: #ffa88e; }
+.smokePuff { position: absolute; inset: 0; z-index: 14; pointer-events: none; background: radial-gradient(circle at 50% 55%, rgba(90, 86, 98, 0.15) 10%, rgba(60, 56, 68, 0.85) 75%); animation: flashOut 0.9s ease-out forwards; }
+
+/* Floor 5 (The Pool pack): Sir Quacksalot's cannonball wave */
+.splash { position: absolute; inset: 0; z-index: 14; pointer-events: none; background: linear-gradient(transparent 20%, rgba(60, 170, 230, 0.75)); animation: flashOut 0.9s ease-out forwards; }

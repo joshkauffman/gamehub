@@ -245,3 +245,20 @@ export function burp() {
   o.connect(lp); lp.connect(envGain(c, 0.4, 0.05, 1.1, t))
   o.start(t); lfo.start(t); o.stop(t + 1.3); lfo.stop(t + 1.3)
 }
+
+// Floor 5 (The Pool pack)
+export function whistle() {
+  const c = getCtx(); if (!c) return
+  tone('square', 2400, 0.05, 0.01, 0.5, c.currentTime, 2600)
+  tone('square', 2600, 0.04, 0.01, 0.35, c.currentTime + 0.55, 2400)
+}
+export function splash() {
+  const c = getCtx(); if (!c) return
+  tone('sine', 300, 0.25, 0.01, 0.8, c.currentTime, 60)
+  tone('triangle', 900, 0.08, 0.01, 0.6, c.currentTime + 0.05, 200)
+}
+export function squeakDuck() {
+  const c = getCtx(); if (!c) return
+  tone('square', 900, 0.06, 0.01, 0.15, c.currentTime, 1300)
+  tone('square', 1100, 0.06, 0.01, 0.15, c.currentTime + 0.18, 1500)
+}

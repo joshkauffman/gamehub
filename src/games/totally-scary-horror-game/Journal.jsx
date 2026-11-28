@@ -1,76 +1,140 @@
-import { useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import styles from './TotallyScaryHorrorGame.module.css'
 import { MONSTER_DEFS, MONSTER_ORDER, JOURNAL } from './constants.js'
+import { loadProgress } from './progress.js'
 
 // ── The monster journal ────────────────────────────────────────────────
-// A page per entity. Unfaced ones stay a mystery; faced ones show how to
-// get past them and your record against them; their full backstory
-// unlocks once they've actually caught you (that's the whole point of
-// getting caught in this game).
+// A book with one monster per page, in floor order. Flip with the arrows
+// (or ← / → keys), or jump with the icon strip along the top. A faced
+// monster's page shows its photo-album picture, where it lives, how to get
+// past it and your record against it; its full backstory unlocks once it
+// has actually caught you (that's the whole point of getting caught in
+// this game). Monsters you haven't faced yet are a mystery page.
+
+const FLOOR_ORDER = [1, 2, 3, 4, 5, -1, 'secret']
+const PAGES = FLOOR_ORDER.flatMap(f => MONSTER_ORDER.filter(id => JOURNAL[id].floor === f))
+
+const FLOOR_NAME = {
+  1: 'Floor 1 — the hotel',
+  2: 'Floor 2 — the basement & mines',
+  3: 'Floor 3 — the attic',
+  4: 'Floor 4 — the garden',
+  5: 'Floor 5 — the pool (expansion pack)',
+  [-1]: 'Floor -A0001 — the dark',
+  secret: '🤫 Secret — hidden somewhere',
+}
 
 export default function Journal({ journal, onClose }) {
-  const [openId, setOpenId] = useState(null)
   const entries = journal?.entries ?? {}
+  const photos = useMemo(() => loadProgress().photos, [])
   const facedCount = MONSTER_ORDER.filter(id => entries[id]?.faced).length
-  const open = openId ? MONSTER_DEFS[openId] : null
-  const oe = openId ? entries[openId] : null
+  const [page, setPage] = useState(() => Math.max(0, PAGES.findIndex(id => entries[id]?.faced)))
+
+  const flip = (d) => setPage(p => (p + d + PAGES.length) % PAGES.length)
+  useEffect(() => {
+    const onKey = (e) => {
+      if (e.code === 'ArrowRight') { e.preventDefault(); flip(1) }
+      if (e.code === 'ArrowLeft') { e.preventDefault(); flip(-1) }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
+
+  const id = PAGES[page]
+  const def = MONSTER_DEFS[id]
+  const info = JOURNAL[id]
+  const e = entries[id]
+  const faced = !!e?.faced
+  const secret = info.floor === 'secret'
+  const photo = faced ? photos[id] : null
+  const storyOpen = faced && (secret || e.caught > 0)
 
   return (
     <div className={`${styles.shopWrap} ${styles.journalWrap}`} onClick={onClose}>
-      <div className={`${styles.shopBox} ${styles.journalBox}`} onClick={e => e.stopPropagation()}>
+      <div className={`${styles.shopBox} ${styles.journalBox} ${styles.journalWide}`} onClick={ev => ev.stopPropagation()}>
         <div className={styles.shopHead}>
           <span className={styles.shopTitle}>📖 Monster Journal</span>
           <span className={styles.shopCoins}>{facedCount} / {MONSTER_ORDER.length} faced</span>
         </div>
 
-        {!open && (
-          <>
-            {[1, 2, 3, 4, -1, 'secret'].map(floor => (
-              <div key={floor}>
-                <div className={styles.journalFloor}>{floor === 'secret' ? '🤫 Secret' : floor === -1 ? 'Floor -A0001 — the dark' : `Floor ${floor} — ${['', 'the hotel', 'the basement & mines', 'the attic', 'the garden'][floor]}`}</div>
-                <div className={styles.journalGrid}>
-                  {MONSTER_ORDER.filter(id => JOURNAL[id].floor === floor).map(id => {
-                    const e = entries[id]
-                    const faced = !!e?.faced
-                    return (
-                      <button key={id} className={`${styles.journalCard} ${faced ? '' : styles.metUnknown}`} disabled={!faced} onClick={() => setOpenId(id)} title={!faced && JOURNAL[id].hint ? JOURNAL[id].hint : undefined}>
-                        <div className={styles.metIcon}>{faced ? MONSTER_DEFS[id].icon : floor === 'secret' ? '🔒' : '❔'}</div>
-                        <div className={styles.metName}>{faced ? MONSTER_DEFS[id].name : '???'}</div>
-                        {!faced && JOURNAL[id].hint && <div className={styles.journalStat}>{JOURNAL[id].hint}</div>}
-                        {faced && floor !== 'secret' && <div className={styles.journalStat}>😵 {e.caught || 0} · 🏃 {e.dodged || 0}</div>}
-                      </button>
-                    )
-                  })}
-                </div>
-              </div>
-            ))}
-            <p className={styles.shopGreet}>Face a monster to add its page. Get caught by it to hear its whole story. (😵 = times it caught you · 🏃 = times you got past it)</p>
-          </>
-        )}
+        <div className={styles.journalTabs}>
+          {PAGES.map((pid, i) => {
+            const f = !!entries[pid]?.faced
+            return (
+              <button key={pid} className={`${styles.journalTab} ${i === page ? styles.journalTabOn : ''} ${f ? '' : styles.journalTabUnknown}`}
+                onClick={() => setPage(i)} title={f ? MONSTER_DEFS[pid].name : '???'}>
+                {f ? MONSTER_DEFS[pid].icon : JOURNAL[pid].floor === 'secret' ? '🔒' : '❔'}
+              </button>
+            )
+          })}
+        </div>
 
-        {open && (
-          <div className={styles.journalPage}>
-            <div className={styles.journalPageHead}>
-              <span className={styles.journalBigIcon}>{open.icon}</span>
-              <div>
-                <div className={styles.journalName}>{open.name}</div>
-                <div className={styles.dialogueTitle}>{open.title} · {JOURNAL[openId].floor === 'secret' ? 'Secret' : JOURNAL[openId].floor === -1 ? 'Floor -A0001' : `Floor ${JOURNAL[openId].floor}`}</div>
-              </div>
+        <div className={styles.journalBook}>
+          <button className={styles.journalArrow} onClick={() => flip(-1)} aria-label="Previous page">‹</button>
+
+          <div className={styles.journalSheet}>
+            <div className={styles.journalFloor}>{FLOOR_NAME[info.floor]}</div>
+
+            <div className={styles.journalSpread}>
+            <div className={styles.journalPhoto}>
+              {photo
+                ? <img src={photo} alt={def.name} className={styles.journalPhotoImg} />
+                : <div className={styles.journalPhotoBlank}>
+                    <span>{faced ? def.icon : secret ? '🔒' : '❔'}</span>
+                    <small>{faced ? 'No photo yet — let them sit down and talk to you to snap one.' : 'Not met yet'}</small>
+                  </div>}
             </div>
-            <div className={styles.journalTip}>💡 {JOURNAL[openId].tip}</div>
-            {JOURNAL[openId].floor !== 'secret' && <div className={styles.journalStat}>Caught you {oe.caught || 0} time{oe.caught === 1 ? '' : 's'} · you got past {oe.dodged || 0} time{oe.dodged === 1 ? '' : 's'}</div>}
-            {oe.caught > 0 || JOURNAL[openId].floor === 'secret' ? (
-              <div className={styles.journalStory}>
-                <b>Their story:</b>
-                {open.lines.map((l, i) => <p key={i}>“{l}”</p>)}
-              </div>
-            ) : (
-              <div className={styles.journalStory}><i>🔒 Get caught by {open.name} to hear their side of the story.</i></div>
-            )}
-            <button className={styles.secondaryBtn} onClick={() => setOpenId(null)}>← All monsters</button>
-          </div>
-        )}
+            <div className={styles.journalInfo}>
 
+            {faced ? (
+              <>
+                <div>
+                  <div className={styles.journalName}>{def.icon} {def.name}</div>
+                  <div className={styles.dialogueTitle}>{def.title}</div>
+                </div>
+
+                <div className={styles.journalSection}>
+                  <b>🛡️ How to get past them</b>
+                  <div className={styles.journalTip}>{info.tip}</div>
+                </div>
+
+                {!secret && (
+                  <div className={styles.journalSection}>
+                    <b>📊 Your record</b>
+                    <div className={styles.journalStat}>
+                      😵 Caught you {e.caught || 0} time{e.caught === 1 ? '' : 's'} · 🏃 You got past them {e.dodged || 0} time{e.dodged === 1 ? '' : 's'}
+                    </div>
+                  </div>
+                )}
+
+                <div className={styles.journalSection}>
+                  <b>📜 Their story</b>
+                  {storyOpen ? (
+                    <div className={styles.journalStory}>
+                      {def.lines.map((l, i) => <p key={i}>“{l}”</p>)}
+                      {def.repeatLine && <p className={styles.journalAgain}>Next time you meet: “{def.repeatLine}”</p>}
+                    </div>
+                  ) : (
+                    <div className={styles.journalStory}><i>🔒 Get caught by {def.name} to hear their side of the story.</i></div>
+                  )}
+                </div>
+              </>
+            ) : (
+              <>
+                <div className={styles.journalName}>???</div>
+                <div className={styles.journalStory}>
+                  <i>{info.hint || "You haven't run into this one yet. Keep exploring — face it to fill in this page."}</i>
+                </div>
+              </>
+            )}
+            </div>
+            </div>
+          </div>
+
+          <button className={styles.journalArrow} onClick={() => flip(1)} aria-label="Next page">›</button>
+        </div>
+
+        <div className={styles.journalPageNum}>Page {page + 1} of {PAGES.length} · ← → to flip</div>
         <button className={styles.dialogueBtn} onClick={onClose}>Close journal (J)</button>
       </div>
     </div>

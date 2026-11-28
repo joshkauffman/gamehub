@@ -12,11 +12,11 @@ function blank() {
     achievements: {}, // id -> unlock timestamp
     photos: {}, // monster id -> small jpeg data URL
     records: [], // { name, seconds, catches, dodges, coins, difficulty, startFloor, date }
-    settings: { difficulty: 'normal', name: '', startFloor: 1 },
+    settings: { difficulty: 'normal', name: '', startFloor: 1, smokestack: false },
     perks: { allowance: false },
     wallet: 0, // tips you've carried out of the hotel, kept between runs
-    unlocks: { floor3: false, floor4: false, floor13: false },
-    stats: { popped: 0, runs: 0, escapes: 0, summoned: false },
+    unlocks: { floor3: false, floor4: false, floor13: false, smokestack: false },
+    stats: { popped: 0, runs: 0, escapes: 0, summoned: false, smokeWins: 0, smokeLosses: 0 },
   }
 }
 

@@ -14,6 +14,7 @@ import { makeWindowFace } from './windowFace.js'
 import Journal from './Journal.jsx'
 import { ElevatorPanel, AchievementsPanel, AlbumPanel, RecordsPanel, fmtTime } from './Panels.jsx'
 import * as sfx from './sfx.js'
+import { ownedPacks } from '../../hub/coins.js'
 
 // ── The Lobby ───────────────────────────────────────────────────────────
 // A walkable 3D hub between runs (like the hotel-crawler games' lobby):
@@ -28,7 +29,7 @@ const R = 0.3 // player radius
 const RING = { x: 0, z: 0.5, r: 4.4 }
 // the Harvester never sits in the circle; the Gardener only joins once you've set him free
 // The Lamplighter comes up from -A0001 for it too, once you've met him — he stands, though. He doesn't sit.
-const SEATED = MONSTER_ORDER.filter(id => id !== 'bea' && id !== 'harvester')
+const SEATED = MONSTER_ORDER.filter(id => id !== 'bea' && id !== 'harvester' && id !== 'smokestack') // he's out back (or in your pocket)
 
 const STATIONS = [
   { id: 'elevator', label: '🛗 Elevator', x: 0, z: -HZ + 1.0, ly: 3.1 },
@@ -911,7 +912,7 @@ export default function Lobby({ onStart, onFair, fromFair, showTitle, onDismissT
       {!locked && !panel && !dialogue && !showTitle && (
         <div className={styles.lockHint}>Click to look around · WASD move · E to use · walk to the 🛗 elevator to start</div>
       )}
-      <div className={styles.hudTop}><span>🏨 The Lobby</span><span>🫙 🪙 {progress.wallet}</span>{progress.perks.allowance && <span>👵 +10 tips each stay</span>}</div>
+      <div className={styles.hudTop}><span>🏨 The Lobby</span><span>🫙 🪙 {progress.wallet}</span>{(progress.perks.allowance || isLocalhost()) && <span>👵 +10 tips each stay</span>}</div>
 
       {dialogue && (
         <div className={styles.dialogueWrap}>
@@ -935,8 +936,9 @@ export default function Lobby({ onStart, onFair, fromFair, showTitle, onDismissT
         ))}
       </div>
 
-      {panel === 'elevator' && <ElevatorPanel settings={progress.settings} perks={progress.perks} wallet={progress.wallet} unlocked3={progress.unlocks.floor3} unlocked4={progress.unlocks.floor4 || isLocalhost()}
-        found13={!!progress.unlocks.floor13}
+      {panel === 'elevator' && <ElevatorPanel settings={progress.settings} perks={isLocalhost() ? { ...progress.perks, allowance: true } : progress.perks} wallet={progress.wallet} unlocked3={progress.unlocks.floor3 || isLocalhost()} unlocked4={progress.unlocks.floor4 || isLocalhost()}
+        hasPool={ownedPacks('totally-scary-horror-game').includes('packPool')}
+        found13={!!progress.unlocks.floor13 || isLocalhost()} smokeUnlocked={!!progress.unlocks.smokestack || isLocalhost()}
         onFind13={() => { const p2 = updateProgress(pp => { pp.unlocks.floor13 = true }); setProgress(p2); sfx.roar() }}
         onUnlock={() => {
           const p2 = updateProgress(pp => { if (pp.wallet >= FLOOR3_PRICE && !pp.unlocks.floor3) { pp.wallet -= FLOOR3_PRICE; pp.unlocks.floor3 = true } })
@@ -944,7 +946,7 @@ export default function Lobby({ onStart, onFair, fromFair, showTitle, onDismissT
           sfx.chime()
           api.current.checkAchievements?.()
         }}
-        onClose={() => api.current.close()} onGo={(o) => { updateProgress(pp => { pp.settings.difficulty = o.difficulty; pp.settings.startFloor = o.floor }); api.current.start(o) }} />}
+        onClose={() => api.current.close()} onGo={(o) => { updateProgress(pp => { pp.settings.difficulty = o.difficulty; pp.settings.startFloor = o.floor; pp.settings.smokestack = !!o.smokestack }); api.current.start(o) }} />}
       {panel === 'trophies' && <AchievementsPanel progress={progress} onClose={() => api.current.close()} />}
       {panel === 'journal' && <Journal journal={journal} onClose={() => api.current.close()} />}
       {panel === 'album' && <AlbumPanel progress={progress} onClose={() => api.current.close()} />}

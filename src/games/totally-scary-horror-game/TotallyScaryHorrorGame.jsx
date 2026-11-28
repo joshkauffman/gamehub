@@ -18,7 +18,7 @@ import { loadProgress, updateProgress, savePhoto, addRecord, isLocalhost } from 
 import { newlyEarned } from './achievements.js'
 import { snapPhoto } from './photo.js'
 import { faceTexture } from './windowFace.js'
-import { DIFFICULTIES, LOBBY_ALLOWANCE, FLOOR3_ELEVATOR, FLOOR3_START, SHOP3_ROOM, LOCAL_START_COINS, FLOOR4_ELEVATOR, FLOOR4_START, BOSS_ROOM, BOSS_HEARTS } from './constants.js'
+import { DIFFICULTIES, LOBBY_ALLOWANCE, FLOOR3_ELEVATOR, FLOOR3_START, SHOP3_ROOM, LOCAL_START_COINS, FLOOR4_ELEVATOR, FLOOR4_START, BOSS_ROOM, BOSS_HEARTS, FLOOR5_ELEVATOR, FLOOR5_START, POOL_SHOP_ROOM, TOTAL_ROOMS_F5 } from './constants.js'
 import { loadJournal, withRun, commitRun, runKey } from './journal.js'
 
 // ── The Totally Scary Horror Game ───────────────────────────────────────
@@ -30,7 +30,7 @@ import { loadJournal, withRun, commitRun, runKey } from './journal.js'
 // this file (loop, input, HUD) split, like the hub's other 3D games.
 
 const LIGHT_POOL = 6
-const HUD_KEYS = ['room', 'coins', 'hasPass', 'pages', 'showPages', 'prompt', 'caption', 'tone', 'hidden', 'hypno', 'turnCue', 'sneaking', 'locked', 'dlgKey', 'dark', 'inv', 'boost', 'rattle', 'shopOpen', 'valves', 'showValves', 'lightOff', 'journalOpen', 'frost', 'time', 'hearts', 'bossOn', 'hurt', 'lit', 'hardHearts']
+const HUD_KEYS = ['room', 'coins', 'hasPass', 'pages', 'showPages', 'prompt', 'caption', 'tone', 'hidden', 'hypno', 'turnCue', 'sneaking', 'locked', 'dlgKey', 'dark', 'inv', 'boost', 'rattle', 'shopOpen', 'valves', 'showValves', 'lightOff', 'journalOpen', 'frost', 'time', 'hearts', 'bossOn', 'hurt', 'lit', 'hardHearts', 'smoke', 'splash']
 
 function doorLabel(room, startFloor) {
   if (startFloor === -1) {
@@ -46,6 +46,12 @@ function doorLabel(room, startFloor) {
     return <><span className={styles.dim}>Floor 13 · </span>🩸 Door {String(room).padStart(2, '0')}<span className={styles.dim}> / 40</span></>
   }
   if (room == null || room < 1) return '🏨 Lobby'
+  if (startFloor === 5) {
+    if (room === FLOOR5_ELEVATOR) return '🛗 Pool Lift'
+    if (room === POOL_SHOP_ROOM) return '🛍️ Pool Gift Shop'
+    if (room > TOTAL_ROOMS_F5 - 2) return '🏖️ The Way Out'
+    if (room >= FLOOR5_START) return <><span className={styles.dim}>Floor 5 · </span>🏊 Door {String(room).padStart(3, '0')}<span className={styles.dim}> / {TOTAL_ROOMS_F5 - 2}</span></>
+  }
   const attic = startFloor === 3
   if (startFloor === 4) {
     if (room === FLOOR4_ELEVATOR) return '🛗 Service Lift'
@@ -66,7 +72,7 @@ function doorLabel(room, startFloor) {
   )
 }
 
-function GameView({ onWin, onLeave, onLose, startFloor, difficulty, startCoins, baseCoins }) {
+function GameView({ onWin, onLeave, onLose, startFloor, difficulty, startCoins, baseCoins, smokestack }) {
   const mountRef = useRef(null)
   const [hud, setHud] = useState({})
   const [dialogue, setDialogue] = useState(null)
@@ -178,7 +184,7 @@ function GameView({ onWin, onLeave, onLose, startFloor, difficulty, startCoins, 
       return { update, dispose }
     })()
 
-    const state = createGame(undefined, { startFloor, difficulty, startCoins, baseCoins })
+    const state = createGame(undefined, { startFloor, difficulty, startCoins, baseCoins, smokestack })
     // the Gloombat swarm + Gary's minecart (shown only while those events run)
     // Floor 4 props: four scarecrows, his mower, the glowing mower lane, and the boss's warning marks
     const crows = [0, 1, 2, 3].map(() => { const c = buildScarecrow(); c.group.visible = false; scene.add(c.group); return c })
@@ -547,6 +553,14 @@ function GameView({ onWin, onLeave, onLose, startFloor, difficulty, startCoins, 
         if (tw && !state.dialogue) showMonster('twirl', tw.x, 0, tw.z, Math.atan2(p.x - tw.x, p.z - tw.z), t, { dancing: tw.phase === 'dance' })
         const bu = ev.bumpus
         if (bu && bu.phase === 'run' && !state.dialogue) showMonster('bumpus', 0, 0, bu.z, 0, t, { moving: true })
+        // Floor 5 (The Pool pack)
+        const wa = ev.wanda
+        if (wa && !state.dialogue) showMonster('wanda', wa.x, 1.32, wa.z, Math.atan2(p.x - wa.x, p.z - wa.z), t, { sitting: true, pose: 'whistle' })
+        const qk = ev.quack
+        if (qk && !state.dialogue) {
+          const qr = rooms[qk.room]
+          showMonster('quack', 0, qk.phase === 'splash' ? 0.4 : -0.25, (qr.z0 + qr.z1) / 2, Math.atan2(p.x, p.z - (qr.z0 + qr.z1) / 2), t, { pose: qk.phase === 'warn' && qk.t < 1.2 ? 'jump' : undefined })
+        }
       }
       cart.visible = false
       const bats = state.ev.bats
@@ -658,6 +672,7 @@ function GameView({ onWin, onLeave, onLose, startFloor, difficulty, startCoins, 
         }
         if (b.extra.vines) b.extra.vines.visible = !!room.backClosed
         if (b.extra.bell && state.ev.boss?.phase === 'done') b.extra.bell.rotation.z = Math.sin(performance.now() / 120) * 0.3
+        if (b.extra.floaties) b.extra.floaties.forEach(fl => { const u = fl.userData; const tt = performance.now() / 1000 + u.ph; fl.position.set(u.base.x + Math.sin(tt * 0.3) * 0.4, u.base.y + Math.sin(tt * 1.6) * 0.03, u.base.z + Math.cos(tt * 0.25) * 0.4) })
         if (b.extra.fireflies) b.extra.fireflies.forEach(ff => { const u = ff.userData; const tt = performance.now() / 1000 + u.ph; ff.position.set(u.base.x + Math.sin(tt * 0.7) * 0.6, u.base.y + Math.sin(tt * 1.3) * 0.3, u.base.z + Math.cos(tt * 0.5) * 0.6); ff.visible = Math.sin(tt * 2) > -0.3 })
         if (b.extra.secretShelf) {
           const sec = room.secret
@@ -720,6 +735,7 @@ function GameView({ onWin, onLeave, onLose, startFloor, difficulty, startCoins, 
         hurt: (state.ev.boss?.hitFlash ?? 0) > 0 || (state.hurtT ?? 0) > 0,
         hardHearts: state.hardcore ? Math.max(0, state.hearts) : -1,
         lit: state.ev.boss?.lit ?? 0,
+        smoke: state.smokePuff > 0,
         prompt: dlg ? null : promptFor(state, state.focus),
         caption: state.caption?.text ?? null,
         tone: state.caption?.tone ?? 'info',
@@ -734,6 +750,7 @@ function GameView({ onWin, onLeave, onLose, startFloor, difficulty, startCoins, 
         boost: p.boostT > 0,
         rattle: !!state.ev.mildred,
         shopOpen: state.shopOpen,
+        splash: state.ev.quack?.phase === 'splash',
       }
       h.invKey = JSON.stringify(h.inv)
       const key = HUD_KEYS.map(k => (k === 'inv' ? h.invKey : h[k])).join('|')
@@ -760,6 +777,12 @@ function GameView({ onWin, onLeave, onLose, startFloor, difficulty, startCoins, 
       prev.shop = state.shopOpen
       if (state.ev.puff && !prev.puff) sfx.hiss()
       prev.puff = !!state.ev.puff
+      if (state.ev.wanda && !prev.wanda) sfx.whistle()
+      prev.wanda = !!state.ev.wanda
+      const qPhase = state.ev.quack?.phase ?? null
+      if (qPhase === 'warn' && prev.quack !== 'warn') sfx.squeakDuck()
+      if (qPhase === 'splash' && prev.quack !== 'splash') sfx.splash()
+      prev.quack = qPhase
       const twPhase = state.ev.twirl?.phase ?? null
       if (twPhase === 'dance' && prev.twirl !== 'dance') sfx.musicBox()
       prev.twirl = twPhase
@@ -918,6 +941,7 @@ function GameView({ onWin, onLeave, onLose, startFloor, difficulty, startCoins, 
           heartsLost: state.heartsLost || 0,
           difficulty: state.difficulty,
           startFloor: state.startFloor,
+          smokestack: state.smokestack,
           met: MONSTER_ORDER.filter(id => state.metIds.has(id)),
         })
       }
@@ -963,6 +987,8 @@ function GameView({ onWin, onLeave, onLose, startFloor, difficulty, startCoins, 
       {hud.hidden && <div className={`${styles.closetOverlay} ${hud.rattle ? styles.rattle : ''}`}><span>{hud.rattle ? '💀 *rattle rattle* — GET OUT! (E)' : 'Hiding in a closet… (E to step out)'}</span></div>}
       {hud.frost > 0 && <div className={styles.frost} style={{ opacity: Math.min(1, 0.25 + hud.frost) }} />}
       {hud.hurt && <div className={styles.hurt} />}
+      {hud.splash && <div className={styles.splash} />}
+      {hud.smoke && <div className={styles.smokePuff} />}
       {hud.hardHearts >= 0 && (
         <div className={styles.bossBar}><span>{'❤️'.repeat(hud.hardHearts)}{'🖤'.repeat(Math.max(0, 3 - hud.hardHearts))}</span><span className={styles.dim}>no closets</span></div>
       )}
@@ -979,7 +1005,7 @@ function GameView({ onWin, onLeave, onLose, startFloor, difficulty, startCoins, 
       {!dialogue && hud.prompt && <div className={styles.prompt}>{hud.prompt}</div>}
       {!dialogue && hud.caption && <div className={`${styles.caption} ${toneClass}`}>{hud.caption}</div>}
 
-      <div className={styles.timer}>⏱️ {fmtTime(hud.time ?? 0)} <span className={styles.dim}>{DIFFICULTIES[difficulty]?.icon}</span></div>
+      <div className={styles.timer}>⏱️ {fmtTime(hud.time ?? 0)} <span className={styles.dim}>{DIFFICULTIES[difficulty]?.icon}{smokestack ? ' 💨🎩' : ''}</span></div>
       {flash > 0 && <div key={flash} className={styles.flash} />}
       <div className={styles.toastWrap}>
         {toasts.map(a => (
@@ -1079,10 +1105,10 @@ export default function TotallyScaryHorrorGame() {
   const [name, setName] = useState(() => loadProgress().settings.name || '')
   const [saved, setSaved] = useState(false)
 
-  function start({ floor, difficulty }) {
+  function start({ floor, difficulty, smokestack = false }) {
     const prog = updateProgress(p => { p.stats.runs += 1 })
     // on localhost you always start with 50 tips (plus Grandma Bea's allowance)
-    setRun({ floor, difficulty, coins: prog.perks.allowance ? LOBBY_ALLOWANCE : 0, base: isLocalhost() ? LOCAL_START_COINS : null })
+    setRun({ floor, difficulty, smokestack, coins: prog.perks.allowance || isLocalhost() ? LOBBY_ALLOWANCE : 0, base: isLocalhost() ? LOCAL_START_COINS : null })
     setResult(null)
     setSaved(false)
     setRunKey(k => k + 1)
@@ -1108,7 +1134,7 @@ export default function TotallyScaryHorrorGame() {
   function saveRecord() {
     if (saved || !result) return
     const nm = name.trim().slice(0, 16) || 'Guest'
-    addRecord({ name: nm, seconds: result.seconds, catches: result.catches, dodges: result.dodges, coins: result.coins, difficulty: result.difficulty, startFloor: result.startFloor, date: Date.now() })
+    addRecord({ name: nm, seconds: result.seconds, catches: result.catches, dodges: result.dodges, coins: result.coins, difficulty: result.difficulty, startFloor: result.startFloor, smokestack: !!result.smokestack, date: Date.now() })
     updateProgress(p => { p.settings.name = nm })
     setSaved(true)
   }
@@ -1122,7 +1148,7 @@ export default function TotallyScaryHorrorGame() {
       {screen === 'fair' && <Fairground onBack={() => { setFairVisits(n => n + 1); setScreen('lobby') }} />}
 
       {screen === 'playing' && (
-        <GameView key={runKey} startFloor={run.floor} difficulty={run.difficulty} startCoins={run.coins} baseCoins={run.base} onWin={won} onLeave={leave} onLose={lose} />
+        <GameView key={runKey} startFloor={run.floor} difficulty={run.difficulty} startCoins={run.coins} baseCoins={run.base} smokestack={!!run.smokestack} onWin={won} onLeave={leave} onLose={lose} />
       )}
 
       {screen === 'lost' && lost && (
@@ -1133,7 +1159,7 @@ export default function TotallyScaryHorrorGame() {
           </p>
           <p className={styles.blurbSmall}>No closets. Three hearts. Squeeze into doorways when the lights flicker, and run the middle of the great hall.</p>
           <div className={styles.btnRow}>
-            <button className={styles.bigBtn} onClick={() => start({ floor: 13, difficulty: 'scary' })}>↻ Try the Staff Wing again</button>
+            <button className={styles.bigBtn} onClick={() => start({ floor: 13, difficulty: 'scary', smokestack: run.smokestack })}>↻ Try the Staff Wing again</button>
             <button className={styles.secondaryBtn} onClick={() => setScreen('lobby')}>🏨 Back to the Lobby</button>
           </div>
         </div>
@@ -1145,7 +1171,7 @@ export default function TotallyScaryHorrorGame() {
           <div className={styles.bigTime}>⏱️ {fmtTime(result.seconds)}</div>
           <p className={styles.blurb}>
             {DIFFICULTIES[result.difficulty]?.icon} {DIFFICULTIES[result.difficulty]?.name} ·{' '}
-            {result.startFloor === 1 ? `all ${DOORS_PER_FLOOR * 2} doors on both floors` : result.startFloor === -1 ? 'all the way through Floor -A0001 — and you had tea with the Lamplighter' : result.startFloor === 13 ? 'the Staff Wing — no closets, and everyone at once' : result.startFloor === 4 ? 'the whole garden — and you beat the Harvester' : result.startFloor === 3 ? `all ${DOORS_PER_FLOOR} doors of the attic` : `all ${DOORS_PER_FLOOR} doors of the basement`} ·{' '}
+            {result.startFloor === 1 ? `all ${DOORS_PER_FLOOR * 2} doors on both floors` : result.startFloor === -1 ? 'all the way through Floor -A0001 — and you had tea with the Lamplighter' : result.startFloor === 13 ? 'the Staff Wing — no closets, and everyone at once' : result.startFloor === 4 ? 'the whole garden — and you beat the Harvester' : result.startFloor === 5 ? 'the whole hotel pool — and you stayed (mostly) dry' : result.startFloor === 3 ? `all ${DOORS_PER_FLOOR} doors of the attic` : `all ${DOORS_PER_FLOOR} doors of the basement`} ·{' '}
             🪙 {result.coins} tips · caught {result.catches} time{result.catches === 1 ? '' : 's'} · got away {result.dodges} time{result.dodges === 1 ? '' : 's'}
           </p>
           <p className={styles.blurb}>That's <b>#{place}</b> on the {result.startFloor === 1 ? 'full-run' : `Floor ${result.startFloor}`} scoreboard! Your {result.coins} tips went in the lobby tip jar.</p>
@@ -1167,7 +1193,7 @@ export default function TotallyScaryHorrorGame() {
             ))}
           </div>
           <div className={styles.btnRow}>
-            <button className={styles.bigBtn} onClick={() => { saveRecord(); start({ floor: result.startFloor, difficulty: result.difficulty }) }}>↻ Check In Again</button>
+            <button className={styles.bigBtn} onClick={() => { saveRecord(); start({ floor: result.startFloor, difficulty: result.difficulty, smokestack: result.smokestack }) }}>↻ Check In Again</button>
             <button className={styles.secondaryBtn} onClick={() => { saveRecord(); setScreen('lobby') }}>🏨 Back to the Lobby</button>
           </div>
         </div>

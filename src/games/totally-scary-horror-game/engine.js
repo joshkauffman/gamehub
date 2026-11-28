@@ -31,6 +31,7 @@ import {
   GARD_CHASE_SPEED, GARD_WATCH_SPEED, GARD_HIDE_GIVEUP, GARD_MOWER_SPEED, GARD_WHISPER_TIME,
   BOSS_HEARTS, BOSS_BRAZIERS, BOSS_SPEED, BOSS_WINDUP, BOSS_COOLDOWN, STAFF_TOTAL, STAFF_HEARTS, STAMPEDE_INV, SUB_TOTAL, LAMP_MOODS, NIBBLES_TIME, NIBBLES_SPEED, NIBBLES_BONUS, BUBBLES_TIME,
   BUBBLES_POP_ANGLE, BUBBLES_POP_RANGE, COLD_TIME, COLD_FREEZE, SECRET_CLICKS, SECRET_REWARD, SECRET_NPC,
+  FLOOR5_ELEVATOR, FLOOR5_START, POOL_SHOP_ROOM, TOTAL_ROOMS_F5, WANDA_WARN, WANDA_WATCH, QUACK_WARN, QUACK_SPLASH,
 } from './constants.js'
 
 const T = WALL_T
@@ -59,6 +60,9 @@ function roomTypeFor(i, total, mode) {
   const attic = mode >= 3 && mode !== 13
   if (i === 0) return 'lobby'
   if (i === total - 1) return 'exit'
+  if (mode === 5 && i === FLOOR5_ELEVATOR) return 'elevator'
+  if (mode === 5 && i === POOL_SHOP_ROOM) return 'shop'
+  if (mode === 5 && i >= FLOOR5_START) return 'pool'
   if (mode === 4 && i === FLOOR4_ELEVATOR) return 'elevator'
   if (mode === 4 && i === BOSS_ROOM) return 'boss'
   if (mode === 4 && i === BOSS_ROOM - 1) return 'overgrown'
@@ -85,6 +89,7 @@ function dimsFor(type, rng) {
     case 'elevator': return { hw: 1.4, len: 2.6 }
     case 'boiler': return { hw: 7, len: 16 }
     case 'garden': return { hw: 4.2 + rng() * 1.8, len: 9 + rng() * 5 }
+    case 'pool': return { hw: 4.6 + rng() * 1.4, len: 10 + rng() * 4 }
     case 'boss': return { hw: 11, len: 24 }
     case 'overgrown': return { hw: 6.5, len: 22 }
     case 'stampede': return { hw: 10, len: 48 }
@@ -393,14 +398,14 @@ function buildChase(room, rng) {
 export function generateHotel(rng, mode = 1) {
   const rooms = []
   let z0 = 0
-  const total = mode === -1 ? SUB_TOTAL : mode === 13 ? STAFF_TOTAL : mode === 4 ? TOTAL_ROOMS_F4 : mode === 3 ? TOTAL_ROOMS_F3 : TOTAL_ROOMS
+  const total = mode === -1 ? SUB_TOTAL : mode === 13 ? STAFF_TOTAL : mode === 5 ? TOTAL_ROOMS_F5 : mode === 4 ? TOTAL_ROOMS_F4 : mode === 3 ? TOTAL_ROOMS_F3 : TOTAL_ROOMS
   for (let i = 0; i < total; i++) {
     const type = roomTypeFor(i, total, mode)
     const { hw, len } = dimsFor(type, rng)
-    const floor = mode === -1 ? -1 : mode === 13 ? 13 : mode === 4 && i >= FLOOR4_ELEVATOR ? 4 : mode >= 3 && i >= FLOOR3_ELEVATOR ? 3 : i >= FLOOR2_START ? 2 : 1
+    const floor = mode === -1 ? -1 : mode === 13 ? 13 : mode === 5 && i >= FLOOR5_ELEVATOR ? 5 : mode === 4 && i >= FLOOR4_ELEVATOR ? 4 : mode >= 3 && i >= FLOOR3_ELEVATOR ? 3 : i >= FLOOR2_START ? 2 : 1
     rooms.push({
       index: i, type, hw, len, z0, z1: z0 - len, floor,
-      theme: floor === -1 ? 'sub' : floor === 13 ? 'staff' : floor === 4 ? 'garden' : floor === 3 ? 'attic' : floor === 1 ? 'hotel' : type === 'chase' ? 'mine' : type === 'boiler' ? 'boiler' : type === 'normal' ? (i === FORCE_DOUG_ROOM || rng() < 0.5 ? 'mine' : 'basement') : 'basement',
+      theme: floor === -1 ? 'sub' : floor === 13 ? 'staff' : floor === 5 ? 'pool' : floor === 4 ? 'garden' : floor === 3 ? 'attic' : floor === 1 ? 'hotel' : type === 'chase' ? 'mine' : type === 'boiler' ? 'boiler' : type === 'normal' ? (i === FORCE_DOUG_ROOM || rng() < 0.5 ? 'mine' : 'basement') : 'basement',
       solids: [], furniture: [], interactables: [],
       dark: false, locked: false, unlocked: false, lockKind: null, seekEyes: SEEK_EYES_ROOMS.includes(i),
     })
@@ -476,6 +481,10 @@ export function generateHotel(rng, mode = 1) {
       room.lockKind = 'pages'
     } else if (room.type === 'chase') {
       buildChase(room, rng)
+    } else if (room.type === 'pool') {
+      // the pool deck: changing-room lockers to hide in, towel cabinets to rummage
+      room.locked = i > FLOOR5_START + 1 && rng() < 0.2
+      furnishSides(room, rng, { needCloset: true, needDresser: room.locked, pool: ['closet', 'dresser', 'bed', 'plant', 'chair', 'closet'] })
     } else if (room.type === 'garden') {
       furnishSides(room, rng, { needCloset: true, pool: ['flowerbed', 'flowerbed', 'bench', 'topiary', 'gpot', 'closet'] })
     } else if (room.type === 'boss') {
@@ -660,11 +669,11 @@ function pointAlong(path, s) {
 
 // ── State ───────────────────────────────────────────────────────────────
 
-export function createGame(seed = (Math.random() * 2 ** 32) >>> 0, { startFloor = 1, difficulty = 'normal', startCoins = 0, baseCoins = null } = {}) {
+export function createGame(seed = (Math.random() * 2 ** 32) >>> 0, { startFloor = 1, difficulty = 'normal', startCoins = 0, baseCoins = null, smokestack = false } = {}) {
   const rng = mulberry32(seed)
   const rooms = generateHotel(rng, startFloor >= 3 || startFloor === -1 ? startFloor : 1)
   addWesWindows(rooms, seed)
-  const elevatorRoom = startFloor === 13 || startFloor === -1 ? 0 : startFloor === 4 ? FLOOR4_ELEVATOR : startFloor === 3 ? FLOOR3_ELEVATOR : ELEVATOR_ROOM
+  const elevatorRoom = startFloor === 13 || startFloor === -1 ? 0 : startFloor === 5 ? FLOOR5_ELEVATOR : startFloor === 4 ? FLOOR4_ELEVATOR : startFloor === 3 ? FLOOR3_ELEVATOR : ELEVATOR_ROOM
   const state = {
     elevatorRoom,
     seed, rng, rooms,
@@ -676,6 +685,7 @@ export function createGame(seed = (Math.random() * 2 ** 32) >>> 0, { startFloor 
     coins: 0, hasPass: false, pages: 0, valves: 0,
     inventory: Object.fromEntries(SHOP_ITEMS.map(it => [it.id, 0])),
     difficulty, diff: DIFFICULTIES[difficulty] || DIFFICULTIES.normal, startFloor,
+    smokestack, smokeSaves: 0, smokePuff: 0, // Smokestack mode: Mr. Smokestack rides along and blocks every catch
     lampBag: [], lastLampRoom: 0, lightOut: 0,
     gardBag: [], lastGardMood: null, lastGardRoom: 0, bossDefeated: false,
     hidCount: 0, bought: 0, costumeSaves: 0, maxCoins: 0, popped: 0,
@@ -683,6 +693,7 @@ export function createGame(seed = (Math.random() * 2 ** 32) >>> 0, { startFloor 
     ev: {
       rush: null, eyes: null, screech: null, ambush: null, gus: null, mildred: null,
       shelly: null, coco: null, mirror: null, gard: null, boss: null, lamp: null, meet: null,
+      wanda: null, quack: null,
       hank: null, bats: null, wes: null, puff: null, twirl: null, bumpus: null, nibbles: null, bubbles: null, cold: null, elevator: { phase: 'idle', t: 0 },
       seek2: { phase: 'idle', s: 0, path: null, x: 0, z: 0 },
       halt: { phase: 'idle', progress: 0, dir: -1, nextCue: HALT_CUE_EVERY, wendell: null },
@@ -964,6 +975,9 @@ export function closeShop(state) { state.shopOpen = false }
 
 export function triggerCatch(state, id, mx, mz) {
   const p = state.player
+  // Smokestack mode: Mr. Smokestack puffs them away before they can get you.
+  // (Catching Nibbles is you catching HIM, so that one still happens.)
+  if (state.smokestack && id !== 'nibbles') { smokeSave(state, id); return }
   // A costume fools its monster once: no catch, the event just ends.
   const costume = SHOP_ITEMS.find(it => it.costume?.includes(id) && state.inventory[it.id] > 0)
   if (costume) {
@@ -1014,6 +1028,28 @@ function talkTo(state, id, mx, mz, first) {
   state.dialogue = { monsterId: id, lines: first ? def.lines : [def.repeatLine], lineIndex: 0, reward: first ? SECRET_REWARD : 0, talk: true }
 }
 
+const SMOKE_LINES = [
+  (n) => `💨 POOF! A puff of smoke bursts out of your pocket right in ${n}'s face. "Not THIS one," says Mr. Smokestack.`,
+  (n) => `💨 *cough cough* Mr. Smokestack blows a big cloud at ${n}. They wander off, coughing.`,
+  (n) => `💨 ${n} reaches for you — and grabs a handful of smoke. "Nice try," says Mr. Smokestack.`,
+  (n) => `💨 Mr. Smokestack tips his hat. ${n} decides to go bother somebody else.`,
+]
+function smokeSave(state, id) {
+  const ev = state.ev
+  dodged(state, id)
+  state.smokeSaves += 1
+  state.smokePuff = 0.9
+  // end the event, but skip the "you wake up back at the door" part of a catch
+  if (id === 'gardener') ev.gard = null
+  else if (id === 'lamplighter') ev.lamp = null
+  else finishCatch(state, id)
+  state.flicker = false
+  state.hypno = 0
+  state.turnCue = 0
+  const name = MONSTER_DEFS[id]?.name ?? 'Somebody'
+  setCaption(state, SMOKE_LINES[state.smokeSaves % SMOKE_LINES.length](name), 4, 'good')
+}
+
 function finishCatch(state, id) {
   const ev = state.ev
   if (id === 'barry') { ev.rush = null; state.roomsSinceRush = 0 }
@@ -1024,6 +1060,8 @@ function finishCatch(state, id) {
   else if (id === 'hank') ev.hank = null
   else if (id === 'bernadette') ev.bats = null
   else if (id === 'puff') ev.puff = null
+  else if (id === 'wanda') ev.wanda = null
+  else if (id === 'quack') ev.quack = null
   else if (id === 'shelly' && ev.shelly) { ev.shelly.s = Math.max(0, ev.shelly.s - SHELLY_NAP); ev.shelly.warned = false; setCaption(state, '🐌 Shelly takes a little nap to recover. She\'ll be back…', 3) }
   else if (id === 'coco') ev.coco = null
   else if (id === 'gardener') {
@@ -1099,6 +1137,7 @@ function onEnterRoom(state, idx) {
   const ev = state.ev
   if (state.landedQuiet === idx) { state.landedQuiet = null; return } // you tumbled in through a closet; give it a second
   if (room.floor === 4) { gardenEnter(state, idx); return } // out here, there's only him
+  if (room.floor === 5) { poolEnter(state, idx); return }
   if (room.floor === 13) { staffEnter(state, idx); return }
   if (room.floor === -1) { subEnter(state, idx); return }
   state.roomsSinceRush += 1
@@ -1472,7 +1511,8 @@ function stepElevator(state, dt) {
   const el = state.ev.elevator
   const room = state.rooms[state.elevatorRoom]
   const up = state.elevatorRoom === FLOOR3_ELEVATOR
-  const garden = state.elevatorRoom === FLOOR4_ELEVATOR
+  const garden = state.startFloor === 4
+  const pool = state.startFloor === 5
   const staff = state.startFloor === 13
   const sub = state.startFloor === -1
   const p = state.player
@@ -1483,6 +1523,7 @@ function stepElevator(state, dt) {
       room.backClosed = true
       if (sub) { setCaption(state, '🛗 Going DOWN. Past the basement. Past the mines. Past where the buttons stop.', ELEVATOR_RIDE, 'danger'); return }
       if (staff) { setCaption(state, "🛗 The doors close. There's no button lit. The elevator goes… sideways?", ELEVATOR_RIDE, 'danger'); return }
+      if (pool) { setCaption(state, '🛗 *ding* The pool lift. Elevator music, but it\'s… steel drums? It smells like sunscreen.', ELEVATOR_RIDE, 'warn'); return }
       setCaption(state, garden ? '🛗 The service lift creaks down to the grounds. It smells like cut grass… and something else.' : `🛗 *ding* The doors close behind you… going ${up ? 'UP' : 'DOWN'}.`, ELEVATOR_RIDE, 'warn')
     }
     return
@@ -1494,6 +1535,7 @@ function stepElevator(state, dt) {
       room.unlocked = true
       if (sub) { setCaption(state, '🛗 …Floor -A0001. The elevator light goes out as the doors open.', 4, 'danger'); return }
       if (staff) { setCaption(state, '🛗 Floor 13. The Staff Wing. STAFF ONLY. (There are no closets here. You have 3 hearts.)', 5, 'danger'); return }
+      if (pool) { setCaption(state, '🛗 *ding* Floor 5: the hotel pool. 🏊 POOL CLOSED AFTER DARK. (It is very dark.)', 4, 'good'); return }
       setCaption(state, garden ? '🛗 …the doors open onto the garden. It is very quiet out here.' : up ? '🛗 *ding* Floor 3: the attic.' : '🛗 *ding* Floor 2.', 3, garden ? 'warn' : 'good')
     }
   }
@@ -1567,6 +1609,71 @@ function stepPuff(state, dt) {
   if (pf.t <= 0) {
     state.ev.puff = null
     if (p.room === pf.room) { dodged(state, 'puff'); setCaption(state, 'The steam whooshes right over your head. Puff: "Oh, good ducking, dear!"', 3, 'good') }
+  }
+}
+
+// ── Floor 5: the pool (a GameHub expansion pack) ──
+function poolEnter(state, idx) {
+  const room = state.rooms[idx]
+  const ev = state.ev
+  if (idx === FLOOR5_START) setCaption(state, "🏊 The hotel pool. Somebody left all the pool floaties out. Somebody very, very big is in the water.", 6, 'warn')
+  if (room.type === 'shop') { setCaption(state, '🛍️ The pool gift shop! Goggles, sunscreen, and one suspicious inflatable shark.', 4, 'good'); return }
+  if (room.type !== 'pool' || ev.wanda || ev.quack || idx < FLOOR5_START + 1) return
+  const r = state.rng()
+  if (idx === FLOOR5_START + 2 && !ev.wandaSeen) startWanda(state, idx)
+  else if (idx === FLOOR5_START + 5 && !ev.quackSeen) startQuack(state, idx)
+  else if (r < 0.28) startWanda(state, idx)
+  else if (r < 0.52) startQuack(state, idx)
+}
+
+// Wanda the walrus lifeguard: whistle → "NO RUNNING!" → sneak (or stand still) till she's happy.
+function startWanda(state, idx) {
+  encounter(state, 'wanda')
+  state.ev.wandaSeen = true
+  const room = state.rooms[idx]
+  state.ev.wanda = { phase: 'warn', t: W(state, WANDA_WARN), room: idx, x: room.hw - 1.1, z: (room.z0 + room.z1) / 2 }
+  setCaption(state, '🦭 FWEEEEEET! Wanda the lifeguard: "NO RUNNING ON THE POOL DECK!" — SNEAK (hold Shift) or stand still!', W(state, WANDA_WARN) + WANDA_WATCH, 'danger')
+}
+function stepWanda(state, dt) {
+  const w = state.ev.wanda
+  if (!w) return
+  const p = state.player
+  w.t -= dt
+  if (w.phase === 'warn') {
+    if (w.t <= 0) { w.phase = 'watch'; w.t = WANDA_WATCH }
+    return
+  }
+  // she can see the whole deck from her tall chair
+  if (p.moving && !p.sneaking && !p.hidden && Math.abs(p.room - w.room) <= 1) { triggerCatch(state, 'wanda', w.x, w.z); return }
+  if (w.t <= 0) {
+    state.ev.wanda = null
+    dodged(state, 'wanda')
+    setCaption(state, '🦭 Wanda: "Thank you for WALKING, dear. Lovely. Carry on." *happy whistle*', 3, 'good')
+  }
+}
+
+// Sir Quacksalot: "CANNONBALL!" → hide in a locker before the giant splash.
+function startQuack(state, idx) {
+  encounter(state, 'quack')
+  state.ev.quackSeen = true
+  const room = state.rooms[idx]
+  state.ev.quack = { phase: 'warn', t: W(state, QUACK_WARN), room: idx, x: 0, z: (room.z0 + room.z1) / 2 }
+  setCaption(state, '🦆 Something HUGE climbs the diving board… "CANNON… BAAAALL!!!" — HIDE in a locker!', W(state, QUACK_WARN), 'danger')
+}
+function stepQuack(state, dt) {
+  const q = state.ev.quack
+  if (!q) return
+  const p = state.player
+  q.t -= dt
+  if (q.phase === 'warn') {
+    if (q.t <= 0) { q.phase = 'splash'; q.t = QUACK_SPLASH; q.room = Math.max(q.room, p.room) } // the wave rolls into wherever you are
+    return
+  }
+  if (!p.hidden && Math.abs(p.room - q.room) <= 1) { triggerCatch(state, 'quack', p.x, p.z + 1.5); return }
+  if (q.t <= 0) {
+    state.ev.quack = null
+    dodged(state, 'quack')
+    setCaption(state, '🌊 SPLOOSH! The wave crashes past your locker. You are completely dry. Sir Quacksalot: "Aww."', 3, 'good')
   }
 }
 
@@ -2294,6 +2401,15 @@ function startStampede(state, idx) {
       lane: null, cd: 1.5 + rng() * 4 }
   })
   state.ev.stampede = { room: idx, ents, t: 0, inv: 0, done: false }
+  if (state.smokestack) {
+    // Smokestack mode: one enormous puff and the whole stampede is over
+    state.ev.stampede.done = true
+    state.ev.stampede.ents = []
+    state.smokePuff = 1.2
+    dodged(state, 'stampede')
+    setCaption(state, '💨 EVERYONE bursts out of the walls — and Mr. Smokestack fills the whole hall with smoke. *cough cough cough* They all go home. Walk on through!', 6, 'good')
+    return
+  }
   setCaption(state, "😱 EVERYONE IS HERE. Every single one of them. They're ALL coming for you — RUN for the far door!", 5, 'danger')
 }
 
@@ -2373,6 +2489,15 @@ function startBoss(state, idx) {
     hearts: BOSS_HEARTS, lit: 0, attack: null, cd: 2.5, inv: 0, flawless: true, hitFlash: 0, strikeFlash: 0,
   }
   setCaption(state, '"You found me," says the Gardener. "You\'ve been so patient. Let me show you what I really am."', 5, 'danger')
+  if (state.smokestack) {
+    // Smokestack mode: he never even gets started
+    const b = state.ev.boss
+    b.phase = 'weak'
+    b.flawless = false
+    state.smokePuff = 1.2
+    ringBell(state)
+    state.dialogue.lines = ['*cough cough* — what WAS that?! A man made of SMOKE just blew the Harvester right out of me! POOF!', ...state.dialogue.lines]
+  }
 }
 
 function bossHit(state) {
@@ -2579,6 +2704,7 @@ function stepFigure(state, dt) {
 export function stepGame(state, input, dt) {
   if (state.won || state.paused || state.lost) return
   if (state.hurtT > 0) state.hurtT -= dt
+  if (state.smokePuff > 0) state.smokePuff -= dt
   if (state.coins > state.maxCoins) state.maxCoins = state.coins
   state.elapsed += dt
   if (state.caption) { state.caption.t -= dt; if (state.caption.t <= 0) state.caption = null }
@@ -2618,6 +2744,8 @@ export function stepGame(state, input, dt) {
     () => stepDoug(state, dt),
     () => stepBats(state, dt),
     () => stepPuff(state, dt),
+    () => stepWanda(state, dt),
+    () => stepQuack(state, dt),
     () => stepTwirl(state, dt),
     () => stepBumpus(state, dt),
     () => stepNibbles(state, dt),

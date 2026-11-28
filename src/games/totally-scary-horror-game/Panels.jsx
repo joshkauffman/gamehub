@@ -31,25 +31,27 @@ const FLOORS = {
   2: { icon: '⛏️', name: 'Floor 2', desc: 'Skip straight down to the basement & mines.' },
   3: { icon: '🏚️', name: 'Floor 3', desc: 'Up to the attic: 50 dusty doors, then the rooftop.' },
   4: { icon: '🌙', name: 'Floor 4', desc: 'Outside, into the garden. Only one person works out there.' },
+  5: { icon: '🏊', name: 'Floor 5', desc: 'The Pool (expansion pack): a walrus lifeguard and a VERY big rubber duck. Plus a gift shop.' },
   [-1]: { icon: '⬛', name: 'Floor -A0001', desc: 'Below everything. Very, very dark. Only one person lives down there.' },
   13: { icon: '🩸', name: 'Floor 13', desc: 'The Staff Wing. No closets. Three hearts. Everyone, all at once.' },
 }
 
-export function ElevatorPanel({ settings, perks, wallet, unlocked3, unlocked4, found13, onFind13, onUnlock, onGo, onClose }) {
-  const startable = (f) => (f === 3 ? unlocked3 : f === 4 ? unlocked4 : f === 13 ? found13 : true)
+export function ElevatorPanel({ settings, perks, wallet, unlocked3, unlocked4, hasPool, found13, smokeUnlocked, onFind13, onUnlock, onGo, onClose }) {
+  const startable = (f) => (f === 3 ? unlocked3 : f === 4 ? unlocked4 : f === 5 ? hasPool : f === 13 ? found13 : true)
   const [pokes, setPokes] = useState(0)
   const [floor, setFloor] = useState(startable(settings.startFloor || 1) ? settings.startFloor || 1 : 1)
   const [diff, setDiff] = useState(settings.difficulty || 'normal')
+  const [smoke, setSmoke] = useState(!!smokeUnlocked && !!settings.smokestack)
   return (
     <Panel title="🛗 The Elevator" onClose={onClose}>
       <div className={styles.journalFloor}>Where to?</div>
       <div className={styles.choiceRow}>
-        {[1, 2, 3, 4, -1, ...(found13 ? [13] : [])].map(f => {
+        {[1, 2, 3, 4, 5, -1, ...(found13 ? [13] : [])].map(f => {
           const locked = !startable(f)
           return (
             <button key={f} className={`${styles.choice} ${floor === f ? styles.choiceOn : ''} ${locked ? styles.choiceLocked : ''}`} onClick={() => setFloor(f)}>
               <b>{locked ? '🔒' : FLOORS[f].icon} {FLOORS[f].name}</b>
-              <span>{locked ? (f === 3 ? `Costs 🪙 ${FLOOR3_PRICE} tips to unlock (once).` : 'Escape the attic to unlock.') : FLOORS[f].desc}</span>
+              <span>{locked ? (f === 3 ? `Costs 🪙 ${FLOOR3_PRICE} tips to unlock (once).` : f === 5 ? '🎁 The Pool: an expansion pack in the GameHub Shop.' : 'Escape the attic to unlock.') : FLOORS[f].desc}</span>
             </button>
           )
         })}
@@ -64,6 +66,17 @@ export function ElevatorPanel({ settings, perks, wallet, unlocked3, unlocked4, f
           </button>
         ))}
       </div>
+      {smokeUnlocked && (
+        <>
+          <div className={styles.journalFloor}>Bring a friend?</div>
+          <div className={styles.choiceRow}>
+            <button className={`${styles.choice} ${smoke ? styles.choiceOn : ''}`} onClick={() => setSmoke(s => !s)}>
+              <b>🎩 Smokestack mode: {smoke ? 'ON 💨' : 'off'}</b>
+              <span>Mr. Smokestack hides in your pocket. Nobody can catch you, hurt you, or jumpscare you, and if a boss shows up he blows it away. POOF.</span>
+            </button>
+          </div>
+        </>
+      )}
       {perks.allowance && <p className={styles.shopGreet}>👵 Grandma Bea left you a little allowance at the front desk for this stay.</p>}
       {!found13 && (
         <button
@@ -74,7 +87,9 @@ export function ElevatorPanel({ settings, perks, wallet, unlocked3, unlocked4, f
         >13</button>
       )}
       {floor === 13 ? (
-        <button className={styles.bigBtn} style={{ background: '#c02a2a', color: '#fff' }} onClick={() => onGo({ floor: 13, difficulty: 'scary' })}>▶ Staff only…</button>
+        <button className={styles.bigBtn} style={{ background: '#c02a2a', color: '#fff' }} onClick={() => onGo({ floor: 13, difficulty: 'scary', smokestack: smoke })}>▶ Staff only…</button>
+      ) : floor === 5 && !hasPool ? (
+        <button className={styles.bigBtn} disabled>🎁 Get The Pool in the GameHub Shop</button>
       ) : floor === 4 && !unlocked4 ? (
         <button className={styles.bigBtn} disabled>🔒 Escape the attic first</button>
       ) : floor === 3 && !unlocked3 ? (
@@ -82,7 +97,7 @@ export function ElevatorPanel({ settings, perks, wallet, unlocked3, unlocked4, f
           {wallet >= FLOOR3_PRICE ? `🔓 Unlock the attic (🪙 ${FLOOR3_PRICE})` : `Need 🪙 ${FLOOR3_PRICE - wallet} more tips`}
         </button>
       ) : (
-        <button className={styles.bigBtn} onClick={() => onGo({ floor, difficulty: diff })}>▶ {floor === 4 ? 'Out to the garden…' : floor === -1 ? 'Down. All the way down…' : `Going ${floor === 2 ? 'down' : 'up'}!`}</button>
+        <button className={styles.bigBtn} onClick={() => onGo({ floor, difficulty: diff, smokestack: smoke })}>▶ {floor === 5 ? 'Down to the pool! 🏊' : floor === 4 ? 'Out to the garden…' : floor === -1 ? 'Down. All the way down…' : `Going ${floor === 2 ? 'down' : 'up'}!`}</button>
       )}
     </Panel>
   )
@@ -170,7 +185,7 @@ export function RecordsPanel({ progress, onClose }) {
               {rows.map((r, i) => (
                 <tr key={i}>
                   <td>{i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : i + 1}</td>
-                  <td>{r.name || 'Guest'}</td>
+                  <td>{r.name || 'Guest'}{r.smokestack ? ' 🎩' : ''}</td>
                   <td>{fmtTime(r.seconds)}</td>
                   <td>{DIFFICULTIES[r.difficulty]?.icon} {DIFFICULTIES[r.difficulty]?.name}</td>
                   <td>{r.catches}</td>

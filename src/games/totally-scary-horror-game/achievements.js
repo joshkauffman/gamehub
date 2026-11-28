@@ -7,7 +7,8 @@ import { MONSTER_ORDER, JOURNAL } from './constants.js'
 const caught = (j, id) => (j.entries[id]?.caught || 0) > 0
 const dodged = (j, id) => (j.entries[id]?.dodged || 0) > 0
 const faced = (j, id) => !!j.entries[id]?.faced
-const REGULARS = MONSTER_ORDER.filter(id => JOURNAL[id].floor !== 'secret')
+// (expansion-pack monsters don't count, so every trophy stays earnable without the pack)
+const REGULARS = MONSTER_ORDER.filter(id => JOURNAL[id].floor !== 'secret' && !JOURNAL[id].pack)
 
 export const ACHIEVEMENTS = [
   { id: 'first', icon: '🚪', name: 'First Steps', desc: 'Walk through door 001.', check: ({ run }) => run && run.maxRoom >= 1 && run.startFloor === 1 },
@@ -48,8 +49,10 @@ export const ACHIEVEMENTS = [
   { id: 'ferris', icon: '🎡', name: 'Top of the World', desc: 'Ride the Ferris wheel at the Moonlight Fair all the way to the top.', check: ({ progress }) => !!progress.stats.ferris },
   { id: 'fireworks', icon: '🎆', name: 'Ooooh, Aaaah', desc: 'Set off the fireworks at the Moonlight Fair.', check: ({ progress }) => !!progress.stats.fireworks },
   { id: 'fedworm', icon: '🍕', name: 'Please Stop Feeding the Worm', desc: 'It says so right on the notice board.', check: ({ progress }) => !!progress.stats.fedWorm },
+  { id: 'pineapple', icon: '🍍', name: 'Pineapple Pals', desc: 'Agree with the smoky man behind the hotel. Pineapple DOES belong on pizza.', check: ({ progress }) => !!progress.unlocks.smokestack },
+  { id: 'smokeout', icon: '🥊', name: 'Smoked Out', desc: 'Win a fight behind the hotel.', check: ({ progress }) => (progress.stats.smokeWins || 0) > 0 },
   { id: 'photos', icon: '📷', name: 'Shutterbug', desc: 'Collect 10 monster photos.', check: ({ progress }) => Object.keys(progress.photos).length >= 10 },
-  { id: 'album', icon: '🖼️', name: 'Full Album', desc: 'Collect a photo of every monster.', check: ({ progress }) => MONSTER_ORDER.every(id => progress.photos[id]) },
+  { id: 'album', icon: '🖼️', name: 'Full Album', desc: 'Collect a photo of every monster.', check: ({ progress }) => MONSTER_ORDER.filter(id => !JOURNAL[id].pack).every(id => progress.photos[id]) },
 ]
 
 // Returns the achievements newly earned (not already in progress).

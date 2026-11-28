@@ -53,3 +53,15 @@ export function markFaced(id) {
   saveJournal(j)
   return j
 }
+
+// For face-offs outside a run (Mr. Smokestack behind the hotel).
+export function recordFaceOff(id, { caught = 0, dodged = 0 } = {}) {
+  const j = loadJournal()
+  const e = j.entries[id] || { caught: 0, dodged: 0 }
+  e.faced = true
+  e.caught = (e.caught || 0) + caught
+  e.dodged = (e.dodged || 0) + dodged
+  j.entries[id] = e
+  saveJournal(j)
+  return j
+}

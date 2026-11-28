@@ -344,6 +344,19 @@ function hedgeTex() {
     for (let i = 0; i < 18; i++) { ctx.fillStyle = Math.random() < 0.5 ? '#b02040' : '#e8e0f0'; ctx.beginPath(); ctx.arc(Math.random() * w, Math.random() * h, 2.5, 0, Math.PI * 2); ctx.fill() } // a few roses
   })
 }
+// Floor 5 (The Pool pack): little square bathroom-style tiles.
+function poolTileTex(base, grout, accentEvery = 0, accent = null) {
+  return canvasTex(256, 256, (ctx, w, h) => {
+    ctx.fillStyle = grout; ctx.fillRect(0, 0, w, h)
+    const n = 8, sz = w / n
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+      ctx.fillStyle = accentEvery && y === accentEvery ? accent : base
+      ctx.fillRect(x * sz + 2, y * sz + 2, sz - 4, sz - 4)
+      ctx.fillStyle = 'rgba(255,255,255,0.18)'
+      ctx.fillRect(x * sz + 4, y * sz + 4, sz * 0.35, 3)
+    }
+  })
+}
 function grassTex() {
   return canvasTex(256, 256, (ctx, w, h) => {
     ctx.fillStyle = '#1c3a1a'; ctx.fillRect(0, 0, w, h)
@@ -451,6 +464,13 @@ export function createAssets() {
     crate: track(new THREE.MeshStandardMaterial({ color: 0x9a7444, roughness: 0.8 })),
     hedge: track(new THREE.MeshStandardMaterial({ map: tex(hedgeTex()), roughness: 1 })),
     grass: track(new THREE.MeshStandardMaterial({ map: tex(grassTex()), roughness: 1 })),
+    poolWall: track(new THREE.MeshStandardMaterial({ map: tex(poolTileTex('#8fd8e8', '#e8f4f4', 6, '#2a7ab8')), roughness: 0.35 })),
+    poolFloor: track(new THREE.MeshStandardMaterial({ map: tex(poolTileTex('#e8f0f0', '#a8c0c8')), roughness: 0.3 })),
+    poolWater: track(new THREE.MeshStandardMaterial({ color: 0x2ab0e0, roughness: 0.05, metalness: 0.1, transparent: true, opacity: 0.72, emissive: 0x0a4a6a, emissiveIntensity: 0.5 })),
+    ropeRed: track(new THREE.MeshStandardMaterial({ color: 0xe02a2a, roughness: 0.5 })),
+    ropeWhite: track(new THREE.MeshStandardMaterial({ color: 0xf4f4f4, roughness: 0.5 })),
+    floatie: [0xff5a8a, 0xffd23a, 0x5ad16a, 0xff8a2a].map(c => track(new THREE.MeshStandardMaterial({ color: c, roughness: 0.4 }))),
+    lounger: track(new THREE.MeshStandardMaterial({ color: 0x3ab0c8, roughness: 0.7 })),
     gravel: track(new THREE.MeshStandardMaterial({ map: tex(gravelTex()), roughness: 1 })),
     stone: track(new THREE.MeshStandardMaterial({ color: 0x7a7a72, roughness: 0.95 })),
     shedWood: track(new THREE.MeshStandardMaterial({ color: 0x5a6a4a, roughness: 0.8 })),
@@ -875,6 +895,71 @@ function buildShed(f, A) {
   g.add(box(0.3, 0.2, 0.02, A.white, 0, h - 0.6, depth / 2 + 0.04)) // "TOOLS" sign
   return g
 }
+// ── Floor 5 (The Pool pack) furniture: same footprints, pool deck stuff ──
+function buildLounger(f, A) {
+  const g = new THREE.Group()
+  g.add(box(0.6, 0.06, f.len, A.lounger, 0, 0.35, 0))
+  const back = box(0.6, 0.06, 0.7, A.lounger, 0, 0.6, -f.len / 2 + 0.25); back.rotation.x = -0.9; g.add(back)
+  for (const sz of [-1, 1]) for (const sx of [-1, 1]) g.add(box(0.04, 0.35, 0.04, A.white, sx * 0.26, 0.17, sz * (f.len / 2 - 0.1)))
+  // a folded towel
+  g.add(box(0.5, 0.05, 0.3, A.floatie[0], 0, 0.41, f.len / 2 - 0.3))
+  return g
+}
+function buildUmbrella(f, A, rng) {
+  const g = new THREE.Group()
+  g.add(new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 2.0, 8), A.white).translateY(1.0))
+  const top = new THREE.Mesh(new THREE.ConeGeometry(0.9, 0.4, 8), A.floatie[Math.floor(rng() * 4)])
+  top.position.y = 2.0; g.add(top)
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.1, 8, 16), A.floatie[Math.floor(rng() * 4)])
+  ring.rotation.x = Math.PI / 2; ring.position.y = 0.1; g.add(ring) // a rubber ring left lying around
+  return g
+}
+function buildFurniture5(f, A, rng) {
+  let g
+  switch (f.kind) {
+    case 'closet': g = buildLocker(f, A); break
+    case 'dresser': case 'nightstand': g = buildCabinet(f, A); break
+    case 'bed': case 'chair': g = buildLounger(f, A); break
+    case 'plant': g = buildUmbrella(f, A, rng); break
+    default: return buildFurniture(f, A, rng)
+  }
+  g.position.set(f.cx, 0, f.cz)
+  if (f.faceYaw != null) g.rotation.y = f.faceYaw + Math.PI
+  return g
+}
+// The pool itself: a strip of water down the middle, lane ropes, a
+// lifeguard chair at one side, and a few floaties bobbing about.
+function addPoolBits(room, group, A, rng, extra) {
+  const { hw, z0, z1, len } = room
+  const zc = (z0 + z1) / 2
+  const wHalf = Math.max(1.2, hw - 2.0)
+  const water = worldBox(wHalf * 2, 0.04, len - 3.2, 0, 0.03, zc, A.poolWater, 1)
+  group.add(water)
+  extra.poolWater = water
+  for (const lx of [-wHalf / 2, wHalf / 2]) {
+    for (let z = z0 - 1.8; z > z1 + 1.8; z -= 0.35) {
+      const b = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 6), Math.round((z0 - z) / 0.35) % 2 ? A.ropeRed : A.ropeWhite)
+      b.position.set(lx, 0.08, z)
+      group.add(b)
+    }
+  }
+  extra.floaties = []
+  for (let k = 0; k < 3; k++) {
+    const fl = new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.11, 8, 18), A.floatie[(room.index + k) % 4])
+    fl.rotation.x = Math.PI / 2
+    fl.userData.base = new THREE.Vector3((rng() - 0.5) * wHalf * 1.6, 0.12, z1 + 2 + rng() * (len - 4))
+    fl.userData.ph = rng() * 10
+    fl.position.copy(fl.userData.base)
+    group.add(fl); extra.floaties.push(fl)
+  }
+  // lifeguard chair (Wanda's)
+  const chair = new THREE.Group(); chair.position.set(hw - 1.1, 0, zc)
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) chair.add(box(0.06, 1.6, 0.06, A.white, sx * 0.3, 0.8, sz * 0.3))
+  chair.add(box(0.7, 0.06, 0.7, A.lounger, 0, 1.6, 0))
+  chair.add(box(0.7, 0.5, 0.06, A.lounger, 0, 1.9, 0.32))
+  group.add(chair)
+}
+
 function buildFurniture4(f, A, rng) {
   let g
   switch (f.kind) {
@@ -1110,6 +1195,7 @@ function wallMatFor(room, A) {
   if (room.floor === 13) return A.wallMat(STAFF_PALETTE)
   if (room.floor === -1) return A.wallMat(SUB_PALETTE)
   if (room.floor === 4) return A.hedge
+  if (room.floor === 5) return A.poolWall
   if (room.floor === 3) return A.atticWall
   if (room.floor === 2) {
     if (room.theme === 'mine') return A.rockWall
@@ -1125,6 +1211,7 @@ function floorMat(room, A, rng) {
   if (room.floor === 13) return room.type === 'stampede' ? A.marble : A.carpets[0]
   if (room.floor === -1) return A.wood
   if (room.floor === 4) return room.type === 'boss' ? A.gravel : A.grass
+  if (room.floor === 5) return room.type === 'shop' ? A.carpets[1] : A.poolFloor
   if (room.floor === 3) return room.type === 'shop' ? A.carpets[2] : A.wood
   if (room.floor === 2) {
     if (room.type === 'shop') return A.carpets[1]
@@ -1147,6 +1234,7 @@ export function buildRoom(room, prev, next, A) {
   const nextWallMat = next ? wallMatFor(next, A) : wallMat
   const f3 = room.floor === 3 && room.type !== 'elevator' // the attic
   const f4 = room.floor === 4 && room.type !== 'elevator' // the garden: outdoors, no ceiling
+  const f5 = room.floor === 5 && room.type !== 'elevator' && room.type !== 'shop' // the pool deck
   const trim = f2 ? A.metalDark : A.darkWood
   const extra = { drawers: new Map(), pages: new Map(), rope: null, fixtures: [], eyes: [], wallMat }
 
@@ -1300,7 +1388,7 @@ export function buildRoom(room, prev, next, A) {
 
   // Furniture.
   for (const f of room.furniture) {
-    const g = f2 ? buildFurniture2(f, A, rng) : f3 ? buildFurniture3(f, A, rng) : f4 ? buildFurniture4(f, A, rng) : buildFurniture(f, A, rng)
+    const g = f2 ? buildFurniture2(f, A, rng) : f3 ? buildFurniture3(f, A, rng) : f4 ? buildFurniture4(f, A, rng) : f5 ? buildFurniture5(f, A, rng) : buildFurniture(f, A, rng)
     if (!g) continue
     if (f.secret) {
       // the secret shelf hangs on a hinge at its north end so it can swing open
@@ -1347,13 +1435,14 @@ export function buildRoom(room, prev, next, A) {
   if (f2) addFloor2Bits(room, group, A, rng, extra)
   if (f3) addAtticBits(room, group, A, rng)
   if (f4) addGardenBits(room, group, A, rng, extra)
+  if (f5 && room.type === 'pool') addPoolBits(room, group, A, rng, extra)
 
   // Decor: rug, paintings, wall eyes.
   if (room.type === 'normal' && !f2 && rng() < 0.6) {
     const rug = worldBox(Math.min(2.4, hw), 0.02, len - 3, 0, 0.01, zc, A.carpets[(room.index + 1) % A.carpets.length], 1.2)
     group.add(rug)
   }
-  if (room.type !== 'halt' && room.type !== 'chase' && room.type !== 'elevator' && !f4) addPaintings(room, group, A, rng)
+  if (room.type !== 'halt' && room.type !== 'chase' && room.type !== 'elevator' && !f4 && !f5) addPaintings(room, group, A, rng)
   if (room.seekEyes || room.type === 'chase') addEyes(room, group, A, rng, extra)
   if (room.type === 'exit' && room.floor !== 4) addOutside(room, group, A)
   if (room.type === 'exit' && room.floor === 4) {

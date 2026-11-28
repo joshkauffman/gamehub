@@ -162,6 +162,11 @@ export const SHOP = [
     flag: 'packLava', name: 'Lava Dungeon', icon: '🌋', price: 130,
     desc: 'Three lava floors full of fire monsters, ending with a dragon boss.',
     contents: ['🌋 The Lava Tubes, the Obsidian Bridge and the Dragon\'s Caldera', '🔥 Lava Slimes, Magma Bats and Ember Hounds', '🐉 Infernia, the Lava Dragon: she spits fireballs!'],
+  },  {
+    id: 'pack:horror-pool', kind: 'pack', game: 'totally-scary-horror-game', gameName: 'The Totally Scary Horror Game', path: '/totally-scary-horror-game',
+    flag: 'packPool', name: 'Floor 5: The Pool', icon: '🏊', price: 150,
+    desc: 'A whole new floor: the hotel pool, with two (not very) scary new monsters and a gift shop.',
+    contents: ['🏊 Floor 5: 30 doors of pool deck and changing rooms (pick it in the lobby elevator)', '🦭 Wanda the walrus lifeguard: NO RUNNING!', '🦆 Sir Quacksalot, the giant rubber duck: CANNONBALL!', '🛍️ The Pool Gift Shop'],
   },
 ]
 export const shopItem = (id) => SHOP.find(i => i.id === id)

@@ -53,6 +53,17 @@ export const FLOOR4_ELEVATOR = 150
 export const FLOOR4_START = 151
 export const BOSS_ROOM = 200
 export const TOTAL_ROOMS_F4 = 202
+// Floor 5 (the hotel pool) is a GameHub expansion pack ("The Pool"): room
+// 150 is the pool lift, doors 151–180 are the pool deck and changing rooms
+// (with the pool gift shop at 166), and 181 is the way out.
+export const FLOOR5_ELEVATOR = 150
+export const FLOOR5_START = 151
+export const POOL_SHOP_ROOM = 166
+export const TOTAL_ROOMS_F5 = 182
+export const WANDA_WARN = 1.4 // whistle → time to start sneaking
+export const WANDA_WATCH = 3.2 // how long she watches for runners
+export const QUACK_WARN = 3.2 // "CANNONBALL!" → time to hide in a locker
+export const QUACK_SPLASH = 0.9
 // Floor 13 (the Staff Wing) is a secret: doors 01–40 of staff corridors
 // with no closets at all, then "Everyone, All At Once" in the great hall.
 export const STAFF_TOTAL = 42
@@ -468,6 +479,24 @@ export const MONSTER_DEFS = {
       "I know where you're going. I planted it.",
     ],
   },
+  wanda: {
+    id: 'wanda', name: 'Wanda', icon: '🦭', title: 'the walrus lifeguard who blows the whistle',
+    lines: [
+      'FWEEEET! No running on the pool deck! …Oh. Hello. Sorry. Reflex.',
+      "Thirty years I've been a lifeguard here. Nobody has ever drowned. Mostly because nobody ever gets in. It's a haunted pool, dear.",
+      "I just want ONE guest to walk nicely. Is that so much to ask? I even have a whistle. Look at my whistle. It's very shiny.",
+    ],
+    repeatLine: 'FWEET! …You again! Walk, dear. WALK. My heart can\'t take it.',
+  },
+  quack: {
+    id: 'quack', name: 'Sir Quacksalot', icon: '🦆', title: 'the giant rubber duck who does cannonballs',
+    lines: [
+      "SPLOOSH! Ha! Got you! Oh, you're soaked. I'm so sorry. Not really. CANNONBALL is my favourite word.",
+      "I was the hotel bath duck for ages. Then I got left in the pool overnight and… grew. A LOT. Nobody knows why.",
+      "Squeak me if you want. Everybody does. I like it. Just don't tell Wanda I'm doing cannonballs again.",
+    ],
+    repeatLine: 'Squeak! Splash! Sorry. Not sorry. Hide in a locker next time, friend!',
+  },
   harvester: {
     id: 'harvester', name: 'The Harvester', icon: '🎃', title: 'what the Gardener really is',
     lines: ['BACK… TO THE ROOTS.'],
@@ -511,9 +540,36 @@ export const MONSTER_DEFS = {
     ],
     repeatLine: "Oh — you looked away again. Hi. It's Gus.",
   },
+  // Behind the hotel at the Moonlight Fair (see smokeYard.js). Agree with him
+  // and he becomes your bodyguard (Smokestack mode); say no and he fights you.
+  smokestack: {
+    id: 'smokestack', name: 'Mr. Smokestack', icon: '🎩', title: 'the smoky man behind the hotel',
+    lines: [
+      "*cough cough* Well, well, WELL. Nobody comes back here. Nobody EVER comes behind the hotel.",
+      "I'm Mr. Smokestack. I live in the big chimney. I've been puffing out of it for a hundred years.",
+      "I've only got one question for you. Answer it right, and we'll be friends forever.",
+    ],
+    repeatLine: "You again! Changed your mind yet?",
+    question: 'PINEAPPLE. BELONGS. ON PIZZA. Agree with me… or ELSE.',
+    agreeLines: [
+      "…You DO?! Nobody EVER agrees! Doug won't even put it on the menu!",
+      "Then we're friends. Real friends. From now on I'm coming with you into the hotel, hiding in your pocket like a little puff of smoke.",
+      "Nobody will catch you. Nobody will hurt you. And if a boss shows up? POOF. I'll take care of it.",
+      "Look for SMOKESTACK MODE in the elevator. See you inside, friend!",
+    ],
+    fightLines: ["WHAT?! NO?! Then put up your fists, kid! Let's see what you've GOT!"],
+    winLines: [
+      "HA! *puff puff* Pineapple wins again!",
+      "Go catch your breath. Come back behind the hotel when you're ready for a rematch.",
+    ],
+    loseLines: [
+      "Oof… okay, OKAY. You win. *cough* No pineapple.",
+      "But I'm still right, you know. Come back any time — I'll ask you again.",
+    ],
+  },
 }
 
-export const MONSTER_ORDER = ['barry', 'steve', 'drakko', 'wendell', 'gary', 'reginald', 'doris', 'mildred', 'tim', 'frank', 'gus', 'hank', 'bernadette', 'doug', 'puff', 'twirl', 'bumpus', 'nibbles', 'bubbles', 'wes', 'yolanda', 'shelly', 'coco', 'marvin', 'mabel', 'ollie', 'hoot', 'gardener', 'harvester', 'lamplighter', 'bea']
+export const MONSTER_ORDER = ['barry', 'steve', 'drakko', 'wendell', 'gary', 'reginald', 'doris', 'mildred', 'tim', 'frank', 'gus', 'hank', 'bernadette', 'doug', 'puff', 'twirl', 'bumpus', 'nibbles', 'bubbles', 'wes', 'yolanda', 'shelly', 'coco', 'marvin', 'mabel', 'ollie', 'hoot', 'gardener', 'harvester', 'wanda', 'quack', 'lamplighter', 'bea', 'smokestack']
 
 // Journal entries: which floor each one haunts and how to get past them.
 export const JOURNAL = {
@@ -542,12 +598,15 @@ export const JOURNAL = {
   coco: { floor: 3, tip: 'Tick tock? Get into a doorway before the cuckoo clock strikes.' },
   marvin: { floor: 3, tip: 'He copies you. Walk BACKWARDS (S) through his room to confuse him.' },
   gardener: { floor: 4, tip: "He's different every time. Read the warning, then: sneak, don't look, hide, avoid the scarecrow, dodge the mower, don't turn around…" },
+  wanda: { floor: 5, pack: true, tip: 'Whistle? "NO RUNNING!" — SNEAK (hold Shift) or stand still until she says thank you.' },
+  quack: { floor: 5, pack: true, tip: 'Somebody yells CANNONBALL? Jump in a locker before the big splash!' },
   harvester: { floor: 4, tip: 'Light all 4 braziers while dodging the red marks on the ground, then ring the garden bell.' },
   lamplighter: { floor: -1, tip: "Different every time. Stand still in the dark · stay out of his lantern light · face him with your light · lights OFF to pass the doorway · don't shine your light on him in the chair." },
   hoot: { floor: 'secret', tip: 'Hidden behind a shelf in the attic gift shop. Very well read.', hint: 'Somewhere on Floor 3… try clicking around the gift shop.' },
   mabel: { floor: 'secret', tip: "Hidden behind a shelf in the Floor 1 gift shop. She's very nice.", hint: 'Somewhere on Floor 1… try clicking around the gift shop.' },
   bea: { floor: 'secret', tip: 'Say BOO to the fireplace in the lobby. She gives you a starting allowance for every run.', hint: 'Somewhere in the lobby… maybe say something to the fireplace?' },
   ollie: { floor: 'secret', tip: 'Hidden behind a shelf in the Floor 2 gift shop. Mind the wet floor.', hint: 'Somewhere on Floor 2… try clicking around the gift shop.' },
+  smokestack: { floor: 'secret', tip: 'Squeeze through the gap in the hedge at the Moonlight Fair to find him behind the hotel. Agree that pineapple belongs on pizza and he unlocks Smokestack mode. Say no and you have to fight him: dodge his smoke balls, then bonk him (E) while he catches his breath.', hint: 'Somewhere at the Moonlight Fair… where is all that chimney smoke coming from?' },
 }
 
 // Who lives behind each gift shop's secret shelf.
