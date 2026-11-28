@@ -53,6 +53,8 @@ import PrintWorksheet from './games/school-prep/screens/PrintWorksheet.jsx'
 import HudsonSchoolPractice from './games/hudson-school-practice/HudsonSchoolPractice.jsx'
 import Guugle from './games/guugle/Guugle.jsx'
 import TreasureDig from './games/treasure-dig/TreasureDig.jsx'
+import MrHoppypants from './games/mr-hoppypants/MrHoppypants.jsx'
+import MrPidgyBoi from './games/mr-pidgy-boi/MrPidgyBoi.jsx'
 
 // Dev-only tool for comparing every 3D game's characters (never in the production build).
 const CharacterLab = import.meta.env.DEV ? lazy(() => import('./dev/CharacterLab.jsx')) : null
@@ -109,6 +111,8 @@ export default function App() {
         <Route path="/ship-captain-crew" element={<ShipCaptainCrew />} />
         <Route path="/school-prep" element={<SchoolPrep />} />
         <Route path="/treasure-dig" element={<TreasureDig />} />
+        <Route path="/mr-hoppypants" element={<MrHoppypants />} />
+        <Route path="/mr-pidgy-boi" element={<MrPidgyBoi />} />
         {CharacterLab && <Route path="/dev/characters" element={<Suspense fallback={null}><CharacterLab /></Suspense>} />}
         <Route path="/school-prep/print" element={<PrintWorksheet />} />
         <Route path="/hudson-school-practice" element={<HudsonSchoolPractice />} />

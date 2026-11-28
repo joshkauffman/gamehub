@@ -77,6 +77,38 @@ export const SHOP = [
   { id: 'hat:🎩', kind: 'hat', name: 'Top hat', icon: '🎩', price: 25, desc: 'For your pet.' },
   { id: 'hat:🕶️', kind: 'hat', name: 'Sunglasses', icon: '🕶️', price: 30, desc: 'For your pet.' },
   { id: 'hat:👑', kind: 'hat', name: 'Pet crown', icon: '👑', price: 60, desc: 'For your pet.' },
+  // ── Expansion packs: new stuff inside a specific game ──
+  // `flag` is what the game checks (see ownedPacks below).
+  {
+    id: 'pack:hoppy-gold', kind: 'pack', game: 'mr-hoppypants', gameName: 'Mr. Hoppypants', path: '/mr-hoppypants',
+    flag: 'packGold', name: 'Golden Forge Pack', icon: '✨', price: 120,
+    desc: 'New forge parts: a GOLDEN hammer head, rainbow blaster bolts, and shiny golden armor.',
+    contents: ['🔨 Golden hammer head (+9 damage, mines super fast)', '🌈 Rainbow bolts for the blaster', '🛡️ Golden armor (the toughest armor in the game)'],
+  },
+  {
+    id: 'pack:hoppy-robots', kind: 'pack', game: 'mr-hoppypants', gameName: 'Mr. Hoppypants', path: '/mr-hoppypants',
+    flag: 'packRobots', name: 'Robot Army Pack', icon: '🤖', price: 150,
+    desc: 'Forge the GOLDEN GUARDIAN robot, and have THREE robot helpers at once instead of two.',
+    contents: ['🤖 The Golden Guardian robot (super tough, zaps from far away)', '➕ Room for a 3rd robot helper'],
+  },
+  {
+    id: 'pack:pidgy-fair', kind: 'pack', game: 'mr-pidgy-boi', gameName: 'Mr. Pidgy Boi', path: '/mr-pidgy-boi',
+    flag: 'packFair', name: 'Fun Fair Pack', icon: '🎡', price: 100,
+    desc: 'Two new buildings for New York: a giant spinning Ferris Wheel and a Giant Donut Shop.',
+    contents: ['🎡 Ferris Wheel (it really spins!)', '🍩 Giant Donut Shop (with a huge donut on the roof)'],
+  },
+  {
+    id: 'pack:pidgy-hats', kind: 'pack', game: 'mr-pidgy-boi', gameName: 'Mr. Pidgy Boi', path: '/mr-pidgy-boi',
+    flag: 'packHats', name: 'Fancy Hat Pack', icon: '🏴‍☠️', price: 60,
+    desc: "Three new hats for Mr. Pidgy Boi, free at Pidgy's Pigeon Shop.",
+    contents: ['🏴‍☠️ Pirate hat', '🤠 Cowboy hat', '🥳 Party hat'],
+  },
 ]
 export const shopItem = (id) => SHOP.find(i => i.id === id)
+// The expansion packs the active player owns for one game, as the flags the game checks.
+export function ownedPacks(game) {
+  const w = loadWallet()
+  return SHOP.filter(i => i.kind === 'pack' && i.game === game && w.owned.includes(i.id)).map(i => i.flag)
+}
+export const packsFor = (game) => SHOP.filter(i => i.kind === 'pack' && i.game === game)
 export const ownedAvatars = (w) => w.owned.filter(id => id.startsWith('avatar:')).map(id => id.slice(7))

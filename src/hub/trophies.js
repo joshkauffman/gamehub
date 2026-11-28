@@ -63,6 +63,21 @@ const READERS = {
     if (!kinds) return null
     return { medal: medal(kinds / 60), stats: [`🍪 ${kinds} different cards`, `🪙 ${s.coins} coins`] }
   },
+  'mr-pidgy-boi': () => {
+    const s = json('mr-pidgy-boi-save-v1')
+    if (!s) return null
+    const built = (s.lots || []).filter(b => b && !b.broken).length
+    const missions = s.stats?.missions || 0
+    return { medal: missions >= 11 ? 'gold' : missions >= 5 ? 'silver' : 'bronze', stats: [`🏙️ ${built} buildings`, `📋 ${missions}/11 quests`, s.flags?.frankBeaten ? '🌀 escaped the Shadow City!' : null].filter(Boolean) }
+  },
+  'mr-hoppypants': () => {
+    const s = json('mr-hoppypants-save-v1')
+    if (!s) return null
+    const crafted = s.stats?.crafted || 0
+    const bosses = ['boss1', 'boss2', 'boss3', 'boss4', 'boss5'].filter(f => s.flags?.[f]).length
+    if (s.flags?.boss5) return { medal: 'gold', stats: ['🍡 BEAT THE WHOLE GAME!', `🔨 ${crafted} things forged`] }
+    return { medal: bosses >= 4 ? 'gold' : bosses >= 1 ? 'silver' : medal(crafted / 8), stats: [bosses ? `👑 ${bosses} boss${bosses > 1 ? 'es' : ''} beaten` : '🐰 still exploring Frostcap', `🔨 ${crafted} things forged`] }
+  },
   'dino-suit-up': () => {
     const s = json('dino-suit-up-save-v1')
     if (!s) return null

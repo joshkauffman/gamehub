@@ -219,6 +219,20 @@ export const CATEGORIES = [
         path: '/avatar',
       },
       {
+        id: 'mr-pidgy-boi',
+        title: 'Mr. Pidgy Boi: Big Apple Builder',
+        description: "You're Mr. Pidgy Boi, a pigeon in a tiny business suit with BIG plans for New York City. Waddle the streets, flap up to the rooftops and ride the subway to collect bricks, steel, glass, wood and pizza crusts, then build anything: skyscrapers, pizza shops, a castle, a cheese factory, even a roller coaster. Build a Pigeon Coop for a flock of pigeon friends, spend coins on a jetpack, super speed, Giant Size and fancy hats, win the Pigeon Race, and save the city from Big Tony the Sewer Gator, spaghetti and poop floods, and a giant Meatball Meteor. Finish all 11 quests… but don't trust the suspicious talking hot dog.",
+        emoji: '🐦',
+        path: '/mr-pidgy-boi',
+      },
+      {
+        id: 'mr-hoppypants',
+        title: 'Mr. Hoppypants: Forge of the Ringed Moon',
+        description: "You're Mr. Hoppypants, a blacksmith rabbit on a frosty moon of Saturn. Mine space ore, beat crystal creatures for their drops, and forge your own mix-and-match hammers, axes, blasters, bows, armor, gadgets and robots that fight for you, then beat Grumblefrost the Crystal Mammoth, the Centipede Emperor in the Glowbug Caves, the Frog Knight on his goo dragon in the Goo Swamps, Cosmo the Giant Space Whale up in Saturn's Rings (watch out, he swallows you!), and finally, on Saturn itself, a tiny little marshmallow… that is NOT as harmless as it looks. Ride slimes, frogs, snails and ring dragons, zip around with a grappling carrot, hatch a pet, and play in 1st, 2nd or 3rd person.",
+        emoji: '🐰',
+        path: '/mr-hoppypants',
+      },
+      {
         id: 'dino-suit-up',
         title: 'Dino Suit Up',
         description: "You're a dinosaur roaming an open world. Chop wood, mine stone, and track down bone, iron, crystal, and tech scrap to craft a suit — but each new tier needs its boss defeated first, all the way up to the final Cyborg Suit.",

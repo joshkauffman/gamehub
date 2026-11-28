@@ -387,3 +387,7 @@
 @media (prefers-reduced-motion: reduce) {
   .floater, .ghost, .petBody, .petBig, .frame_fire, .frame_rainbow, .mapPiece, .xMark { animation: none; }
 }
+
+/* expansion packs */
+.packGame { font-size: 0.7rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.04em; color: var(--accent, #6c63ff); }
+.packList { margin: 2px 0 4px; padding-left: 1.1em; text-align: left; font-size: 0.75rem; line-height: 1.35; color: var(--muted); font-weight: 600; }

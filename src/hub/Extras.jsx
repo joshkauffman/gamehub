@@ -95,6 +95,7 @@ const SHOP_TABS = [
   { id: 'theme', label: '🎨 Themes' },
   { id: 'avatar', label: '🦊 Avatars' },
   { id: 'hat', label: '🎩 Pet stuff' },
+  { id: 'pack', label: '🎁 Expansions' },
 ]
 export function ShopDialog({ wallet, onBuy, onEquip, onUseTheme, onClose }) {
   const [tab, setTab] = useState('frame')
@@ -116,8 +117,10 @@ export function ShopDialog({ wallet, onBuy, onEquip, onUseTheme, onClose }) {
           return (
             <div key={item.id} className={`${styles.shopItem} ${owned ? styles.owned : ''}`}>
               <span className={`${styles.shopIcon} ${item.kind === 'frame' ? styles['frameDemo_' + item.id.split(':')[1]] : ''}`}>{item.icon}</span>
+              {item.kind === 'pack' && <span className={styles.packGame}>for {item.gameName}</span>}
               <b>{item.name}</b>
-              {item.desc && <span className={styles.shopDesc}>{item.desc}</span>}
+              {item.kind === 'pack' && <ul className={styles.packList}>{item.contents.map(c => <li key={c}>{c}</li>)}</ul>}
+              {item.desc && item.kind !== 'pack' && <span className={styles.shopDesc}>{item.desc}</span>}
               {!owned && (ask === item.id
                 ? <span className={hub.row} style={{ marginTop: 0 }}>
                     <button className={hub.primary} onClick={() => { onBuy(item); setAsk(null) }}>Buy!</button>
@@ -128,6 +131,7 @@ export function ShopDialog({ wallet, onBuy, onEquip, onUseTheme, onClose }) {
               {owned && item.kind === 'hat' && <button className={on ? hub.primary : hub.ghost} onClick={() => onEquip('petHat', item.id)}>{on ? '✓ Wearing' : 'Wear'}</button>}
               {owned && item.kind === 'theme' && <button className={hub.ghost} onClick={() => onUseTheme(item.id.split(':')[1])}>Use it</button>}
               {owned && item.kind === 'avatar' && <span className={styles.shopDesc}>✓ Yours! Pick it in “Edit player”.</span>}
+              {owned && item.kind === 'pack' && <a className={hub.primary} href={item.path} onClick={() => sfx('click')}>✓ Installed! Play →</a>}
             </div>
           )
         })}
