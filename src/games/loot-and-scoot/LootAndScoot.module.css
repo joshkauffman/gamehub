@@ -235,3 +235,6 @@
   .hud { width: 260px; }
   .timeTrack, .suspicionTrack { width: 160px; }
 }
+
+/* Museum Heist pack */
+.packs { display: flex; gap: 12px; justify-content: center; font-weight: 700; color: #9af0ff; margin: 4px 0 10px; }

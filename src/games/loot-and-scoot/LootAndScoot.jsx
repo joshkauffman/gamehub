@@ -4,6 +4,8 @@ import * as THREE from 'three'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import { toonRamp, cartoonEye, makeBlinker, contactShadow, addInkOutline } from '../shared/charKit.js'
 import styles from './LootAndScoot.module.css'
+import { ownedPacks } from '../../hub/coins.js'
+import PackLine from '../../hub/PackLine.jsx'
 import { MAP_HALF, GEAR, gearCost, MINIONS, minionCost, loadSave, persistSave } from './constants.js'
 import {
   generateWorld, createGameState, stepGame, startMission, tryBuyGear, tryRecruitMinion,
@@ -304,8 +306,62 @@ export function makeCritter(key) {
 
 function hexToInt(hex) { return typeof hex === 'string' ? parseInt(hex.replace('#', ''), 16) : hex }
 
+// Museum Heist pack: exhibits inside the museum (decoration only).
+function buildMuseumExhibits(scene, b) {
+  const bone = new THREE.MeshStandardMaterial({ color: 0xf2ead8, roughness: 0.8 })
+  const stone = new THREE.MeshStandardMaterial({ color: 0xbfb8a8, roughness: 0.9 })
+  const gold = new THREE.MeshStandardMaterial({ color: 0xffd34d, metalness: 0.5, roughness: 0.35, emissive: 0x7a5a00, emissiveIntensity: 0.3 })
+  // dinosaur skeleton
+  const dino = new THREE.Group()
+  const spine = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 4.2, 6), bone)
+  spine.rotation.z = Math.PI / 2
+  spine.position.y = 2.2
+  dino.add(spine)
+  for (let i = 0; i < 7; i++) {
+    const rib = new THREE.Mesh(new THREE.TorusGeometry(0.45 - Math.abs(i - 3) * 0.05, 0.05, 6, 12, Math.PI), bone)
+    rib.position.set(-1.4 + i * 0.45, 2.2, 0)
+    rib.rotation.set(Math.PI, Math.PI / 2, 0)
+    dino.add(rib)
+  }
+  const skull = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.55, 0.45), bone)
+  skull.position.set(2.5, 2.6, 0)
+  dino.add(skull)
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.9, 6), bone)
+  neck.position.set(2.1, 2.4, 0)
+  neck.rotation.z = -0.9
+  dino.add(neck)
+  for (const lx of [-0.9, 0.9]) {
+    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.12, 2.1, 6), bone)
+    leg.position.set(lx, 1.05, 0)
+    dino.add(leg)
+  }
+  const tail = new THREE.Mesh(new THREE.ConeGeometry(0.12, 2, 6), bone)
+  tail.position.set(-3.0, 2.0, 0)
+  tail.rotation.z = Math.PI / 2 + 0.2
+  dino.add(tail)
+  dino.position.set(b.x - b.w / 4, 0, b.z - b.d / 4)
+  scene.add(dino)
+  // statues on plinths
+  for (const [sx, sz] of [[b.w / 3, -b.d / 3], [-b.w / 3, b.d / 4]]) {
+    const plinth = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), stone)
+    plinth.position.set(b.x + sx, 0.5, b.z + sz)
+    scene.add(plinth)
+    const statue = new THREE.Mesh(new THREE.CapsuleGeometry(0.3, 0.8, 4, 8), stone)
+    statue.position.set(b.x + sx, 1.6, b.z + sz)
+    scene.add(statue)
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.25, 10, 8), stone)
+    head.position.set(b.x + sx, 2.3, b.z + sz)
+    scene.add(head)
+  }
+  // the diamond's pedestal in the middle
+  const ped = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.6, 0.9, 12), gold)
+  ped.position.set(b.x, 0.45, b.z)
+  scene.add(ped)
+}
+
 function buildTargetHouse(scene, building) {
   const meshes = []
+  if (building.isMuseum) buildMuseumExhibits(scene, building)
   const wallMat = new THREE.MeshStandardMaterial({ color: hexToInt(building.color), roughness: 1 })
   building.walls.forEach(w => {
     const mesh = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), wallMat)
@@ -476,7 +532,7 @@ function GameCanvas({ saveRef, onHud, onDirty, shopOpenRef }) {
     let disposed = false
     let raf = null
 
-    const world = generateWorld()
+    const world = generateWorld({ museum: ownedPacks('loot-and-scoot').includes('packMuseum') })
     const run = createGameState(world, saveRef.current)
 
     const camera = new THREE.PerspectiveCamera(64, mount.clientWidth / mount.clientHeight, 0.1, 300)
@@ -486,6 +542,7 @@ function GameCanvas({ saveRef, onHud, onDirty, shopOpenRef }) {
     mount.appendChild(renderer.domElement)
 
     let yaw = Math.PI
+    window.__loot = { run, startMission: () => startMission(run), setYaw: (v) => { yaw = v } } // dev/test hook
     let pitch = 0.35
 
     function onKeyDown(e) {
@@ -555,6 +612,14 @@ function GameCanvas({ saveRef, onHud, onDirty, shopOpenRef }) {
     const lootMesh = new THREE.Mesh(new THREE.OctahedronGeometry(0.4), new THREE.MeshStandardMaterial({ color: 0xffd700, emissive: 0xaa7700, emissiveIntensity: 0.6 }))
     lootMesh.visible = false
     scene.add(lootMesh)
+    // Museum Heist lasers
+    const laserMat = new THREE.MeshBasicMaterial({ color: 0xff2a2a, transparent: true, opacity: 0.85 })
+    const laserMeshes = [0, 1, 2].map(() => {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(1, 0.08, 0.08), laserMat)
+      m.visible = false
+      scene.add(m)
+      return m
+    })
 
     // The boss — a bigger, meaner figure that stands its ground on the
     // roof. The ring under it glows during its telegraphed windup so a
@@ -685,7 +750,11 @@ function GameCanvas({ saveRef, onHud, onDirty, shopOpenRef }) {
         beacon.position.set(run.lootPos.x, 20, run.lootPos.z)
         beacon.material.opacity = 0.14 + Math.sin(t * 4) * 0.06
         lootMesh.visible = true
-        lootMesh.position.set(run.lootPos.x, run.lootY + 1.1 + Math.sin(t * 3) * 0.1, run.lootPos.z)
+        const museumJob = !!run.targets[run.mission.targetIdx]?.isMuseum
+        lootMesh.scale.setScalar(museumJob ? 1.8 : 1)
+        lootMesh.material.color.setHex(museumJob ? 0x9af0ff : 0xffd700)
+        lootMesh.material.emissive.setHex(museumJob ? 0x2a8ab0 : 0xaa7700)
+        lootMesh.position.set(run.lootPos.x, run.lootY + (museumJob ? 1.6 : 1.1) + Math.sin(t * 3) * 0.1, run.lootPos.z)
         lootMesh.rotation.y += dt * 2
       } else if (run.mission && run.boss && !run.boss.defeated) {
         // Still fighting — no loot marker yet, but keep the beacon lit on
@@ -698,6 +767,16 @@ function GameCanvas({ saveRef, onHud, onDirty, shopOpenRef }) {
         beacon.visible = false
         lootMesh.visible = false
       }
+      laserMeshes.forEach((m, i) => {
+        const b = run.lasers?.[i]
+        m.visible = !!b
+        if (!b) return
+        const len = Math.hypot(b.x2 - b.x1, b.z2 - b.z1)
+        m.scale.set(len, 1, 1)
+        m.position.set((b.x1 + b.x2) / 2, 0.55, (b.z1 + b.z2) / 2)
+        m.rotation.y = b.z1 === b.z2 ? 0 : Math.PI / 2
+        m.material.opacity = 0.7 + Math.sin(t * 18) * 0.2
+      })
 
       // Third-person orbit camera with anti-clip raycast (see dog-man-dash
       // for the sibling implementation this is copied from).
@@ -942,6 +1021,7 @@ export default function LootAndScoot() {
             fire escape on the outside and take down whoever's guarding the roof.
           </p>
           <p className={styles.blurb}>W/S move · A/D turn · Space jump · C or Shift crouch (sneak) · E interact · F attack (bosses only)</p>
+          <PackLine game="loot-and-scoot" className={styles.packs} />
           <button className={styles.bigBtn} onClick={start}>▶ Start Scootin'</button>
           <Link to="/" className={styles.backLink}>← Back to GameHub</Link>
         </div>

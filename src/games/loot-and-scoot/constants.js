@@ -97,6 +97,12 @@ export { TARGET_NAMES }
 // a boss guarding the loot on the roof.
 export const BOSS_TARGET = { name: "The Kingpin's Tower", reward: 950, guards: 2 }
 
+// Museum Heist pack (a GameHub expansion): a huge museum full of exhibits
+// with sweeping security lasers. Touch a laser (unless you jump over it)
+// and every guard comes running.
+export const MUSEUM_TARGET = { name: 'The Grand Museum', reward: 800, guards: 3 }
+export const MUSEUM_MISSION_TIME = 80
+
 export const MISSION_BASE_TIME = 55
 export const BOSS_MISSION_TIME = 95
 

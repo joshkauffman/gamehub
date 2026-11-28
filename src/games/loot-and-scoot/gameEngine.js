@@ -4,7 +4,7 @@
 // onto meshes/camera, same engine/render split as this hub's other 3D
 // games (see worldEngine.js in dog-man-dash for the sibling pattern this
 // was built from).
-import { MAP_HALF, TARGET_NAMES, BOSS_TARGET, MISSION_BASE_TIME, BOSS_MISSION_TIME } from './constants.js'
+import { MAP_HALF, TARGET_NAMES, BOSS_TARGET, MISSION_BASE_TIME, BOSS_MISSION_TIME, MUSEUM_TARGET, MUSEUM_MISSION_TIME } from './constants.js'
 
 export const GRAVITY = -34
 export const JUMP_V = 10.5
@@ -134,7 +134,7 @@ const BUILDING_COLORS = [0x3a3a52, 0x4a3a3a, 0x3a4a3a, 0x4a3a52, 0x39465a]
 // walkable interiors), generated once per session and shared verbatim
 // between the engine (collision + mission logic) and the renderer
 // (meshes) so the two never drift apart.
-export function generateWorld() {
+export function generateWorld(opts = {}) {
   const buildings = []
   const targets = []
   const shuffledNames = [...TARGET_NAMES].sort(() => Math.random() - 0.5)
@@ -169,6 +169,23 @@ export function generateWorld() {
     targets.push(tower)
   }
   const towerClearance = { x: tower.x, z: tower.z, r: ROOF_SIZE / 2 + 5 }
+
+  if (opts.museum) {
+    const { x, z } = place(24, towerClearance)
+    const museum = {
+      x, z, w: 16, d: 14, h: 7, color: 0xd8ccb0,
+      name: MUSEUM_TARGET.name, baseReward: MUSEUM_TARGET.reward, guardCount: MUSEUM_TARGET.guards,
+      doorSide: 0, isMuseum: true,
+      // beams: 'x' runs east-west and sweeps north-south; 'z' the other way
+      lasers: [
+        { axis: 'x', speed: 0.8, phase: 0 },
+        { axis: 'z', speed: 0.6, phase: 1.7 },
+        { axis: 'x', speed: 1.15, phase: 3.4 },
+      ],
+    }
+    museum.walls = buildWalls(museum, 3)
+    targets.push(museum)
+  }
 
   for (let i = 0; i < targetCount; i++) {
     const { x, z } = place(16, towerClearance)
@@ -214,6 +231,8 @@ export function createGameState(world, save) {
     mission: null, // { targetIdx, timeLeft, alerted, name, reward, isBoss }
     guards: [],
     lootPos: null, lootY: 0, lootReady: false,
+    lasers: null, // Museum Heist: current beam segments [{x1,z1,x2,z2}] for the renderer
+    museumTime: 0,
     climbPlatforms: [], // the active boss tower's fire-escape steps + roof, while that job is on
     climbTowerWall: null, // the boss tower's own solid footprint — ignored once you're up on its roof
     boss: null, // { x, z, hp, maxHp, mode, timer, roofY, defeated }
@@ -287,10 +306,13 @@ function groundHeightAt(state, x, z) {
 
 export function startMission(state) {
   if (state.mission) return
-  const targetIdx = Math.floor(Math.random() * state.targets.length)
+  let targetIdx = Math.floor(Math.random() * state.targets.length)
+  // the museum (if you own the pack) comes up a lot more often
+  const museumIdx = state.targets.findIndex(t => t.isMuseum)
+  if (museumIdx >= 0 && Math.random() < 0.4) targetIdx = museumIdx
   const building = state.targets[targetIdx]
   const isBoss = !!building.isBoss
-  const totalTime = isBoss ? bossMissionTime(state) : missionTime(state)
+  const totalTime = isBoss ? bossMissionTime(state) : building.isMuseum ? MUSEUM_MISSION_TIME + state.gear.time * TIME_BONUS_PER_TIER : missionTime(state)
   state.mission = { targetIdx, timeLeft: totalTime, totalTime, alerted: false, name: building.name, reward: building.baseReward, isBoss }
   state.guards = spawnGuardsFor(building)
   state.lootPos = { x: building.x, z: building.z }
@@ -307,7 +329,9 @@ export function startMission(state) {
     state.climbPlatforms = []
     state.climbTowerWall = null
     state.boss = null
-    setToast(state, `Job accepted: ${building.name} — get inside and grab the loot!`, 'info')
+    setToast(state, building.isMuseum
+      ? `Job accepted: ${building.name} — steal the Giant Diamond! Don't touch the red lasers (jump over them)!`
+      : `Job accepted: ${building.name} — get inside and grab the loot!`, 'info')
   }
 }
 
@@ -321,6 +345,7 @@ function endMission(state) {
   state.climbTowerWall = null
   state.boss = null
   state.catPulse = null
+  state.lasers = null
 }
 
 function failMission(state, reason) {
@@ -335,6 +360,7 @@ function failMission(state, reason) {
 
 function completeMission(state) {
   const m = state.mission
+  if (state.targets[m.targetIdx]?.isMuseum) state.museumHeists = (state.museumHeists || 0) + 1
   const payout = Math.round(m.reward * lootMultiplier(state) * (m.alerted ? 1 : CLEAN_BONUS_MULT))
   state.cash += payout
   state.dirty = true
@@ -464,6 +490,26 @@ export function stepGame(state, input, dt) {
         if (!collidesAny(state.colliders, gnx, g.z, GUARD_RADIUS)) g.x = gnx
         const gnz = g.z + (dz / len) * GUARD_WANDER_SPEED * dt
         if (!collidesAny(state.colliders, g.x, gnz, GUARD_RADIUS)) g.z = gnz
+      }
+    }
+
+    if (building.isMuseum) {
+      state.museumTime += dt
+      const hx = building.w / 2 - 1, hz = building.d / 2 - 1
+      state.lasers = building.lasers.map(l => {
+        const s = Math.sin(state.museumTime * l.speed + l.phase)
+        return l.axis === 'x'
+          ? { x1: building.x - hx, x2: building.x + hx, z1: building.z + s * hz, z2: building.z + s * hz }
+          : { x1: building.x + s * hx, x2: building.x + s * hx, z1: building.z - hz, z2: building.z + hz }
+      })
+      const inside = Math.abs(state.x - building.x) < hx && Math.abs(state.z - building.z) < hz
+      if (inside && !state.mission.alerted && state.y < 0.9) {
+        const hit = state.lasers.some(b => (b.z1 === b.z2 ? Math.abs(state.z - b.z1) : Math.abs(state.x - b.x1)) < 0.4)
+        if (hit) {
+          state.mission.alerted = true
+          for (const g of state.guards) { g.state = 'chase'; g.suspicion = 1; g.slowTimer = hasMinion(state, 'pup') ? PUP_SLOW_DURATION : 0 }
+          setToast(state, '🚨 You touched a laser! ALARM! Grab the diamond and RUN!', 'bad')
+        }
       }
     }
 

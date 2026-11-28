@@ -147,6 +147,16 @@ export const SHOP = [
     flag: 'packSpells', name: 'Spell Pack', icon: '🫧', price: 90,
     desc: 'Three bonus spells you know from the start, and a Dueling Club corridor.',
     contents: ['🫧 Bubble Charm: traps creatures in a slow bubble', '🧚 Pixie Swarm: fires three spells at once', '🛡️ Shield Charm: nothing can hurt you for a few seconds', '⚔️ The Dueling Club: a bonus corridor with a spell-slinging champion'],
+  },  {
+    id: 'pack:loot-museum', kind: 'pack', game: 'loot-and-scoot', gameName: 'Loot & Scoot', path: '/loot-and-scoot',
+    flag: 'packMuseum', name: 'Museum Heist', icon: '💎', price: 120,
+    desc: 'A giant museum job with security lasers and the biggest prize in town.',
+    contents: ['🏛️ The Grand Museum: dinosaur skeleton, statues and more guards', '🚨 Sweeping red lasers: jump over them or the alarm goes off', '💎 Steal the Giant Diamond for $800'],
+  },  {
+    id: 'pack:dcmax-lava', kind: 'pack', game: 'dungeon-crawler-max', gameName: 'Dungeon Crawler Max', path: '/dungeon-crawler-max',
+    flag: 'packLava', name: 'Lava Dungeon', icon: '🌋', price: 130,
+    desc: 'Three lava floors full of fire monsters, ending with a dragon boss.',
+    contents: ['🌋 The Lava Tubes, the Obsidian Bridge and the Dragon\'s Caldera', '🔥 Lava Slimes, Magma Bats and Ember Hounds', '🐉 Infernia, the Lava Dragon: she spits fireballs!'],
   },
 ]
 export const shopItem = (id) => SHOP.find(i => i.id === id)

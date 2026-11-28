@@ -285,3 +285,6 @@
   box-shadow: none;
   transform: none;
 }
+
+/* Lava Dungeon pack */
+.packs { display: flex; gap: 12px; justify-content: center; font-weight: 700; color: #ff9a4a; margin: 2px 0 8px; }

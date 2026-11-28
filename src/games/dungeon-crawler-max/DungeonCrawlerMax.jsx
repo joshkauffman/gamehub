@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import styles from './DungeonCrawlerMax.module.css'
+import { ownedPacks } from '../../hub/coins.js'
+import PackLine from '../../hub/PackLine.jsx'
 import { loadSharedCoins, syncSharedCoins } from '../../shared/sharedCoins.js'
 
 // ── Dungeon Crawler Max ──────────────────────────────────────────────────
@@ -57,7 +59,19 @@ const FLOOR_THEMES = [
   { name: "The Dragon's Spire", wallColor: '#0c0c14', floorColor: '#181824', accent: '#ffd34d', monsterPool: ['banshee', 'doppelganger', 'skeleton'], boss: 'producer' },
 ]
 
+// ── Lava Dungeon pack (a GameHub expansion): three lava floors slotted in
+// right after The Molten Forge, ending with a fireball-spitting dragon.
+const LAVA_FLOORS = [
+  { name: '🌋 The Lava Tubes', lava: true, wallColor: '#1a0a06', floorColor: '#3a1a10', accent: '#ff7a2a', monsterPool: ['lavaslime', 'fireimp', 'magmabat'], boss: 'magmagolem' },
+  { name: '🌋 The Obsidian Bridge', lava: true, wallColor: '#0f0a0a', floorColor: '#2a1a1a', accent: '#ff5a1a', monsterPool: ['emberhound', 'lavaslime', 'magmabat'], boss: 'cinderwyrm' },
+  { name: "🌋 The Dragon's Caldera", lava: true, wallColor: '#200806', floorColor: '#401810', accent: '#ffd34d', monsterPool: ['emberhound', 'fireimp', 'magmabat', 'lavaslime'], boss: 'infernia' },
+]
+const LAVA_AFTER = 'The Molten Forge'
+
 const MONSTER_DEFS = {
+  lavaslime: { name: 'Lava Slime', kind: 'ooze', color: '#ff6a1a', accent: '#ffd34d', r: 15, hp: 18, atk: 4, speed: 1.6, xp: 10 },
+  magmabat: { name: 'Magma Bat', kind: 'flyer', variant: 'bat', color: '#5a1a10', accent: '#ff8a3a', r: 13, hp: 14, atk: 3, speed: 3.1, xp: 9 },
+  emberhound: { name: 'Ember Hound', kind: 'beast', variant: 'wolf', color: '#b8301a', accent: '#ffb03a', r: 15, hp: 21, atk: 4, speed: 2.4, xp: 11 },
   slime: { name: 'Slime', kind: 'ooze', color: '#6BE86B', accent: '#2E7D32', r: 15, hp: 16, atk: 3, speed: 1.6, xp: 8 },
   rat: { name: 'Giant Rat', kind: 'beast', color: '#8a7460', accent: '#3a2f26', r: 13, hp: 12, atk: 2, speed: 2.6, xp: 7 },
   fly: { name: 'Carrion Fly', kind: 'flyer', variant: 'insect', color: '#4a4a5a', accent: '#9ad1ff', r: 11, hp: 9, atk: 2, speed: 2.2, xp: 6 },
@@ -82,6 +96,9 @@ const MONSTER_DEFS = {
 }
 
 const BOSS_DEFS = {
+  magmagolem: { name: 'Magmor, the Molten Golem', kind: 'golem', variant: 'rust', color: '#4a2a1a', accent: '#ff7a2a', bulky: true, r: 34, hp: 680, atk: 31, speed: 1.4, xp: 400 },
+  cinderwyrm: { name: 'The Cinder Wyrm', kind: 'serpent', heads: 2, color: '#a8301a', accent: '#ffd34d', r: 34, hp: 720, atk: 32, speed: 2.1, xp: 420 },
+  infernia: { name: 'Infernia, the Lava Dragon', kind: 'dragon', color: '#d8401a', accent: '#ffd34d', crown: true, caster: true, r: 40, hp: 900, atk: 34, speed: 1.9, xp: 600 },
   oozeking: { name: 'Glutton, the Ooze King', kind: 'ooze', color: '#6BE86B', accent: '#FFD34D', crown: true, r: 30, hp: 120, atk: 7, speed: 1.3, xp: 70 },
   goblinking: { name: 'The Goblin King', kind: 'humanoid', variant: 'goblin', color: '#4a8f3a', accent: '#FFD34D', crown: true, r: 30, hp: 160, atk: 9, speed: 1.5, xp: 110 },
   bartholomew: { name: 'Bartholomew, the Elder Bat', kind: 'flyer', variant: 'bat', color: '#3a2a4a', accent: '#c9a6ff', r: 30, hp: 190, atk: 10, speed: 2.4, xp: 150 },
@@ -261,7 +278,7 @@ function createBoss(bossId, x, y, id) {
     id, type: bossId, name: def.name, kind: def.kind, variant: def.variant || null,
     color: def.color, accent: def.accent, x, y, r: def.r,
     crown: !!def.crown, bulky: !!def.bulky, chimera: !!def.chimera,
-    heads: def.heads || 1, demon: !!def.demon, scythe: !!def.scythe,
+    heads: def.heads || 1, demon: !!def.demon, scythe: !!def.scythe, caster: !!def.caster, castCd: 90,
     hp: def.hp, maxHp: def.hp, atk: def.atk, speed: def.speed, xp: def.xp,
     wanderDir: { x: 0, y: 0 }, wanderTimer: 0, atkCooldown: 0,
     knockX: 0, knockY: 0, knockTimer: 0, slowMult: 1, slowTimer: 0,
@@ -269,8 +286,8 @@ function createBoss(bossId, x, y, id) {
   }
 }
 
-function generateFloor(floorIndex) {
-  const theme = FLOOR_THEMES[floorIndex]
+function generateFloor(floorIndex, themes = FLOOR_THEMES) {
+  const theme = themes[floorIndex]
   const tiles = new Uint8Array(COLS * ROWS)
   const rooms = []
   let attempts = 0
@@ -345,15 +362,21 @@ function mkPlayer(spawn) {
   }
 }
 
-function mkInitialState(twoPlayer = false) {
+function mkInitialState(twoPlayer = false, packs = []) {
   const floorIndex = 0
-  const floor = generateFloor(floorIndex)
+  let floors = FLOOR_THEMES
+  if (packs.includes('packLava')) {
+    const at = FLOOR_THEMES.findIndex(t => t.name === LAVA_AFTER) + 1
+    floors = [...FLOOR_THEMES.slice(0, at), ...LAVA_FLOORS, ...FLOOR_THEMES.slice(at)]
+  }
+  const floor = generateFloor(floorIndex, floors)
   const player = mkPlayer(floor.playerSpawn)
   // Player 2 object always exists (keeps every player2-touching helper
   // free of null checks) but only actively moves/fights/renders when
   // twoPlayer is true — see activePlayers()/nearestPlayer() below.
   const player2 = mkPlayer({ x: floor.playerSpawn.x + 20, y: floor.playerSpawn.y })
   return {
+    floors, enemyBolts: [],
     floorIndex, theme: floor.theme, tiles: floor.tiles, rooms: floor.rooms,
     bossRoom: floor.bossRoom, monsters: floor.monsters, chests: floor.chests,
     exit: null, bossSpawned: false, bossActive: false, chestsOpened: 0,
@@ -568,6 +591,22 @@ function spawnBoss(g) {
 
 function updateMonsterAI(g, m) {
   if (m.atkCooldown > 0) m.atkCooldown -= 1
+  if (m.caster && !m.dead) {
+    // Infernia spits fireballs (Lava Dungeon pack)
+    m.castCd -= 1
+    const t = nearestPlayer(g, m)
+    const dx = t.x - m.x, dy = t.y - m.y, d = Math.hypot(dx, dy)
+    if (m.castCd <= 0 && d < 520 && d > 1) {
+      m.castCd = m.hp < m.maxHp / 2 ? 50 : 80
+      const sp = 5
+      const shots = m.hp < m.maxHp / 2 ? [-0.25, 0, 0.25] : [0]
+      for (const a of shots) {
+        const c = Math.cos(a), sn = Math.sin(a)
+        const fx = (dx / d) * c - (dy / d) * sn, fy = (dx / d) * sn + (dy / d) * c
+        g.enemyBolts.push({ x: m.x, y: m.y, vx: fx * sp, vy: fy * sp, life: 130, dmg: Math.round(m.atk * 0.55) })
+      }
+    }
+  }
   if (m.slowTimer > 0) m.slowTimer -= 1
   const spd = m.speed * (m.slowTimer > 0 ? m.slowMult : 1)
   if (m.knockTimer > 0) { tryMoveEntity(g, m, m.knockX, m.knockY); m.knockTimer -= 1; return }
@@ -597,7 +636,7 @@ function updateMonsterAI(g, m) {
 
 function advanceFloor(g, helpers) {
   const nextIndex = g.floorIndex + 1
-  if (nextIndex >= FLOOR_THEMES.length) {
+  if (nextIndex >= g.floors.length) {
     grantAchievement(g, 'champion')
     announcerSay(g, 'win')
     helpers.setWinStats({
@@ -609,8 +648,9 @@ function advanceFloor(g, helpers) {
     helpers.setPhase('win')
     return
   }
-  const floor = generateFloor(nextIndex)
+  const floor = generateFloor(nextIndex, g.floors)
   g.floorIndex = nextIndex
+  g.enemyBolts = []
   g.theme = floor.theme
   g.tiles = floor.tiles
   g.rooms = floor.rooms
@@ -768,6 +808,26 @@ function update(g, keys, helpers) {
     }
   }
   g.projectiles = g.projectiles.filter(pr => !pr.dead)
+
+  // Infernia's fireballs (Lava Dungeon pack)
+  for (const b of g.enemyBolts || []) {
+    b.x += b.vx; b.y += b.vy; b.life -= 1
+    if (b.life <= 0 || !circleWalkable(g.tiles, b.x, b.y, 6)) { b.dead = true; continue }
+    for (const p of activePlayers(g)) {
+      if ((p.x - b.x) ** 2 + (p.y - b.y) ** 2 < (PLAYER_R + 9) ** 2) {
+        b.dead = true
+        if (p.invuln <= 0) {
+          p.hp -= Math.max(1, b.dmg - Math.floor(p.def / 2))
+          p.invuln = INVULN_FRAMES
+          shakeCamera(g, 4)
+          if (p.hp <= 0) knockoutPlayer(g, p)
+        }
+        spawnBurst(g, b.x, b.y, 6, ['#ff7a2a', '#ffd34d'])
+        break
+      }
+    }
+  }
+  if (g.enemyBolts) g.enemyBolts = g.enemyBolts.filter(b => !b.dead)
 
   for (const c of g.chests) {
     if (c.opened) continue
@@ -1200,6 +1260,13 @@ function draw(g, ctx, W, H) {
         ctx.fillRect(tx * TILE, ty * TILE, TILE, TILE)
         ctx.strokeStyle = 'rgba(0,0,0,0.15)'
         ctx.strokeRect(tx * TILE, ty * TILE, TILE, TILE)
+        if (g.theme.lava && (tx * 7 + ty * 13) % 5 === 0) {
+          // glowing lava cracks
+          ctx.strokeStyle = `rgba(255,${110 + Math.round(Math.sin(g.frame * 0.05 + tx + ty) * 40)},30,0.8)`
+          ctx.lineWidth = 2
+          ctx.beginPath(); ctx.moveTo(tx * TILE + 6, ty * TILE + 10); ctx.lineTo(tx * TILE + 18, ty * TILE + 22); ctx.lineTo(tx * TILE + 30, ty * TILE + 16); ctx.stroke()
+          ctx.lineWidth = 1
+        }
       }
     }
   }
@@ -1226,6 +1293,13 @@ function draw(g, ctx, W, H) {
   }
   ctx.globalAlpha = 1
 
+  for (const b of g.enemyBolts || []) {
+    ctx.save()
+    ctx.shadowColor = '#ff7a2a'; ctx.shadowBlur = 14
+    ctx.font = '22px serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'
+    ctx.fillText('🔥', b.x, b.y)
+    ctx.restore()
+  }
   for (const pr of g.projectiles) {
     if (pr.dead) continue
     ctx.font = '22px serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'
@@ -1484,7 +1558,7 @@ export default function DungeonCrawlerMax() {
   }, [])
 
   function startGame() {
-    const g = mkInitialState(twoPlayer)
+    const g = mkInitialState(twoPlayer, ownedPacks('dungeon-crawler-max'))
     grantAchievement(g, 'contestant')
     // Coins found in any of this hub's Dungeon Crawler Max games (or
     // Hogwarts: Spellbound) carry over — see ../../shared/sharedCoins.js.
@@ -1492,6 +1566,7 @@ export default function DungeonCrawlerMax() {
     g.player.gold = loadSharedCoins()
     lastSyncedGoldRef.current = g.player.gold
     gRef.current = g
+    window.__dcmax = { g, advanceFloor: () => advanceFloor(g, { setPhase, setWinStats }) } // dev/test hook
     setSpellSnapshot(null)
     setClassPick({ p1: emptyPick(), p2: emptyPick() })
     setPhase('playing')
@@ -1508,6 +1583,7 @@ export default function DungeonCrawlerMax() {
             <div className={styles.emojiRow}>{twoPlayer ? '🧒 🧑 🐹 🔮' : '🧒 🐹 🔮'}</div>
             <h1 className={styles.title}>Dungeon Crawler Max</h1>
             <p className={styles.tagline}>A Game Show... For Kids!</p>
+            <PackLine game="dungeon-crawler-max" className={styles.packs} />
             <p className={styles.story}>
               Congratulations, contestant{twoPlayer ? 's' : ''}! You{twoPlayer ? ' and a friend' : ''} — and your
               hamster, Biscuit — have just been zapped into THE DUNGEON, a magical game show broadcast to
