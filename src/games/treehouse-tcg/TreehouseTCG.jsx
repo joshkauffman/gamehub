@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import styles from './TreehouseTCG.module.css'
 import { CHAR_SPRITES } from '../simpsons-tcg/Sprites.jsx'
+import { UNLOCK_ALL } from '../../shared/devUnlock.js'
 
 const EXP_TABLE = [0, 100, 250, 450, 700]
 
@@ -332,7 +333,7 @@ export default function TreehouseTCG() {
         <div className={styles.enemyList}>
           {ENEMIES.map((e, i) => {
             const isDefeated = defeated.includes(e.id)
-            const isLocked   = i > 0 && !defeated.includes(ENEMIES[i - 1].id)
+            const isLocked   = !UNLOCK_ALL && i > 0 && !defeated.includes(ENEMIES[i - 1].id)
             return (
               <div
                 key={e.id}

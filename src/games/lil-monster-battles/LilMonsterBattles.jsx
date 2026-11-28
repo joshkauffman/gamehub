@@ -4,6 +4,7 @@ import * as THREE from 'three'
 import styles from './LilMonsterBattles.module.css'
 import { ownedPacks } from '../../hub/coins.js'
 import PackLine from '../../hub/PackLine.jsx'
+import { UNLOCK_ALL } from '../../shared/devUnlock.js'
 
 // ── Monster roster ──────────────────────────────────────────────────────
 // Every monster is a mix of two of: cat, bear, dino, alligator — and every
@@ -195,6 +196,7 @@ const STORY_CHAPTERS = [
 
 const UNLOCKS_KEY = 'lilMonsterBattlesUnlocks'
 function loadUnlocked() {
+  if (UNLOCK_ALL) return LEGENDARY_MONSTERS.map(m => m.id) // localhost: every legendary (and Mega Fusion)
   try {
     const saved = JSON.parse(localStorage.getItem(UNLOCKS_KEY) || '[]')
     return Array.isArray(saved) ? saved : []
@@ -267,7 +269,7 @@ const LAB_COLORS = [
   { id: 'purple', name: 'Royal Purple', color: '#8B5CF6', dark: '#4C2E8F', accent: '#E9D8FF', unlockAt: 10 },
   { id: 'pink', name: 'Bubblegum Pink', color: '#E85D8A', dark: '#7A2B47', accent: '#FFD6E8', unlockAt: 12 },
 ]
-function isLabUnlocked(option, battleCount) { return battleCount >= (option.unlockAt || 0) }
+function isLabUnlocked(option, battleCount) { return UNLOCK_ALL || battleCount >= (option.unlockAt || 0) }
 
 // Step 1 of the Lab: pick two of the four base animals to mix. The trait
 // recipe for each pair is copied straight from the matching base monster

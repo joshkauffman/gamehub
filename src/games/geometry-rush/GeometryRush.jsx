@@ -10,6 +10,7 @@ import {
   loadCoins, spendCoins, loadCompletedLevels,
 } from './engine.js'
 import { SKINS, loadOwnedSkinIds, loadEquippedSkinId, ownSkin, equipSkin, getEquippedColors } from './skins.js'
+import { UNLOCK_ALL } from '../../shared/devUnlock.js'
 
 // ── Geometry Rush — a Geometry Dash-style auto-runner ───────────────────
 // Canvas 2D, fixed logical resolution (scaled to fit via CSS aspect-ratio
@@ -455,7 +456,7 @@ export default function GeometryRush() {
             <div className={`${styles.levelGrid} ${allLevels().length > LEVELS.length ? styles.levelGridWide : ''}`}>
               {allLevels().map((lvl, i, list) => {
                 const done = completed.includes(lvl.id)
-                const locked = i > 0 && !completed.includes(list[i - 1].id)
+                const locked = !UNLOCK_ALL && i > 0 && !completed.includes(list[i - 1].id)
                 return (
                   <button
                     key={lvl.id}

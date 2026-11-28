@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import styles from './FlappyGoose.module.css'
 import { ownedPacks } from '../../hub/coins.js'
 import PackLine from '../../hub/PackLine.jsx'
+import { UNLOCK_ALL } from '../../shared/devUnlock.js'
 
 // ── Fixed constants ──────────────────────────────────────────────────
 const GRAVITY    = 0.44
@@ -664,7 +665,7 @@ export default function FlappyGoose() {
     try {
       highRef.current = parseInt(localStorage.getItem('flappyGooseHigh') || '0')
       const skins = JSON.parse(localStorage.getItem('flappyGooseSkins') || '["classic"]')
-      unlockedRef.current = Array.isArray(skins) ? skins : ['classic']
+      unlockedRef.current = UNLOCK_ALL ? SKINS.map(s => s.id) : Array.isArray(skins) ? skins : ['classic']
       const savedId = localStorage.getItem('flappyGooseSkin')
       const idx = SKINS.findIndex(s => s.id === savedId && unlockedRef.current.includes(s.id))
       if (idx >= 0) skinIdxRef.current = idx

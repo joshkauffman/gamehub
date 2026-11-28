@@ -3,12 +3,17 @@
 // trophies, ratings, the ghost, birthdays and the treasure map. Every
 // reward has a unique key so it can only ever be paid out once.
 import { pkey } from './profiles.js'
+import { UNLOCK_ALL } from '../shared/devUnlock.js'
 
 const KEY = 'gamehub-wallet'
 const blank = () => ({ balance: 0, total: 0, earned: {}, owned: [], frame: null, petHat: null })
 
 export function loadWallet(pid) {
-  try { return { ...blank(), ...JSON.parse(localStorage.getItem(pkey(KEY, pid))) } } catch { return blank() }
+  let w
+  try { w = { ...blank(), ...JSON.parse(localStorage.getItem(pkey(KEY, pid))) } } catch { w = blank() }
+  // localhost: every Hub Shop item (frames, hats, themes, avatars, expansion packs) is already yours
+  if (UNLOCK_ALL) w = { ...w, owned: [...new Set([...w.owned, ...SHOP.map(i => i.id)])] }
+  return w
 }
 function save(w) {
   try { localStorage.setItem(pkey(KEY), JSON.stringify(w)) } catch { /* storage unavailable */ }

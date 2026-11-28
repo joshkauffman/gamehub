@@ -6,6 +6,7 @@ import {
   BUILDINGS, BUILDING_BY_ID, MISSIONS, MONSTER, FLOOD, FLOOD_CELL, FLOOD_KINDS, COINS, SHOP_BY_ID, GIANT, FRIENDS,
   RACE_RINGS, RACE_START, RIVALS, RACE_PRIZE, METEOR, SHADOW,
 } from './constants.js'
+import { UNLOCK_ALL } from '../../shared/devUnlock.js'
 
 function mulberry32(seed) {
   let a = seed >>> 0
@@ -182,7 +183,7 @@ export function createGame({ seed = 11, save = null, packs = [] } = {}) {
     floodOrders: { spaghetti: floodOrder('north'), poop: floodOrder('south') },
     coins: 0,
     packs: new Set(packs),
-    owned: {},
+    owned: UNLOCK_ALL ? Object.fromEntries(Object.keys(SHOP_BY_ID).map(id => [id, true])) : {}, // localhost: every power + hat
     hat: null,
     friends: [],
     giant: { t: 0, cd: 0, scale: 1 },
@@ -229,7 +230,7 @@ function applySave(state, s) {
   if (state.seen.monster && state.seen.flood) state.disasterTimer = 240
   // coins arrived in part 2: give older cities the coins they would have earned
   state.coins = s.coins ?? (state.stats.missions * COINS.mission + state.stats.disasters * COINS.disaster + state.stats.built * COINS.building)
-  state.owned = { ...(s.owned || {}) }
+  state.owned = { ...(s.owned || {}), ...(UNLOCK_ALL ? Object.fromEntries(Object.keys(SHOP_BY_ID).map(id => [id, true])) : {}) }
   state.hat = s.hat || null
   // reloaded while stuck in the Shadow City? Frank's trick happens again
   if (state.missions.frank === 'active' && !state.flags.frankBeaten && state.lots.some(l => l.building?.type === 'portal')) {
@@ -297,7 +298,7 @@ export function lotAt(state, x, z) {
 
 // ── building ──
 export function buildingLocked(state, def) {
-  return !!def.unlock && !state.flags[def.unlock] && !state.packs?.has(def.unlock)
+  return !UNLOCK_ALL && !!def.unlock && !state.flags[def.unlock] && !state.packs?.has(def.unlock)
 }
 export function canAfford(inv, cost) {
   return Object.entries(cost).every(([m, n]) => (inv[m] || 0) >= n)

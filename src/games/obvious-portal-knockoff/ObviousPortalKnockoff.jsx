@@ -5,6 +5,7 @@ import { W, H } from './constants.js'
 import { CHAMBERS } from './levels.js'
 import { freshState, stepGame, shootPortal, resetChamber } from './engine.js'
 import { renderGame } from './render.js'
+import { UNLOCK_ALL } from '../../shared/devUnlock.js'
 
 // ── The Obvious Portal Knockoff ────────────────────────────────────────
 // Everything here is original code and procedurally-drawn shapes (no
@@ -94,7 +95,7 @@ function ChamberSelect({ cleared, onPick }) {
       <p className={styles.blurb}>Clear them in order, or jump to any chamber you've already unlocked.</p>
       <div className={styles.chamberGrid}>
         {CHAMBERS.map((ch, i) => {
-          const unlocked = i === 0 || cleared.has(CHAMBERS[i - 1].id)
+          const unlocked = UNLOCK_ALL || i === 0 || cleared.has(CHAMBERS[i - 1].id)
           const done = cleared.has(ch.id)
           return (
             <button

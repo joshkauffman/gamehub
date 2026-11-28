@@ -13,6 +13,7 @@ import {
   AREAS, AREA_ORDER, UNLOCK_HINT, TIERS, MOUNTS, FORGE_RADIUS, TELEPORT_RADIUS, PLAYER, NODE_TYPES, ENEMY_TYPES, BOSSES,
   KIND_BY_ID, STARTER_ITEM, MATERIAL_WORD, MATERIALS, UPGRADES, MAX_UPGRADES,
 } from './constants.js'
+import { UNLOCK_ALL } from '../../shared/devUnlock.js'
 
 // ── helpers ──
 function mulberry32(seed) {
@@ -478,7 +479,7 @@ export function canAfford(inv, cost) {
 }
 export function optionLocked(state, opt) {
   // `req` is a boss you have to beat, or a GameHub expansion pack you own
-  return !!opt.req && !state.flags[opt.req] && !state.packs?.has(opt.req)
+  return !UNLOCK_ALL && !!opt.req && !state.flags[opt.req] && !state.packs?.has(opt.req)
 }
 
 // ── state ──
@@ -538,7 +539,7 @@ export function createGame({ seed = 7, save = null, area = null, rematch = null,
   state.inv.iron = 2
   if (save) applySave(state, save)
   // each area needs the boss before it beaten first
-  if (A.unlock && !state.flags[A.unlock]) return createGame({ seed, save: { ...save, area: 'canyons' }, packs })
+  if (A.unlock && !state.flags[A.unlock] && !UNLOCK_ALL) return createGame({ seed, save: { ...save, area: 'canyons' }, packs })
   state.player.y = groundAt(state, state.player.x, state.player.z, 10)
   state.player.ground = state.player.y
   if (state.pet) placePet(state)
@@ -546,7 +547,7 @@ export function createGame({ seed = 7, save = null, area = null, rematch = null,
   state.player.hp = state.player.maxHp
   // a boss rematch at a harder level (only for bosses you've already beaten)
   const tier = rematch ?? save?.rematch ?? 0
-  state.tier = state.flags[A.flag] && tier > 0 && tier <= rematchMax(state, A.flag) ? tier : 0
+  state.tier = (state.flags[A.flag] || UNLOCK_ALL) && tier > 0 && tier <= rematchMax(state, A.flag) ? tier : 0
   if (state.tier) {
     const T = TIERS[state.tier]
     state.boss.hp = state.boss.maxHp = Math.round(state.boss.maxHp * T.hp)
@@ -998,16 +999,17 @@ function pushOut(state, ent, r) {
 export function teleportDests(state) {
   return AREA_ORDER.filter(id => id !== state.areaId).map(id => {
     const un = AREAS[id].unlock
-    return { id, name: AREAS[id].name, open: !un || !!state.flags[un], hint: un ? UNLOCK_HINT[un] : '' }
+    return { id, name: AREAS[id].name, open: UNLOCK_ALL || !un || !!state.flags[un], hint: un ? UNLOCK_HINT[un] : '' }
   })
 }
 // how hard you're allowed to rematch a boss: one level past your best win
 export function rematchMax(state, flag) {
+  if (UNLOCK_ALL) return 3
   if (!state.flags[flag]) return 0
   return Math.min(3, (state.tiers?.[flag] || 0) + 1)
 }
 export function rematchList(state) {
-  return AREA_ORDER.filter(id => state.flags[AREAS[id].flag]).map(id => {
+  return AREA_ORDER.filter(id => UNLOCK_ALL || state.flags[AREAS[id].flag]).map(id => {
     const A = AREAS[id]
     const def = BOSSES[A.boss]
     return { area: id, flag: A.flag, name: def.stageNames ? 'The Final Boss' : def.name.split(' the ')[0].split(' & ')[0], best: state.tiers?.[A.flag] || 0, max: rematchMax(state, A.flag) }

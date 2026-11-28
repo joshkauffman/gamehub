@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { UNLOCK_ALL } from '../shared/devUnlock.js'
 
 // Type "123secret" anywhere on the Home page (no field to click into —
 // just start typing) to permanently reveal the hidden Secret section
@@ -8,6 +9,7 @@ const STORAGE_KEY = 'gamehub-secrets-unlocked'
 
 export function useSecretUnlock() {
   const [unlocked, setUnlocked] = useState(() => {
+    if (UNLOCK_ALL) return true // localhost: secret section always open
     try { return localStorage.getItem(STORAGE_KEY) === 'true' } catch { return false }
   })
   const [justUnlocked, setJustUnlocked] = useState(false)

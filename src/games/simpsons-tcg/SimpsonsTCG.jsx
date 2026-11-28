@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import styles from './SimpsonsTCG.module.css'
 import { CHAR_SPRITES, ENEMY_SPRITES } from './Sprites.jsx'
+import { UNLOCK_ALL } from '../../shared/devUnlock.js'
 
 const EXP_TABLE = [0, 100, 250, 450, 700]
 
@@ -179,7 +180,7 @@ export default function SimpsonsTCG() {
   const [cooldowns, setCooldowns]         = useState({})
   const [shake, setShake]                 = useState(null)
   const [pendingLevel, setPendingLevel]   = useState(null)
-  const [unlockedChars, setUnlockedChars] = useState([])
+  const [unlockedChars, setUnlockedChars] = useState(() => (UNLOCK_ALL ? UNLOCKABLE_CHARS.map(c => c.id) : []))
   const [pendingUnlock, setPendingUnlock] = useState(null)
 
   function pushLog(msg) {

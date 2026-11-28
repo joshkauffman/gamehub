@@ -3,6 +3,7 @@ import {
   ELEMENTS, BEATS, EVOLVE_LV, STAGE_STATS, xpNeeded, FORMS, EVOLUTIONS, RAINBOW_NEED,
   MOVES, food, gear, MONSTERS, PLACES, ADVENTURE_STEPS,
 } from './constants.js'
+import { UNLOCK_ALL } from '../../shared/devUnlock.js'
 
 export function newSave(name = 'Soggy') {
   const s = {
@@ -98,7 +99,7 @@ export function feed(s, id) {
 
 export function bossesBeaten(s) { return Object.keys(s.bosses).length }
 
-export function shopUnlocked(s, item) { return (item.need || 0) <= bossesBeaten(s) }
+export function shopUnlocked(s, item) { return UNLOCK_ALL || (item.need || 0) <= bossesBeaten(s) }
 
 export function buyFood(s, id, n = 1) {
   const f = food(id)
@@ -128,6 +129,7 @@ export function nap(s) { s.hp = maxHp(s); s.hunger = clamp(s.hunger - 10, 0, 100
 
 // ── Adventures ──
 export function placeUnlocked(s, idx) {
+  if (UNLOCK_ALL) return true
   const p = PLACES[idx]
   if (p.final) return PLACES.filter(q => !q.final).every(q => s.bosses[q.boss])
   return idx === 0 || !!s.bosses[PLACES[idx - 1].boss]

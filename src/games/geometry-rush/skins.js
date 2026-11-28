@@ -2,6 +2,7 @@
 // Pure presentation: a skin is just a color per control mode. Bought with
 // coins earned from play (see engine.js), persisted separately from the
 // engine's own save data since it's a display concern, not gameplay state.
+import { UNLOCK_ALL } from '../../shared/devUnlock.js'
 
 export const SKINS = [
   { id: 'neon', name: 'Neon', price: 0, colors: { cube: '#00e5ff', ship: '#ff9500', ball: '#ff2ec4' } },
@@ -19,11 +20,11 @@ function load() {
   try {
     const raw = JSON.parse(localStorage.getItem(SKINS_KEY))
     return {
-      owned: Array.isArray(raw?.owned) ? raw.owned : [DEFAULT_SKIN_ID],
+      owned: UNLOCK_ALL ? SKINS.map(s => s.id) : Array.isArray(raw?.owned) ? raw.owned : [DEFAULT_SKIN_ID],
       equipped: typeof raw?.equipped === 'string' ? raw.equipped : DEFAULT_SKIN_ID,
     }
   } catch {
-    return { owned: [DEFAULT_SKIN_ID], equipped: DEFAULT_SKIN_ID }
+    return { owned: UNLOCK_ALL ? SKINS.map(s => s.id) : [DEFAULT_SKIN_ID], equipped: DEFAULT_SKIN_ID }
   }
 }
 function save(data) {

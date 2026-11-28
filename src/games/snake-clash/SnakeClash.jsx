@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react'
 import { Link } from 'react-router-dom'
 import styles from './SnakeClash.module.css'
 import { ownedPacks } from '../../hub/coins.js'
+import { UNLOCK_ALL } from '../../shared/devUnlock.js'
 
 // ── Constants ─────────────────────────────────────────────────────────
 const ARENA      = 4000
@@ -509,7 +510,7 @@ export default function SnakeClash() {
       highRef.current  = parseInt(localStorage.getItem('snakeClashHigh')  || '0', 10) || 0
       coinsRef.current = parseInt(localStorage.getItem('snakeClashCoins') || '0', 10) || 0
       const skins = JSON.parse(localStorage.getItem('snakeClashSkins') || '["classic"]')
-      unlockedRef.current = Array.isArray(skins) ? skins : ['classic']
+      unlockedRef.current = UNLOCK_ALL ? SKINS.map(s => s.id) : Array.isArray(skins) ? skins : ['classic']
       const savedId = localStorage.getItem('snakeClashSkin')
       const idx = SKINS.findIndex(s => s.id === savedId && (unlockedRef.current.includes(s.id) || (s.pack && packOwned.current)))
       if (idx >= 0) skinIdxRef.current = idx

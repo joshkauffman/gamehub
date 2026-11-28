@@ -7,6 +7,7 @@ import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js'
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js'
 import styles from './World3D.module.css'
+import { UNLOCK_ALL } from '../../shared/devUnlock.js'
 
 function roundedBox(w, h, d) {
   const radius = Math.min(0.16, Math.min(w, h, d) * 0.14)
@@ -903,6 +904,7 @@ export default function World3D() {
       return { group: g, ring, disc, light, color, active: false, x, y: 1.9, z }
     }
     const gatePortal = makePortal(0, -50, 0xffd9a0)
+    if (UNLOCK_ALL) gatePortal.active = true // localhost: the path to the Ruins is open from the start
     gatePortal.target = RUINS_SPAWN
     const returnPortal = makePortal(0, -124, 0x9fe0d6)
     returnPortal.active = true

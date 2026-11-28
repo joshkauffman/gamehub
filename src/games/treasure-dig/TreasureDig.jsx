@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import styles from './TreasureDig.module.css'
+import { UNLOCK_ALL } from '../../shared/devUnlock.js'
 
 // ── Treasure Dig ─────────────────────────────────────────────────────────
 // The prize for solving the GameHub's secret treasure map. Somewhere on the
@@ -81,7 +82,7 @@ export default function TreasureDig() {
         <p className={styles.sub}>You solved the map! Now find the buried chests. Every hole tells you if you’re hot 🔥 or cold 🧊.</p>
         <div className={styles.levels}>
           {LEVELS.map((l, i) => {
-            const locked = unlockedUpTo !== -1 && i > unlockedUpTo
+            const locked = !UNLOCK_ALL && unlockedUpTo !== -1 && i > unlockedUpTo
             const st = save.stars[l.id] || 0
             return (
               <button key={l.id} className={styles.level} disabled={locked} onClick={() => start(i)} style={{ '--sand': l.sand, '--water': l.water }}>

@@ -7,6 +7,7 @@
 // picks its own active pack; two players in the same game can be looking
 // at totally different art for the same card.
 import { CARD_TYPES } from './engine.js'
+import { UNLOCK_ALL } from '../../shared/devUnlock.js'
 
 const STATS_KEY = 'kaboom-corral-stats-v1'
 const ACTIVE_PACK_KEY = 'kaboom-corral-active-pack-v1'
@@ -142,8 +143,11 @@ export const PACKS = [
   },
 ]
 
+// localhost: every pack is unlocked
+if (UNLOCK_ALL) PACKS.forEach(p => { p.isUnlocked = () => true })
+
 export function getUnlockedPackIds(stats) {
-  return PACKS.filter(p => p.isUnlocked(stats)).map(p => p.id)
+  return PACKS.filter(p => UNLOCK_ALL || p.isUnlocked(stats)).map(p => p.id)
 }
 
 export function getActivePackId() {

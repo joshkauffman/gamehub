@@ -25,6 +25,7 @@ import { loadMap, saveMap, FIRST_CLUE, PIECES, currentClue } from '../hub/treasu
 import { loadIdeas, saveIdea, deleteIdea, toggleLike, loadMiniGames, saveMiniGame, deleteMiniGame, recordMiniBest } from '../hub/creations.js'
 import { Floaters, SeasonBanner, Ghost, CoinChip, ShopDialog, BadgeBook, PlayerCard, ThemeStudio, PetWidget, PetDialog } from '../hub/Extras.jsx'
 import { PhotoStrip, PhotoViewer, MapDialog, IdeaBox, IdeaCard, MakerDialog, MiniGameCard, NEW_MINI } from '../hub/Creations.jsx'
+import { UNLOCK_ALL } from '../shared/devUnlock.js'
 
 // Hidden until "123secret" is typed anywhere on this page (see
 // useSecretUnlock.js) — not part of CATEGORIES so it never renders, isn't
@@ -510,7 +511,7 @@ function HomeForPlayer({ profiles, refreshProfiles }) {
 
   const sections = useMemo(() => {
     const base = CATEGORIES.map(c => ({ name: c.name, games: c.games }))
-    const secret = SECRET_GAMES.filter(g => (g.requires === 'map' ? map.solved : unlocked))
+    const secret = SECRET_GAMES.filter(g => (g.requires === 'map' ? map.solved || UNLOCK_ALL : unlocked))
     if (secret.length) base.push({ name: 'Secret', games: secret, secret: true })
     return base
   }, [unlocked, map.solved])
