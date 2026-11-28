@@ -174,13 +174,20 @@ function stepDragon(state, dragon, input, dt) {
   if (input.breath && dragon.breathCooldown <= 0 && dragon.alive) {
     if (tribe.breath) {
       const b = tribe.breath
-      state.projectiles.push({
-        x: dragon.x + fx * (tribe.claw.range - 0.5), y: dragon.y, z: dragon.z + fz * (tribe.claw.range - 0.5),
-        vx: fx * b.speed, vy: 0, vz: fz * b.speed,
-        life: b.life, radius: b.radius, damage: b.damage, tag: b.tag,
-        dot: b.dot || null, slow: b.slow || null, knockback: b.knockback || 0, camo: b.camo || 0,
-        ownerId: dragon.id, color: b.color,
-      })
+      const n = b.spread || 1
+      for (let i = 0; i < n; i++) {
+        // spread shots fan out sideways (CrystalWing's three shards)
+        const ang = (i - (n - 1) / 2) * 0.2
+        const c = Math.cos(ang), sn = Math.sin(ang)
+        const dx = fx * c - fz * sn, dz = fx * sn + fz * c
+        state.projectiles.push({
+          x: dragon.x + dx * (tribe.claw.range - 0.5), y: dragon.y, z: dragon.z + dz * (tribe.claw.range - 0.5),
+          vx: dx * b.speed, vy: 0, vz: dz * b.speed,
+          life: b.life, radius: b.radius, damage: b.damage, tag: b.tag,
+          dot: b.dot || null, slow: b.slow || null, knockback: b.knockback || 0, camo: b.camo || 0,
+          ownerId: dragon.id, color: b.color,
+        })
+      }
       if (b.camo) dragon.camoTimer = b.camo
     } else if (tribe.charge) {
       dragon.charging = true

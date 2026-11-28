@@ -127,6 +127,26 @@ export const SHOP = [
     flag: 'packLevels', name: 'Level Pack', icon: '💀', price: 80,
     desc: 'Five bonus levels after Full Rush, ending with one that is basically impossible.',
     contents: ['🌃 Neon Night', '⚡ Speed Demon', '🌀 Portal Party', '🏃 Mega Marathon', '💀 IMPOSSIBLE'],
+  },  {
+    id: 'pack:monster-legends', kind: 'pack', game: 'lil-monster-battles', gameName: "Lil' Monster Battles", path: '/lil-monster-battles',
+    flag: 'packLegends', name: 'Legend Pack', icon: '🔥', price: 100,
+    desc: 'Three new legendary monsters, ready to battle right away, plus a new arena.',
+    contents: ['🔥 Phoenix (Blazing Rebirth)', '💎 Crystal Titan (Diamond Stomp)', '🌑 Shadow Wyrm (Shadow Swoop)', '☁️ Sky Temple arena above the clouds'],
+  },  {
+    id: 'pack:wof-tribes', kind: 'pack', game: 'wings-of-fire', gameName: 'Wings of Fire', path: '/wings-of-fire',
+    flag: 'packTribes', name: 'New Tribes', icon: '⚡', price: 90,
+    desc: 'Two brand-new dragon tribes to fly as.',
+    contents: ['⚡ StormWing: a super-fast lightning bolt that slows foes', '💎 CrystalWing: tough gem armor and a 3-shard crystal spread'],
+  },  {
+    id: 'pack:avatar-spirit', kind: 'pack', game: 'avatar', gameName: 'Avatar: Elemental Grounds', path: '/avatar',
+    flag: 'packSpirit', name: 'Spirit World', icon: '🌌', price: 100,
+    desc: 'A glowing Spirit World map and two new bending styles.',
+    contents: ['🌌 Spirit World map: giant glowing mushrooms and floating spirit lights', '👻 Spiritbender: Spirit Orb + Ghost Glide', '🌿 Plantbender: Thorn Vine + Root Ring'],
+  },  {
+    id: 'pack:hogwarts-spells', kind: 'pack', game: 'hogwarts-spellbound', gameName: 'Hogwarts: Spellbound', path: '/hogwarts-spellbound',
+    flag: 'packSpells', name: 'Spell Pack', icon: '🫧', price: 90,
+    desc: 'Three bonus spells you know from the start, and a Dueling Club corridor.',
+    contents: ['🫧 Bubble Charm: traps creatures in a slow bubble', '🧚 Pixie Swarm: fires three spells at once', '🛡️ Shield Charm: nothing can hurt you for a few seconds', '⚔️ The Dueling Club: a bonus corridor with a spell-slinging champion'],
   },
 ]
 export const shopItem = (id) => SHOP.find(i => i.id === id)

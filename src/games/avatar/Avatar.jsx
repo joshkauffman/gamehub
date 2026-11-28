@@ -4,6 +4,8 @@ import * as THREE from 'three'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import { cartoonEye, makeBlinker, addInkOutline } from '../shared/charKit.js'
 import styles from './Avatar.module.css'
+import { ownedPacks } from '../../hub/coins.js'
+import PackLine from '../../hub/PackLine.jsx'
 import { BENDERS, getBender, WAVES, WORLD_HALF } from './constants.js'
 import { createSoloState, createDuelState, stepGame } from './gameEngine.js'
 
@@ -404,13 +406,14 @@ function makeMonumentMesh(monument) {
   return g
 }
 
-function buildWorldScene(monuments, props) {
+function buildWorldScene(monuments, props, world = 'grounds') {
+  const spirit = world === 'spirit'
   const scene = new THREE.Scene()
-  const skyColor = 0x1a3a4a
+  const skyColor = spirit ? 0x2a1450 : 0x1a3a4a
   scene.background = new THREE.Color(skyColor)
   scene.fog = new THREE.Fog(skyColor, 45, 150)
 
-  scene.add(new THREE.HemisphereLight(0xbfe7ff, 0x1a2a1a, 1.1))
+  scene.add(spirit ? new THREE.HemisphereLight(0xd8b8ff, 0x1a4a4a, 1.2) : new THREE.HemisphereLight(0xbfe7ff, 0x1a2a1a, 1.1))
   const sun = new THREE.DirectionalLight(0xfff2d8, 1.05)
   sun.position.set(30, 50, 20)
   scene.add(sun)
@@ -422,7 +425,7 @@ function buildWorldScene(monuments, props) {
   const groundR = WORLD_HALF + 60
   const floor = new THREE.Mesh(
     new THREE.CircleGeometry(groundR, 48),
-    new THREE.MeshStandardMaterial({ color: 0x3a6b4a, roughness: 1 }),
+    new THREE.MeshStandardMaterial(spirit ? { color: 0x2a7a78, roughness: 1, emissive: 0x0a3a40, emissiveIntensity: 0.6 } : { color: 0x3a6b4a, roughness: 1 }),
   )
   floor.rotation.x = -Math.PI / 2
   scene.add(floor)
@@ -436,12 +439,38 @@ function buildWorldScene(monuments, props) {
   const monumentGroups = monuments.map(m => { const mesh = makeMonumentMesh(m); scene.add(mesh); return mesh })
 
   const propMat = new THREE.MeshStandardMaterial({ color: 0x6a6478, roughness: 1 })
-  props.forEach(p => {
+  const capMats = [0xff7ad8, 0x7af8ec, 0xffd23a].map(c => new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: 0.7, roughness: 0.5 }))
+  const stemMat = new THREE.MeshStandardMaterial({ color: 0xe8e0ff, emissive: 0x6a5aa8, emissiveIntensity: 0.3 })
+  props.forEach((p, i) => {
+    if (spirit) {
+      // Spirit World: the same obstacles, as giant glowing mushrooms
+      const r = Math.max(p.w, p.d) / 2
+      const g = new THREE.Group()
+      const stem = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.3, r * 0.4, p.h + 0.8, 10), stemMat)
+      stem.position.y = (p.h + 0.8) / 2
+      g.add(stem)
+      const cap = new THREE.Mesh(new THREE.SphereGeometry(r * 1.1, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2), capMats[i % 3])
+      cap.position.y = p.h + 0.7
+      g.add(cap)
+      g.position.set(p.x, 0, p.z)
+      scene.add(g)
+      return
+    }
     const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(Math.max(p.w, p.d) / 2, 0), propMat)
     rock.position.set(p.x, p.h / 2, p.z)
     rock.rotation.set(Math.random() * Math.PI, Math.random() * Math.PI, 0)
     scene.add(rock)
   })
+  if (spirit) {
+    // floating spirit lights
+    const orbMat = new THREE.MeshBasicMaterial({ color: 0xc8fff8 })
+    for (let i = 0; i < 40; i++) {
+      const orb = new THREE.Mesh(new THREE.SphereGeometry(0.18 + Math.random() * 0.2, 8, 6), orbMat)
+      orb.position.set(rand(-WORLD_HALF - 10, WORLD_HALF + 10), rand(1.5, 9), rand(-WORLD_HALF - 10, WORLD_HALF + 10))
+      scene.add(orb)
+    }
+    scene.add(new THREE.PointLight(0x9af8ec, 1.2, 60))
+  }
 
   return { scene, monumentGroups }
 }
@@ -458,7 +487,7 @@ function readInput(keys, map) {
   return { turn, thrust, claw: keys.has(map.claw), moves: [keys.has(map.move0), keys.has(map.move1)] }
 }
 
-function GameCanvas({ mode, elementA, elementB, onHud, onResult }) {
+function GameCanvas({ mode, elementA, elementB, onHud, onResult, world }) {
   const mountRef = useRef(null)
   const keysRef = useRef(new Set())
   const onHudRef = useRef(onHud); onHudRef.current = onHud
@@ -492,7 +521,7 @@ function GameCanvas({ mode, elementA, elementB, onHud, onResult }) {
     }
     window.addEventListener('resize', onResize)
 
-    const { scene, monumentGroups } = buildWorldScene(state.world.monuments, state.world.props)
+    const { scene, monumentGroups } = buildWorldScene(state.world.monuments, state.world.props, world)
 
     const meshById = {}
     state.units.forEach(u => {
@@ -714,6 +743,9 @@ function BenderCard({ bender, onClick }) {
 export default function Avatar() {
   const [screen, setScreen] = useState('intro') // intro | modeSelect | benderSelect | playing | result
   const [mode, setMode] = useState(null)
+  const [hasSpirit] = useState(() => ownedPacks('avatar').includes('packSpirit'))
+  const [world, setWorldState] = useState(() => (hasSpirit && localStorage.getItem('avatarWorld') === 'spirit' ? 'spirit' : 'grounds'))
+  const setWorld = (w) => { setWorldState(w); try { localStorage.setItem('avatarWorld', w) } catch { /* ignore */ } }
   const [pick1, setPick1] = useState(null)
   const [pick2, setPick2] = useState(null)
   const [pickingSlot, setPickingSlot] = useState(1)
@@ -757,6 +789,7 @@ export default function Avatar() {
             Survive a gauntlet of 12 rival benders solo, or duel a friend on one keyboard
             (arrows to move, Comma to strike, Period and Slash to bend).
           </p>
+          <PackLine game="avatar" className={styles.packs} />
           <button className={styles.bigBtn} onClick={() => setScreen('modeSelect')}>▶ Enter the Grounds</button>
           <Link to="/" className={styles.backLink}>← Back to GameHub</Link>
         </div>
@@ -765,6 +798,12 @@ export default function Avatar() {
       {screen === 'modeSelect' && (
         <div className={styles.overlayScreen}>
           <h2 className={styles.title2}>Choose Your Battle</h2>
+          {hasSpirit && (
+            <div className={styles.modeRow}>
+              <button className={`${styles.worldBtn} ${world === 'grounds' ? styles.worldOn : ''}`} onClick={() => setWorld('grounds')}>🏛️ Proving Grounds</button>
+              <button className={`${styles.worldBtn} ${world === 'spirit' ? styles.worldOn : ''}`} onClick={() => setWorld('spirit')}>🌌 Spirit World</button>
+            </div>
+          )}
           <div className={styles.modeRow}>
             <button className={styles.modeCard} onClick={() => chooseMode('solo')}>
               <span className={styles.modeIcon}>🏛️</span>
@@ -785,7 +824,7 @@ export default function Avatar() {
         <div className={styles.overlayScreen}>
           <h2 className={styles.title2}>{benderSelectTitle}</h2>
           <div className={styles.tribeGrid}>
-            {BENDERS.map(b => (
+            {BENDERS.filter(b => !b.pack || hasSpirit).map(b => (
               <BenderCard key={b.key} bender={b} onClick={() => chooseBender(b.key)} />
             ))}
           </div>
@@ -795,7 +834,7 @@ export default function Avatar() {
 
       {screen === 'playing' && (
         <>
-          <GameCanvas mode={mode} elementA={pick1} elementB={pick2} onHud={setHud} onResult={handleResult} />
+          <GameCanvas mode={mode} elementA={pick1} elementB={pick2} onHud={setHud} onResult={handleResult} world={world} />
           <Hud hud={hud} />
           <Link to="/" className={styles.backLinkFloating}>← GameHub</Link>
         </>

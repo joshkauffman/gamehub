@@ -2,6 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import * as THREE from 'three'
 import styles from './LilMonsterBattles.module.css'
+import { ownedPacks } from '../../hub/coins.js'
+import PackLine from '../../hub/PackLine.jsx'
 
 // ── Monster roster ──────────────────────────────────────────────────────
 // Every monster is a mix of two of: cat, bear, dino, alligator — and every
@@ -122,7 +124,41 @@ const LEGENDARY_MONSTERS = [
   },
 ]
 
-export const ALL_MONSTERS = [...MONSTERS, ...LEGENDARY_MONSTERS]
+// ── Legend Pack (a GameHub expansion): three more legendaries, playable
+// right away when the pack is owned (no trial needed), plus the Sky Temple
+// arena. They use the same part flags as the story legendaries.
+const PACK_LEGENDS = [
+  {
+    id: 'phoenix', name: 'Phoenix', mix: 'Legend Pack', mixEmoji: '🔥🐦', legendary: true, pack: true, bodyOpts: { wings: true, beak: true, glowEyes: true },
+    color: '#FF7A1A', dark: '#B8320E', accent: '#FFE45C', sizeScale: 1.05,
+    ear: 'none', snout: 'short', spikes: true, tailTip: 'tuft',
+    special: { name: 'Blazing Rebirth', type: 'dash', range: 320, dmg: 24, knock: 24 },
+    blurb: 'A firebird that bursts back into flames.',
+    lore: 'Nests on top of the Sky Temple. Every hundred years it turns to ash and hatches again, even sassier.',
+  },
+  {
+    id: 'crystaltitan', name: 'Crystal Titan', mix: 'Legend Pack', mixEmoji: '💎🗿', legendary: true, pack: true, bodyOpts: { blocky: true, glowEyes: true },
+    color: '#7FD8F0', dark: '#2E7A9A', accent: '#E8FBFF', sizeScale: 1.35,
+    ear: 'none', snout: 'short', spikes: true, tailTip: 'spike',
+    special: { name: 'Diamond Stomp', type: 'aoe', range: 250, dmg: 28, knock: 22 },
+    blurb: 'A giant made of shiny ice crystals.',
+    lore: 'Grew one crystal at a time in the deepest part of Frozen Cave. Very proud of its sparkles.',
+  },
+  {
+    id: 'shadowwyrm', name: 'Shadow Wyrm', mix: 'Legend Pack', mixEmoji: '🌑🐉', legendary: true, pack: true, bodyOpts: { wings: true, glowEyes: true },
+    color: '#4A2E7A', dark: '#1E1033', accent: '#C78CFF', sizeScale: 1.2,
+    ear: 'point', snout: 'long', spikes: true, tailTip: 'spike',
+    special: { name: 'Shadow Swoop', type: 'lunge', range: 190, dmg: 27, knock: 18 },
+    blurb: 'A dragon made of night sky and stars.',
+    lore: "Lived in Spooky Castle's shadows so long that it became one. Secretly afraid of the dark.",
+  },
+]
+const SKY_ARENA = {
+  id: 'sky', name: 'Sky Temple', sky: ['#5ab0ff', '#ffe8f4'], ground: '#f4ead2', glow: '#ffd45c', deco: 'sky', pack: true,
+  lore: 'Legend Pack: a golden temple floating high above the clouds.',
+}
+
+export const ALL_MONSTERS = [...MONSTERS, ...LEGENDARY_MONSTERS, ...PACK_LEGENDS]
 
 // ── Story Mode — three trials plus a final boss, each unlocking one
 // legendary ────────────────────────────────────────────────────────────
@@ -288,6 +324,7 @@ function deriveTraitsFromParents(a, b) {
 // legendaries (or a legendary with a starter) just OR's those flags
 // together, so e.g. Dragon + Golem comes out blocky AND winged.
 function bodyOptsFor(data) {
+  if (data.bodyOpts) return data.bodyOpts
   if (data.bodyType === 'dragon') return { wings: true }
   if (data.bodyType === 'griffin') return { wings: true, beak: true }
   if (data.bodyType === 'golem') return { blocky: true, glowEyes: true }
@@ -1096,6 +1133,9 @@ function buildArena(scene, arena) {
     )
     moon.position.set(4, 7, -12)
     deco.add(moon)
+  } else if (arena.deco === 'sky') {
+    for (let i = 0; i < 5; i++) deco.add(decoSkyPillar(-6 + i * 3, -6.5 - (i % 2) * 1.5))
+    for (let i = 0; i < 6; i++) deco.add(decoCloud(-9 + i * 3.6, 4 + (i % 3) * 1.2, -10 - (i % 2) * 2))
   }
 
   return deco
@@ -1190,6 +1230,32 @@ function decoCastleTower(arena) {
   return tower
 }
 
+function decoSkyPillar(x = 0, z = 0) {
+  const stone = new THREE.MeshStandardMaterial({ color: '#f4ead2', roughness: 0.7 })
+  const gold = new THREE.MeshStandardMaterial({ color: '#ffd45c', roughness: 0.4, metalness: 0.3, emissive: '#ffb81a', emissiveIntensity: 0.15 })
+  const g = new THREE.Group()
+  const col = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.4, 3, 10), stone)
+  col.position.y = 1.5
+  g.add(col)
+  const cap = new THREE.Mesh(new THREE.BoxGeometry(1, 0.3, 1), gold)
+  cap.position.y = 3.1
+  g.add(cap)
+  g.position.set(x, 0, z)
+  g.traverse(o => { if (o.isMesh) o.castShadow = true })
+  return g
+}
+function decoCloud(x = 0, y = 4, z = -10) {
+  const mat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 1, emissive: '#ffffff', emissiveIntensity: 0.25 })
+  const g = new THREE.Group()
+  for (let i = 0; i < 4; i++) {
+    const puff = new THREE.Mesh(new THREE.SphereGeometry(0.7 + (i % 2) * 0.3, 12, 10), mat)
+    puff.position.set(i * 0.7 - 1, (i % 2) * 0.3, 0)
+    g.add(puff)
+  }
+  g.position.set(x, y, z)
+  return g
+}
+
 function buildOpenWorld(scene, arena) {
   scene.background = makeSkyTexture(arena)
   scene.fog = new THREE.Fog(new THREE.Color(arena.sky[1]).getHex(), 20, 160)
@@ -1227,6 +1293,7 @@ function buildOpenWorld(scene, arena) {
     else if (arena.deco === 'ice') piece = decoIceCrystal()
     else if (arena.deco === 'jungle') piece = decoJungleTree()
     else if (arena.deco === 'castle') piece = decoCastleTower(arena)
+    else if (arena.deco === 'sky') piece = i % 3 === 0 ? decoCloud(0, 0.6, 0) : decoSkyPillar()
     if (!piece) continue
     const x = Math.cos(angle) * r, z = Math.sin(angle) * r
     piece.position.set(x, 0, z)
@@ -1251,6 +1318,11 @@ function buildOpenWorld(scene, arena) {
     )
     moon.position.set(-WORLD_RADIUS * 0.5, 14, -WORLD_RADIUS * 1.1)
     deco.add(moon)
+  } else if (arena.deco === 'sky') {
+    for (let i = 0; i < 10; i++) {
+      const a = (i / 10) * Math.PI * 2
+      deco.add(decoCloud(Math.cos(a) * WORLD_RADIUS * 1.1, 6 + (i % 3) * 3, Math.sin(a) * WORLD_RADIUS * 1.1))
+    }
   }
 
   return { colliders }
@@ -2067,7 +2139,11 @@ export default function LilMonsterBattles() {
   const [creations, setCreations] = useState(() => loadCreations())
   const [fusionShards, setFusionShards] = useState(() => loadFusionShards())
 
-  const availableMonsters = [...MONSTERS, ...LEGENDARY_MONSTERS.filter(m => unlocked.includes(m.id)), ...creations]
+  const [hasLegendPack] = useState(() => ownedPacks('lil-monster-battles').includes('packLegends'))
+  const packLegends = hasLegendPack ? PACK_LEGENDS : []
+  const arenas = hasLegendPack ? [...ARENAS, SKY_ARENA] : ARENAS
+  const unlockedPlus = [...unlocked, ...packLegends.map(m => m.id)]
+  const availableMonsters = [...MONSTERS, ...LEGENDARY_MONSTERS.filter(m => unlocked.includes(m.id)), ...packLegends, ...creations]
 
   function saveCreation(monster, editingId) {
     setCreations(prev => {
@@ -2208,6 +2284,7 @@ export default function LilMonsterBattles() {
           <h1 className={styles.title}>🐲 Lil' Monster Battles</h1>
           <p className={styles.subtitle}>Mix-and-match monsters. Punch. Charge up. Smash your special move.</p>
           <p className={styles.storyIntro}>{STORY_INTRO}</p>
+          <PackLine game="lil-monster-battles" className={styles.packs} />
           <button className={styles.bigBtn} onClick={() => setScreen('mode')}>▶ Start</button>
           <Link to="/" className={styles.backLink}>← Back to GameHub</Link>
         </div>
@@ -2251,7 +2328,7 @@ export default function LilMonsterBattles() {
         <SelectScreen
           title={mode === 'twoplayer' ? 'Player 1 — pick your monster!' : 'Pick your monster!'}
           monsters={availableMonsters}
-          unlocked={unlocked}
+          unlocked={unlockedPlus}
           onPick={pickP1}
           onBack={() => setScreen('mode')}
         />
@@ -2262,7 +2339,7 @@ export default function LilMonsterBattles() {
           title="Player 2 — pick your monster!"
           exclude={p1Choice}
           monsters={availableMonsters}
-          unlocked={unlocked}
+          unlocked={unlockedPlus}
           onPick={pickP2}
           onBack={() => setScreen('select-p1')}
         />
@@ -2281,7 +2358,7 @@ export default function LilMonsterBattles() {
         <SelectScreen
           title="Choose your story partner!"
           monsters={availableMonsters}
-          unlocked={unlocked}
+          unlocked={unlockedPlus}
           onPick={pickStoryHero}
           onBack={() => setScreen('story-intro-start')}
         />
@@ -2334,13 +2411,13 @@ export default function LilMonsterBattles() {
         <div className={styles.center}>
           <h2 className={styles.h2}>Choose where to explore!</h2>
           <div className={styles.arenaGrid}>
-            {ARENAS.map(a => (
+            {arenas.map(a => (
               <button key={a.id} className={styles.arenaCard} style={{ background: `linear-gradient(${a.sky[0]}, ${a.sky[1]})` }} onClick={() => pickArena(a)}>
                 <span className={styles.arenaName}>{a.name}</span>
                 <span className={styles.arenaLore}>{a.lore}</span>
               </button>
             ))}
-            <button className={styles.arenaCard} style={{ background: '#222' }} onClick={() => pickArena(ARENAS[Math.floor(Math.random() * ARENAS.length)])}>
+            <button className={styles.arenaCard} style={{ background: '#222' }} onClick={() => pickArena(arenas[Math.floor(Math.random() * arenas.length)])}>
               <span className={styles.arenaName}>🎲 Surprise me!</span>
               <span className={styles.arenaLore}>Let fate pick your battleground.</span>
             </button>

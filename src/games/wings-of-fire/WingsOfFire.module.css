@@ -214,3 +214,6 @@
 }
 .toastGood { border-color: #7bff8a; color: #7bff8a; }
 .toastBad { border-color: #ff5d3d; color: #ff5d3d; }
+
+/* New Tribes pack */
+.packs { display: flex; gap: 12px; justify-content: center; font-weight: 700; color: #ffe45c; margin: 4px 0 8px; }

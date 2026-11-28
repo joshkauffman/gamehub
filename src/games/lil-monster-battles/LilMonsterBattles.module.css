@@ -626,3 +626,6 @@
   .arenaGrid { grid-template-columns: repeat(2, 1fr); }
   .title { font-size: 30px; }
 }
+
+/* Legend Pack */
+.packs { display: flex; gap: 12px; justify-content: center; font-weight: 700; color: #ffd45c; margin: 4px 0 10px; }

@@ -201,6 +201,41 @@ export const BENDERS = [
   },
 ]
 
+// ── Spirit World pack (a GameHub expansion): two original bending styles,
+// only pickable when the pack is owned (see Avatar.jsx), plus the Spirit
+// World map. Not in WAVES, so the solo gauntlet stays the same.
+BENDERS.push(
+  {
+    key: 'spirit', name: 'Spiritbender', icon: '👻', color: 0x7ae8d8, accent: 0xd8b8ff, pack: true,
+    desc: 'Spirit World pack: throws glowing spirit orbs that make foes drowsy and slow, and can turn see-through to zip away and heal.',
+    maxHp: 95, speedMult: 1.1, armor: 0,
+    claw: { damage: 8, range: 3.0, cooldown: 0.45 },
+    moves: [
+      {
+        name: 'Spirit Orb', kind: 'projectile', speed: 19, radius: 1.0, damage: 11, cooldown: 1.9, life: 3.0,
+        color: 0x9af8ec, tag: 'spirit', slow: { mult: 0.5, duration: 2.0 },
+      },
+      { name: 'Ghost Glide', kind: 'self', cooldown: 7.0, color: 0xd8b8ff, heal: 10, speedBonus: { mult: 0.7, duration: 2.5 } },
+    ],
+  },
+  {
+    key: 'plant', name: 'Plantbender', icon: '🌿', color: 0x4cae4c, accent: 0xffd23a, pack: true,
+    desc: 'Spirit World pack: lashes out with thorny vines that keep stinging, and bursts a ring of roots that trips up anyone nearby.',
+    maxHp: 110, speedMult: 0.95, armor: 0.05,
+    claw: { damage: 8, range: 3.0, cooldown: 0.45 },
+    moves: [
+      {
+        name: 'Thorn Vine', kind: 'projectile', speed: 22, radius: 0.8, damage: 9, cooldown: 1.8, life: 2.4,
+        color: 0x5ad16a, tag: 'plant', dot: { damage: 3, duration: 3 },
+      },
+      {
+        name: 'Root Ring', kind: 'burst', cooldown: 4.0, radius: 4.2, damage: 9,
+        color: 0x8a6a3a, tag: 'plant', slow: { mult: 0.35, duration: 2.2 },
+      },
+    ],
+  },
+)
+
 export function getBender(key) { return BENDERS.find(b => b.key === key) }
 
 // Solo mode: a gauntlet of escalating waves, one CPU bender at a time,

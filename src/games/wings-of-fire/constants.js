@@ -68,6 +68,31 @@ export const TRIBES = [
   },
 ]
 
+// ── New Tribes pack (a GameHub expansion) — two original tribes, only
+// pickable when the player owns the pack (see WingsOfFire.jsx).
+TRIBES.push(
+  {
+    key: 'stormwing', name: 'StormWing', icon: '⚡', color: 0x3a4ab8, accent: 0xffe45c, pack: true,
+    desc: 'New Tribes pack: zaps a super-fast lightning bolt that leaves foes sluggish.',
+    maxHp: 95, speedMult: 1.12,
+    claw: { damage: 8, range: 3.4, cooldown: 0.45 },
+    breath: {
+      name: 'Lightning Bolt', speed: 44, radius: 0.7, damage: 12, cooldown: 1.5, life: 1.8,
+      color: 0xfff27a, tag: 'storm', slow: { mult: 0.65, duration: 1.2 },
+    },
+  },
+  {
+    key: 'crystalwing', name: 'CrystalWing', icon: '💎', color: 0x9ae8f0, accent: 0xe07ad8, pack: true,
+    desc: 'New Tribes pack: armored in gems, it fires a spread of three crystal shards.',
+    maxHp: 115, speedMult: 0.95,
+    claw: { damage: 9, range: 3.4, cooldown: 0.5 },
+    breath: {
+      name: 'Crystal Shards', speed: 28, radius: 0.6, damage: 7, cooldown: 2.4, life: 2.4,
+      color: 0xf0a8ff, tag: 'crystal', spread: 3,
+    },
+  },
+)
+
 export function getTribe(key) { return TRIBES.find(t => t.key === key) }
 
 // Solo mode: a run of escalating waves, each a single CPU dragon. Beating

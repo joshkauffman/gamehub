@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import styles from './HogwartsSpellbound.module.css'
+import { ownedPacks } from '../../hub/coins.js'
+import PackLine from '../../hub/PackLine.jsx'
 import { loadSharedCoins, syncSharedCoins } from '../../shared/sharedCoins.js'
 
 // ── Hogwarts: Spellbound ─────────────────────────────────────────────────
@@ -112,6 +114,7 @@ const BOSS_DEFS = {
   basilisk: { name: 'The Basilisk', kind: 'serpent', color: '#1a4a2a', accent: '#d4ff00', r: 40, hp: 1700, atk: 55, speed: 2.0, xp: 1000, lore: "A serpent old enough to remember when the Chamber was first sealed, capable of killing with a single glance. Older than anyone currently in the castle. Immeasurably more dangerous." },
   dementorwarden: { name: 'The Dementor Warden', kind: 'spectral', variant: 'banshee', crown: true, color: '#0f0f18', accent: '#4a90d9', r: 38, hp: 1900, atk: 58, speed: 1.8, xp: 1150, lore: "The eldest and coldest of Azkaban's guards, sent out when the fortress itself is no longer enough to hold what's inside." },
   nagini: { name: 'Nagini', kind: 'serpent', color: '#0a2a0a', accent: '#8fff4a', r: 36, hp: 2100, atk: 62, speed: 2.4, xp: 1300, lore: "Enormous, ancient, and fiercely loyal to only one master. Wherever she is, he is rarely far behind." },
+  duelmaster: { name: 'Duelmaster Quillby, Dueling Club Champion', kind: 'humanoid', variant: 'shadow', crown: true, caster: true, color: '#3a2a6a', accent: '#ffd34d', r: 32, hp: 560, atk: 24, speed: 1.9, xp: 340, lore: 'Undefeated Dueling Club champion for forty years running. Bows politely, then fires spells faster than you can blink.' },
   voldemort: { name: 'Lord Voldemort', kind: 'humanoid', variant: 'shadow', scythe: true, color: '#12100e', accent: '#ff2a2a', r: 40, hp: 3000, atk: 80, speed: 2.2, xp: 2000, lore: "He who nearly ended the wizarding world once already, and fully intends to finish the job. The rumors were never exaggerated." },
 }
 
@@ -162,6 +165,20 @@ const SPELLS = [
   { id: 'chainzap', name: 'Expelliarmus', emoji: '💫', kind: 'projectile', baseCost: 20, cooldown: 54, baseDamage: 5, splash: 70 },
   { id: 'snackheal', name: 'Episkey', emoji: '💚', kind: 'heal', baseCost: 18, cooldown: 96, baseHeal: 14 },
 ]
+
+// ── Spellbound Spell Pack (a GameHub expansion): three bonus spells you
+// know from the very start, plus a bonus Dueling Club corridor whose
+// champion fires spells back at you. Never dropped from chests.
+const PACK_SPELLS = [
+  { id: 'bubble', name: 'Bubble Charm', emoji: '🫧', kind: 'projectile', baseCost: 14, cooldown: 40, baseDamage: 4, splash: 0, slowMult: 0.15, slowFrames: 200, pack: true },
+  { id: 'pixies', name: 'Pixie Swarm', emoji: '🧚', kind: 'projectile', baseCost: 20, cooldown: 50, baseDamage: 5, splash: 0, spread: 3, pack: true },
+  { id: 'shield', name: 'Shield Charm', emoji: '🛡️', kind: 'shield', baseCost: 20, cooldown: 240, shieldFrames: 180, pack: true },
+]
+const ALL_SPELLS = [...SPELLS, ...PACK_SPELLS]
+const DUEL_THEME = {
+  act: 'Bonus: Spell Pack', name: 'The Dueling Club', wallColor: '#24183a', floorColor: '#3a2a5a', accent: '#ffd34d',
+  monsterPool: ['suitofarmor', 'ravenoustextbook', 'schoolghost'], boss: 'duelmaster',
+}
 
 const CLASSES = [
   { id: 'warrior', name: 'Gryffindor', emoji: '🦁', desc: 'Brave and bold: more attack, more health.', atk: 3, def: 1, hp: 10, mana: 0 },
@@ -274,7 +291,7 @@ function createBoss(bossId, x, y, id) {
     id, type: bossId, name: def.name, kind: def.kind, variant: def.variant || null,
     color: def.color, accent: def.accent, x, y, r: def.r,
     crown: !!def.crown, bulky: !!def.bulky, chimera: !!def.chimera,
-    heads: def.heads || 1, demon: !!def.demon, scythe: !!def.scythe,
+    heads: def.heads || 1, demon: !!def.demon, scythe: !!def.scythe, caster: !!def.caster, castCd: 90,
     hp: def.hp, maxHp: def.hp, atk: def.atk, speed: def.speed, xp: def.xp,
     wanderDir: { x: 0, y: 0 }, wanderTimer: 0, atkCooldown: 0,
     knockX: 0, knockY: 0, knockTimer: 0, slowMult: 1, slowTimer: 0,
@@ -282,8 +299,8 @@ function createBoss(bossId, x, y, id) {
   }
 }
 
-function generateFloor(floorIndex) {
-  const theme = FLOOR_THEMES[floorIndex]
+function generateFloor(floorIndex, themes = FLOOR_THEMES) {
+  const theme = themes[floorIndex]
   const tiles = new Uint8Array(COLS * ROWS)
   const rooms = []
   let attempts = 0
@@ -358,15 +375,22 @@ function mkPlayer(spawn) {
   }
 }
 
-function mkInitialState(twoPlayer = false) {
+function mkInitialState(twoPlayer = false, packs = []) {
   const floorIndex = 0
-  const floor = generateFloor(floorIndex)
+  const hasSpellPack = packs.includes('packSpells')
+  // the Dueling Club slots in right after The Great Hall, After Hours
+  const floors = hasSpellPack ? [...FLOOR_THEMES.slice(0, 10), DUEL_THEME, ...FLOOR_THEMES.slice(10)] : FLOOR_THEMES
+  const floor = generateFloor(floorIndex, floors)
   const player = mkPlayer(floor.playerSpawn)
   // Player 2 object always exists (keeps every player2-touching helper
   // free of null checks) but only actively moves/fights/renders when
   // twoPlayer is true — see activePlayers()/nearestPlayer() below.
   const player2 = mkPlayer({ x: floor.playerSpawn.x + 20, y: floor.playerSpawn.y })
+  if (hasSpellPack) {
+    for (const p of [player, player2]) for (const sp of PACK_SPELLS) p.spells.push({ id: sp.id, level: 1 })
+  }
   return {
+    floors, enemyBolts: [],
     floorIndex, theme: floor.theme, tiles: floor.tiles, rooms: floor.rooms,
     bossRoom: floor.bossRoom, monsters: floor.monsters, chests: floor.chests,
     exit: null, bossSpawned: false, bossActive: false, chestsOpened: 0,
@@ -421,12 +445,12 @@ function equipSpell(g, player, id) {
   player.equippedSpellId = id
 }
 function learnOrLevelSpell(g, player, id) {
-  const def = SPELLS.find(s => s.id === id)
+  const def = ALL_SPELLS.find(s => s.id === id)
   const known = player.spells.find(s => s.id === id)
   if (!known) {
     player.spells.push({ id, level: 1 })
     pushBanner(g, def.emoji, `Learned a new spell: ${def.name}!`, '#C9A6FF')
-    if (player.spells.length === SPELLS.length) grantAchievement(g, 'spellbound')
+    if (SPELLS.every(sp => player.spells.some(k => k.id === sp.id))) grantAchievement(g, 'spellbound')
   } else if (known.level < MAX_SPELL_LEVEL) {
     known.level += 1
     pushBanner(g, def.emoji, `${def.name} leveled up! Now level ${known.level}.`, '#C9A6FF')
@@ -581,6 +605,16 @@ function spawnBoss(g) {
 
 function updateMonsterAI(g, m) {
   if (m.atkCooldown > 0) m.atkCooldown -= 1
+  if (m.caster && !m.dead) {
+    m.castCd -= 1
+    const t = nearestPlayer(g, m)
+    const dx = t.x - m.x, dy = t.y - m.y, d = Math.hypot(dx, dy)
+    if (m.castCd <= 0 && d < 520 && d > 1) {
+      m.castCd = m.hp < m.maxHp / 2 ? 55 : 85
+      const sp = 5.5
+      g.enemyBolts.push({ x: m.x, y: m.y, vx: (dx / d) * sp, vy: (dy / d) * sp, life: 120, dmg: Math.round(m.atk * 0.6) })
+    }
+  }
   if (m.slowTimer > 0) m.slowTimer -= 1
   const spd = m.speed * (m.slowTimer > 0 ? m.slowMult : 1)
   if (m.knockTimer > 0) { tryMoveEntity(g, m, m.knockX, m.knockY); m.knockTimer -= 1; return }
@@ -610,7 +644,7 @@ function updateMonsterAI(g, m) {
 
 function advanceFloor(g, helpers) {
   const nextIndex = g.floorIndex + 1
-  if (nextIndex >= FLOOR_THEMES.length) {
+  if (nextIndex >= g.floors.length) {
     grantAchievement(g, 'champion')
     announcerSay(g, 'win')
     helpers.setWinStats({
@@ -622,8 +656,9 @@ function advanceFloor(g, helpers) {
     helpers.setPhase('win')
     return
   }
-  const floor = generateFloor(nextIndex)
+  const floor = generateFloor(nextIndex, g.floors)
   g.floorIndex = nextIndex
+  g.enemyBolts = []
   g.theme = floor.theme
   g.tiles = floor.tiles
   g.rooms = floor.rooms
@@ -694,7 +729,7 @@ function updatePlayerActions(g, player, pressed) {
   if (player.spellCooldown > 0) player.spellCooldown -= 1
   player.mana = Math.min(player.maxMana, player.mana + MANA_REGEN)
   if (pressed.spell) {
-    const spellDef = SPELLS.find(s => s.id === player.equippedSpellId)
+    const spellDef = ALL_SPELLS.find(s => s.id === player.equippedSpellId)
     const known = player.spells.find(s => s.id === player.equippedSpellId)
     if (spellDef && known && player.spellCooldown <= 0) {
       const power = computeSpellPower(spellDef, known.level)
@@ -705,14 +740,24 @@ function updatePlayerActions(g, player, pressed) {
         if (spellDef.kind === 'heal') {
           player.hp = Math.min(player.maxHp, player.hp + power.heal)
           pushBanner(g, spellDef.emoji, `${spellDef.name}! HP restored.`, '#7CFF6B')
+        } else if (spellDef.kind === 'shield') {
+          player.invuln = Math.max(player.invuln, spellDef.shieldFrames + known.level * 20)
+          player.shieldT = player.invuln
+          pushBanner(g, spellDef.emoji, `${spellDef.name}! Nothing can hurt you for a moment.`, '#8fd3ff')
         } else {
-          g.projectiles.push({
-            x: player.x + player.facing.x * 20, y: player.y + player.facing.y * 20,
-            vx: player.facing.x * SPELL_SPEED, vy: player.facing.y * SPELL_SPEED,
-            life: 90, dmg: power.damage, splash: spellDef.splash || 0,
-            slowMult: spellDef.slowMult, slowFrames: spellDef.slowFrames,
-            emoji: spellDef.emoji, hitIds: new Set(), dead: false, owner: player,
-          })
+          const n = spellDef.spread || 1
+          for (let i = 0; i < n; i++) {
+            const ang = (i - (n - 1) / 2) * 0.25
+            const c = Math.cos(ang), sn = Math.sin(ang)
+            const fx = player.facing.x * c - player.facing.y * sn, fy = player.facing.x * sn + player.facing.y * c
+            g.projectiles.push({
+              x: player.x + fx * 20, y: player.y + fy * 20,
+              vx: fx * SPELL_SPEED, vy: fy * SPELL_SPEED,
+              life: 90, dmg: power.damage, splash: spellDef.splash || 0,
+              slowMult: spellDef.slowMult, slowFrames: spellDef.slowFrames,
+              emoji: spellDef.emoji, hitIds: new Set(), dead: false, owner: player,
+            })
+          }
         }
       }
     }
@@ -730,6 +775,7 @@ function updatePlayerActions(g, player, pressed) {
   }
 
   if (player.invuln > 0) player.invuln -= 1
+  if (player.shieldT > 0) player.shieldT -= 1
 }
 
 function update(g, keys, helpers) {
@@ -781,6 +827,25 @@ function update(g, keys, helpers) {
     }
   }
   g.projectiles = g.projectiles.filter(pr => !pr.dead)
+
+  // Dueling Club champion's spells (only exist with the Spell Pack)
+  for (const b of g.enemyBolts || []) {
+    b.x += b.vx; b.y += b.vy; b.life -= 1
+    if (b.life <= 0 || !circleWalkable(g.tiles, b.x, b.y, 6)) { b.dead = true; continue }
+    for (const p of activePlayers(g)) {
+      if ((p.x - b.x) ** 2 + (p.y - b.y) ** 2 < (PLAYER_R + 8) ** 2) {
+        b.dead = true
+        if (p.invuln <= 0) {
+          p.hp -= Math.max(1, b.dmg - Math.floor(p.def / 2))
+          p.invuln = INVULN_FRAMES
+          shakeCamera(g, 4)
+          if (p.hp <= 0) knockoutPlayer(g, p)
+        } else spawnBurst(g, b.x, b.y, 6, ['#8fd3ff', '#ffffff'])
+        break
+      }
+    }
+  }
+  if (g.enemyBolts) g.enemyBolts = g.enemyBolts.filter(b => !b.dead)
 
   for (const c of g.chests) {
     if (c.opened) continue
@@ -1244,6 +1309,12 @@ function draw(g, ctx, W, H) {
     ctx.font = '22px serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'
     ctx.fillText(pr.emoji, pr.x, pr.y)
   }
+  for (const b of g.enemyBolts || []) {
+    ctx.fillStyle = '#ff5ad8'
+    ctx.shadowColor = '#ff5ad8'; ctx.shadowBlur = 12
+    ctx.beginPath(); ctx.arc(b.x, b.y, 7, 0, Math.PI * 2); ctx.fill()
+    ctx.shadowBlur = 0
+  }
 
   for (const m of g.monsters) {
     if (m.dead) continue
@@ -1263,9 +1334,16 @@ function draw(g, ctx, W, H) {
 
   for (const p of activePlayers(g)) {
     ctx.save()
-    if (p.invuln > 0 && Math.floor(p.invuln / 4) % 2 === 0) ctx.globalAlpha = 0.4
+    if (!(p.shieldT > 0) && p.invuln > 0 && Math.floor(p.invuln / 4) % 2 === 0) ctx.globalAlpha = 0.4
     drawPlayerSprite(ctx, p, g.frame)
     ctx.restore()
+    if (p.shieldT > 0) {
+      ctx.save()
+      ctx.globalAlpha = 0.35 + 0.15 * Math.sin(g.frame * 0.3)
+      ctx.strokeStyle = '#8fd3ff'; ctx.fillStyle = 'rgba(143,211,255,0.18)'; ctx.lineWidth = 3
+      ctx.beginPath(); ctx.arc(p.x, p.y, PLAYER_R + 12, 0, Math.PI * 2); ctx.fill(); ctx.stroke()
+      ctx.restore()
+    }
 
     if (p.attackTimer > 0) {
       ctx.strokeStyle = 'rgba(255,255,255,0.6)'
@@ -1310,7 +1388,7 @@ function drawPlayerStatsBox(ctx, p, barX, barY, label) {
   ctx.fillStyle = '#C9A6FF'; ctx.fillRect(barX, manaY, barW * clamp(p.mana / p.maxMana, 0, 1), 8)
   ctx.strokeStyle = 'rgba(255,255,255,0.3)'; ctx.strokeRect(barX, manaY, barW, 8)
   ctx.fillStyle = '#fff'; ctx.font = 'bold 10px sans-serif'
-  const equippedSpell = SPELLS.find(s => s.id === p.equippedSpellId)
+  const equippedSpell = ALL_SPELLS.find(s => s.id === p.equippedSpellId)
   ctx.fillText(`${equippedSpell ? equippedSpell.emoji : '🔮'} ${Math.floor(p.mana)}/${p.maxMana}`, barX + barW + 8, manaY + 4)
 
   const rowY = manaY + 24
@@ -1543,7 +1621,7 @@ export default function HogwartsSpellbound() {
   }, [])
 
   function startGame() {
-    const g = mkInitialState(twoPlayer)
+    const g = mkInitialState(twoPlayer, ownedPacks('hogwarts-spellbound'))
     grantAchievement(g, 'contestant')
     // Coins found in Dungeon Crawler Max or Free Roam carry over here too
     // — see ../../shared/sharedCoins.js. Player 2 keeps their own
@@ -1551,6 +1629,7 @@ export default function HogwartsSpellbound() {
     g.player.gold = loadSharedCoins()
     lastSyncedGoldRef.current = g.player.gold
     gRef.current = g
+    window.__hogwarts = { g, advanceFloor: () => advanceFloor(g, { setPhase, setWinStats }) } // dev/test hook
     setSpellSnapshot(null)
     setClassPick({ p1: emptyPick(), p2: emptyPick() })
     setPhase('playing')
@@ -1567,6 +1646,7 @@ export default function HogwartsSpellbound() {
             <div className={styles.emojiRow}>{twoPlayer ? '🧙 🧙‍♀️ 🐈 🏰' : '🧙 🐈 🏰'}</div>
             <h1 className={styles.title}>Hogwarts: Spellbound</h1>
             <p className={styles.tagline}>Dark Times Have Come to Hogwarts</p>
+            <PackLine game="hogwarts-spellbound" className={styles.packs} />
             <p className={styles.story}>
               You{twoPlayer ? ' and a friend' : ''} — and your familiar, Marmalade the cat — have arrived at
               Hogwarts School of Witchcraft and Wizardry in troubled times. Dark magic is stirring again,
@@ -1681,7 +1761,7 @@ export default function HogwartsSpellbound() {
             )}
             <div className={styles.gearList}>
               {(spellTab === 'p2' ? spellSnapshot.p2 : spellSnapshot.p1).spells.map(s => {
-                const def = SPELLS.find(d => d.id === s.id)
+                const def = ALL_SPELLS.find(d => d.id === s.id)
                 const equipped = (spellTab === 'p2' ? spellSnapshot.p2 : spellSnapshot.p1).equippedSpellId === s.id
                 return (
                   <button

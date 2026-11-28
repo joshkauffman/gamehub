@@ -3,6 +3,8 @@ import { Link } from 'react-router-dom'
 import * as THREE from 'three'
 import { cartoonEye } from '../shared/charKit.js'
 import styles from './WingsOfFire.module.css'
+import { ownedPacks } from '../../hub/coins.js'
+import PackLine from '../../hub/PackLine.jsx'
 import { TRIBES, getTribe, WAVES, MAP_HALF } from './constants.js'
 import { createSoloState, createDuelState, createTutorialState, stepGame } from './gameEngine.js'
 
@@ -921,6 +923,7 @@ export default function WingsOfFire() {
             SeaWing's knockback tidal blast, MudWing's bone-crushing charge, or RainWing's venom spit
             and camouflage. Fight solo against a gauntlet of rival tribes, or duel a friend on one keyboard.
           </p>
+          <PackLine game="wings-of-fire" className={styles.packs} />
           <button className={styles.bigBtn} onClick={() => setScreen('modeSelect')}>▶ Take Flight</button>
           <button className={styles.secondaryBtn} onClick={startTutorial}>🎓 How to Fly (Tutorial)</button>
           <Link to="/" className={styles.backLink}>← Back to GameHub</Link>
@@ -951,7 +954,7 @@ export default function WingsOfFire() {
         <div className={styles.overlayScreen}>
           <h2 className={styles.title2}>{tribeSelectTitle}</h2>
           <div className={styles.tribeGrid}>
-            {TRIBES.map(t => (
+            {TRIBES.filter(t => !t.pack || ownedPacks('wings-of-fire').includes('packTribes')).map(t => (
               <TribeCard key={t.key} tribe={t} selected={false} onClick={() => chooseTribe(t.key)} />
             ))}
           </div>

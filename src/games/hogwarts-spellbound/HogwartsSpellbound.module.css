@@ -366,3 +366,6 @@
   color: #8a7aa0;
   font-style: italic;
 }
+
+/* Spell Pack */
+.packs { display: flex; gap: 12px; justify-content: center; font-weight: 700; color: #ffd34d; margin: 2px 0 8px; }
