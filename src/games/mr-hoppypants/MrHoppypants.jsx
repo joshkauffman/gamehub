@@ -103,6 +103,8 @@ function Play({ onQuit, onTeleport }) {
   const apiRef = useRef({})
   const [hud, setHud] = useState(null)
   const [forgeOpen, setForgeOpen] = useState(false)
+  const [bagOpen, setBagOpen] = useState(false)
+  const [, setBagTick] = useState(0)
   const [locked, setLocked] = useState(false)
   const [camIdx, setCamIdx] = useState(0)
   const [muted, setMutedState] = useState(isMuted())
@@ -574,6 +576,13 @@ function Play({ onQuit, onTeleport }) {
         if (e.code === 'Escape' || e.code === 'KeyE') apiRef.current.closeMenu()
         return
       }
+      if (apiRef.current.bagOpen) {
+        if (e.code === 'Tab') e.preventDefault()
+        if (e.code === 'Escape' || e.code === 'Tab' || e.code === 'KeyI') apiRef.current.closeBag()
+        if (/^Digit[1-9]$/.test(e.code)) apiRef.current.equip(Number(e.code.slice(5)) - 1)
+        return
+      }
+      if (e.code === 'Tab' || e.code === 'KeyI') { e.preventDefault(); apiRef.current.openBag(); return }
       keys[e.code] = true
       if (e.code === 'Space') { once.jump = true; e.preventDefault() }
       if (e.code === 'KeyQ') once.bomb = true
@@ -592,7 +601,7 @@ function Play({ onQuit, onTeleport }) {
       p.pitch = Math.max(-1.1, Math.min(0.9, p.pitch - e.movementY * 0.002 * flip))
     }
     const onMouseDown = (e) => {
-      if (apiRef.current.forgeOpen) return
+      if (apiRef.current.forgeOpen || apiRef.current.bagOpen) return
       if (document.pointerLockElement !== renderer.domElement) {
         renderer.domElement.requestPointerLock?.()?.catch?.(() => {})
         return
@@ -601,7 +610,7 @@ function Play({ onQuit, onTeleport }) {
     }
     const onMouseUp = () => { mouseDown = false }
     const onWheel = (e) => {
-      if (apiRef.current.forgeOpen) return
+      if (apiRef.current.forgeOpen || apiRef.current.bagOpen) return
       const n = state.items.length
       state.held = (state.held + (e.deltaY > 0 ? 1 : -1) + n) % n
     }
@@ -641,6 +650,28 @@ function Play({ onQuit, onTeleport }) {
       for (const k in keys) keys[k] = false
       mouseDown = false
       setMenu({ dests: teleportDests(state), rematches: rematchList(state) })
+    }
+    // 🎒 the weapons menu: every weapon you've forged, with its stats
+    apiRef.current.openBag = () => {
+      if (apiRef.current.forgeOpen || apiRef.current.teleporting) return
+      state.paused = true
+      apiRef.current.bagOpen = true
+      document.exitPointerLock?.()
+      for (const k in keys) keys[k] = false
+      mouseDown = false
+      setBagOpen(true)
+    }
+    apiRef.current.closeBag = () => {
+      state.paused = false
+      apiRef.current.bagOpen = false
+      setBagOpen(false)
+    }
+    apiRef.current.equip = (i) => {
+      if (i < 0 || i >= state.items.length) return
+      state.held = i
+      state.dirty = true
+      sfx.craft?.()
+      setBagTick(n => n + 1) // re-render the menu with the new weapon in hand
     }
     apiRef.current.closeMenu = () => {
       state.paused = false
@@ -1405,7 +1436,7 @@ function Play({ onQuit, onTeleport }) {
         setHud({
           hp: p.hp, maxHp: p.maxHp, def: p.def, dead: p.dead,
           inv: { ...state.inv },
-          items: state.items.map(i => ({ uid: i.uid, name: i.name, kind: i.kind, level: i.level || 0 })),
+          items: state.items.map(i => ({ uid: i.uid, name: i.name, kind: i.kind, level: i.level || 0, dmg: i.stats?.dmg ?? 0 })),
           held: state.held,
           armor: state.armor?.name || null,
           gadgets: { ...state.gadgets },
@@ -1613,14 +1644,18 @@ function Play({ onQuit, onTeleport }) {
         </div>
       )}
       {hud && !ending && !menu && <Hud hud={hud} cam={CAMS[camIdx].label} radarRef={radarRef} crosshair={CAMS[camIdx].id === 'first' || CAMS[camIdx].id === 'shoulder'} />}
-      {!locked && !forgeOpen && !ending && !menu && hud && !hud.dead && (
+      {!locked && !forgeOpen && !bagOpen && !ending && !menu && hud && !hud.dead && (
         <div className={styles.clickHint}>🖱️ Click the game to look around with the mouse</div>
       )}
       <div className={styles.topBtns}>
+        <button onClick={() => apiRef.current.openBag()} title="Your weapons (Tab)">🎒</button>
         <button onClick={toggleMute} title="Sound">{muted ? '🔇' : '🔊'}</button>
         <button onClick={() => { camRef.current = (camRef.current + 1) % CAMS.length; setCamIdx(camRef.current) }} title="Camera (V)">🎥</button>
         <button onClick={onQuit} title="Back to the title">🏠</button>
       </div>
+      {bagOpen && stateRef.current && (
+        <Bag state={stateRef.current} onEquip={(i) => apiRef.current.equip(i)} onClose={() => apiRef.current.closeBag()} />
+      )}
       {forgeOpen && (
         <Forge state={stateRef.current} onCraft={doCraft} onUpgrade={doUpgrade} onClose={() => apiRef.current.closeForge()} />
       )}
@@ -1675,29 +1710,98 @@ function Hud({ hud, cam, radarRef, crosshair }) {
         <div key={f.id} className={styles.float} style={{ left: f.x, top: f.y, color: f.color, opacity: f.o }}>{f.text}</div>
       ))}
       <div className={styles.hotbar}>
-        {hud.items.map((it, i) => (
-          <div key={it.uid} className={`${styles.slot} ${i === hud.held ? styles.slotOn : ''}`}>
-            <span className={styles.slotKey}>{i + 1}</span>
-            <span className={styles.slotIcon}>{KIND_BY_ID[it.kind].icon}</span>
-            <span className={styles.slotName}>{it.name}{it.level ? ` ${'⭐'.repeat(it.level)}` : ''}</span>
-          </div>
-        ))}
-        {(hud.gadgets.bombs > 0 || hud.gadgets.frostBombs > 0) && (
-          <div className={styles.slot}>
-            <span className={styles.slotKey}>Q</span>
-            <span className={styles.slotIcon}>💣</span>
-            <span className={styles.slotName}>{hud.gadgets.frostBombs > 0 ? `${hud.gadgets.frostBombs} frost` : ''}{hud.gadgets.frostBombs > 0 && hud.gadgets.bombs > 0 ? ' + ' : ''}{hud.gadgets.bombs > 0 ? `${hud.gadgets.bombs} carrot` : ''}</span>
-          </div>
-        )}
-        {hud.gadgets.boots && <div className={styles.slot} title="Jetpack boots: press Space in the air"><span className={styles.slotIcon}>🚀</span><span className={styles.slotName}>Boots</span></div>}
-        {hud.gadgets.planetBombs > 0 && <div className={styles.slot} title="Planet bombs: press Q"><span className={styles.slotKey}>Q</span><span className={styles.slotIcon}>🪐</span><span className={styles.slotName}>{hud.gadgets.planetBombs} planet</span></div>}
-        {hud.helmet && <div className={styles.slot} title="Space helmet"><span className={styles.slotIcon}>🧑‍🚀</span><span className={styles.slotName}>Helmet</span></div>}
-        {hud.gadgets.grapple && <div className={styles.slot} title="Grappling carrot: look at a rock or island and press F"><span className={styles.slotKey}>F</span><span className={styles.slotIcon}>🥕</span><span className={styles.slotName}>Grapple</span></div>}
-        {hud.pet && <div className={styles.slot} title="Your pet"><span className={styles.slotIcon}>🐾</span><span className={styles.slotName}>{hud.pet}</span></div>}
-        {hud.gadgets.glider && <div className={`${styles.slot} ${hud.gliding ? styles.slotOn : ''}`} title="Glider: hold Space while falling"><span className={styles.slotIcon}>🪽</span><span className={styles.slotName}>Glider</span></div>}
-        {hud.gadgets.magnet && <div className={styles.slot} title="Loot magnet"><span className={styles.slotIcon}>🧲</span><span className={styles.slotName}>Magnet</span></div>}
+        {/* just the weapon in your hand — the full list (with stats) is in the 🎒 menu */}
+        {hud.items[hud.held] && (() => {
+          const it = hud.items[hud.held]
+          return (
+            <div className={`${styles.slot} ${styles.slotOn} ${styles.heldSlot}`}>
+              <span className={styles.slotIcon}>{KIND_BY_ID[it.kind].icon}</span>
+              <span className={styles.heldText}>
+                <span className={styles.slotName}>{it.name}{it.level ? ` ${'⭐'.repeat(it.level)}` : ''}</span>
+                <span className={styles.heldStats}>💥 {it.dmg}{hud.items.length > 1 ? ` · ${hud.held + 1}/${hud.items.length}` : ''}</span>
+              </span>
+            </div>
+          )
+        })()}
+        <div className={styles.bagHint}><kbd>Tab</kbd> 🎒 weapons</div>
+        <div className={styles.miniSlots}>
+          {(hud.gadgets.bombs > 0 || hud.gadgets.frostBombs > 0) && <span className={styles.mini} title="Bombs: press Q">💣<b>{hud.gadgets.frostBombs + hud.gadgets.bombs}</b><i>Q</i></span>}
+          {hud.gadgets.planetBombs > 0 && <span className={styles.mini} title="Planet bombs: press Q">🪐<b>{hud.gadgets.planetBombs}</b><i>Q</i></span>}
+          {hud.gadgets.grapple && <span className={styles.mini} title="Grappling carrot: press F">🥕<i>F</i></span>}
+          {hud.gadgets.boots && <span className={styles.mini} title="Jetpack boots: Space in the air">🚀</span>}
+          {hud.gadgets.glider && <span className={`${styles.mini} ${hud.gliding ? styles.miniOn : ''}`} title="Glider: hold Space while falling">🪽</span>}
+          {hud.gadgets.magnet && <span className={styles.mini} title="Loot magnet">🧲</span>}
+          {hud.helmet && <span className={styles.mini} title="Space helmet">🧑‍🚀</span>}
+          {hud.pet && <span className={styles.mini} title={`Your pet: ${hud.pet}`}>🐾</span>}
+        </div>
       </div>
     </>
+  )
+}
+
+// ── 🎒 the weapons menu ──
+function Bag({ state, onEquip, onClose }) {
+  const weapons = state.items
+  const other = []
+  if (state.armor) other.push({ icon: '🛡️', name: state.armor.name, level: state.armor.level, lines: describe(KIND_BY_ID.armor, state.armor.stats) })
+  if (state.helmet) other.push({ icon: '🧑‍🚀', name: state.helmet.name, level: state.helmet.level, lines: describe(KIND_BY_ID[state.helmet.kind] || { type: 'helmet' }, state.helmet.stats || {}) })
+  if (state.dragonGear) other.push({ icon: '🐉', name: state.dragonGear.name, lines: describe({ type: 'dragongear' }, state.dragonGear) })
+  for (const r of state.robots || []) other.push({ icon: '🤖', name: r.name, level: r.level, lines: describe(KIND_BY_ID.robot, r.stats) })
+  if (state.pet) other.push({ icon: '🐾', name: state.pet.name, lines: describe(KIND_BY_ID.pet, state.pet.stats || {}) })
+  const g = state.gadgets || {}
+  if (g.bombs > 0) other.push({ icon: '💣', name: `${g.bombs} carrot bombs`, lines: ['Press Q to throw one'] })
+  if (g.frostBombs > 0) other.push({ icon: '❄️', name: `${g.frostBombs} frost bombs`, lines: ['Press Q to throw one', '❄️ freezes creatures'] })
+  if (g.planetBombs > 0) other.push({ icon: '🪐', name: `${g.planetBombs} planet bombs`, lines: ['Press Q to throw one', '🪐 HUGE explosions'] })
+  if (g.grapple) other.push({ icon: '🥕', name: 'Grappling carrot', lines: ['🥕 look at a rock or island and press F to zip there'] })
+  if (g.boots) other.push({ icon: '🚀', name: 'Jetpack boots', lines: ['Press Space again in the air'] })
+  if (g.glider) other.push({ icon: '🪽', name: 'Glider', lines: ['Hold Space while falling'] })
+  if (g.magnet) other.push({ icon: '🧲', name: 'Loot magnet', lines: ['Pulls loot toward you'] })
+  return (
+    <div className={styles.forgeWrap} onClick={onClose}>
+      <div className={styles.bag} onClick={e => e.stopPropagation()}>
+        <div className={styles.bagHead}>
+          <h2>🎒 Your Weapons</h2>
+          <span className={styles.bagTip}>Click one (or press its number) to hold it</span>
+          <button className={styles.closeBtn} onClick={onClose}>Close <kbd>Tab</kbd></button>
+        </div>
+        {weapons.length === 0 && <p className={styles.bagEmpty}>No weapons yet! Forge one at the anvil 🔨</p>}
+        <div className={styles.bagGrid}>
+          {weapons.map((it, i) => {
+            const kind = KIND_BY_ID[it.kind]
+            const on = i === state.held
+            return (
+              <button key={it.uid} className={`${styles.bagCard} ${on ? styles.bagCardOn : ''}`} onClick={() => onEquip(i)}>
+                <span className={styles.bagKey}>{i < 9 ? i + 1 : ''}</span>
+                <span className={styles.bagIcon}>{kind.icon}</span>
+                <span className={styles.bagName}>{it.name}</span>
+                <span className={styles.bagStars}>{it.level ? '⭐'.repeat(it.level) : kind.name}</span>
+                <span className={styles.bagDmg}>
+                  <span className={styles.bagDmgBar} style={{ width: `${Math.min(100, (it.stats.dmg / 25) * 100)}%` }} />
+                  <b>💥 {it.stats.dmg}</b>
+                </span>
+                <ul className={styles.bagStats}>{describe(kind, it.stats).slice(1).map(l => <li key={l}>{l}</li>)}</ul>
+                {on && <span className={styles.bagHeld}>✋ In your hand</span>}
+              </button>
+            )
+          })}
+        </div>
+        {other.length > 0 && (
+          <>
+            <h3 className={styles.bagSub}>Your other gear</h3>
+            <div className={styles.bagGrid}>
+              {other.map((o, k) => (
+                <div key={k} className={`${styles.bagCard} ${styles.bagCardGear}`}>
+                  <span className={styles.bagIcon}>{o.icon}</span>
+                  <span className={styles.bagName}>{o.name}</span>
+                  {o.level ? <span className={styles.bagStars}>{'⭐'.repeat(o.level)}</span> : null}
+                  <ul className={styles.bagStats}>{o.lines.map(l => <li key={l}>{l}</li>)}</ul>
+                </div>
+              ))}
+            </div>
+          </>
+        )}
+      </div>
+    </div>
   )
 }
 
