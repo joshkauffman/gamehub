@@ -220,6 +220,13 @@ export const CATEGORIES = [
         path: '/avatar',
       },
       {
+        id: 'twisted-fort',
+        title: 'Twisted Fort',
+        description: "You fell into a cursed, twisted dimension where toys come alive and monsters glitch. Pick 3 superpowers out of 14 (Laser Eyes, Freeze Time, Giant Mode, Clones, Tornado…), then build a fort out of weird cursed stuff: haunted cannons, grabby hands, giggling mirrors, sleepy candles and Doom Ducks from mystery boxes. Survive 20 waves of twisted teddies, wind-up soldiers and glitch blobs and beat a giant boss, build a portal to escape, or go endless. Play alone or make a room code to play with a friend!",
+        emoji: '🌀',
+        path: '/twisted-fort',
+      },
+      {
         id: 'soggy-sock',
         title: 'Soggy Sock: The Ugliest Pet Ever',
         description: "Nobody wanted this stinky, soggy old sock… except you. Feed it hot peppers, sushi, carrots, bolt biscuits and lightning lemonade, dress it in bucket helmets, iron armor and thunder hammers, then take it on adventures from the Laundry Room to the Sky Castle and battle monsters. At Lv 5, 12 and 20 it EVOLVES, and what it ate and what it's wearing decides what it becomes: a fire pup that grows into an Inferno Dragon, an otter that becomes an Ocean Leviathan, a Mecha Titan, a Thunder Phoenix… 16 forms, plus one secret. Then win the Royal Pet Show where everyone once laughed at your sock.",

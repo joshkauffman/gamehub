@@ -63,6 +63,12 @@ const READERS = {
     if (!kinds) return null
     return { medal: medal(kinds / 60), stats: [`🍪 ${kinds} different cards`, `🪙 ${s.coins} coins`] }
   },
+  'twisted-fort': () => {
+    const s = json('twisted-fort-v1')
+    if (!s || (!s.wins && !s.best)) return null
+    const w = s.wins || {}
+    return { medal: w.survive || w.escape ? 'gold' : (s.best || 0) >= 10 ? 'silver' : 'bronze', stats: [w.survive ? `🏆 saved the fort ×${w.survive}` : null, w.escape ? `🌀 escaped ×${w.escape}` : null, s.best ? `♾️ endless best: wave ${s.best}` : null].filter(Boolean) }
+  },
   'soggy-sock': () => {
     const s = json('soggy-sock-save-v1')
     if (!s) return null
