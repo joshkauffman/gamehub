@@ -63,6 +63,12 @@ const READERS = {
     if (!kinds) return null
     return { medal: medal(kinds / 60), stats: [`🍪 ${kinds} different cards`, `🪙 ${s.coins} coins`] }
   },
+  'five-nights-at-noahs': () => {
+    const s = json('five-nights-at-noahs-v1')
+    const n = s?.cleared ? Object.keys(s.cleared).length : 0
+    if (!n) return null
+    return { medal: n >= 5 ? 'gold' : n >= 3 ? 'silver' : 'bronze', stats: [`🌙 ${n} / 5 nights survived`] }
+  },
   'twisted-fort': () => {
     const s = json('twisted-fort-v1')
     if (!s || (!s.wins && !s.best)) return null

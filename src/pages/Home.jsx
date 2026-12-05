@@ -220,6 +220,13 @@ export const CATEGORIES = [
         path: '/avatar',
       },
       {
+        id: 'five-nights-at-noahs',
+        title: "5 Nights at Noah's",
+        description: "Noah has turned into an animatronic and hidden his favorite books inside five book worlds: the Eragon dragon-rider peaks, the Wings of Fire dragon kingdom, the Warriors clan forest, the Harry Potter wizard castle, and a Dungeons & Dragons dungeon. Sneak through each one in 3D, find every book and escape, while Noah (dressed as a dragon rider, a dragon, a clan cat, a wizard and a Dungeon Master) hunts you. Shine your flashlight to freeze him… if the battery lasts.",
+        emoji: '🌙',
+        path: '/five-nights-at-noahs',
+      },
+      {
         id: 'twisted-fort',
         title: 'Twisted Fort',
         description: "You fell into a cursed, twisted dimension where toys come alive and monsters glitch. Pick 3 superpowers out of 14 (Laser Eyes, Freeze Time, Giant Mode, Clones, Tornado…), then build a fort out of weird cursed stuff: haunted cannons, grabby hands, giggling mirrors, sleepy candles and Doom Ducks from mystery boxes. Survive 20 waves of twisted teddies, wind-up soldiers and glitch blobs and beat a giant boss, build a portal to escape, or go endless. Play alone or make a room code to play with a friend!",

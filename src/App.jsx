@@ -57,6 +57,7 @@ import MrHoppypants from './games/mr-hoppypants/MrHoppypants.jsx'
 import MrPidgyBoi from './games/mr-pidgy-boi/MrPidgyBoi.jsx'
 import SoggySock from './games/soggy-sock/SoggySock.jsx'
 import TwistedFort from './games/twisted-fort/TwistedFort.jsx'
+import FiveNightsAtNoahs from './games/five-nights-at-noahs/FiveNightsAtNoahs.jsx'
 
 // Dev-only tool for comparing every 3D game's characters (never in the production build).
 const CharacterLab = import.meta.env.DEV ? lazy(() => import('./dev/CharacterLab.jsx')) : null
@@ -117,6 +118,7 @@ export default function App() {
         <Route path="/mr-pidgy-boi" element={<MrPidgyBoi />} />
         <Route path="/soggy-sock" element={<SoggySock />} />
         <Route path="/twisted-fort" element={<TwistedFort />} />
+        <Route path="/five-nights-at-noahs" element={<FiveNightsAtNoahs />} />
         {CharacterLab && <Route path="/dev/characters" element={<Suspense fallback={null}><CharacterLab /></Suspense>} />}
         <Route path="/school-prep/print" element={<PrintWorksheet />} />
         <Route path="/hudson-school-practice" element={<HudsonSchoolPractice />} />
