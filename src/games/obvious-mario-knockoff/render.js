@@ -2,43 +2,68 @@
 // Pure canvas drawing. Reads state produced by engine.js; never mutates it.
 
 import { W, H, GROUND_Y, THEMES } from './constants.js'
+import { shade, bevelBlock, cloud, parallaxBand, vignette, sun, stars, footShadow, hudPill, applyShake, rr, INK } from '../shared/knockoffKit.js'
 import { LEVELS } from './levels.js'
 import { currentLevel } from './engine.js'
 import { CHARACTERS } from './characters.js'
 
-function drawBackground(ctx, theme, camX) {
+function drawBackground(ctx, theme, camX, frame) {
   const g = ctx.createLinearGradient(0, 0, 0, H)
   g.addColorStop(0, theme.sky[0])
   g.addColorStop(1, theme.sky[1])
   ctx.fillStyle = g
   ctx.fillRect(0, 0, W, H)
-  if (theme.clouds) {
-    ctx.fillStyle = 'rgba(255,255,255,0.85)'
-    for (let i = 0; i < 8; i++) {
-      const x = ((i * 300 - camX * 0.3) % (W + 300) + (W + 300)) % (W + 300) - 150
-      const y = 60 + (i % 3) * 40
-      ctx.beginPath()
-      ctx.arc(x, y, 22, 0, Math.PI * 2)
-      ctx.arc(x + 26, y - 8, 17, 0, Math.PI * 2)
-      ctx.arc(x + 46, y + 2, 19, 0, Math.PI * 2)
-      ctx.fill()
+  if (theme.night) stars(ctx, W, H, frame, 80)
+  if (theme.sun) sun(ctx, W * 0.78 - camX * 0.02, 90, theme.night ? 26 : 34, theme.night ? '#f4f0d8' : '#fff3a0')
+  // far layer: mountains / dunes / castle towers, slowest parallax
+  if (theme.mountains) parallaxBand(ctx, W, camX, { factor: 0.12, baseY: GROUND_Y - 40, height: 170, color: theme.mountains, kind: 'peaks', period: 520, snow: theme.snow, seed: 2 })
+  if (theme.dunes) parallaxBand(ctx, W, camX, { factor: 0.15, baseY: GROUND_Y - 10, height: 70, color: theme.dunes, kind: 'hills', period: 600, seed: 4 })
+  if (theme.towers) {
+    ctx.fillStyle = theme.towers
+    const off = -((camX * 0.15) % 380)
+    for (let x = off - 380; x < W + 380; x += 380) {
+      ctx.fillRect(x + 40, GROUND_Y - 260, 70, 260); ctx.fillRect(x + 200, GROUND_Y - 200, 90, 200)
+      for (let k = 0; k < 4; k++) { ctx.fillRect(x + 36 + k * 20, GROUND_Y - 278, 12, 18); ctx.fillRect(x + 196 + k * 24, GROUND_Y - 218, 14, 18) }
+      ctx.fillStyle = 'rgba(255,170,60,0.55)'; ctx.fillRect(x + 66, GROUND_Y - 220, 14, 22); ctx.fillRect(x + 236, GROUND_Y - 160, 14, 22); ctx.fillStyle = theme.towers
     }
   }
+  if (theme.cave) {
+    // stalactites + glowing crystals for underground worlds
+    const off = -((camX * 0.3) % 160)
+    for (let x = off - 160; x < W + 160; x += 160) {
+      ctx.fillStyle = theme.cave
+      ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x + 20, 70 + (x % 3) * 10); ctx.lineTo(x + 40, 0); ctx.closePath(); ctx.fill()
+      ctx.beginPath(); ctx.moveTo(x + 70, 0); ctx.lineTo(x + 84, 40); ctx.lineTo(x + 98, 0); ctx.closePath(); ctx.fill()
+      const glow = 0.5 + Math.sin(frame * 0.05 + x) * 0.3
+      ctx.fillStyle = `rgba(120,200,255,${glow * 0.6})`
+      ctx.beginPath(); ctx.moveTo(x + 120, GROUND_Y); ctx.lineTo(x + 128, GROUND_Y - 34); ctx.lineTo(x + 136, GROUND_Y); ctx.closePath(); ctx.fill()
+    }
+  }
+  if (theme.clouds) {
+    for (let i = 0; i < 7; i++) {
+      const span = W + 360
+      const x = ((i * 310 - camX * 0.25 - frame * 0.15) % span + span) % span - 180
+      cloud(ctx, x, 70 + (i % 3) * 46, 0.7 + (i % 2) * 0.35, theme.night ? 0.35 : 0.95)
+    }
+  }
+  // near layer: rolling hills with bushes
   if (theme.hills) {
-    ctx.fillStyle = 'rgba(70,150,60,0.55)'
-    for (let i = 0; i < 6; i++) {
-      const x = ((i * 420 - camX * 0.6) % (W + 200) + (W + 200)) % (W + 200) - 100
-      ctx.beginPath()
-      ctx.arc(x, GROUND_Y + 10, 60, Math.PI, 0)
-      ctx.fill()
+    parallaxBand(ctx, W, camX, { factor: 0.35, baseY: GROUND_Y + 4, height: 80, color: theme.hills, kind: 'hills', period: 460, outline: shade(theme.hills, -0.25), seed: 5 })
+    const off = -((camX * 0.55) % 300)
+    for (let x = off - 300; x < W + 300; x += 300) {
+      ctx.fillStyle = shade(theme.hills, 0.05)
+      ctx.beginPath(); ctx.arc(x + 40, GROUND_Y + 2, 22, Math.PI, 0); ctx.arc(x + 70, GROUND_Y + 2, 28, Math.PI, 0); ctx.arc(x + 100, GROUND_Y + 2, 20, Math.PI, 0); ctx.fill()
     }
   }
   if (theme.lava) {
-    ctx.fillStyle = 'rgba(255,90,20,0.12)'
-    for (let i = 0; i < 5; i++) {
-      const x = ((i * 260 - camX * 0.4) % (W + 200) + (W + 200)) % (W + 200) - 100
-      ctx.beginPath(); ctx.arc(x, H - 20, 90, Math.PI, 0); ctx.fill()
-    }
+    const glow = ctx.createLinearGradient(0, GROUND_Y - 120, 0, H)
+    glow.addColorStop(0, 'rgba(255,90,20,0)'); glow.addColorStop(1, 'rgba(255,90,20,0.35)')
+    ctx.fillStyle = glow; ctx.fillRect(0, GROUND_Y - 120, W, H)
+    for (let i = 0; i < 12; i++) { const ph = (frame * 0.01 + i * 0.37) % 1; ctx.fillStyle = `rgba(255,${150 + i * 8},60,${1 - ph})`; ctx.fillRect((i * 97 + Math.sin(frame * 0.02 + i) * 30) % W, H - ph * 300, 3, 3) }
+  }
+  if (theme.snowfall) {
+    ctx.fillStyle = 'rgba(255,255,255,0.85)'
+    for (let i = 0; i < 50; i++) { const x = ((i * 131 + frame * 0.6 - camX * 0.4) % W + W) % W, y = ((i * 89 + frame * (1 + (i % 3) * 0.4)) % H); ctx.fillRect(x, y, 2.5, 2.5) }
   }
   if (theme.fog) {
     ctx.fillStyle = theme.fogColor || 'rgba(255,90,20,0.12)'
@@ -49,132 +74,171 @@ function drawBackground(ctx, theme, camX) {
   }
 }
 
-function drawGround(ctx, theme, level, camX) {
-  // Void under any gap gets the theme's tint (lava-red for the castle,
-  // sky-blue for the sky world) so pits read as a hazard, not a glitch.
+function drawGround(ctx, theme, level, camX, frame) {
+  // Void under any gap gets the theme's tint (lava for the castle, sky for
+  // the sky world) so pits read as a hazard, not a glitch.
   ctx.fillStyle = theme.void
   ctx.fillRect(0, GROUND_Y, W, H - GROUND_Y)
+  if (theme.lava) {
+    for (let x = -((frame * 1.2) % 40); x < W; x += 40) { ctx.fillStyle = '#ff6a1a'; ctx.beginPath(); ctx.arc(x, GROUND_Y + 34 + Math.sin(frame * 0.08 + x) * 3, 22, Math.PI, 0); ctx.fill() }
+    ctx.fillStyle = '#ffb02a'; ctx.fillRect(0, GROUND_Y + 40, W, H)
+  }
   for (const seg of level.groundSegments) {
     const x0 = seg.x0 - camX, x1 = seg.x1 - camX
     if (x1 < 0 || x0 > W) continue
+    // dirt body with pebbles
     ctx.fillStyle = theme.ground
     ctx.fillRect(x0, GROUND_Y, x1 - x0, H - GROUND_Y)
+    ctx.fillStyle = shade(theme.ground, -0.12)
+    for (let x = Math.floor(seg.x0 / 40) * 40; x < seg.x1; x += 40) {
+      const sx = x - camX
+      if (sx < -40 || sx > W) continue
+      for (let k = 0; k < 3; k++) { const px = sx + ((x * 7 + k * 13) % 34) + 3, py = GROUND_Y + 22 + ((x * 3 + k * 23) % 50); ctx.beginPath(); ctx.ellipse(px, py, 4, 2.5, 0, 0, Math.PI * 2); ctx.fill() }
+    }
+    ctx.fillStyle = shade(theme.ground, -0.2); ctx.fillRect(x0, GROUND_Y + 14, x1 - x0, 4)
+    // grass / snow / sand top with a scalloped edge
     ctx.fillStyle = theme.groundTop
-    ctx.fillRect(x0, GROUND_Y, x1 - x0, 12)
-    ctx.strokeStyle = 'rgba(0,0,0,0.15)'
-    for (let x = Math.max(x0, 0); x < x1; x += 40) { ctx.beginPath(); ctx.moveTo(x, GROUND_Y + 12); ctx.lineTo(x, H); ctx.stroke() }
+    ctx.fillRect(x0, GROUND_Y, x1 - x0, 14)
+    ctx.beginPath()
+    for (let x = x0; x < x1; x += 16) ctx.arc(x + 8, GROUND_Y + 14, 8, 0, Math.PI)
+    ctx.fill()
+    ctx.fillStyle = shade(theme.groundTop, 0.18); ctx.fillRect(x0, GROUND_Y, x1 - x0, 4)
+    if (theme.tufts) {
+      ctx.strokeStyle = shade(theme.groundTop, -0.15); ctx.lineWidth = 2
+      for (let x = Math.ceil(seg.x0 / 70) * 70; x < seg.x1; x += 70) { const sx = x - camX + ((x * 13) % 30); ctx.beginPath(); ctx.moveTo(sx, GROUND_Y); ctx.lineTo(sx - 3, GROUND_Y - 7); ctx.moveTo(sx + 4, GROUND_Y); ctx.lineTo(sx + 5, GROUND_Y - 9); ctx.stroke() }
+    }
+    // dark outline on the cliff edges
+    ctx.strokeStyle = INK; ctx.lineWidth = 3
+    ctx.beginPath(); ctx.moveTo(x0, H); ctx.lineTo(x0, GROUND_Y); ctx.lineTo(x1, GROUND_Y); ctx.lineTo(x1, H); ctx.stroke()
   }
 }
 
-function drawBlock(ctx, theme, b, camX) {
+function drawBlock(ctx, theme, b, camX, frame) {
   const x = b.x - camX, y = b.y - (b.bump > 0 ? Math.sin(b.bump / 8 * Math.PI) * 8 : 0)
   if (x < -50 || x > W + 50) return
   if (b.kind === 'question') {
-    ctx.fillStyle = b.used ? '#8a6a3a' : theme.block
-    ctx.fillRect(x, y, b.w, b.h)
-    ctx.strokeStyle = '#5c3d17'; ctx.lineWidth = 2; ctx.strokeRect(x + 1, y + 1, b.w - 2, b.h - 2)
+    bevelBlock(ctx, x, y, b.w, b.h, b.used ? '#8a6a3a' : theme.block, { r: 5 })
     if (!b.used) {
-      ctx.fillStyle = '#fff8e0'
-      ctx.font = 'bold 20px sans-serif'
+      for (const [dx, dy] of [[5, 5], [b.w - 7, 5], [5, b.h - 7], [b.w - 7, b.h - 7]]) { ctx.fillStyle = shade(theme.block, -0.3); ctx.fillRect(x + dx, y + dy, 3, 3) }
+      const bob = Math.sin(frame * 0.12) * 1.5
+      ctx.font = 'bold 24px "Arial Black", sans-serif'
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle'
-      ctx.fillText('?', x + b.w / 2, y + b.h / 2 + 1)
+      ctx.fillStyle = shade(theme.block, -0.35); ctx.fillText('?', x + b.w / 2 + 2, y + b.h / 2 + 3 + bob)
+      ctx.fillStyle = '#fff8e0'; ctx.fillText('?', x + b.w / 2, y + b.h / 2 + 1 + bob)
+      // a little travelling shine
+      const sh = (frame * 2 + b.x) % 160
+      if (sh < 40) { ctx.save(); rr(ctx, x, y, b.w, b.h, 5); ctx.clip(); ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.beginPath(); ctx.moveTo(x + sh - 10, y); ctx.lineTo(x + sh, y); ctx.lineTo(x + sh - 20, y + b.h); ctx.lineTo(x + sh - 30, y + b.h); ctx.fill(); ctx.restore() }
     }
   } else if (b.kind === 'brick' || b.kind === 'stair') {
     if (b.kind === 'brick' && b.used) return
+    if (b.kind === 'stair') { bevelBlock(ctx, x, y, b.w, b.h, shade(theme.brick, -0.05), { r: 2 }); return }
     ctx.fillStyle = theme.brick
     ctx.fillRect(x, y, b.w, b.h)
-    ctx.strokeStyle = 'rgba(0,0,0,0.25)'; ctx.lineWidth = 1.5
-    ctx.strokeRect(x + 2, y + 2, b.w - 4, b.h - 4)
+    ctx.fillStyle = shade(theme.brick, -0.25)
+    // mortar lines in a running-bond pattern
+    ctx.fillRect(x, y + b.h / 2 - 1, b.w, 2)
+    ctx.fillRect(x + b.w / 2 - 1, y, 2, b.h / 2)
+    ctx.fillRect(x + b.w / 4 - 1, y + b.h / 2, 2, b.h / 2); ctx.fillRect(x + b.w * 3 / 4 - 1, y + b.h / 2, 2, b.h / 2)
+    ctx.fillStyle = shade(theme.brick, 0.15); ctx.fillRect(x + 2, y + 2, b.w - 4, 3)
+    ctx.strokeStyle = INK; ctx.lineWidth = 2; ctx.strokeRect(x + 1, y + 1, b.w - 2, b.h - 2)
   }
 }
 
 function drawPipe(ctx, p, camX, frame) {
   const x = p.x - camX
   if (x < -100 || x > W + 100) return
-  ctx.fillStyle = '#2f9e4a'
-  ctx.fillRect(x, p.y, p.w, p.h)
-  ctx.fillStyle = '#3fc75f'
-  ctx.fillRect(x, p.y, 10, p.h)
-  ctx.fillStyle = '#1f7a35'
-  ctx.fillRect(x - 6, p.y, p.w + 12, 16)
-  ctx.fillStyle = '#3fc75f'
-  ctx.fillRect(x - 6, p.y, 10, 16)
+  const body = ctx.createLinearGradient(x, 0, x + p.w, 0)
+  body.addColorStop(0, '#1f7a35'); body.addColorStop(0.25, '#5fe07f'); body.addColorStop(0.45, '#3fc75f'); body.addColorStop(1, '#16602a')
+  ctx.fillStyle = body
+  ctx.fillRect(x + 4, p.y + 14, p.w - 8, p.h - 14)
+  ctx.strokeStyle = INK; ctx.lineWidth = 3; ctx.strokeRect(x + 4, p.y + 14, p.w - 8, p.h - 14)
+  const lip = ctx.createLinearGradient(x - 6, 0, x + p.w + 6, 0)
+  lip.addColorStop(0, '#1f7a35'); lip.addColorStop(0.25, '#6af08a'); lip.addColorStop(0.45, '#3fc75f'); lip.addColorStop(1, '#16602a')
+  ctx.fillStyle = lip
+  rr(ctx, x - 6, p.y, p.w + 12, 20, 4); ctx.fill(); ctx.stroke()
 
   // Enterable pipes get a bouncing "press down" hint so it reads as a door,
   // not just an obstacle.
   if (p.enterable) {
     const bob = Math.sin(frame * 0.1) * 4
-    ctx.fillStyle = '#fff8e0'
+    ctx.fillStyle = '#fff8e0'; ctx.strokeStyle = INK; ctx.lineWidth = 2
     ctx.beginPath()
-    ctx.moveTo(x + p.w / 2 - 10, p.y - 16 + bob)
-    ctx.lineTo(x + p.w / 2 + 10, p.y - 16 + bob)
-    ctx.lineTo(x + p.w / 2, p.y - 4 + bob)
-    ctx.closePath()
-    ctx.fill()
+    ctx.moveTo(x + p.w / 2 - 10, p.y - 18 + bob)
+    ctx.lineTo(x + p.w / 2 + 10, p.y - 18 + bob)
+    ctx.lineTo(x + p.w / 2, p.y - 5 + bob)
+    ctx.closePath(); ctx.fill(); ctx.stroke()
   }
 }
 
-function drawEnemy(ctx, e, camX) {
+// Walking mushroom-guys plus the newer types: hoppers (springy), flyers
+// (winged, bob up and down) and spikies (DON'T stomp those).
+function drawEnemy(ctx, e, camX, frame) {
   const x = e.x - camX
   if (x < -40 || x > W + 40) return
   const squished = e.squish > 0
+  if (!e.flying) footShadow(ctx, x + e.w / 2, (e.baseY ?? e.y) + e.h, e.w * 0.9)
   ctx.save()
   ctx.translate(x + e.w / 2, e.y + e.h)
-  if (squished) ctx.scale(1.3, 0.35)
-  ctx.fillStyle = '#8a5a3a'
-  ctx.beginPath()
-  ctx.ellipse(0, -e.h / 2, e.w / 2, e.h / 2, 0, 0, Math.PI * 2)
-  ctx.fill()
+  if (squished) ctx.scale(1.35, 0.35)
+  else if (e.kind === 'hopper') { const st = e.vy < 0 ? 1.15 : 0.95; ctx.scale(1 / st, st) }
+  const walk = Math.sin(frame * 0.3 + e.x * 0.1)
+  const dir = e.vx > 0 ? 1 : -1
+  const colors = { walker: ['#9a5f38', '#f2d6a8'], hopper: ['#3fae4a', '#d8f8b0'], flyer: ['#7a5ad8', '#e8d8ff'], spiky: ['#d83a3a', '#ffd8c8'] }[e.kind || 'walker']
+  ctx.lineWidth = 2.5; ctx.strokeStyle = INK
+  // feet
+  if (!e.flying) for (const s of [-1, 1]) { ctx.fillStyle = '#3a2418'; ctx.beginPath(); ctx.ellipse(s * 8 + (squished ? 0 : walk * 3 * s), -3, 7, 4, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke() }
+  // wings
+  if (e.flying) for (const s of [-1, 1]) { ctx.save(); ctx.translate(s * e.w * 0.45, -e.h * 0.6); ctx.rotate(s * (0.4 + Math.sin(frame * 0.5) * 0.5)); ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.ellipse(s * 8, 0, 11, 6, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); ctx.restore() }
+  // body/cap
+  ctx.fillStyle = colors[0]
+  ctx.beginPath(); ctx.ellipse(0, -e.h * 0.58, e.w * 0.56, e.h * 0.42, 0, Math.PI, 0); ctx.lineTo(e.w * 0.4, -e.h * 0.25); ctx.lineTo(-e.w * 0.4, -e.h * 0.25); ctx.closePath(); ctx.fill(); ctx.stroke()
+  ctx.fillStyle = colors[1]
+  rr(ctx, -e.w * 0.36, -e.h * 0.4, e.w * 0.72, e.h * 0.34, 6); ctx.fill(); ctx.stroke()
+  if (e.kind === 'spiky') { ctx.fillStyle = '#fff4e8'; for (let k = -2; k <= 2; k++) { ctx.beginPath(); ctx.moveTo(k * 6 - 4, -e.h * 0.9 + Math.abs(k) * 3); ctx.lineTo(k * 6, -e.h * 1.18 + Math.abs(k) * 3); ctx.lineTo(k * 6 + 4, -e.h * 0.9 + Math.abs(k) * 3); ctx.closePath(); ctx.fill(); ctx.stroke() } }
   if (!squished) {
-    ctx.fillStyle = '#fff'
-    ctx.beginPath(); ctx.arc(-6, -e.h / 2 - 2, 4, 0, Math.PI * 2); ctx.arc(6, -e.h / 2 - 2, 4, 0, Math.PI * 2); ctx.fill()
-    ctx.fillStyle = '#000'
-    ctx.beginPath(); ctx.arc(-6, -e.h / 2 - 2, 2, 0, Math.PI * 2); ctx.arc(6, -e.h / 2 - 2, 2, 0, Math.PI * 2); ctx.fill()
-    ctx.fillStyle = '#4a2f1a'
-    ctx.fillRect(-e.w / 2, -e.h + 4, e.w, 6)
+    // angry eyes + brows looking where it's going
+    for (const s of [-1, 1]) {
+      ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.ellipse(s * 5.5 + dir * 1.5, -e.h * 0.62, 4, 5.5, 0, 0, Math.PI * 2); ctx.fill(); ctx.lineWidth = 1.5; ctx.stroke()
+      ctx.fillStyle = INK; ctx.beginPath(); ctx.arc(s * 5.5 + dir * 2.8, -e.h * 0.6, 2.2, 0, Math.PI * 2); ctx.fill()
+      ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(s * 10, -e.h * 0.84); ctx.lineTo(s * 2, -e.h * 0.76); ctx.stroke()
+    }
   }
   ctx.restore()
 }
 
 // A big spiky shell-backed boss — bigger, angrier cousin of the regular
-// enemies, with back spikes and horns instead of a smooth shell. Flashes
-// white briefly after taking a hit.
-function drawBoss(ctx, boss, camX) {
+// enemies, with back spikes and horns. Flashes white after a hit.
+function drawBoss(ctx, boss, camX, frame) {
   if (!boss.alive) return
   const x = boss.x - camX
   if (x < -100 || x > W + 100) return
   const flash = boss.invincible > 0 && Math.floor(boss.invincible / 4) % 2 === 0
+  footShadow(ctx, x + boss.w / 2, boss.y + boss.h, boss.w * 1.1, 0.35)
   ctx.save()
   ctx.translate(x + boss.w / 2, boss.y + boss.h)
-  ctx.fillStyle = flash ? '#ffffff' : '#3a6b2f'
-  ctx.beginPath()
-  ctx.ellipse(0, -boss.h * 0.55, boss.w * 0.5, boss.h * 0.5, 0, 0, Math.PI * 2)
-  ctx.fill()
-  ctx.fillStyle = flash ? '#dddddd' : '#1f4a1a'
-  for (let i = -2; i <= 2; i++) {
-    ctx.beginPath()
-    ctx.moveTo(i * boss.w * 0.16, -boss.h * 0.95)
-    ctx.lineTo(i * boss.w * 0.16 - 6, -boss.h * 0.7)
-    ctx.lineTo(i * boss.w * 0.16 + 6, -boss.h * 0.7)
-    ctx.closePath(); ctx.fill()
-  }
-  ctx.fillStyle = '#f0d060'
-  ;[-1, 1].forEach(s => {
-    ctx.beginPath()
-    ctx.moveTo(s * boss.w * 0.3, -boss.h * 0.85)
-    ctx.lineTo(s * boss.w * 0.42, -boss.h * 1.05)
-    ctx.lineTo(s * boss.w * 0.2, -boss.h * 0.8)
-    ctx.closePath(); ctx.fill()
-  })
-  ctx.fillStyle = '#fff'
-  ctx.beginPath(); ctx.arc(-boss.w * 0.15, -boss.h * 0.6, 7, 0, Math.PI * 2); ctx.arc(boss.w * 0.15, -boss.h * 0.6, 7, 0, Math.PI * 2); ctx.fill()
-  ctx.fillStyle = '#c0272d'
-  ctx.beginPath(); ctx.arc(-boss.w * 0.15, -boss.h * 0.6, 3.5, 0, Math.PI * 2); ctx.arc(boss.w * 0.15, -boss.h * 0.6, 3.5, 0, Math.PI * 2); ctx.fill()
+  const bounce = Math.abs(Math.sin(frame * 0.12)) * 3
+  ctx.translate(0, -bounce)
+  ctx.scale(boss.vx > 0 ? -1 : 1, 1)
+  ctx.lineWidth = 3.5; ctx.strokeStyle = INK
+  const body = flash ? '#ffffff' : '#3a8b2f', shell = flash ? '#eeeeee' : '#c86a2a'
+  // shell with spikes
+  for (let i = -2; i <= 2; i++) { ctx.fillStyle = flash ? '#ddd' : '#f4ead8'; ctx.beginPath(); ctx.moveTo(i * boss.w * 0.15 - 7, -boss.h * 0.82); ctx.lineTo(i * boss.w * 0.15, -boss.h * 1.08); ctx.lineTo(i * boss.w * 0.15 + 7, -boss.h * 0.82); ctx.closePath(); ctx.fill(); ctx.stroke() }
+  ctx.fillStyle = shell; ctx.beginPath(); ctx.ellipse(6, -boss.h * 0.55, boss.w * 0.5, boss.h * 0.38, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke()
+  ctx.strokeStyle = shade('#c86a2a', -0.3); ctx.lineWidth = 2
+  for (let i = -1; i <= 1; i++) { ctx.beginPath(); ctx.arc(6 + i * 18, -boss.h * 0.6, 10, 0, Math.PI * 2); ctx.stroke() }
+  ctx.strokeStyle = INK; ctx.lineWidth = 3.5
+  // head
+  ctx.fillStyle = body; ctx.beginPath(); ctx.ellipse(-boss.w * 0.38, -boss.h * 0.62, boss.w * 0.28, boss.h * 0.26, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke()
+  for (const s of [-1, 1]) { ctx.fillStyle = '#f0d060'; ctx.beginPath(); ctx.moveTo(-boss.w * 0.38 + s * 10, -boss.h * 0.82); ctx.lineTo(-boss.w * 0.38 + s * 16, -boss.h * 1.02); ctx.lineTo(-boss.w * 0.38 + s * 3, -boss.h * 0.84); ctx.closePath(); ctx.fill(); ctx.stroke() }
+  ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.ellipse(-boss.w * 0.46, -boss.h * 0.66, 7, 8, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke()
+  ctx.fillStyle = '#c0272d'; ctx.beginPath(); ctx.arc(-boss.w * 0.48, -boss.h * 0.65, 3.5, 0, Math.PI * 2); ctx.fill()
+  ctx.beginPath(); ctx.moveTo(-boss.w * 0.58, -boss.h * 0.78); ctx.lineTo(-boss.w * 0.38, -boss.h * 0.72); ctx.stroke()
+  ctx.fillStyle = '#fff'; for (let k = 0; k < 3; k++) { ctx.beginPath(); ctx.moveTo(-boss.w * 0.6 + k * 8, -boss.h * 0.5); ctx.lineTo(-boss.w * 0.57 + k * 8, -boss.h * 0.43); ctx.lineTo(-boss.w * 0.54 + k * 8, -boss.h * 0.5); ctx.closePath(); ctx.fill() }
+  // legs
+  for (const s of [-1, 1]) { ctx.fillStyle = body; ctx.beginPath(); ctx.ellipse(s * 18, -6, 12, 8, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke() }
   ctx.restore()
 }
 
-// A spiky chomping hazard sitting right on the ground — not a platform,
-// just something to jump over (or, if you're Yoshi, ignore entirely).
 function drawMuncher(ctx, m, camX, frame) {
   const x = m.x - camX
   if (x < -40 || x > W + 40) return
@@ -206,14 +270,17 @@ function drawCoin(ctx, c, camX, frame) {
   if (c.taken) return
   const x = c.x - camX
   if (x < -30 || x > W + 30) return
-  const s = Math.abs(Math.sin(frame * 0.08 + c.x))
+  const s = Math.cos(frame * 0.09 + c.x * 0.02)
+  const bob = Math.sin(frame * 0.07 + c.x) * 2
   ctx.save()
-  ctx.translate(x + c.w / 2, c.y + c.h / 2)
-  ctx.scale(0.3 + s * 0.7, 1)
-  ctx.beginPath(); ctx.arc(0, 0, 10, 0, Math.PI * 2)
-  ctx.fillStyle = '#ffd93d'; ctx.fill()
-  ctx.strokeStyle = '#b8860b'; ctx.lineWidth = 2; ctx.stroke()
+  ctx.translate(x + c.w / 2, c.y + c.h / 2 + bob)
+  ctx.scale(Math.max(0.18, Math.abs(s)), 1)
+  ctx.beginPath(); ctx.ellipse(0, 0, 10, 12, 0, 0, Math.PI * 2)
+  ctx.fillStyle = s > 0 ? '#ffd93d' : '#f0b020'; ctx.fill()
+  ctx.lineWidth = 2.5; ctx.strokeStyle = '#8a5a00'; ctx.stroke()
+  ctx.fillStyle = '#fff6b0'; ctx.fillRect(-2, -7, 4, 14)
   ctx.restore()
+  if ((frame + c.x) % 90 < 6) { ctx.fillStyle = '#fff'; ctx.fillRect(x + c.w / 2 + 6, c.y - 2 + bob, 3, 3) }
 }
 
 function drawPowerup(ctx, pu, camX, frame) {
@@ -314,28 +381,29 @@ function drawFireball(ctx, fb, camX, frame) {
   ctx.restore()
 }
 
-function drawFlag(ctx, level, camX) {
+function drawFlag(ctx, level, camX, frame) {
   if (level.flagX == null) return
   const x = level.flagX - camX
-  ctx.fillStyle = '#c9c9c9'
-  ctx.fillRect(x, GROUND_Y - 300, 6, 300)
-  ctx.fillStyle = '#e8503c'
-  ctx.beginPath()
-  ctx.moveTo(x + 6, GROUND_Y - 290)
-  ctx.lineTo(x + 46, GROUND_Y - 278)
-  ctx.lineTo(x + 6, GROUND_Y - 262)
-  ctx.closePath()
-  ctx.fill()
-  // A little castle-ish shape past the pole, purely decorative.
+  // pole with a shiny ball on top
+  ctx.fillStyle = '#e8e8f0'; ctx.fillRect(x, GROUND_Y - 300, 7, 300)
+  ctx.strokeStyle = INK; ctx.lineWidth = 2; ctx.strokeRect(x, GROUND_Y - 300, 7, 300)
+  ctx.fillStyle = '#ffd93d'; ctx.beginPath(); ctx.arc(x + 3.5, GROUND_Y - 306, 9, 0, Math.PI * 2); ctx.fill(); ctx.stroke()
+  // waving checkered flag
+  ctx.save(); ctx.translate(x + 7, GROUND_Y - 290)
+  for (let i = 0; i < 4; i++) for (let j = 0; j < 3; j++) {
+    const wave = Math.sin(frame * 0.15 + i * 0.8) * 3
+    ctx.fillStyle = (i + j) % 2 ? '#fff' : '#e8503c'
+    ctx.fillRect(i * 11, j * 10 + wave, 11, 10)
+  }
+  ctx.restore()
+  // a little fort past the pole, purely decorative
   const cx = x + 140
-  ctx.fillStyle = '#8f8f8f'
-  ctx.fillRect(cx, GROUND_Y - 140, 220, 140)
-  ctx.fillRect(cx - 20, GROUND_Y - 100, 30, 100)
-  ctx.fillRect(cx + 210, GROUND_Y - 100, 30, 100)
-  ctx.fillStyle = '#6b6b6b'
-  ctx.fillRect(cx + 80, GROUND_Y - 200, 60, 60)
-  ctx.fillStyle = '#3a2a18'
-  ctx.fillRect(cx + 95, GROUND_Y - 70, 30, 70)
+  bevelBlock(ctx, cx, GROUND_Y - 140, 220, 140, '#9a9aa8', { r: 2, inset: 6 })
+  bevelBlock(ctx, cx + 70, GROUND_Y - 210, 80, 72, '#8a8a98', { r: 2 })
+  for (let k = 0; k < 6; k++) bevelBlock(ctx, cx + k * 38, GROUND_Y - 160, 26, 22, '#9a9aa8', { r: 2, inset: 3 })
+  for (let k = 0; k < 3; k++) bevelBlock(ctx, cx + 70 + k * 30, GROUND_Y - 228, 20, 20, '#8a8a98', { r: 2, inset: 3 })
+  ctx.fillStyle = '#2a1a10'; rr(ctx, cx + 92, GROUND_Y - 74, 36, 74, 16); ctx.fill(); ctx.stroke()
+  ctx.fillStyle = '#ffd86a'; ctx.fillRect(cx + 102, GROUND_Y - 190, 16, 22); ctx.strokeRect(cx + 102, GROUND_Y - 190, 16, 22)
 }
 
 // A cape flap trailing off the back of whatever body shape drew, and a
@@ -708,55 +776,47 @@ export function drawPlayer(ctx, p, camX, frame, character = CHARACTERS[0]) {
 
 function drawParticles(ctx, particles, camX) {
   particles.forEach(pt => {
+    const a = Math.max(0, pt.life / 24)
+    ctx.globalAlpha = a
     ctx.fillStyle = pt.color
-    ctx.globalAlpha = Math.max(0, pt.life / 24)
-    ctx.fillRect(pt.x - camX - 2, pt.y - 2, 4, 4)
+    ctx.beginPath(); ctx.arc(pt.x - camX, pt.y, 2 + a * 3, 0, Math.PI * 2); ctx.fill()
     ctx.globalAlpha = 1
   })
 }
 
+function hudText(ctx, text, x, y, color = '#fff', size = 18, align = 'left') {
+  ctx.font = `900 ${size}px "Arial Black", "Fredoka", sans-serif`
+  ctx.textAlign = align; ctx.textBaseline = 'middle'
+  ctx.lineWidth = 4; ctx.strokeStyle = INK; ctx.lineJoin = 'round'
+  ctx.strokeText(text, x, y)
+  ctx.fillStyle = color; ctx.fillText(text, x, y)
+}
+
 function drawHUD(ctx, state) {
   const level = currentLevel(state)
-  ctx.fillStyle = 'rgba(0,0,0,0.35)'
-  ctx.fillRect(0, 0, W, 40)
-  ctx.fillStyle = '#fff'
-  ctx.font = 'bold 16px monospace'
-  ctx.textAlign = 'left'; ctx.textBaseline = 'middle'
-  ctx.fillText(`SCORE ${String(state.score).padStart(6, '0')}`, 16, 20)
-  ctx.fillText(`COINS x${state.coinCount}`, 220, 20)
-  ctx.fillText(`LIVES x${Math.max(0, state.lives)}`, 380, 20)
-  ctx.fillText(`TIME ${state.time}`, 520, 20)
-  ctx.fillText(`WORLD ${level.id}`, 660, 20)
+  hudPill(ctx, 10, 8, 170, 34); hudText(ctx, `★ ${String(state.score).padStart(6, '0')}`, 24, 26, '#fff')
+  hudPill(ctx, 190, 8, 110, 34)
+  ctx.fillStyle = '#ffd93d'; ctx.beginPath(); ctx.ellipse(210, 25, 8, 10, 0, 0, Math.PI * 2); ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = INK; ctx.stroke()
+  hudText(ctx, `× ${state.coinCount}`, 224, 26, '#ffd93d')
+  hudPill(ctx, 310, 8, 110, 34); hudText(ctx, `♥ × ${Math.max(0, state.lives)}`, 324, 26, '#ff7a8a')
+  hudPill(ctx, W - 270, 8, 130, 34); hudText(ctx, `⏱ ${state.time}`, W - 256, 26, state.time < 40 ? '#ff6a6a' : '#fff')
+  hudPill(ctx, W - 130, 8, 120, 34); hudText(ctx, `WORLD ${level.id}`, W - 70, 26, '#9ae8ff', 15, 'center')
 
   if (state.boss && state.boss.alive) {
     const boss = state.boss
-    ctx.textAlign = 'center'
-    ctx.font = 'bold 12px sans-serif'
-    ctx.fillStyle = '#fff'
-    ctx.fillText('BOSS', W / 2, 54)
-    ctx.fillStyle = 'rgba(0,0,0,0.5)'
-    ctx.fillRect(W / 2 - 100, 60, 200, 14)
-    ctx.fillStyle = '#e8503c'
-    ctx.fillRect(W / 2 - 98, 62, 196 * Math.max(0, boss.hp / boss.maxHp), 10)
-    ctx.strokeStyle = '#fff'; ctx.strokeRect(W / 2 - 100, 60, 200, 14)
+    hudText(ctx, 'BOSS', W / 2, 60, '#ff8a6a', 14, 'center')
+    rr(ctx, W / 2 - 150, 70, 300, 16, 8); ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fill()
+    rr(ctx, W / 2 - 148, 72, 296 * Math.max(0, boss.hp / boss.maxHp), 12, 6); ctx.fillStyle = '#e8503c'; ctx.fill()
+    rr(ctx, W / 2 - 150, 70, 300, 16, 8); ctx.lineWidth = 2.5; ctx.strokeStyle = INK; ctx.stroke()
   }
 
-  if (state.messageTimer > 0) {
-    ctx.textAlign = 'center'
-    ctx.font = 'bold 18px sans-serif'
-    ctx.fillStyle = '#fff8e0'
-    ctx.fillText(state.message, W / 2, 88)
-  }
+  if (state.messageTimer > 0) hudText(ctx, state.message, W / 2, 110, '#fff8e0', 18, 'center')
   if (state.status === 'levelTransition') {
-    ctx.fillStyle = 'rgba(0,0,0,0.5)'
-    ctx.fillRect(0, H / 2 - 50, W, 100)
-    ctx.fillStyle = '#fff'
-    ctx.textAlign = 'center'
-    ctx.font = 'bold 24px sans-serif'
-    ctx.fillText(state.transitionLabel, W / 2, H / 2 - 10)
-    ctx.font = '16px sans-serif'
+    ctx.fillStyle = 'rgba(0,0,0,0.55)'
+    ctx.fillRect(0, H / 2 - 60, W, 120)
+    hudText(ctx, state.transitionLabel, W / 2, H / 2 - 14, '#ffd93d', 28, 'center')
     const next = LEVELS[state.levelIndex + 1]
-    ctx.fillText(next ? `Loading World ${next.id}...` : 'Loading the ending...', W / 2, H / 2 + 20)
+    hudText(ctx, next ? `Next up: World ${next.id}${next.name ? ` — ${next.name}` : ''}` : 'Loading the ending...', W / 2, H / 2 + 24, '#fff', 16, 'center')
   }
 }
 
@@ -765,18 +825,29 @@ export function render(ctx, state) {
   // A whole-hub cheat (press H): every course renders with the horror
   // palette regardless of its own theme, until toggled back off.
   const theme = state.horrorMode ? THEMES.horror : THEMES[level.theme]
-  drawBackground(ctx, theme, state.camX)
-  drawGround(ctx, theme, level, state.camX)
+  ctx.resetFrame?.()
+  ctx.save()
+  applyShake(ctx, state)
+  drawBackground(ctx, theme, state.camX, state.frame)
+  drawGround(ctx, theme, level, state.camX, state.frame)
   state.pipes.forEach(p => drawPipe(ctx, p, state.camX, state.frame))
-  state.blocks.forEach(b => drawBlock(ctx, theme, b, state.camX))
+  state.blocks.forEach(b => drawBlock(ctx, theme, b, state.camX, state.frame))
   state.munchers.forEach(m => drawMuncher(ctx, m, state.camX, state.frame))
   state.coins.forEach(c => drawCoin(ctx, c, state.camX, state.frame))
   state.powerups.forEach(pu => drawPowerup(ctx, pu, state.camX, state.frame))
   state.fireballs.forEach(fb => drawFireball(ctx, fb, state.camX, state.frame))
-  state.enemies.forEach(e => drawEnemy(ctx, e, state.camX))
-  if (state.boss) drawBoss(ctx, state.boss, state.camX)
-  drawFlag(ctx, level, state.camX)
-  drawPlayer(ctx, state.player, state.camX, state.frame, state.character)
+  state.enemies.forEach(e => drawEnemy(ctx, e, state.camX, state.frame))
+  if (state.boss) drawBoss(ctx, state.boss, state.camX, state.frame)
+  drawFlag(ctx, level, state.camX, state.frame)
+  const p = state.player
+  if (!p.dead && p.onGround) footShadow(ctx, p.x - state.camX + p.w / 2, p.y + p.h, p.w)
+  // ink outline around whichever character body is drawn
+  ctx.save()
+  ctx.filter = 'drop-shadow(2px 0 0 #1a1220) drop-shadow(-2px 0 0 #1a1220) drop-shadow(0 2px 0 #1a1220) drop-shadow(0 -2px 0 #1a1220)'
+  drawPlayer(ctx, p, state.camX, state.frame, state.character)
+  ctx.restore()
   drawParticles(ctx, state.particles, state.camX)
+  ctx.restore()
+  vignette(ctx, W, H, theme.night || theme.cave ? 0.45 : 0.22)
   drawHUD(ctx, state)
 }

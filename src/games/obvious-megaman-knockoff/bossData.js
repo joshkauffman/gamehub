@@ -27,6 +27,12 @@ export const BOSSES = [
     id: 'frost', name: 'Frost Falcon', stageId: 'glacier-summit', stageName: 'Glacier Summit',
     weaponId: 'ice', weakTo: 'fire', color: '#5cc8ff', shape: 'wing',
   },
+  {
+    // The final boss: only fightable after the other four. Every stolen
+    // weapon hurts him extra; he uses everybody's attacks.
+    id: 'brainbolt', name: 'Doc Brainbolt', stageId: 'brainbolt-fortress', stageName: 'Brainbolt Fortress',
+    weaponId: null, weakTo: 'any', color: '#b05aff', shape: 'final', final: true,
+  },
 ]
 
 export function bossForStage(stageId) { return BOSSES.find(b => b.stageId === stageId) }

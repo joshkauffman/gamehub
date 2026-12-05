@@ -9,7 +9,7 @@ import {
   PLAYER_SIZE, MOVE_SPEED, ENCOUNTER_CHANCE_PER_FRAME, PARTY_MAX,
   SOLID_TILES, GRASS_TILES, typeMultiplier,
 } from './constants.js'
-import { SPECIES, MOVES, freshCreature } from './creatures.js'
+import { SPECIES, MOVES, freshCreature, statsOf, movesOf, xpToNext, maxHpFor, BIG_MOVE, BIG_MOVE_LEVEL, EVOLVE_LEVEL } from './creatures.js'
 import { WORLDS, PORTALS, TRAINERS, STARTER_ORBS, START_WORLD, START_ROOM_KEY } from './levels.js'
 
 export function aabb(a, b) { return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y }
@@ -52,7 +52,7 @@ function colToX(col) { return PLAY_X0 + col * TILE }
 function rowToY(row) { return PLAY_Y0 + row * TILE }
 function fullKey(world, roomKey) { return `${world}:${roomKey}` }
 
-function loadRoom(state, world, roomKey, entrySide, entryPoint) {
+export function loadRoom(state, world, roomKey, entrySide, entryPoint) {
   const room = WORLDS[world][roomKey]
   state.world = world
   state.roomKey = roomKey
@@ -61,6 +61,7 @@ function loadRoom(state, world, roomKey, entrySide, entryPoint) {
   state.biome = room.biome
   state.neighbors = room.neighbors
   state.wildPool = room.wild
+  state.wildLevels = room.levels
   state.visitedRooms.add(state.roomFullKey)
   state.tiles = room.rows.map(r => r.slice())
 
@@ -108,6 +109,8 @@ export function freshState() {
     starterChosen: false,
     caughtSpecies: new Set(),
     defeatedTrainers: new Set(),
+    badge: false,
+    pcBox: [],
     battle: null,
     player: { x: 0, y: 0, w: PLAYER_SIZE.w, h: PLAYER_SIZE.h, vx: 0, vy: 0, facing: 'down' },
   }
@@ -119,28 +122,114 @@ function showMessage(state, text) { state.message = text; state.messageTimer = 1
 
 function findFirstAlive(party) { return party.findIndex(c => c.hp > 0) }
 
-// Tracks a win on whichever creature landed the knockout and evolves
-// it once it's racked up enough — appends the evolution lines (if any)
-// straight onto the battle's message queue.
-function checkEvolution(state, partyIndex, lines) {
-  const creature = state.party[partyIndex]
-  if (!creature) return
-  creature.wins = (creature.wins || 0) + 1
-  const def = SPECIES[creature.speciesId]
-  if (!def.evolvesTo || creature.wins < def.evolveAt) return
-  const nextDef = SPECIES[def.evolvesTo]
-  lines.push(`What? ${def.name} is evolving!`)
-  creature.speciesId = def.evolvesTo
-  creature.maxHp = nextDef.hp
-  creature.hp = nextDef.hp
-  lines.push(`${def.name} evolved into ${nextDef.name}!`)
+// Every battle line carries a snapshot of what the screen should show
+// while it's up (whose turn it is, both HP bars), so HP drops in step
+// with the "X used Y!" text instead of all at once.
+function say(state, lines, text, fx = null) {
+  const b = state.battle
+  const pc = state.party[b.activeIndex]
+  lines.push({
+    text, fx, pi: b.activeIndex,
+    php: pc ? pc.hp : 0, pmax: pc ? pc.maxHp : 1, pSpecies: pc ? pc.speciesId : null, plevel: pc ? pc.level : 1,
+    eSpecies: b.enemy.speciesId, ehp: b.enemy.hp, emax: b.enemy.maxHp, elevel: b.enemy.level,
+  })
 }
 
-function computeDamage(atkDef, defDef, move) {
-  const mult = typeMultiplier(move.type, defDef.type)
-  const base = move.power + atkDef.atk * 0.4 - defDef.def * 0.25
+function checkEvolution(state, i, lines) {
+  const c = state.party[i]
+  const def = SPECIES[c.speciesId]
+  if (!def.evolvesTo || c.level < EVOLVE_LEVEL) return
+  say(state, lines, `What? ${def.name} is evolving!`, i === state.battle.activeIndex ? 'evolve' : null)
+  c.speciesId = def.evolvesTo
+  const newMax = maxHpFor(c.speciesId, c.level)
+  c.hp += newMax - c.maxHp; c.maxHp = newMax
+  say(state, lines, `${def.name} evolved into ${SPECIES[c.speciesId].name}!`, i === state.battle.activeIndex ? 'evolve' : null)
+}
+
+// The active creature gets full XP; everyone else still standing gets a
+// third (so the whole team keeps up).
+function awardXp(state, lines) {
+  const b = state.battle
+  const gain = Math.round((b.enemy.level || 5) * 7 * (b.kind === 'trainer' ? 1.5 : 1))
+  state.party.forEach((c, i) => {
+    if (c.hp <= 0) return
+    const active = i === b.activeIndex
+    const amt = active ? gain : Math.round(gain / 3)
+    c.xp = (c.xp || 0) + amt
+    if (active) say(state, lines, `${SPECIES[c.speciesId].name} gained ${amt} XP!`)
+    while (c.xp >= xpToNext(c.level)) {
+      c.xp -= xpToNext(c.level)
+      c.level++
+      const newMax = maxHpFor(c.speciesId, c.level)
+      c.hp += newMax - c.maxHp; c.maxHp = newMax
+      say(state, lines, `${SPECIES[c.speciesId].name} grew to level ${c.level}!`, active ? 'levelup' : null)
+      const big = BIG_MOVE[SPECIES[c.speciesId].type]
+      if (c.level === BIG_MOVE_LEVEL && big) say(state, lines, `${SPECIES[c.speciesId].name} learned ${MOVES[big].name}!`, active ? 'levelup' : null)
+      checkEvolution(state, i, lines)
+    }
+  })
+}
+
+function computeDamage(a, d, move) {
+  const mult = typeMultiplier(move.type, d.type)
+  const base = move.power + a.atk * 0.4 - d.def * 0.25
   const variance = 0.9 + Math.random() * 0.2
   return Math.max(1, Math.round(base * mult * variance))
+}
+
+// Trainers usually pick their hardest-hitting move; wild ones pick at random.
+function enemyMove(state) {
+  const b = state.battle
+  const moves = movesOf(b.enemy)
+  if (b.kind !== 'trainer' || Math.random() < 0.35) return moves[Math.floor(Math.random() * moves.length)]
+  const pc = state.party[b.activeIndex]
+  const A = statsOf(b.enemy), D = statsOf(pc)
+  return moves.slice().sort((m1, m2) => (MOVES[m2].power * typeMultiplier(MOVES[m2].type, D.type) * (MOVES[m2].acc || 1)) - (MOVES[m1].power * typeMultiplier(MOVES[m1].type, D.type) * (MOVES[m1].acc || 1)))[0] || moves[0]
+  void A
+}
+
+function attack(state, lines, who, moveKey) {
+  const b = state.battle
+  const pc = state.party[b.activeIndex]
+  const [atkC, defC] = who === 'player' ? [pc, b.enemy] : [b.enemy, pc]
+  const A = statsOf(atkC), D = statsOf(defC), move = MOVES[moveKey]
+  const label = who === 'enemy' ? `${b.kind === 'wild' ? 'Wild' : 'Foe'} ${A.name}` : A.name
+  if (move.acc && Math.random() > move.acc) {
+    say(state, lines, `${label} used ${move.name}!`, who === 'player' ? 'pAtk' : 'eAtk')
+    say(state, lines, 'But it missed!')
+    return
+  }
+  defC.hp = Math.max(0, defC.hp - computeDamage(A, D, move))
+  say(state, lines, `${label} used ${move.name}!`, who === 'player' ? 'pAtk' : 'eAtk')
+  const eff = effText(typeMultiplier(move.type, D.type))
+  if (eff) say(state, lines, eff)
+}
+
+// After any hit: did someone faint? Returns an outcome, 'swap' (a new
+// creature came out, so the turn ends), or null.
+function afterHit(state, lines) {
+  const b = state.battle
+  const pc = state.party[b.activeIndex]
+  if (b.enemy.hp <= 0) {
+    say(state, lines, `${SPECIES[b.enemy.speciesId].name} fainted!`, 'eFaint')
+    awardXp(state, lines)
+    if (b.enemyQueue && b.enemyQueue.length) {
+      const [sp, lv] = b.enemyQueue.shift()
+      b.enemy = freshCreature(sp, lv)
+      say(state, lines, `${b.trainerName} sent out ${SPECIES[sp].name}!`, 'eIn')
+      return 'swap'
+    }
+    return b.kind === 'trainer' ? 'trainerWin' : 'wildFainted'
+  }
+  if (pc && pc.hp <= 0) {
+    say(state, lines, `${SPECIES[pc.speciesId].name} fainted!`, 'pFaint')
+    const nextIdx = findFirstAlive(state.party)
+    if (nextIdx === -1) return 'playerLose'
+    b.activeIndex = nextIdx
+    say(state, lines, `Go, ${SPECIES[state.party[nextIdx].speciesId].name}!`, 'pIn')
+    return 'swap'
+  }
+  return null
 }
 
 function effText(mult) {
@@ -176,16 +265,20 @@ function startWildBattle(state) {
   let chosen = pool[0].speciesId
   for (const w of pool) { if (roll < w.weight) { chosen = w.speciesId; break } roll -= w.weight }
   const def = SPECIES[chosen]
-  const maxHp = Math.max(8, Math.round(def.hp * (0.85 + Math.random() * 0.3)))
+  const [lo, hi] = state.wildLevels || [5, 6]
+  const level = lo + Math.floor(Math.random() * (hi - lo + 1))
   const activeIndex = findFirstAlive(state.party)
   state.mode = 'battle'
   state.battle = {
     kind: 'wild', trainerId: null, trainerName: null, reward: 0, isBoss: false,
-    enemy: { speciesId: chosen, hp: maxHp, maxHp },
+    enemy: freshCreature(chosen, level), enemyQueue: [],
     activeIndex,
-    phase: 'message', log: [`A wild ${def.name} appeared!`], pendingTimer: 50, outcome: 'continue',
+    phase: 'message', log: [], pendingTimer: 50, outcome: 'continue',
     canCatch: true, canRun: true,
   }
+  const lines = []
+  say(state, lines, `A wild ${def.name} (Lv ${level}) appeared!`, 'eIn')
+  state.battle.log = lines
 }
 
 function checkTrainers(state) {
@@ -196,16 +289,20 @@ function checkTrainers(state) {
     if (state.defeatedTrainers.has(t.id)) continue
     const trigger = { x: colToX(t.col), y: rowToY(t.row), w: TILE, h: TILE }
     if (!aabb(p, trigger)) continue
-    const def = SPECIES[t.speciesId]
+    const [first, ...rest] = t.team
     const activeIndex = findFirstAlive(state.party)
     state.mode = 'battle'
     state.battle = {
-      kind: 'trainer', trainerId: t.id, trainerName: t.name, reward: t.reward, isBoss: !!t.isBoss,
-      enemy: freshCreature(t.speciesId),
+      kind: 'trainer', trainerId: t.id, trainerName: t.name, trainerLook: t.look, reward: t.reward, isBoss: !!t.isBoss, isGym: !!t.isGym,
+      enemy: freshCreature(first[0], first[1]), enemyQueue: rest.map(x => x.slice()), teamSize: t.team.length,
       activeIndex,
-      phase: 'message', log: [`${t.name} wants to battle!`, `${t.name} sent out ${def.name}!`], pendingTimer: 50, outcome: 'continue',
+      phase: 'message', log: [], pendingTimer: 50, outcome: 'continue',
       canCatch: false, canRun: false,
     }
+    const lines = []
+    say(state, lines, `${t.name} wants to battle! (${t.team.length} creature${t.team.length > 1 ? 's' : ''})`)
+    say(state, lines, `${t.name} sent out ${SPECIES[first[0]].name}!`, 'eIn')
+    state.battle.log = lines
     return
   }
 }
@@ -217,7 +314,7 @@ function checkStarterOrbs(state) {
     const trigger = { x: colToX(orb.col), y: rowToY(orb.row), w: TILE, h: TILE }
     if (!aabb(p, trigger)) continue
     const def = SPECIES[orb.speciesId]
-    state.party = [freshCreature(orb.speciesId)]
+    state.party = [freshCreature(orb.speciesId, 5)]
     state.starterChosen = true
     state.caughtSpecies.add(orb.speciesId)
     showMessage(state, `You chose ${def.name}!`)
@@ -242,7 +339,14 @@ function checkRoomTransition(state) {
   const p = state.player
   const n = state.neighbors
   if (p.x + p.w < PLAY_X0 && n.left) { loadRoom(state, state.world, n.left, 'right'); return true }
-  if (p.x > PLAY_X0 + PLAY_W && n.right) { loadRoom(state, state.world, n.right, 'left'); return true }
+  if (p.x > PLAY_X0 + PLAY_W && n.right) {
+    if (state.world === 'overworld' && n.right === '7,0' && !state.badge) {
+      p.x = PLAY_X0 + PLAY_W - p.w - TILE * 1.3
+      showMessage(state, 'A guard blocks the road: "Only trainers with the Gym Badge may pass!"')
+      return false
+    }
+    loadRoom(state, state.world, n.right, 'left'); return true
+  }
   if (p.y < PLAY_Y0 && n.up) { loadRoom(state, state.world, n.up, 'bottom'); return true }
   if (p.y > PLAY_Y0 + PLAY_H && n.down) { loadRoom(state, state.world, n.down, 'top'); return true }
   return false
@@ -271,15 +375,17 @@ function finishBattleStep(state) {
     case 'trainerWin': {
       state.defeatedTrainers.add(b.trainerId)
       state.score += b.reward || 100
-      const wasBoss = b.isBoss
+      const wasBoss = b.isBoss, wasGym = b.isGym
       endBattle(state)
       if (wasBoss) state.status = 'win'
+      else if (wasGym) { state.badge = true; showMessage(state, '🏅 You earned the Blaze Badge! The road east of Port Town is open.'); state.messageTimer = 300 }
       break
     }
     case 'playerLose':
       state.party.forEach(c => { c.hp = c.maxHp })
       endBattle(state)
       loadRoom(state, START_WORLD, START_ROOM_KEY, 'start')
+      showMessage(state, 'You hurried home and your team rested up. (They kept their XP!)')
       break
     default:
       break
@@ -296,53 +402,45 @@ function stepBattleMessageQueue(state) {
   finishBattleStep(state)
 }
 
-export function chooseMove(state, moveKey) {
+function enemyTurn(state, lines) {
+  attack(state, lines, 'enemy', enemyMove(state))
+  return afterHit(state, lines)
+}
+function finishTurn(state, lines, outcome) {
   const b = state.battle
-  if (!b || b.phase !== 'choose') return
-  const playerCreature = state.party[b.activeIndex]
-  const playerDef = SPECIES[playerCreature.speciesId]
-  const enemyDef = SPECIES[b.enemy.speciesId]
-  const playerMove = MOVES[moveKey]
-  const enemyMoveKey = enemyDef.moves[Math.floor(Math.random() * enemyDef.moves.length)]
-  const enemyMove = MOVES[enemyMoveKey]
-  const order = playerDef.spd >= enemyDef.spd ? ['player', 'enemy'] : ['enemy', 'player']
-
-  const lines = []
-  let outcome = 'continue'
-
-  for (const who of order) {
-    if (who === 'player') {
-      const dmg = computeDamage(playerDef, enemyDef, playerMove)
-      b.enemy.hp = Math.max(0, b.enemy.hp - dmg)
-      lines.push(`${playerDef.name} used ${playerMove.name}!`)
-      const eff = effText(typeMultiplier(playerMove.type, enemyDef.type))
-      if (eff) lines.push(eff)
-      if (b.enemy.hp <= 0) {
-        lines.push(`${enemyDef.name} fainted!`)
-        outcome = b.kind === 'trainer' ? 'trainerWin' : 'wildFainted'
-        checkEvolution(state, b.activeIndex, lines)
-        break
-      }
-    } else {
-      const dmg = computeDamage(enemyDef, playerDef, enemyMove)
-      playerCreature.hp = Math.max(0, playerCreature.hp - dmg)
-      lines.push(`${enemyDef.name} used ${enemyMove.name}!`)
-      const eff = effText(typeMultiplier(enemyMove.type, playerDef.type))
-      if (eff) lines.push(eff)
-      if (playerCreature.hp <= 0) {
-        lines.push(`${playerDef.name} fainted!`)
-        const nextIdx = findFirstAlive(state.party)
-        if (nextIdx === -1) { outcome = 'playerLose'; break }
-        b.activeIndex = nextIdx
-        lines.push(`Go, ${SPECIES[state.party[nextIdx].speciesId].name}!`)
-      }
-    }
-  }
-
   b.log = lines
   b.pendingTimer = 50
   b.phase = 'message'
-  b.outcome = outcome
+  b.outcome = outcome && outcome !== 'swap' ? outcome : 'continue'
+}
+
+export function chooseMove(state, moveKey) {
+  const b = state.battle
+  if (!b || b.phase !== 'choose') return
+  const pc = state.party[b.activeIndex]
+  const order = statsOf(pc).spd >= statsOf(b.enemy).spd ? ['player', 'enemy'] : ['enemy', 'player']
+  const lines = []
+  let outcome = null
+  for (const who of order) {
+    if (who === 'player') attack(state, lines, 'player', moveKey)
+    else attack(state, lines, 'enemy', enemyMove(state))
+    outcome = afterHit(state, lines)
+    if (outcome) break
+  }
+  finishTurn(state, lines, outcome)
+}
+
+// Swap in another (conscious) party member; the foe gets a free hit.
+export function switchCreature(state, idx) {
+  const b = state.battle
+  if (!b || b.phase !== 'choose' || idx === b.activeIndex) return
+  const c = state.party[idx]
+  if (!c || c.hp <= 0) return
+  const lines = []
+  say(state, lines, `Come back, ${SPECIES[state.party[b.activeIndex].speciesId].name}!`)
+  b.activeIndex = idx
+  say(state, lines, `Go, ${SPECIES[c.speciesId].name}!`, 'pIn')
+  finishTurn(state, lines, enemyTurn(state, lines))
 }
 
 export function attemptCatch(state) {
@@ -351,45 +449,26 @@ export function attemptCatch(state) {
   const enemyDef = SPECIES[b.enemy.speciesId]
   const hpFrac = b.enemy.hp / b.enemy.maxHp
   const chance = Math.min(0.95, Math.max(0.05, enemyDef.catchRate * (1 - hpFrac * 0.6) + 0.1))
-  const lines = [`You threw a Catch Orb at ${enemyDef.name}!`]
-  let outcome = 'continue'
-
+  const lines = []
+  say(state, lines, `You threw a Catch Orb at ${enemyDef.name}!`, 'throw')
   if (Math.random() < chance) {
-    lines.push(`Gotcha! ${enemyDef.name} was caught!`)
-    // Caught at full health, regardless of how much it was weakened
-    // down to catch it.
-    if (state.party.length < PARTY_MAX) state.party.push({ ...b.enemy, hp: b.enemy.maxHp, wins: 0 })
+    say(state, lines, `Gotcha! ${enemyDef.name} was caught!`, 'caught')
+    const caught = { ...b.enemy, hp: b.enemy.maxHp, xp: 0, wins: 0 }
+    if (state.party.length < PARTY_MAX) state.party.push(caught)
+    else { state.pcBox.push(caught); say(state, lines, `Your party is full, so ${enemyDef.name} went to the PC box.`) }
     state.caughtSpecies.add(b.enemy.speciesId)
-    outcome = 'caught'
-  } else {
-    lines.push(`${enemyDef.name} broke free!`)
-    const playerCreature = state.party[b.activeIndex]
-    const playerDef = SPECIES[playerCreature.speciesId]
-    const enemyMoveKey = enemyDef.moves[Math.floor(Math.random() * enemyDef.moves.length)]
-    const enemyMove = MOVES[enemyMoveKey]
-    const dmg = computeDamage(enemyDef, playerDef, enemyMove)
-    playerCreature.hp = Math.max(0, playerCreature.hp - dmg)
-    lines.push(`${enemyDef.name} used ${enemyMove.name}!`)
-    if (playerCreature.hp <= 0) {
-      lines.push(`${playerDef.name} fainted!`)
-      const nextIdx = findFirstAlive(state.party)
-      if (nextIdx === -1) { outcome = 'playerLose' } else {
-        b.activeIndex = nextIdx
-        lines.push(`Go, ${SPECIES[state.party[nextIdx].speciesId].name}!`)
-      }
-    }
+    finishTurn(state, lines, 'caught')
+    return
   }
-
-  b.log = lines
-  b.pendingTimer = 50
-  b.phase = 'message'
-  b.outcome = outcome
+  say(state, lines, `${enemyDef.name} broke free!`, 'broke')
+  finishTurn(state, lines, enemyTurn(state, lines))
 }
 
 export function attemptRun(state) {
   const b = state.battle
   if (!b || b.phase !== 'choose' || !b.canRun) return
-  b.log = ['Got away safely!']
+  b.log = []
+  say(state, b.log, 'Got away safely!')
   b.pendingTimer = 50
   b.phase = 'message'
   b.outcome = 'fled'

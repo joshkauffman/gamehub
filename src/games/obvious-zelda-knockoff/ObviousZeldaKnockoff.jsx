@@ -1,8 +1,9 @@
+import { setupCanvas, fixedLoop } from '../shared/knockoffKit.js'
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import styles from './ObviousZeldaKnockoff.module.css'
 import { W, H } from './constants.js'
-import { freshState, stepGame, itemsCollectedCount, totalItemsCount } from './engine.js'
+import { freshState, stepGame, itemsCollectedCount, totalItemsCount, loadRoom } from './engine.js'
 import { render, drawPlayer } from './render.js'
 import { CHARACTERS } from './characterData.js'
 import { WEAPON_DEFS } from './weapons.js'
@@ -31,7 +32,8 @@ function GameCanvas({ characterId, onFinish }) {
 
   useEffect(() => {
     const canvas = canvasRef.current
-    const ctx = canvas.getContext('2d')
+    const ctx = setupCanvas(canvas, W, H)
+    if (import.meta.env.DEV) window.__zelda = { get state() { return stateRef.current }, loadRoom: (w, k) => loadRoom(stateRef.current, w, k, 'start') } // dev/test hook
 
     function onKeyDown(e) {
       const blocked = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'KeyM'].includes(e.code)
@@ -42,7 +44,7 @@ function GameCanvas({ characterId, onFinish }) {
     window.addEventListener('keydown', onKeyDown)
     window.addEventListener('keyup', onKeyUp)
 
-    function loop() {
+    function step() {
       const k = keysRef.current
       const input = {
         left: k.has('ArrowLeft') || k.has('KeyA'),
@@ -57,19 +59,18 @@ function GameCanvas({ characterId, onFinish }) {
       }
       const state = stateRef.current
       stepGame(state, input)
-      render(ctx, state)
       if (state.status === 'win' || state.status === 'gameover') {
         onFinish(state.status, state.score, itemsCollectedCount(state))
         return
       }
-      rafRef.current = requestAnimationFrame(loop)
     }
-    rafRef.current = requestAnimationFrame(loop)
+    // fixed 60 steps/second, so the game runs the same speed on every screen
+    const stop = fixedLoop(step, () => render(ctx, stateRef.current))
 
     return () => {
       window.removeEventListener('keydown', onKeyDown)
       window.removeEventListener('keyup', onKeyUp)
-      if (rafRef.current) cancelAnimationFrame(rafRef.current)
+      stop()
     }
   }, [onFinish])
 
@@ -151,8 +152,9 @@ export default function ObviousZeldaKnockoff() {
           <p className={styles.blurb}>
             A hero wakes up in a quiet meadow with nothing to their name. Pick who that hero is —
             each one finds a completely different set of weapons on the way through. From there:
-            wander the overworld, collect Heart Containers, then head into the one dungeon around
-            here with a locked door, a Small Key, and something waiting in the last room. Any
+            wander the overworld, collect Heart Containers and gems, then beat the bosses of
+            <em>two</em> dungeons — the old dungeon past Cave Ridge and the Shadow Temple under the
+            south-east ruins — to bring back both Sun Shards. Any
             resemblance to a certain triangle-obsessed fantasy series is <em>extremely</em> on
             purpose and also legally just vibes.
           </p>

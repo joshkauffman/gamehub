@@ -37,6 +37,7 @@ export const BIOMES = {
   shore: { ground: '#4a9d3a', groundAlt: '#3f8c30', wall: '#2a5a1f' },
   dungeon: { ground: '#4a4458', groundAlt: '#3e394e', wall: '#241f30' },
   boss: { ground: '#4a2a44', groundAlt: '#3e2038', wall: '#1f1322' },
+  temple: { ground: '#2e3a52', groundAlt: '#28324a', wall: '#141a2a' },
 }
 
 // Non-weapon pickups only — weapon pickups ('weapon_melee', 'weapon_item1',

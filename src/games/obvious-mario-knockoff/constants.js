@@ -29,10 +29,12 @@ export const BIG_SIZE = { w: 32, h: 60 }
 
 // Visual themes per level (all procedural — colors only, no assets).
 export const THEMES = {
-  overworld: { sky: ['#4ea1e8', '#bfe8ff'], ground: '#8b5a2b', groundTop: '#6dbf3c', hills: true, clouds: true, brick: '#b5652f', block: '#f0a94e', void: '#0a1420' },
-  underground: { sky: ['#050510', '#0d0d24'], ground: '#1b3a6b', groundTop: '#2a5aa0', hills: false, clouds: false, brick: '#2a4a8a', block: '#4a7ad0', void: '#000006' },
-  sky: { sky: ['#7ec8f0', '#eaf7ff'], ground: '#8a6a42', groundTop: '#5fae6a', hills: false, clouds: true, brick: '#a4824e', block: '#f5c96e', void: '#bfe4ff' },
-  castle: { sky: ['#1a0505', '#3a0a0a'], ground: '#3a2020', groundTop: '#7a1818', hills: false, clouds: false, brick: '#6a2a1a', block: '#a04a20', void: '#3a0a00', lava: true },
+  overworld: { sky: ['#4ea1e8', '#cdeeff'], ground: '#9a6230', groundTop: '#6dcf3c', hills: '#4fae44', mountains: '#8ab8e0', snow: '#f4fbff', sun: true, tufts: true, clouds: true, brick: '#c0682f', block: '#f5ae3e', void: '#0a1420' },
+  underground: { sky: ['#06061a', '#16163a'], ground: '#24457a', groundTop: '#3a6ab8', hills: false, cave: '#0c0c26', clouds: false, brick: '#2f56a0', block: '#4a86e0', void: '#000006' },
+  sky: { sky: ['#6ab8f0', '#f2faff'], ground: '#9a7a4a', groundTop: '#6fd07a', hills: false, sun: true, tufts: true, clouds: true, brick: '#b48a50', block: '#f7c860', void: '#bfe4ff' },
+  castle: { sky: ['#1a0505', '#4a0e0a'], ground: '#4a2a2a', groundTop: '#8a2020', hills: false, towers: '#240808', clouds: false, brick: '#7a3020', block: '#c05a20', void: '#3a0a00', lava: true },
+  ice: { sky: ['#9ad0f8', '#eef8ff'], ground: '#5a7aa8', groundTop: '#f2faff', hills: '#cfe6fa', mountains: '#a8c8ea', snow: '#ffffff', sun: true, clouds: true, snowfall: true, brick: '#7aa8d8', block: '#8ad8f0', void: '#183050', slippery: true },
+  desert: { sky: ['#1a1240', '#d8705a'], ground: '#b07a3a', groundTop: '#f0c46a', dunes: '#7a4a5a', hills: false, sun: true, night: true, clouds: false, brick: '#c08a4a', block: '#ffb84a', void: '#1a0a14' },
   // A whole-hub cheat theme (toggled with the H key, see engine.js/render.js)
   // that overrides every course's normal theme, regardless of world.
   horror: { sky: ['#0a0208', '#2a0512'], ground: '#241018', groundTop: '#5c0f1e', hills: false, clouds: true, brick: '#3a1220', block: '#6b1030', void: '#030103', fog: true, fogColor: 'rgba(150,10,60,0.16)' },

@@ -20,22 +20,38 @@ import {
 } from './constants.js'
 import { rowToScreenY, colToScreenX } from './engine.js'
 
-function drawTree(ctx, cx, cy) {
-  ctx.fillStyle = '#5a3a1f'
-  ctx.fillRect(cx - 3, cy, 6, TILE / 2 - 4)
-  ctx.fillStyle = '#2a7a28'
-  ctx.beginPath(); ctx.arc(cx, cy - TILE * 0.1, TILE * 0.32, 0, Math.PI * 2); ctx.fill()
-  ctx.fillStyle = '#3a9a38'
-  ctx.beginPath(); ctx.arc(cx - 6, cy - TILE * 0.18, TILE * 0.16, 0, Math.PI * 2); ctx.fill()
+// ── Voxel helpers: a box drawn as a lit top face plus a darker front face,
+// giving everything the chunky "toy blocks" look.
+const OUT = 'rgba(20,14,30,0.55)'
+function shadeHex(hex, amt) {
+  const n = parseInt(hex.slice(1), 16)
+  const f = (v) => Math.max(0, Math.min(255, Math.round(v + (amt > 0 ? (255 - v) * amt : v * amt))))
+  return `rgb(${f(n >> 16)},${f((n >> 8) & 255)},${f(n & 255)})`
+}
+function voxel(ctx, x, y, w, h, depth, color) {
+  // top face (x, y, w, h), front face hangs `depth` px below it
+  ctx.fillStyle = shadeHex(color, -0.28); ctx.fillRect(x, y + h, w, depth)
+  ctx.fillStyle = color; ctx.fillRect(x, y, w, h)
+  ctx.fillStyle = 'rgba(255,255,255,0.18)'; ctx.fillRect(x, y, w, 2)
+  ctx.strokeStyle = OUT; ctx.lineWidth = 1.5; ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h + depth - 1)
+}
+function groundShadow(ctx, cx, cy, w) {
+  ctx.fillStyle = 'rgba(0,0,0,0.22)'; ctx.beginPath(); ctx.ellipse(cx + 3, cy, w / 2, 5, 0, 0, Math.PI * 2); ctx.fill()
+}
+
+function drawTree(ctx, cx, cy, seed = 0) {
+  const tall = seed % 3
+  groundShadow(ctx, cx, cy + 14, 30)
+  voxel(ctx, cx - 5, cy + 2, 10, 6, 8, '#8a5a2f')
+  const leaf = ['#3fae3a', '#2f9a3a', '#5abf3a'][seed % 3]
+  voxel(ctx, cx - 15, cy - 14 - tall * 6, 30, 16 + tall * 6, 8, leaf)
+  if (tall) voxel(ctx, cx - 9, cy - 24 - tall * 6, 18, 10, 4, shadeHex(leaf, 0.12))
 }
 
 function drawRock(ctx, cx, cy) {
-  ctx.fillStyle = '#8a8a92'
-  ctx.beginPath()
-  ctx.ellipse(cx, cy + 4, 14, 10, 0, 0, Math.PI * 2)
-  ctx.fill()
-  ctx.fillStyle = '#9a9aa2'
-  ctx.beginPath(); ctx.ellipse(cx - 4, cy, 7, 5, 0, 0, Math.PI * 2); ctx.fill()
+  groundShadow(ctx, cx, cy + 12, 28)
+  voxel(ctx, cx - 13, cy - 4, 26, 12, 7, '#9a9aa6')
+  voxel(ctx, cx - 7, cy - 9, 12, 6, 4, '#b4b4c0')
 }
 
 const POWERUP_COLORS = { shield: '#9ad8ff', speed: '#ffe35c', freeze: '#bfe8ff', life: '#ff6a8a' }
@@ -59,35 +75,47 @@ function drawPowerup(ctx, cx, cy, type, frame) {
   ctx.restore()
 }
 
+const CAR_COLORS = ['#e84a3a', '#3a8ae8', '#ffc83a', '#3ac86a', '#c84ae8', '#ff8a2a', '#2ac8c8']
 function drawVehicle(ctx, screenX, w, colorSeed, y, dir) {
-  const cx = screenX + w / 2, cy = y + TILE / 2
-  const hue = 200 + colorSeed * 140
+  const color = CAR_COLORS[Math.floor(colorSeed * CAR_COLORS.length) % CAR_COLORS.length]
+  const truck = w > TILE * 1.6
+  const x = screenX, top = y + 6
   ctx.save()
-  ctx.translate(cx, cy)
-  if (dir < 0) ctx.scale(-1, 1)
-  ctx.fillStyle = `hsl(${hue}, 60%, 48%)`
-  ctx.fillRect(-w / 2, -12, w, 24)
-  ctx.fillStyle = `hsl(${hue}, 60%, 62%)`
-  ctx.fillRect(w / 2 - 16, -9, 12, 18) // windshield end (front, since we scale for direction)
-  ctx.fillStyle = '#fff2b0'
-  ctx.fillRect(w / 2 - 4, -8, 4, 5) // headlight
-  ctx.fillStyle = '#2a2a2a'
-  ctx.beginPath(); ctx.arc(-w / 2 + 10, 12, 5, 0, Math.PI * 2); ctx.arc(w / 2 - 10, 12, 5, 0, Math.PI * 2); ctx.fill()
+  groundShadow(ctx, x + w / 2, y + TILE - 3, w)
+  // wheels
+  ctx.fillStyle = '#1a1a22'
+  for (const wx of [x + 8, x + w - 16]) { ctx.fillRect(wx, y + TILE - 10, 9, 7) }
+  if (truck) {
+    // trailer box + cab at the front
+    const cabW = 20
+    const front = dir > 0 ? x + w - cabW : x
+    const box = dir > 0 ? x : x + cabW + 2
+    voxel(ctx, box, top - 6, w - cabW - 2, 18, 10, '#e8e4dc')
+    ctx.fillStyle = color; ctx.fillRect(box + 4, top + 12, w - cabW - 10, 3)
+    voxel(ctx, front, top + 2, cabW, 12, 10, color)
+    ctx.fillStyle = '#9ad8ff'; ctx.fillRect(dir > 0 ? front + cabW - 7 : front + 2, top + 4, 5, 8)
+  } else {
+    voxel(ctx, x + 1, top + 4, w - 2, 12, 9, color)
+    // cabin
+    const cx0 = x + w * 0.25
+    voxel(ctx, cx0, top - 4, w * 0.5, 10, 6, shadeHex(color, 0.15))
+    ctx.fillStyle = '#9ad8ff'
+    ctx.fillRect(dir > 0 ? cx0 + w * 0.5 - 7 : cx0 + 2, top - 2, 5, 6)
+  }
+  // headlights at the front, taillights at the back
+  const fx = dir > 0 ? x + w - 4 : x, bx = dir > 0 ? x : x + w - 4
+  ctx.fillStyle = '#fff6b0'; ctx.fillRect(fx, top + 15, 4, 4)
+  ctx.fillStyle = '#ff4a4a'; ctx.fillRect(bx, top + 15, 4, 4)
   ctx.restore()
 }
 
 function drawLog(ctx, screenX, w, y) {
-  const cy = y + TILE / 2
-  ctx.fillStyle = '#8a5a2a'
-  ctx.fillRect(screenX, cy - 11, w, 22)
-  ctx.strokeStyle = 'rgba(0,0,0,0.2)'
-  ctx.lineWidth = 1
-  for (let gx = screenX + 8; gx < screenX + w - 4; gx += 14) {
-    ctx.beginPath(); ctx.moveTo(gx, cy - 11); ctx.lineTo(gx, cy + 11); ctx.stroke()
-  }
-  ctx.fillStyle = '#6a4218'
-  ctx.beginPath(); ctx.ellipse(screenX + 5, cy, 5, 10, 0, 0, Math.PI * 2); ctx.fill()
-  ctx.beginPath(); ctx.ellipse(screenX + w - 5, cy, 5, 10, 0, 0, Math.PI * 2); ctx.fill()
+  const top = y + 8
+  ctx.fillStyle = 'rgba(0,30,60,0.25)'; ctx.fillRect(screenX + 3, y + TILE - 8, w, 6)
+  voxel(ctx, screenX, top, w, 14, 8, '#9a6a3a')
+  ctx.strokeStyle = 'rgba(70,40,15,0.45)'; ctx.lineWidth = 2
+  for (let gx = screenX + 10; gx < screenX + w - 6; gx += 18) { ctx.beginPath(); ctx.moveTo(gx, top + 3); ctx.lineTo(gx + 8, top + 3); ctx.stroke() }
+  ctx.fillStyle = '#d8a86a'; ctx.fillRect(screenX, top, 6, 14); ctx.fillRect(screenX + w - 6, top, 6, 14)
 }
 
 // ── Candy Land world (a GameHub expansion pack) ──
@@ -171,25 +199,37 @@ function drawGummyTrain(ctx, viewport, y, frame) {
 }
 
 function drawRailTies(ctx, viewport, y) {
-  ctx.fillStyle = '#6a5a3a'
-  for (let wx = 4; wx < PLAY_W; wx += 24) {
-    ctx.fillRect(colToScreenX(viewport, wx), y + 6, 14, TILE - 12)
-  }
-  ctx.fillStyle = '#c8c8ce'
-  ctx.fillRect(viewport.x0, y + TILE * 0.32, viewport.w, 4)
-  ctx.fillRect(viewport.x0, y + TILE * 0.64, viewport.w, 4)
+  ctx.fillStyle = '#8a7048'
+  for (let wx = 4; wx < PLAY_W; wx += 20) ctx.fillRect(colToScreenX(viewport, wx), y + 5, 10, TILE - 10)
+  ctx.fillStyle = '#5a5a64'
+  ctx.fillRect(viewport.x0, y + TILE * 0.3 + 2, viewport.w, 4); ctx.fillRect(viewport.x0, y + TILE * 0.62 + 2, viewport.w, 4)
+  ctx.fillStyle = '#d8d8e2'
+  ctx.fillRect(viewport.x0, y + TILE * 0.3, viewport.w, 3); ctx.fillRect(viewport.x0, y + TILE * 0.62, viewport.w, 3)
 }
 
 function drawTrain(ctx, viewport, y, frame) {
-  const cy = y + TILE / 2
-  ctx.fillStyle = '#3a3a44'
-  ctx.fillRect(viewport.x0, cy - 16, viewport.w, 32)
-  ctx.fillStyle = '#6ac8ff'
-  const scroll = (frame * 6) % 60
-  for (let x = viewport.x0 - scroll; x < viewport.x0 + viewport.w; x += 60) ctx.fillRect(x + 10, cy - 9, 30, 14)
-  ctx.fillStyle = '#ffd94a'
-  ctx.fillRect(viewport.x0, cy - 18, viewport.w, 3)
-  ctx.fillRect(viewport.x0, cy + 15, viewport.w, 3)
+  const top = y + 2
+  const carW = 120
+  const scroll = (frame * 9) % carW
+  for (let x = viewport.x0 - scroll - carW; x < viewport.x0 + viewport.w; x += carW) {
+    voxel(ctx, x + 2, top, carW - 6, 22, 12, '#d83a3a')
+    ctx.fillStyle = '#ffd94a'; ctx.fillRect(x + 2, top + 16, carW - 6, 3)
+    ctx.fillStyle = '#9ad8ff'
+    for (let k = 0; k < 4; k++) ctx.fillRect(x + 12 + k * 26, top + 5, 16, 8)
+    ctx.fillStyle = '#3a3a44'; ctx.fillRect(x + carW - 4, top + 12, 4, 8)
+  }
+}
+
+// Rail-crossing signal: two red lamps that flash while a train is coming.
+function drawRailSignal(ctx, viewport, y, warning, frame) {
+  const x = viewport.x0 + 14
+  voxel(ctx, x, y - 22, 4, 26, 2, '#4a4a54')
+  const on = warning && Math.floor(frame / 8) % 2 === 0
+  for (const [dx, lit] of [[-6, on], [8, warning && !on]]) {
+    ctx.fillStyle = lit ? '#ff3a2a' : '#5a1a1a'
+    ctx.beginPath(); ctx.arc(x + 2 + dx, y - 24, 5, 0, Math.PI * 2); ctx.fill()
+    if (lit) { ctx.save(); ctx.globalAlpha = 0.35; ctx.beginPath(); ctx.arc(x + 2 + dx, y - 24, 12, 0, Math.PI * 2); ctx.fill(); ctx.restore() }
+  }
 }
 
 function drawLanes(ctx, state, viewport) {
@@ -204,12 +244,28 @@ function drawLanes(ctx, state, viewport) {
     const colors = (candy ? CANDY_COLORS : LANE_COLORS)[lane.type]
     ctx.fillStyle = r % 2 === 0 ? colors.base : colors.alt
     ctx.fillRect(viewport.x0, y, viewport.w, TILE)
+    if (!candy && lane.type === 'grass') {
+      // little tufts so the grass isn't a flat stripe
+      ctx.fillStyle = 'rgba(30,90,20,0.25)'
+      for (let k = 0; k < 10; k++) { const tx = viewport.x0 + ((k * 97 + r * 53) % viewport.w), ty = y + 8 + ((k * 31 + r * 17) % 24); ctx.fillRect(tx, ty, 3, 5); ctx.fillRect(tx + 4, ty + 1, 3, 4) }
+    }
+    if (!candy && lane.type === 'river') {
+      ctx.strokeStyle = 'rgba(255,255,255,0.25)'; ctx.lineWidth = 2
+      for (let k = 0; k < 8; k++) { const tx = viewport.x0 + ((k * 131 + r * 71 + state.frame * (lane.dir || 1) * 0.6) % viewport.w + viewport.w) % viewport.w, ty = y + 10 + (k % 3) * 9; ctx.beginPath(); ctx.moveTo(tx, ty); ctx.lineTo(tx + 14, ty); ctx.stroke() }
+    }
+    // grass sits a little higher than road/water/rail: show its edge
+    const below = state.lanes[r - 1]
+    if (!candy && lane.type !== 'grass' && below && below.type === 'grass') { /* lower lane: nothing */ }
+    if (!candy && lane.type === 'grass' && below && below.type !== 'grass') {
+      ctx.fillStyle = '#4a7a2a'; ctx.fillRect(viewport.x0, y + TILE - 6, viewport.w, 6)
+      ctx.fillStyle = '#7a5a3a'; ctx.fillRect(viewport.x0, y + TILE - 3, viewport.w, 3)
+    }
 
     if (lane.type === 'grass') {
       for (const col of lane.obstacles) {
         const cx = colToScreenX(viewport, col * TILE + TILE / 2), cy = y + TILE / 2
         if (candy) { if ((col + r) % 2 === 0) drawLollipop(ctx, cx, cy, col + r); else drawGumdrop(ctx, cx, cy, col * 3 + r) }
-        else if ((col + r) % 2 === 0) drawTree(ctx, cx, cy); else drawRock(ctx, cx, cy)
+        else if ((col + r) % 3 !== 0) drawTree(ctx, cx, cy, col * 7 + r); else drawRock(ctx, cx, cy)
       }
       if (lane.powerup && !lane.powerup.taken) {
         drawPowerup(ctx, colToScreenX(viewport, lane.powerup.col * TILE + TILE / 2), y + TILE / 2, lane.powerup.type, state.frame)
@@ -232,6 +288,7 @@ function drawLanes(ctx, state, viewport) {
         ctx.fillRect(viewport.x0, y, viewport.w, TILE)
       }
       if (active) (candy ? drawGummyTrain : drawTrain)(ctx, viewport, y, state.frame)
+      if (!candy) drawRailSignal(ctx, viewport, y + 4, warning || active, state.frame)
     }
   }
   if (frozen) {
@@ -337,7 +394,10 @@ function drawPlayer(ctx, state, viewport, player) {
 
   ctx.translate(cx, cy)
   if (p.facing === 'left') ctx.scale(-1, 1)
+  ctx.scale(1.25, 1.25)
+  ctx.filter = 'drop-shadow(1.5px 0 0 #1a1220) drop-shadow(-1.5px 0 0 #1a1220) drop-shadow(0 1.5px 0 #1a1220) drop-shadow(0 -1.5px 0 #1a1220)'
   drawCritterBody(ctx, p.character, squashX, squashY)
+  ctx.filter = 'none'
   ctx.restore()
 }
 
@@ -482,6 +542,7 @@ function renderOneViewport(ctx, state, viewport, ownerPlayer, label) {
 }
 
 export function renderGame(ctx, state) {
+  ctx.resetFrame?.()
   ctx.clearRect(0, 0, W, H)
 
   if (!state.twoPlayer) {

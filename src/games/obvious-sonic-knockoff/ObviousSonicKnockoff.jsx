@@ -1,8 +1,9 @@
+import { setupCanvas, fixedLoop } from '../shared/knockoffKit.js'
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import styles from './ObviousSonicKnockoff.module.css'
 import { W, H } from './constants.js'
-import { freshState, stepGame } from './engine.js'
+import { freshState, stepGame, loadZone } from './engine.js'
 import { render } from './render.js'
 
 // ── The Obvious Sonic Knockoff ─────────────────────────────────────────
@@ -29,7 +30,8 @@ function GameCanvas({ onFinish }) {
 
   useEffect(() => {
     const canvas = canvasRef.current
-    const ctx = canvas.getContext('2d')
+    const ctx = setupCanvas(canvas, W, H)
+    if (import.meta.env.DEV) window.__sonic = { get state() { return stateRef.current }, loadZone: (i) => loadZone(stateRef.current, i, true) } // dev/test hook
 
     function onKeyDown(e) {
       const blocked = ['ArrowLeft', 'ArrowRight', 'ArrowDown', 'Space'].includes(e.code)
@@ -40,7 +42,7 @@ function GameCanvas({ onFinish }) {
     window.addEventListener('keydown', onKeyDown)
     window.addEventListener('keyup', onKeyUp)
 
-    function loop() {
+    function step() {
       const k = keysRef.current
       const input = {
         left: k.has('ArrowLeft') || k.has('KeyA'),
@@ -50,19 +52,18 @@ function GameCanvas({ onFinish }) {
       }
       const state = stateRef.current
       stepGame(state, input)
-      render(ctx, state)
       if (state.status === 'win' || state.status === 'gameover') {
         onFinish(state.status, state.score)
-        return
+        return false
       }
-      rafRef.current = requestAnimationFrame(loop)
     }
-    rafRef.current = requestAnimationFrame(loop)
+    // fixed 60 steps/second, so the game runs the same speed on every screen
+    const stop = fixedLoop(step, () => render(ctx, stateRef.current))
 
     return () => {
       window.removeEventListener('keydown', onKeyDown)
       window.removeEventListener('keyup', onKeyUp)
-      if (rafRef.current) cancelAnimationFrame(rafRef.current)
+      stop()
     }
   }, [onFinish])
 

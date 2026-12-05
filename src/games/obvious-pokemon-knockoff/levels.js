@@ -64,6 +64,16 @@ function buildRoute3(rows) {
   rect(rows, 2, 9, 3, 7, 'G')
   rect(rows, 2, 9, 16, 20, 'G')
 }
+function buildVictoryRoad(rows) {
+  rect(rows, 2, 4, 3, 9, 'G'); rect(rows, 8, 9, 3, 9, 'G')
+  rect(rows, 2, 3, 14, 20, 'G'); rect(rows, 7, 9, 14, 20, 'G')
+  rect(rows, 5, 5, 4, 7, '#'); rect(rows, 5, 5, 16, 19, '#')
+}
+function buildChampionHall(rows) {
+  rect(rows, 2, 3, 3, 6, '#'); rect(rows, 2, 3, 17, 20, '#')
+  rect(rows, 8, 9, 3, 6, '#'); rect(rows, 8, 9, 17, 20, '#')
+  put(rows, 6, 4, 'H')
+}
 function buildPortTown(rows) {
   rect(rows, 3, 5, 9, 14, '#') // the cave-mouth building
   put(rows, 5, 11, '.'); put(rows, 5, 12, '.') // doorway
@@ -97,18 +107,21 @@ function buildCaveEnd(rows) {
 
 const OVERWORLD_ROOMS = [
   { gx: 0, gy: 0, name: 'Hometown', biome: 'town', build: buildHometown, isStart: true },
-  { gx: 1, gy: 0, name: 'Route 1', biome: 'route', build: buildRoute1,
+  { gx: 1, gy: 0, name: 'Route 1', biome: 'route', build: buildRoute1, levels: [3, 4],
     wild: [{ speciesId: 'fluttermoth', weight: 3 }, { speciesId: 'pebblet', weight: 2 }] },
   { gx: 2, gy: 0, name: 'Crossroads', biome: 'town', build: buildCrossroads },
-  { gx: 3, gy: 0, name: 'Route 2', biome: 'route', build: buildRoute2,
+  { gx: 3, gy: 0, name: 'Route 2', biome: 'route', build: buildRoute2, levels: [5, 6],
     wild: [{ speciesId: 'puddlit', weight: 3 }, { speciesId: 'rockling', weight: 2 }] },
   { gx: 4, gy: 0, name: 'Gym Town', biome: 'town', build: buildGymTown },
-  { gx: 5, gy: 0, name: 'Route 3', biome: 'route', build: buildRoute3,
+  { gx: 5, gy: 0, name: 'Route 3', biome: 'route', build: buildRoute3, levels: [8, 9],
     wild: [{ speciesId: 'sandnap', weight: 3 }, { speciesId: 'pebblet', weight: 2 }] },
   { gx: 6, gy: 0, name: 'Port Town', biome: 'town', build: buildPortTown },
-  { gx: 2, gy: 1, name: 'South Path', biome: 'route', build: buildSouthPath,
+  { gx: 7, gy: 0, name: 'Victory Road', biome: 'route', build: buildVictoryRoad, levels: [11, 13],
+    wild: [{ speciesId: 'magmole', weight: 2 }, { speciesId: 'reefray', weight: 2 }, { speciesId: 'thornback', weight: 2 }] },
+  { gx: 8, gy: 0, name: 'Champion Hall', biome: 'indoor', build: buildChampionHall },
+  { gx: 2, gy: 1, name: 'South Path', biome: 'route', build: buildSouthPath, levels: [4, 6],
     wild: [{ speciesId: 'leaflen', weight: 3 }, { speciesId: 'fluttermoth', weight: 2 }] },
-  { gx: 2, gy: 2, name: 'Lakeshore', biome: 'shore', build: buildLakeshore,
+  { gx: 2, gy: 2, name: 'Lakeshore', biome: 'shore', build: buildLakeshore, levels: [6, 7],
     wild: [{ speciesId: 'driftkit', weight: 3 }, { speciesId: 'puddlit', weight: 2 }] },
 ]
 
@@ -121,11 +134,11 @@ const GYM_ROOMS = [
 ]
 
 const CAVE_ROOMS = [
-  { gx: 0, gy: 0, name: 'Cave Entrance', biome: 'cave', build: buildCaveEntrance,
+  { gx: 0, gy: 0, name: 'Cave Entrance', biome: 'cave', build: buildCaveEntrance, levels: [8, 10],
     wild: [{ speciesId: 'cindermite', weight: 3 }, { speciesId: 'glowgrub', weight: 2 }] },
-  { gx: 1, gy: 0, name: 'Cave Depths', biome: 'cave', build: buildCaveDepths,
+  { gx: 1, gy: 0, name: 'Cave Depths', biome: 'cave', build: buildCaveDepths, levels: [9, 11],
     wild: [{ speciesId: 'cindermite', weight: 2 }, { speciesId: 'glowgrub', weight: 3 }] },
-  { gx: 2, gy: 0, name: 'Cave End', biome: 'cave', build: buildCaveEnd,
+  { gx: 2, gy: 0, name: 'Cave End', biome: 'cave', build: buildCaveEnd, levels: [12, 13],
     wild: [{ speciesId: 'embergeist', weight: 1 }] },
 ]
 
@@ -152,7 +165,7 @@ function buildGraph(list) {
     clearDoorGaps(rows, n)
     rooms[key] = {
       key, gx: d.gx, gy: d.gy, name: d.name, biome: d.biome, rows, neighbors: neighborKeys,
-      wild: d.wild || [], isStart: !!d.isStart,
+      wild: d.wild || [], isStart: !!d.isStart, levels: d.levels || [5, 6],
     }
   }
   return rooms
@@ -187,10 +200,18 @@ export const PORTALS = [
 
 // Fixed trainer encounters — stepping onto one starts a trainer battle
 // (once per game; see state.defeatedTrainers).
+// `team` is a list of [speciesId, level]. The Gym Leader hands out the
+// badge that opens Victory Road; beating the Champion wins the game.
 export const TRAINERS = [
-  { id: 'rival', world: 'overworld', roomKey: '3,0', col: 11, row: 4, name: 'Rival', speciesId: 'rivalstarter', reward: 150 },
-  { id: 'angler', world: 'overworld', roomKey: '2,1', col: 11, row: 4, name: 'Angler', speciesId: 'anglerace', reward: 120 },
-  { id: 'gymleader', world: 'gym', roomKey: '0,0', col: 11, row: 5, name: 'Gym Leader', speciesId: 'magmadon', reward: 1000, isBoss: true },
+  { id: 'bugkid', world: 'overworld', roomKey: '1,0', col: 12, row: 6, name: 'Bug Kid Pip', look: '#5cb85c', reward: 60, team: [['fluttermoth', 4]] },
+  { id: 'rival', world: 'overworld', roomKey: '3,0', col: 11, row: 4, name: 'Rival', look: '#3a5ac2', reward: 150, team: [['pebblet', 5], ['rivalstarter', 7]] },
+  { id: 'angler', world: 'overworld', roomKey: '2,1', col: 11, row: 4, name: 'Angler', look: '#2a8fdf', reward: 120, team: [['anglerace', 6], ['puddlit', 6]] },
+  { id: 'swimmer', world: 'overworld', roomKey: '2,2', col: 11, row: 6, name: 'Swimmer Kai', look: '#2ad8c8', reward: 140, team: [['driftkit', 7], ['puddlord', 8]] },
+  { id: 'hiker', world: 'overworld', roomKey: '5,0', col: 11, row: 6, name: 'Hiker Boulder', look: '#a86a3a', reward: 180, team: [['rockling', 8], ['sandnap', 9]] },
+  { id: 'gymleader', world: 'gym', roomKey: '0,0', col: 11, row: 5, name: 'Gym Leader Blaze', look: '#c23a3a', reward: 1000, isGym: true, team: [['cindermite', 9], ['rockling', 10], ['magmadon', 11]] },
+  { id: 'explorer', world: 'cave', roomKey: '1,0', col: 11, row: 6, name: 'Explorer Moss', look: '#7a8a3a', reward: 220, team: [['glowgrub', 10], ['cindermite', 11]] },
+  { id: 'acetrainer', world: 'overworld', roomKey: '7,0', col: 11, row: 6, name: 'Ace Trainer Vex', look: '#8a3ad8', reward: 400, team: [['thornback', 12], ['reefray', 12], ['magmole', 13]] },
+  { id: 'champion', world: 'overworld', roomKey: '8,0', col: 18, row: 6, name: 'Champion Nova', look: '#ffd23a', reward: 3000, isBoss: true, team: [['driftwhale', 13], ['sprouzilla', 14], ['cinderlord', 14], ['charbrand', 15]] },
 ]
 
 export const STARTER_ORBS = [

@@ -4,6 +4,7 @@
 import { W, H, GROUND_Y, THEMES, ENEMY_DEFS, POWERS, MEGA_POWERS, getPowerDisplay } from './constants.js'
 import { LEVELS } from './levels.js'
 import { currentLevel } from './engine.js'
+import { shade, bevelBlock, parallaxBand, vignette, sun, cloud, stars, footShadow, hudPill, applyShake, rr, INK } from '../shared/knockoffKit.js'
 
 const BOSS_NAMES = {
   teddy: 'The Moth-Eaten Teddy',
@@ -13,67 +14,102 @@ const BOSS_NAMES = {
   lurker: 'The Closet Lurker',
 }
 
-function drawBackground(ctx, theme, camX, frame) {
+const wrap = (v, m) => ((v % m) + m) % m
+
+// Themed parallax scenery for each corner of the Forgotten Place.
+function drawBackground(ctx, theme, camX, frame, themeId) {
   const g = ctx.createLinearGradient(0, 0, 0, H)
-  g.addColorStop(0, theme.sky[0])
-  g.addColorStop(1, theme.sky[1])
-  ctx.fillStyle = g
-  ctx.fillRect(0, 0, W, H)
-  if (theme.clouds) {
-    ctx.fillStyle = 'rgba(255,255,255,0.85)'
+  g.addColorStop(0, theme.sky[0]); g.addColorStop(1, theme.sky[1])
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H)
+
+  if (themeId === 'garden') {
+    sun(ctx, W - 140, 110, 44)
+    for (let i = 0; i < 7; i++) cloud(ctx, wrap(i * 280 - camX * 0.15 + frame * 0.15, W + 300) - 150, 70 + (i % 3) * 45, 0.9 + (i % 2) * 0.3)
+    parallaxBand(ctx, W, camX, { factor: 0.2, baseY: GROUND_Y - 40, height: 170, color: '#9ad0c0', kind: 'hills', period: 420, seed: 2 })
+    parallaxBand(ctx, W, camX, { factor: 0.45, baseY: GROUND_Y, height: 110, color: '#5aae4a', kind: 'hills', period: 300, seed: 5 })
+    // fence posts and flowers in front of the hills
+    for (let i = 0; i < 14; i++) {
+      const x = wrap(i * 90 - camX * 0.7, W + 90) - 45
+      ctx.fillStyle = '#f4ead8'; ctx.fillRect(x, GROUND_Y - 34, 10, 34); ctx.fillRect(x - 30, GROUND_Y - 26, 70, 5)
+      ctx.fillStyle = ['#ff6aa8', '#ffd23a', '#fff'][i % 3]; ctx.beginPath(); ctx.arc(x + 40, GROUND_Y - 6, 5, 0, Math.PI * 2); ctx.fill()
+    }
+  } else if (themeId === 'attic') {
+    // slanted roof beams, a round window with moonlight, dust motes
+    ctx.fillStyle = 'rgba(200,210,255,0.12)'
+    ctx.beginPath(); ctx.moveTo(W * 0.62, 90); ctx.lineTo(W * 0.62 + 70, 90); ctx.lineTo(W * 0.85, GROUND_Y); ctx.lineTo(W * 0.4, GROUND_Y); ctx.fill()
+    ctx.fillStyle = '#9ab8e8'; ctx.beginPath(); ctx.arc(W * 0.62 + 35, 90, 34, 0, Math.PI * 2); ctx.fill()
+    ctx.strokeStyle = '#3a2a1a'; ctx.lineWidth = 6; ctx.stroke()
+    ctx.beginPath(); ctx.moveTo(W * 0.62 + 35, 56); ctx.lineTo(W * 0.62 + 35, 124); ctx.moveTo(W * 0.62 + 1, 90); ctx.lineTo(W * 0.62 + 69, 90); ctx.stroke()
     for (let i = 0; i < 8; i++) {
-      const x = ((i * 300 - camX * 0.3) % (W + 300) + (W + 300)) % (W + 300) - 150
-      const y = 60 + (i % 3) * 40
-      ctx.beginPath()
-      ctx.arc(x, y, 22, 0, Math.PI * 2)
-      ctx.arc(x + 26, y - 8, 17, 0, Math.PI * 2)
-      ctx.arc(x + 46, y + 2, 19, 0, Math.PI * 2)
-      ctx.fill()
+      const x = wrap(i * 220 - camX * 0.4, W + 220) - 110
+      ctx.fillStyle = '#3a2a22'; ctx.fillRect(x, 0, 22, GROUND_Y)
+      ctx.fillStyle = '#4a3828'; ctx.fillRect(x, 0, 6, GROUND_Y)
     }
-  }
-  if (theme.hills) {
-    ctx.fillStyle = 'rgba(60,140,60,0.5)'
+    // stacked boxes and an old trunk silhouette
     for (let i = 0; i < 6; i++) {
-      const x = ((i * 420 - camX * 0.6) % (W + 200) + (W + 200)) % (W + 200) - 100
-      ctx.beginPath(); ctx.arc(x, GROUND_Y + 10, 60, Math.PI, 0); ctx.fill()
+      const x = wrap(i * 330 - camX * 0.6, W + 330) - 160
+      ctx.fillStyle = '#4a3828'; ctx.fillRect(x, GROUND_Y - 70, 90, 70); ctx.fillRect(x + 15, GROUND_Y - 120, 60, 50)
+      ctx.strokeStyle = 'rgba(0,0,0,0.3)'; ctx.lineWidth = 2; ctx.strokeRect(x, GROUND_Y - 70, 90, 70); ctx.strokeRect(x + 15, GROUND_Y - 120, 60, 50)
     }
-  }
-  if (theme.dust) {
-    ctx.fillStyle = 'rgba(255,255,255,0.25)'
-    for (let i = 0; i < 30; i++) {
-      const x = ((i * 137 - camX * 0.4) % (W + 60) + (W + 60)) % (W + 60) - 30
-      const y = (i * 71 + Math.sin(frame * 0.01 + i) * 20) % H
-      ctx.beginPath(); ctx.arc(x, y, 1.6, 0, Math.PI * 2); ctx.fill()
+  } else if (themeId === 'arcade') {
+    stars(ctx, W, H * 0.6, frame, 60)
+    // a neon grid floor fading into the distance
+    ctx.strokeStyle = 'rgba(255,80,220,0.35)'; ctx.lineWidth = 2
+    for (let k = 0; k < 10; k++) { const y = GROUND_Y - 150 + k * k * 1.6; ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke() }
+    for (let k = -12; k <= 12; k++) { const x = W / 2 + k * 60 - wrap(camX * 0.3, 60); ctx.beginPath(); ctx.moveTo(W / 2 + (x - W / 2) * 0.2, GROUND_Y - 150); ctx.lineTo(x, GROUND_Y); ctx.stroke() }
+    // glowing arcade cabinets
+    for (let i = 0; i < 7; i++) {
+      const x = wrap(i * 260 - camX * 0.6, W + 260) - 130
+      ctx.fillStyle = '#1a0a30'; rr(ctx, x, GROUND_Y - 150, 70, 150, 8); ctx.fill()
+      const hue = (i * 70 + frame) % 360
+      ctx.fillStyle = `hsl(${hue},90%,60%)`; ctx.fillRect(x + 10, GROUND_Y - 130, 50, 36)
+      ctx.fillStyle = `hsl(${(hue + 120) % 360},90%,60%)`; ctx.fillRect(x + 6, GROUND_Y - 146, 58, 10)
     }
-  }
-  if (theme.glow) {
-    ctx.strokeStyle = 'rgba(180,120,255,0.12)'
-    ctx.lineWidth = 2
-    for (let y = 0; y < H; y += 6) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke() }
-  }
-  if (theme.haze) {
-    ctx.fillStyle = 'rgba(180,160,100,0.12)'
-    for (let i = 0; i < 5; i++) {
-      const x = ((i * 260 - camX * 0.4) % (W + 200) + (W + 200)) % (W + 200) - 100
-      ctx.beginPath(); ctx.arc(x, H - 20, 90, Math.PI, 0); ctx.fill()
+  } else if (themeId === 'landfill') {
+    sun(ctx, 160, 120, 50, '#ffe08a')
+    parallaxBand(ctx, W, camX, { factor: 0.25, baseY: GROUND_Y - 20, height: 190, color: '#7a6a40', kind: 'peaks', period: 260, seed: 9 })
+    // junk heaps with bits poking out
+    for (let i = 0; i < 6; i++) {
+      const x = wrap(i * 300 - camX * 0.55, W + 300) - 150
+      ctx.fillStyle = '#5a4a28'; ctx.beginPath(); ctx.ellipse(x, GROUND_Y, 130, 70, 0, Math.PI, 0); ctx.fill()
+      ctx.fillStyle = '#8a8a9a'; ctx.fillRect(x - 40, GROUND_Y - 60, 30, 8)
+      ctx.fillStyle = '#c84a3a'; ctx.beginPath(); ctx.arc(x + 30, GROUND_Y - 50, 14, 0, Math.PI * 2); ctx.fill()
+      ctx.strokeStyle = '#3a3020'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(x - 10, GROUND_Y - 40, 18, Math.PI, Math.PI * 1.8); ctx.stroke()
     }
+    // drifting flies
+    ctx.fillStyle = 'rgba(30,20,10,0.6)'
+    for (let i = 0; i < 12; i++) { ctx.beginPath(); ctx.arc(wrap(i * 90 + Math.sin(frame * 0.07 + i) * 30, W), 200 + Math.cos(frame * 0.05 + i) * 40 + (i % 4) * 30, 2, 0, Math.PI * 2); ctx.fill() }
+  } else if (themeId === 'underbed') {
+    // a giant bed frame overhead and dust bunnies drifting around
+    ctx.fillStyle = '#120a1c'; ctx.fillRect(0, 0, W, 70)
+    for (let i = 0; i < 6; i++) { const x = wrap(i * 260 - camX * 0.3, W + 260) - 130; ctx.fillStyle = '#1c1028'; ctx.fillRect(x, 0, 30, 90) }
+    ctx.strokeStyle = '#2a1a3a'; ctx.lineWidth = 3
+    for (let i = 0; i < 14; i++) { const x = wrap(i * 80 - camX * 0.3, W + 80) - 40; ctx.beginPath(); ctx.moveTo(x, 70); ctx.quadraticCurveTo(x + 40, 84, x + 80, 70); ctx.stroke() }
+    for (let i = 0; i < 9; i++) {
+      const x = wrap(i * 170 - camX * 0.5 + Math.sin(frame * 0.01 + i) * 20, W + 170) - 85, y = GROUND_Y - 20 - (i % 3) * 8
+      ctx.fillStyle = 'rgba(120,110,140,0.35)'; ctx.beginPath(); ctx.arc(x, y, 14 + (i % 3) * 4, 0, Math.PI * 2); ctx.fill()
+    }
+  } else if (theme.dust || theme.haze) {
+    ctx.fillStyle = 'rgba(255,255,255,0.15)'
+    for (let i = 0; i < 30; i++) { ctx.beginPath(); ctx.arc(wrap(i * 137 - camX * 0.4, W + 60) - 30, (i * 71 + Math.sin(frame * 0.01 + i) * 20) % H, 1.6, 0, Math.PI * 2); ctx.fill() }
   }
   if (theme.eyes) {
-    // pairs of glowing eyes in the dark, blinking in and out — something's
-    // always watching in the Under-the-Bed Deep, never quite where you
-    // just looked.
     for (let i = 0; i < 6; i++) {
-      const x = ((i * 240 - camX * 0.35) % (W + 200) + (W + 200)) % (W + 200) - 100
-      const y = 90 + (i % 4) * 80
+      const x = wrap(i * 240 - camX * 0.35, W + 200) - 100
+      const y = 120 + (i % 4) * 70
       if (Math.sin(frame * 0.02 + i * 3) > -0.8) {
-        ctx.fillStyle = '#ffcf60'
-        ctx.beginPath(); ctx.arc(x, y, 3, 0, Math.PI * 2); ctx.arc(x + 15, y, 3, 0, Math.PI * 2); ctx.fill()
+        ctx.save(); ctx.shadowColor = '#ffcf60'; ctx.shadowBlur = 10; ctx.fillStyle = '#ffcf60'
+        ctx.beginPath(); ctx.ellipse(x, y, 4, 3, 0, 0, Math.PI * 2); ctx.ellipse(x + 16, y, 4, 3, 0, 0, Math.PI * 2); ctx.fill(); ctx.restore()
       }
     }
   }
+  if (themeId === 'attic' || theme.dust) {
+    ctx.fillStyle = 'rgba(255,250,230,0.35)'
+    for (let i = 0; i < 26; i++) { ctx.beginPath(); ctx.arc(wrap(i * 137 - camX * 0.2 + frame * 0.2, W), (i * 71 + Math.sin(frame * 0.01 + i) * 20) % GROUND_Y, 1.5, 0, Math.PI * 2); ctx.fill() }
+  }
 }
 
-function drawGround(ctx, theme, level, camX) {
+function drawGround(ctx, theme, level, camX, themeId) {
   ctx.fillStyle = theme.void
   ctx.fillRect(0, GROUND_Y, W, H - GROUND_Y)
   for (const seg of level.groundSegments) {
@@ -81,31 +117,51 @@ function drawGround(ctx, theme, level, camX) {
     if (x1 < 0 || x0 > W) continue
     ctx.fillStyle = theme.ground
     ctx.fillRect(x0, GROUND_Y, x1 - x0, H - GROUND_Y)
+    // textured soil / floorboards
+    ctx.save(); ctx.beginPath(); ctx.rect(x0, GROUND_Y, x1 - x0, H - GROUND_Y); ctx.clip()
+    if (themeId === 'attic' || themeId === 'arcade') {
+      ctx.strokeStyle = 'rgba(0,0,0,0.25)'; ctx.lineWidth = 2
+      for (let y = GROUND_Y + 30; y < H; y += 20) { ctx.beginPath(); ctx.moveTo(x0, y); ctx.lineTo(x1, y); ctx.stroke() }
+      for (let x = x0 - wrap(seg.x0, 80); x < x1; x += 80) for (let y = GROUND_Y + 14; y < H; y += 40) { ctx.beginPath(); ctx.moveTo(x + (y % 80 ? 40 : 0), y); ctx.lineTo(x + (y % 80 ? 40 : 0), y + 20); ctx.stroke() }
+    } else {
+      ctx.fillStyle = 'rgba(0,0,0,0.18)'
+      for (let i = 0; i < (x1 - x0) / 18; i++) {
+        const wx = seg.x0 + i * 18
+        const sx = wx - camX + ((wx * 7) % 11), sy = GROUND_Y + 24 + ((wx * 13) % 50)
+        ctx.beginPath(); ctx.ellipse(sx, sy, 5, 3, 0, 0, Math.PI * 2); ctx.fill()
+      }
+    }
+    ctx.restore()
+    // top layer with a scalloped lip
     ctx.fillStyle = theme.groundTop
     ctx.fillRect(x0, GROUND_Y, x1 - x0, 12)
-    ctx.strokeStyle = 'rgba(0,0,0,0.15)'
-    for (let x = Math.max(x0, 0); x < x1; x += 40) { ctx.beginPath(); ctx.moveTo(x, GROUND_Y + 12); ctx.lineTo(x, H); ctx.stroke() }
+    ctx.beginPath()
+    for (let x = x0; x < x1; x += 16) ctx.arc(x + 8, GROUND_Y + 12, 8, 0, Math.PI)
+    ctx.fill()
+    ctx.fillStyle = shade(theme.groundTop, 0.25); ctx.fillRect(x0, GROUND_Y, x1 - x0, 3)
+    ctx.strokeStyle = INK; ctx.lineWidth = 3
+    ctx.beginPath(); ctx.moveTo(x0, GROUND_Y + 1); ctx.lineTo(x1, GROUND_Y + 1); ctx.moveTo(x0 + 1, GROUND_Y); ctx.lineTo(x0 + 1, H); ctx.moveTo(x1 - 1, GROUND_Y); ctx.lineTo(x1 - 1, H); ctx.stroke()
   }
 }
 
-function drawBlock(ctx, theme, b, camX) {
+function drawBlock(ctx, theme, b, camX, frame) {
   const x = b.x - camX, y = b.y - (b.bump > 0 ? Math.sin(b.bump / 8 * Math.PI) * 8 : 0)
   if (x < -50 || x > W + 50) return
   if (b.kind === 'question') {
-    ctx.fillStyle = b.used ? '#8a6a3a' : '#e0a94e'
-    ctx.fillRect(x, y, b.w, b.h)
-    ctx.strokeStyle = '#5c3d17'; ctx.lineWidth = 2; ctx.strokeRect(x + 1, y + 1, b.w - 2, b.h - 2)
+    bevelBlock(ctx, x, y, b.w, b.h, b.used ? '#8a6a3a' : '#ffb84a', { r: 5, inset: 4 })
     if (!b.used) {
-      ctx.fillStyle = '#fff8e0'
-      ctx.font = 'bold 20px sans-serif'
-      ctx.textAlign = 'center'; ctx.textBaseline = 'middle'
-      ctx.fillText('?', x + b.w / 2, y + b.h / 2 + 1)
+      // a pink star instead of a question mark, gently pulsing
+      const s = 1 + Math.sin(frame * 0.1 + b.x) * 0.08
+      ctx.save(); ctx.translate(x + b.w / 2, y + b.h / 2); ctx.scale(s, s)
+      ctx.fillStyle = '#fff6e0'; ctx.strokeStyle = INK; ctx.lineWidth = 2
+      ctx.beginPath()
+      for (let k = 0; k < 10; k++) { const a = -Math.PI / 2 + k * Math.PI / 5, r = k % 2 ? 4.5 : 10; ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r) }
+      ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore()
     }
   } else if (b.kind === 'brick') {
-    ctx.fillStyle = theme.groundTop
-    ctx.fillRect(x, y, b.w, b.h)
-    ctx.strokeStyle = 'rgba(0,0,0,0.25)'; ctx.lineWidth = 1.5
-    ctx.strokeRect(x + 2, y + 2, b.w - 4, b.h - 4)
+    bevelBlock(ctx, x, y, b.w, b.h, theme.groundTop, { r: 4, inset: 3 })
+    ctx.strokeStyle = 'rgba(0,0,0,0.25)'; ctx.lineWidth = 2
+    ctx.beginPath(); ctx.moveTo(x + 4, y + b.h / 2); ctx.lineTo(x + b.w - 4, y + b.h / 2); ctx.moveTo(x + b.w / 2, y + 4); ctx.lineTo(x + b.w / 2, y + b.h / 2); ctx.stroke()
   }
 }
 
@@ -395,6 +451,9 @@ export function drawPlayer(ctx, p, camX, frame) {
   ctx.translate(x + w / 2, p.y + h / 2)
   if (p.dead) ctx.rotate(Math.PI)
   ctx.scale(p.facing, 1)
+  // puffed up with air while floating/flapping
+  const puff = !p.dead && (p.floating || p.puffT > 0) && !p.mouthContent ? 1.22 + (p.puffT > 0 ? Math.sin(p.puffT * 0.6) * 0.05 : 0) : 1
+  ctx.scale(puff, puff)
 
   const squash = p.onGround && Math.abs(p.vy) < 1 ? 1 : Math.max(0.82, 1 - Math.abs(p.vy) * 0.01)
   ctx.save()
@@ -403,19 +462,21 @@ export function drawPlayer(ctx, p, camX, frame) {
   // feet
   const walking = Math.abs(p.vx) > 0.3 && p.onGround
   const stride = walking ? Math.sin(frame * 0.5) * 4 : 0
-  ctx.fillStyle = '#e0507a'
-  ctx.beginPath(); ctx.ellipse(-w * 0.22 - stride, h * 0.42, w * 0.16, h * 0.12, 0, 0, Math.PI * 2); ctx.fill()
-  ctx.beginPath(); ctx.ellipse(w * 0.22 + stride, h * 0.42, w * 0.16, h * 0.12, 0, 0, Math.PI * 2); ctx.fill()
+  ctx.fillStyle = '#e0507a'; ctx.strokeStyle = '#1a1220'; ctx.lineWidth = 2.5
+  ctx.beginPath(); ctx.ellipse(-w * 0.22 - stride, h * 0.42, w * 0.16, h * 0.12, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke()
+  ctx.beginPath(); ctx.ellipse(w * 0.22 + stride, h * 0.42, w * 0.16, h * 0.12, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke()
 
   // body
   ctx.fillStyle = '#ff8fc4'
-  ctx.beginPath(); ctx.arc(0, 0, w * 0.48, 0, Math.PI * 2); ctx.fill()
+  ctx.beginPath(); ctx.arc(0, 0, w * 0.48, 0, Math.PI * 2); ctx.fill(); ctx.stroke()
+  ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.beginPath(); ctx.ellipse(-w * 0.16, -h * 0.22, w * 0.14, h * 0.08, -0.5, 0, Math.PI * 2); ctx.fill()
+  ctx.fillStyle = '#ff8fc4'
 
   // stub arms
   const armSwing = walking ? Math.sin(frame * 0.5 + Math.PI) * 8 : 0
   ctx.fillStyle = '#ff8fc4'
-  ctx.beginPath(); ctx.ellipse(-w * 0.42, armSwing * 0.1, w * 0.14, h * 0.16, 0.3, 0, Math.PI * 2); ctx.fill()
-  ctx.beginPath(); ctx.ellipse(w * 0.42, -armSwing * 0.1, w * 0.14, h * 0.16, -0.3, 0, Math.PI * 2); ctx.fill()
+  ctx.beginPath(); ctx.ellipse(-w * 0.42, armSwing * 0.1, w * 0.14, h * 0.16, 0.3, 0, Math.PI * 2); ctx.fill(); ctx.stroke()
+  ctx.beginPath(); ctx.ellipse(w * 0.42, -armSwing * 0.1, w * 0.14, h * 0.16, -0.3, 0, Math.PI * 2); ctx.fill(); ctx.stroke()
 
   // blush + eyes
   ctx.fillStyle = 'rgba(255,90,140,0.5)'
@@ -423,7 +484,19 @@ export function drawPlayer(ctx, p, camX, frame) {
   ctx.beginPath(); ctx.ellipse(w * 0.28, h * 0.08, w * 0.08, h * 0.05, 0, 0, Math.PI * 2); ctx.fill()
 
   const inhalingWide = p.inhaling
-  drawEyes(ctx, w * 0.1, -h * 0.08, w * 0.09, inhalingWide ? 4.6 : 3.2)
+  // Shirby's own look: a curly tuft on top
+  ctx.strokeStyle = '#1a1220'; ctx.lineWidth = 2.5; ctx.fillStyle = '#ff6fae'
+  ctx.beginPath(); ctx.moveTo(-w * 0.04, -h * 0.46); ctx.quadraticCurveTo(-w * 0.02, -h * 0.72, w * 0.14, -h * 0.66); ctx.quadraticCurveTo(w * 0.04, -h * 0.6, w * 0.1, -h * 0.5); ctx.stroke()
+  ctx.beginPath(); ctx.arc(w * 0.14, -h * 0.66, 3, 0, Math.PI * 2); ctx.fill(); ctx.stroke()
+  // big tall shiny eyes, blinking now and then
+  const blink = Math.floor(frame / 6) % 40 === 0
+  for (const ex of [w * 0.02, w * 0.22]) {
+    const eh = blink ? 1.2 : (inhalingWide ? 8 : 6.5), ew = inhalingWide ? 3.6 : 3
+    ctx.fillStyle = '#1a1220'; ctx.beginPath(); ctx.ellipse(ex, -h * 0.1, ew, eh, 0, 0, Math.PI * 2); ctx.fill()
+    if (!blink) {
+      ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.ellipse(ex, -h * 0.1 - eh * 0.45, ew * 0.55, eh * 0.3, 0, 0, Math.PI * 2); ctx.fill()
+    }
+  }
 
   // mouth: an inhale pulls into a big "o", otherwise a small smile
   if (inhalingWide) {
@@ -569,69 +642,78 @@ export function drawPlayer(ctx, p, camX, frame) {
   ctx.restore()
 }
 
+function hudText(ctx, text, x, y, color, size, align = 'left') {
+  ctx.font = `900 ${size}px "Arial Black", "Fredoka", sans-serif`
+  ctx.textAlign = align; ctx.textBaseline = 'middle'
+  ctx.lineWidth = Math.max(3, size / 4); ctx.strokeStyle = INK; ctx.lineJoin = 'round'
+  ctx.strokeText(text, x, y); ctx.fillStyle = color; ctx.fillText(text, x, y)
+}
+function heart(ctx, cx, cy, r, full) {
+  ctx.fillStyle = full ? '#ff5a8a' : 'rgba(255,255,255,0.2)'
+  ctx.beginPath(); ctx.moveTo(cx, cy + r * 0.8)
+  ctx.bezierCurveTo(cx - r * 1.4, cy - r * 0.6, cx - r * 0.5, cy - r * 1.3, cx, cy - r * 0.4)
+  ctx.bezierCurveTo(cx + r * 0.5, cy - r * 1.3, cx + r * 1.4, cy - r * 0.6, cx, cy + r * 0.8)
+  ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 2; ctx.stroke()
+}
+
 function drawHUD(ctx, state) {
   const level = currentLevel(state)
-  ctx.fillStyle = 'rgba(0,0,0,0.35)'
-  ctx.fillRect(0, 0, W, 40)
-  ctx.fillStyle = '#fff'
-  ctx.font = 'bold 16px monospace'
-  ctx.textAlign = 'left'; ctx.textBaseline = 'middle'
-  ctx.fillText(`SCORE ${String(state.score).padStart(6, '0')}`, 16, 20)
-  ctx.fillText(`🔘 x${state.buttonCount}`, 240, 20)
-  ctx.fillText(`LIVES x${Math.max(0, state.lives)}`, 380, 20)
-  ctx.fillText(`WORLD ${level.id}`, 560, 20)
-
-  // hearts
   const p = state.player
-  for (let i = 0; i < 6; i++) {
-    ctx.fillStyle = i < p.hp ? '#ff5577' : 'rgba(255,255,255,0.2)'
-    ctx.font = '16px sans-serif'
-    ctx.fillText('❤', 700 + i * 18, 20)
+  hudPill(ctx, 10, 8, 250, 34)
+  hudText(ctx, String(state.score).padStart(6, '0'), 24, 26, '#fff', 17)
+  hudText(ctx, `🔘 ${state.buttonCount}`, 120, 26, '#ffd23a', 15)
+  hudText(ctx, `🩷 ×${Math.max(0, state.lives)}`, 190, 26, '#ff8fc4', 15)
+  hudPill(ctx, W / 2 - 60, 8, 120, 34)
+  hudText(ctx, `WORLD ${level.id}`, W / 2, 26, '#fff', 15, 'center')
+  hudPill(ctx, W - 160, 8, 150, 34)
+  for (let i = 0; i < 6; i++) heart(ctx, W - 142 + i * 23, 26, 8, i < p.hp)
+  // the copied power, shown under the hearts
+  if (p.power) {
+    const d = getPowerDisplay(p.power)
+    hudPill(ctx, W - 160, 48, 150, 28)
+    hudText(ctx, d.name || p.power, W - 85, 62, d.color || '#fff', 13, 'center')
   }
 
   if (state.boss && state.boss.alive) {
     const boss = state.boss
-    ctx.textAlign = 'center'
-    ctx.font = 'bold 12px sans-serif'
-    ctx.fillStyle = '#fff'
-    ctx.fillText(BOSS_NAMES[boss.shape] || 'BOSS', W / 2, 54)
-    ctx.fillStyle = 'rgba(0,0,0,0.5)'
-    ctx.fillRect(W / 2 - 100, 60, 200, 14)
-    ctx.fillStyle = '#e8503c'
-    ctx.fillRect(W / 2 - 98, 62, 196 * Math.max(0, boss.hp / boss.maxHp), 10)
-    ctx.strokeStyle = '#fff'; ctx.strokeRect(W / 2 - 100, 60, 200, 14)
+    hudText(ctx, BOSS_NAMES[boss.shape] || 'BOSS', W / 2, 60, '#fff', 14, 'center')
+    rr(ctx, W / 2 - 150, 72, 300, 16, 8); ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 2; ctx.stroke()
+    rr(ctx, W / 2 - 148, 74, 296 * Math.max(0, boss.hp / boss.maxHp), 12, 6); ctx.fillStyle = '#ff5a6a'; ctx.fill()
   }
 
   if (state.messageTimer > 0) {
-    ctx.textAlign = 'center'
-    ctx.font = 'bold 17px sans-serif'
-    ctx.fillStyle = '#fff8e0'
-    ctx.fillText(state.message, W / 2, 88)
+    ctx.globalAlpha = Math.min(1, state.messageTimer / 20)
+    hudText(ctx, state.message, W / 2, state.boss && state.boss.alive ? 110 : 82, '#fff8e0', 18, 'center')
+    ctx.globalAlpha = 1
   }
   if (state.status === 'levelTransition') {
-    ctx.fillStyle = 'rgba(0,0,0,0.5)'
-    ctx.fillRect(0, H / 2 - 50, W, 100)
-    ctx.fillStyle = '#fff'
-    ctx.textAlign = 'center'
-    ctx.font = 'bold 22px sans-serif'
-    ctx.fillText(state.transitionLabel, W / 2, H / 2 - 10)
-    ctx.font = '15px sans-serif'
+    ctx.fillStyle = 'rgba(20,10,30,0.6)'
+    ctx.fillRect(0, H / 2 - 60, W, 120)
+    hudText(ctx, state.transitionLabel, W / 2, H / 2 - 14, '#ffd23a', 24, 'center')
     const next = LEVELS[state.levelIndex + 1]
-    ctx.fillText(next ? `Wandering into World ${next.id}...` : 'The Forgotten Place goes quiet...', W / 2, H / 2 + 20)
+    hudText(ctx, next ? `Wandering into World ${next.id}...` : 'The Forgotten Place goes quiet...', W / 2, H / 2 + 22, '#fff', 15, 'center')
   }
 }
 
 export function render(ctx, state) {
+  ctx.resetFrame?.()
   const level = currentLevel(state)
-  const theme = state.horrorMode ? THEMES.horror : THEMES[level.theme]
-  drawBackground(ctx, theme, state.camX, state.frame)
-  drawGround(ctx, theme, level, state.camX)
-  state.blocks.forEach(b => drawBlock(ctx, theme, b, state.camX))
+  const themeId = state.horrorMode ? 'horror' : level.theme
+  const theme = THEMES[themeId]
+  ctx.save()
+  applyShake(ctx, state)
+  drawBackground(ctx, theme, state.camX, state.frame, themeId)
+  drawGround(ctx, theme, level, state.camX, themeId)
+  state.blocks.forEach(b => drawBlock(ctx, theme, b, state.camX, state.frame))
   state.buttons.forEach(c => drawButton(ctx, c, state.camX, state.frame))
   state.enemies.forEach(e => drawEnemy(ctx, e, state.camX, state.frame))
   if (state.boss) drawBoss(ctx, state.boss, state.camX, state.frame)
   state.projectiles.forEach(pr => drawProjectile(ctx, pr, state.camX, state.frame))
-  drawPlayer(ctx, state.player, state.camX, state.frame)
+  const p = state.player
+  if (p.onGround || p.y < GROUND_Y) footShadow(ctx, p.x - state.camX + p.w / 2, GROUND_Y, 18, 0.2)
+  drawPlayer(ctx, p, state.camX, state.frame)
   drawParticles(ctx, state.particles, state.camX)
+  ctx.restore()
+  vignette(ctx, W, H, themeId === 'garden' ? 0.2 : 0.45)
   drawHUD(ctx, state)
 }

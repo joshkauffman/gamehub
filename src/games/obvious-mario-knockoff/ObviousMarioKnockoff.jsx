@@ -1,8 +1,9 @@
+import { setupCanvas, fixedLoop } from '../shared/knockoffKit.js'
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import styles from './ObviousMarioKnockoff.module.css'
 import { W, H } from './constants.js'
-import { freshState, stepGame } from './engine.js'
+import { loadLevel, freshState, stepGame } from './engine.js'
 import { render, drawPlayer } from './render.js'
 import { LEVELS } from './levels.js'
 import { CHARACTERS } from './characters.js'
@@ -36,7 +37,8 @@ function GameCanvas({ characterId, onFinish }) {
 
   useEffect(() => {
     const canvas = canvasRef.current
-    const ctx = canvas.getContext('2d')
+    const ctx = setupCanvas(canvas, W, H)
+    if (import.meta.env.DEV) window.__mario = { get state() { return stateRef.current }, loadLevel: (i) => loadLevel(stateRef.current, i, true) } // dev/test hook
 
     function onKeyDown(e) {
       const blocked = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space'].includes(e.code)
@@ -47,7 +49,7 @@ function GameCanvas({ characterId, onFinish }) {
     window.addEventListener('keydown', onKeyDown)
     window.addEventListener('keyup', onKeyUp)
 
-    function loop() {
+    function step() {
       const k = keysRef.current
       const input = {
         left: k.has('ArrowLeft') || k.has('KeyA'),
@@ -59,19 +61,18 @@ function GameCanvas({ characterId, onFinish }) {
       const state = stateRef.current
       state.horrorMode = horrorModeRef.current
       stepGame(state, input)
-      render(ctx, state)
       if (state.status === 'win' || state.status === 'gameover') {
         onFinish(state.status, state.score)
-        return
+        return false
       }
-      rafRef.current = requestAnimationFrame(loop)
     }
-    rafRef.current = requestAnimationFrame(loop)
+    // fixed 60 steps/second, so the game runs the same speed on every screen
+    const stop = fixedLoop(step, () => render(ctx, stateRef.current))
 
     return () => {
       window.removeEventListener('keydown', onKeyDown)
       window.removeEventListener('keyup', onKeyUp)
-      if (rafRef.current) cancelAnimationFrame(rafRef.current)
+      stop()
     }
   }, [onFinish])
 

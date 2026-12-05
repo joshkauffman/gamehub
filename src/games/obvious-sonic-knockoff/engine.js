@@ -42,7 +42,7 @@ function freshZoneEntities(zone) {
   }
 }
 
-function loadZone(state, idx, keepRingsAndLives) {
+export function loadZone(state, idx, keepRingsAndLives) {
   const zone = ZONES[idx]
   const ent = freshZoneEntities(zone)
   state.zoneIndex = idx
@@ -51,7 +51,7 @@ function loadZone(state, idx, keepRingsAndLives) {
   state.particles = ent.particles
   state.bossShots = ent.bossShots
   state.boss = zone.bossArenaX != null ? {
-    x: zone.bossArenaX + 350, y: 200, w: 70, h: 60, hp: BOSS_HP, alive: true, awake: false,
+    x: zone.bossArenaX + 350, y: 280, w: 70, h: 60, hp: BOSS_HP, alive: true, awake: false,
     vx: 1.4, minX: zone.bossArenaX + 150, maxX: zone.width - 120, attackCooldown: 90, invincible: 0,
   } : null
   state.camX = 0
@@ -94,6 +94,7 @@ function scatterRings(state) {
 
 function killPlayer(state) {
   if (state.player.dead) return
+  state.shake = 12
   state.lives -= 1
   state.player.dead = true
   state.player.vy = -12
@@ -188,18 +189,43 @@ export function stepGame(state, input) {
   // prevJumpHeld edge-tracker with the spin-dash charge above — the two
   // are mutually exclusive via the `ducking` flag, so there's no risk
   // of a single press doing both.
-  if (input.jump && !p.prevJumpHeld && p.onGround && !ducking) {
+  // friendlier jumping: coyote time, a remembered early press, and
+  // letting go early makes a shorter hop
+  if (p.onGround) p.coyote = 7; else if (p.coyote > 0) p.coyote--
+  if (input.jump && !p.prevJumpHeld && !ducking) p.jumpBuf = 7; else if (p.jumpBuf > 0) p.jumpBuf--
+  if (p.jumpBuf > 0 && p.coyote > 0 && !ducking) {
     p.vy = JUMP_V
     p.onGround = false
+    p.jumpBuf = 0; p.coyote = 0; p.jumping = true
     spawnParticles(state, p.x + p.w / 2, p.y + p.h, 'rgba(255,255,255,0.6)', 3)
-  }
+  } else if (!input.jump && p.jumping && p.vy < -5) { p.vy = -5; p.jumping = false }
+  if (p.onGround && p.vy >= 0) p.jumping = false
   p.prevJumpHeld = input.jump
+
+  // springs launch you sky-high; speed boosters fling you forward
+  for (const sp of zone.springs || []) {
+    if (p.vy >= 0 && p.x + p.w > sp.x && p.x < sp.x + 36 && p.y + p.h >= sp.y - 14 && p.y + p.h <= sp.y + 8) {
+      p.vy = -sp.power; p.onGround = false; p.jumping = false; p.rolling = true
+      sp.bounceT = 12; state.shake = Math.max(state.shake || 0, 3)
+      spawnParticles(state, sp.x + 18, sp.y - 10, '#ffd93d', 8)
+    }
+    if (sp.bounceT > 0) sp.bounceT--
+  }
+  for (const bo of zone.boosts || []) {
+    if (p.onGround && p.x + p.w > bo.x && p.x < bo.x + 60 && Math.abs(p.y + p.h - bo.y) < 16) {
+      p.vx = bo.dir * MAX_GROUND_SPEED * 1.55; p.facing = bo.dir
+      if (!bo.cool) { spawnParticles(state, p.x, p.y + p.h, '#7af8ff', 10); bo.cool = 30 }
+    }
+    if (bo.cool > 0) bo.cool--
+  }
 
   p.rolling = !p.onGround || p.spindash > 0 || (ducking && Math.abs(p.vx) > 2)
 
   // ── Integrate position ──────────────────────────────────────────────
   p.x += p.vx
   if (p.x < 10) { p.x = 10; p.vx = 0 }
+  // the end of the world is a wall (you used to be able to run off the boss arena)
+  if (p.x > zone.width - p.w - 10) { p.x = zone.width - p.w - 10; p.vx = Math.min(0, p.vx) }
   if (!p.onGround) {
     p.vy += GRAVITY
     if (p.vy > MAX_FALL_SPEED) p.vy = MAX_FALL_SPEED
@@ -251,6 +277,13 @@ export function stepGame(state, input) {
     if (e.type === 'crawler') {
       e.x += def.speed * e.dir
       if (e.x < e.minX || e.x > e.maxX) e.dir *= -1
+    } else if (e.type === 'hopper') {
+      e.x += def.speed * e.dir
+      if (e.x < e.minX || e.x > e.maxX) e.dir *= -1
+      if (e.baseY == null) e.baseY = e.y
+      e.vy = (e.vy || 0) + 0.5
+      e.y += e.vy
+      if (e.y >= e.baseY) { e.y = e.baseY; e.vy = -8.5 }
     } else if (e.type === 'buzzer') {
       e.x += def.speed * e.dir
       if (e.x < e.minX || e.x > e.maxX) e.dir *= -1
@@ -261,8 +294,9 @@ export function stepGame(state, input) {
       if (p.rolling) {
         e.alive = false
         e.squish = 20
-        p.vy = Math.min(p.vy, -6)
+        p.vy = Math.min(p.vy, input.jump ? -9 : -6)
         state.score += 100
+        state.shake = Math.max(state.shake || 0, 4)
         spawnParticles(state, e.x + def.w / 2, e.y, '#ff8a3d', 10)
       } else {
         hurtPlayer(state)
@@ -276,6 +310,9 @@ export function stepGame(state, input) {
     if (!b.awake && p.x > b.x - 300) b.awake = true
     if (b.invincible > 0) b.invincible--
     if (b.awake) {
+      // swoops up and down so a jump can reach him (he used to float a few
+      // pixels above the highest possible jump — unbeatable)
+      b.y = 280 + Math.sin(state.frame * 0.03) * 35
       b.x += b.vx
       if (b.x < b.minX || b.x > b.maxX) b.vx *= -1
       b.attackCooldown--
@@ -288,6 +325,7 @@ export function stepGame(state, input) {
       if (p.rolling && b.invincible <= 0) {
         b.hp--
         b.invincible = 40
+        state.shake = 10
         p.vy = -10
         spawnParticles(state, b.x + b.w / 2, b.y + b.h / 2, '#ffd93d', 14)
         if (b.hp <= 0) {
@@ -316,6 +354,8 @@ export function stepGame(state, input) {
     return
   }
 
-  const targetCam = Math.max(0, Math.min(zone.width - W, p.x - W / 2.5))
+  // the camera looks ahead in the direction you're running
+  state.lookAhead = (state.lookAhead || 0) + ((p.vx * 22) - (state.lookAhead || 0)) * 0.05
+  const targetCam = Math.max(0, Math.min(zone.width - W, p.x - W / 2.5 + state.lookAhead))
   state.camX += (targetCam - state.camX) * 0.2
 }

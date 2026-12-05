@@ -33,7 +33,7 @@ function chamber1() {
   hline(rows, 10, 1, 9, 'P')
   hline(rows, 10, 15, 22, 'P')
   return {
-    id: 'first-steps', name: 'First Steps', rows,
+    id: 'first-steps', name: 'First Steps', rows, hint: "Put one portal under your feet and one on the far floor.",
     playerStart: { col: 3, row: 9 },
     goal: { col: 20, row: 9 },
     cubes: [], buttons: [], doors: [],
@@ -52,7 +52,7 @@ function chamber2() {
   rect(rows, 3, 3, 13, 18, '#') // the high ledge itself
   hline(rows, 0, 13, 18, 'P') // ceiling notch spans the full ledge width — generous aiming margin
   return {
-    id: 'up-and-over', name: 'Up and Over', rows,
+    id: 'up-and-over', name: 'Up and Over', rows, hint: "Floor portal + ceiling portal = a free ride up.",
     playerStart: { col: 3, row: 9 },
     goal: { col: 15, row: 2 },
     cubes: [], buttons: [], doors: [],
@@ -75,7 +75,7 @@ function chamber3() {
   rows[3][5] = 'P'              // portal spot under the cube
   rect(rows, 6, 9, 18, 19, 'D') // door blocking the goal — stops above the floor row so opening it
   return {
-    id: 'weighted-problem', name: 'Weighted Problem', rows,
+    id: 'weighted-problem', name: 'Weighted Problem', rows, hint: "One portal under the shelf drops the cube. Push it onto the plate.",
     playerStart: { col: 2, row: 9 },
     goal: { col: 21, row: 9 },
     cubes: [{ col: 5, row: 2 }],
@@ -98,7 +98,7 @@ function chamber4() {
   rect(rows, 3, 3, 15, 19, '#')  // high ledge behind door 1
   rows[10][13] = 'P'             // floor portal to launch the player up to the ledge
   return {
-    id: 'two-problems', name: 'Two Problems', rows,
+    id: 'two-problems', name: 'Two Problems', rows, hint: "Cube on the plate first — then find your way up.",
     playerStart: { col: 2, row: 9 },
     goal: { col: 17, row: 2 },
     cubes: [{ col: 3, row: 2 }],
@@ -107,5 +107,83 @@ function chamber4() {
   }
 }
 
-export const CHAMBERS = [chamber1(), chamber2(), chamber3(), chamber4()]
+// ── Chamber 5 — Goo Pit ───────────────────────────────────────────────
+// Green goo fills the middle — way too wide to jump. Drop through a
+// floor portal by the start and fall out of the ceiling over the far side.
+function chamber5() {
+  const rows = blank()
+  hline(rows, 10, 1, 5, '#'); rows[10][3] = 'P'
+  hline(rows, 10, 6, 15, 'H')
+  hline(rows, 10, 16, 22, '#')
+  hline(rows, 0, 16, 21, 'P')
+  return {
+    id: 'goo-pit', name: 'Goo Pit', rows, hint: "Don't touch the goo! Go under it… by going over it.",
+    playerStart: { col: 1, row: 9 },
+    goal: { col: 21, row: 9 },
+    cubes: [], buttons: [], doors: [],
+  }
+}
+
+// ── Chamber 6 — Launch Pad ────────────────────────────────────────────
+// Speedy thing goes in, speedy thing comes out. Fall a long way from the
+// start ledge into one floor portal and you'll shoot up out of the other
+// one high enough to steer onto the goal ledge.
+function chamber6() {
+  const rows = blank()
+  hline(rows, 10, 1, 22, '#')
+  for (const c of [8, 9, 10, 11, 14, 15]) rows[10][c] = 'P'
+  rect(rows, 3, 3, 1, 5, '#')     // start ledge, way up high
+  rect(rows, 5, 5, 17, 22, '#')   // goal ledge
+  rect(rows, 6, 9, 17, 17, '#')   // wall under it, so it can't be jumped onto
+  return {
+    id: 'launch-pad', name: 'Launch Pad', rows, hint: "Run off the ledge into a floor portal — speed in, speed out!",
+    playerStart: { col: 2, row: 2 },
+    goal: { col: 21, row: 4 },
+    cubes: [], buttons: [], doors: [],
+  }
+}
+
+// ── Chamber 7 — Double Trouble ────────────────────────────────────────
+// Two doors, two plates, two cubes stuck up on shelves.
+function chamber7() {
+  const rows = blank()
+  hline(rows, 10, 1, 22, '#')
+  rect(rows, 3, 3, 2, 4, '#'); rows[3][3] = 'P'
+  rect(rows, 3, 3, 7, 9, '#'); rows[3][8] = 'P'
+  rect(rows, 6, 9, 15, 15, 'D')
+  rect(rows, 6, 9, 18, 18, 'D')
+  rect(rows, 1, 5, 15, 15, '#'); rect(rows, 1, 5, 18, 18, '#') // walls above the doors
+  return {
+    id: 'double-trouble', name: 'Double Trouble', rows, hint: "Tip: one portal on its own is just a hole. Use the same color for both shelves!",
+    playerStart: { col: 1, row: 9 },
+    goal: { col: 21, row: 9 },
+    cubes: [{ col: 3, row: 2 }, { col: 8, row: 2 }],
+    buttons: [{ col: 5, row: 10, doorId: 'd1' }, { col: 11, row: 10, doorId: 'd2' }],
+    doors: [{ id: 'd1', cells: doorCells(6, 9, 15, 15) }, { id: 'd2', cells: doorCells(6, 9, 18, 18) }],
+  }
+}
+
+// ── Chamber 8 — The Final Test ─────────────────────────────────────────
+// Everything at once: drop the cube, park it on the plate, then portal
+// over the goo to the door it opened.
+function chamber8() {
+  const rows = blank()
+  hline(rows, 10, 1, 9, '#'); rows[10][5] = 'P'
+  hline(rows, 10, 10, 14, 'H')
+  hline(rows, 10, 15, 22, '#')
+  rect(rows, 3, 3, 6, 8, '#'); rows[3][7] = 'P'
+  hline(rows, 0, 15, 18, 'P')
+  rect(rows, 6, 9, 19, 19, 'D')
+  rect(rows, 1, 5, 19, 19, '#')
+  return {
+    id: 'final-test', name: 'The Final Test', rows, hint: "Cube, plate, portals, goo. You've got this.",
+    playerStart: { col: 4, row: 9 },
+    goal: { col: 21, row: 9 },
+    cubes: [{ col: 7, row: 2 }],
+    buttons: [{ col: 2, row: 10, doorId: 'd1' }],
+    doors: [{ id: 'd1', cells: doorCells(6, 9, 19, 19) }],
+  }
+}
+
+export const CHAMBERS = [chamber1(), chamber2(), chamber3(), chamber4(), chamber5(), chamber6(), chamber7(), chamber8()]
 export function chamberById(id) { return CHAMBERS.find(c => c.id === id) }

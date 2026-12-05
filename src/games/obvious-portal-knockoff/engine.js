@@ -128,8 +128,17 @@ export function raycast(state, x0, y0, x1, y1) {
   return null
 }
 
+// Shots leave from the gun, held out in front at chest height — so you
+// can shoot down past the edge of a ledge you're standing at.
+export function gunMuzzle(p, toX) {
+  const dir = toX != null ? (toX >= p.x + p.w / 2 ? 1 : -1) : p.facing
+  return { x: p.x + p.w / 2 + dir * 14, y: p.y + 12 }
+}
+
 export function shootPortal(state, color, fromX, fromY, toX, toY) {
+  state.lastShot = { color, fromX, fromY, toX, toY, t: 10 }
   const hit = raycast(state, fromX, fromY, toX, toY)
+  if (hit) { state.lastShot.hitX = colToX(hit.col) + TILE / 2 + hit.normal.x * TILE / 2; state.lastShot.hitY = rowToY(hit.row) + TILE / 2 + hit.normal.y * TILE / 2 }
   if (!hit || !PORTALABLE_CHARS.has(hit.ch)) { state.lastShotFizzled = true; state.fizzleTimer = 14; return false }
   // If the other color is already on this exact cell, bump it off.
   const other = color === 'blue' ? 'orange' : 'blue'
@@ -161,6 +170,8 @@ function tryTeleport(state, entity) {
       const pos = portalExitPlacement(target, entity.w, entity.h)
       entity.x = pos.x; entity.y = pos.y
       entity.teleportCooldown = TELEPORT_COOLDOWN
+      entity.portalLaunched = true
+      state.warpFlash = { x: entity.x + entity.w / 2, y: entity.y + entity.h / 2, t: 16 }
       return
     }
   }
@@ -189,6 +200,7 @@ export function freshState(chamberId) {
       w: CUBE_SIZE.w, h: CUBE_SIZE.h, vx: 0, vy: 0, onGround: false, teleportCooldown: 0,
     })),
     goal: chamber.goal,
+    frame: 0, shake: 0, splashes: [],
   }
 }
 
@@ -199,12 +211,31 @@ export function stepGame(state, input) {
   if (state.messageTimer > 0) state.messageTimer--
   if (state.fizzleTimer > 0) state.fizzleTimer--
 
+  state.frame = (state.frame || 0) + 1
+  if (state.shake > 0) state.shake *= 0.85
+  if (state.lastShot && state.lastShot.t > 0) state.lastShot.t--
+  if (state.warpFlash && state.warpFlash.t > 0) state.warpFlash.t--
   const p = state.player
-  if (input.left) { p.facing = -1; p.vx -= MOVE_ACCEL }
-  else if (input.right) { p.facing = 1; p.vx += MOVE_ACCEL }
-  else p.vx *= FRICTION
-  p.vx = Math.max(-MAX_SPEED, Math.min(MAX_SPEED, p.vx))
-  if (input.jump && p.onGround) p.vy = JUMP_V
+  // Flung out of a portal faster than you can run: keep that momentum
+  // through the air (only a little steering) until you land.
+  const flinging = !p.onGround && Math.abs(p.vx) > MAX_SPEED
+  if (flinging) {
+    if (input.left) p.vx -= MOVE_ACCEL * 0.3
+    else if (input.right) p.vx += MOVE_ACCEL * 0.3
+    p.vx *= 0.995
+  } else {
+    if (input.left) { p.facing = -1; p.vx -= MOVE_ACCEL }
+    else if (input.right) { p.facing = 1; p.vx += MOVE_ACCEL }
+    else p.vx *= FRICTION
+    p.vx = Math.max(-MAX_SPEED, Math.min(MAX_SPEED, p.vx))
+  }
+  // jump feel: a few frames of grace after walking off a ledge, and a
+  // press just before landing still counts
+  if (p.onGround) p.coyote = 7; else if (p.coyote > 0) p.coyote--
+  if (input.jump && !p.prevJump) p.jumpBuf = 7; else if (p.jumpBuf > 0) p.jumpBuf--
+  p.prevJump = input.jump
+  if (p.jumpBuf > 0 && p.coyote > 0) { p.vy = JUMP_V; p.jumpBuf = 0; p.coyote = 0 }
+  if (!input.jump && p.vy < -5 && !p.portalLaunched) p.vy = -5
   p.vy += GRAVITY
   if (p.vy > 18) p.vy = 18
 
@@ -237,6 +268,28 @@ export function stepGame(state, input) {
   }
   tryTeleport(state, p)
 
+  if (p.onGround) p.portalLaunched = false
+  // goo: touch it and you're back at the start
+  const inGoo = (e) => {
+    const c0 = Math.floor(e.x / TILE), c1 = Math.floor((e.x + e.w - 1) / TILE)
+    const r = Math.floor((e.y + e.h + 1 - PLAY_Y0) / TILE)
+    for (let c = c0; c <= c1; c++) if (state.tiles[r] && state.tiles[r][c] === 'H') return true
+    return false
+  }
+  if (inGoo(p)) {
+    const chamber = chamberById(state.chamberId)
+    state.splashes = (state.splashes || []).concat([{ x: p.x + p.w / 2, y: p.y + p.h, t: 30 }])
+    p.x = colToX(chamber.playerStart.col); p.y = rowToY(chamber.playerStart.row) - p.h
+    p.vx = 0; p.vy = 0
+    state.shake = 8
+    showMessage(state, 'Splash! The goo sends you back to the start.', 80)
+  }
+  for (const cube of state.cubes) {
+    if (!inGoo(cube)) continue
+    const def = chamberById(state.chamberId).cubes[cube.id]
+    cube.x = colToX(def.col) + (TILE - cube.w) / 2; cube.y = rowToY(def.row) - cube.h; cube.vx = 0; cube.vy = 0
+  }
+  if (state.splashes) { state.splashes.forEach(s => s.t--); state.splashes = state.splashes.filter(s => s.t > 0) }
   if (p.y > H + 200) {
     // Fell into the void — a gentle, low-stakes reset, not a real fail state.
     const chamber = chamberById(state.chamberId)

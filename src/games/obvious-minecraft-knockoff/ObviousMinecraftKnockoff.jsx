@@ -18,6 +18,7 @@ import {
   MOB_CONTACT_DAMAGE, MOB_DESPAWN_RANGE,
 } from './mobs.js'
 import { saveGame, loadGame } from './persistence.js'
+import { makeAtlasCanvas } from './textures.js'
 import {
   GRAVITY, JUMP_SPEED, MOVE_SPEED, MAX_FALL_SPEED,
   PLAYER_HALF_W, PLAYER_HEIGHT, EYE_HEIGHT, REACH, PLAYER_MAX_HP, STEP_HEIGHT,
@@ -249,7 +250,13 @@ export default function ObviousMinecraftKnockoff() {
       generateTerrain(world, WORLD_SEED)
     }
 
-    const terrainMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0 })
+    // pixel-art block textures (painted at startup) × per-corner shading in the vertex colors
+    const atlas = new THREE.CanvasTexture(makeAtlasCanvas())
+    atlas.magFilter = THREE.NearestFilter
+    atlas.minFilter = THREE.NearestFilter
+    atlas.generateMipmaps = false
+    atlas.colorSpace = THREE.SRGBColorSpace
+    const terrainMaterial = new THREE.MeshStandardMaterial({ map: atlas, vertexColors: true, roughness: 1, metalness: 0 })
     let terrainMesh = null
     function rebuildTerrainMesh() {
       const data = buildMeshData(world)
@@ -257,6 +264,7 @@ export default function ObviousMinecraftKnockoff() {
       geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(data.positions), 3))
       geo.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(data.normals), 3))
       geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(data.colors), 3))
+      geo.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(data.uvs), 2))
       geo.setIndex(new THREE.BufferAttribute(new Uint32Array(data.indices), 1))
       if (terrainMesh) {
         scene.remove(terrainMesh)

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import styles from './ObviousCrossyRoadKnockoff.module.css'
+import { setupCanvas, fixedLoop } from '../shared/knockoffKit.js'
 import { W, H } from './constants.js'
 import { freshState, stepGame } from './engine.js'
 import { renderGame } from './render.js'
@@ -156,42 +157,45 @@ function GameCanvas({ character1Id, character2Id, onFinish, world }) {
   const canvasRef = useRef(null)
   const stateRef = useRef(null)
   const keysRef = useRef(new Set())
-  const rafRef = useRef(null)
   const finishedRef = useRef(false)
   const twoPlayer = !!character2Id
   if (!stateRef.current) { stateRef.current = freshState(character1Id, character2Id); stateRef.current.world = world }
 
   useEffect(() => {
     const canvas = canvasRef.current
-    const ctx = canvas.getContext('2d')
+    const ctx = setupCanvas(canvas, W, H)
+    if (import.meta.env.DEV) window.__crossy = { get state() { return stateRef.current } } // dev/test hook
+    // keys tapped and released between two frames still count as pressed for one frame
+    const taps = new Set()
 
     function onKeyDown(e) {
       const blocked = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space'].includes(e.code)
       if (blocked) e.preventDefault()
       keysRef.current.add(e.code)
+      taps.add(e.code)
     }
     function onKeyUp(e) { keysRef.current.delete(e.code) }
     window.addEventListener('keydown', onKeyDown)
     window.addEventListener('keyup', onKeyUp)
 
-    function loop() {
-      const [input1, input2] = readInputs(keysRef.current, twoPlayer)
+    function step() {
+      const held = new Set([...keysRef.current, ...taps])
+      taps.clear()
+      const [input1, input2] = readInputs(held, twoPlayer)
       const state = stateRef.current
       stepGame(state, input1, input2)
-      renderGame(ctx, state)
 
       if (state.status === 'dead' && !finishedRef.current) {
         finishedRef.current = true
         setTimeout(() => onFinish(state), 1100)
       }
-      rafRef.current = requestAnimationFrame(loop)
     }
-    rafRef.current = requestAnimationFrame(loop)
+    const stop = fixedLoop(step, () => renderGame(ctx, stateRef.current))
 
     return () => {
       window.removeEventListener('keydown', onKeyDown)
       window.removeEventListener('keyup', onKeyUp)
-      if (rafRef.current) cancelAnimationFrame(rafRef.current)
+      stop()
     }
   }, [onFinish, twoPlayer])
 

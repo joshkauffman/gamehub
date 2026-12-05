@@ -46,10 +46,7 @@
 
 .canvasWrap {
   position: relative;
-  width: 100%;
-  height: 100%;
-  max-width: 960px;
-  max-height: 540px;
+  width: min(98vw, calc((94vh - 70px) * 16 / 9));
   margin: auto;
   display: flex;
   flex-direction: column;
@@ -58,10 +55,11 @@
 .canvas {
   display: block;
   width: 100%;
-  flex: 1;
-  image-rendering: pixelated;
+  aspect-ratio: 16 / 9;
+  height: auto;
   background: #2a5a1f;
   cursor: pointer;
+  border-radius: 0 0 14px 14px;
   box-shadow: 0 10px 40px rgba(0,0,0,0.5);
 }
 
@@ -85,7 +83,7 @@
 
 .packet {
   position: relative;
-  width: 44px; height: 44px;
+  width: 52px; height: 52px;
   border-radius: 8px;
   border: 2px solid;
   background: #2a4a1f;
@@ -121,3 +119,20 @@
   .title { font-size: 18px; }
   .packet { width: 36px; height: 36px; }
 }
+
+.packetIcon { font-size: 22px; line-height: 1; }
+.shovel { border-color: #c8a86a !important; background: #4a3a2a; }
+.smallBtn {
+  font-size: 15px; font-weight: bold; padding: 10px 18px; border-radius: 12px; border: none;
+  background: rgba(255,255,255,0.15); color: #fff; cursor: pointer;
+}
+.levelGrid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; width: 100%; }
+.levelBtn {
+  display: flex; flex-direction: column; gap: 3px; align-items: center; padding: 12px 6px; border-radius: 14px;
+  border: 3px solid #1a1220; background: linear-gradient(#8ae86a, #3fae3f); color: #10240a; cursor: pointer;
+  box-shadow: 0 4px 0 #1a1220; font-size: 12px;
+}
+.levelBtn b { font-size: 15px; }
+.levelBtn:disabled { background: #3a4a3a; color: rgba(255,255,255,0.5); cursor: not-allowed; }
+.levelBtn:not(:disabled):hover { transform: translateY(-2px); }
+@media (max-width: 560px) { .levelGrid { grid-template-columns: repeat(3, 1fr); } }

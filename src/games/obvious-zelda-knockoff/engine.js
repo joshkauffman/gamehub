@@ -97,7 +97,7 @@ function makeEnemy(def) {
 
 function fullKey(world, roomKey) { return `${world}:${roomKey}` }
 
-function loadRoom(state, world, roomKey, entrySide, entryPoint) {
+export function loadRoom(state, world, roomKey, entrySide, entryPoint) {
   const room = WORLDS[world][roomKey]
   state.world = world
   state.roomKey = roomKey
@@ -128,9 +128,13 @@ function loadRoom(state, world, roomKey, entrySide, entryPoint) {
   state.hazards = []
   state.enemyShots = []
   state.particles = []
-  state.boss = room.isBoss ? {
+  state.drops = []
+  const bossHere = room.isBoss && !state.defeatedBosses.has(fullKey(world, roomKey))
+  const bossHp = room.bossKind === 'shadow' ? BOSS_HP + 10 : BOSS_HP
+  state.boss = bossHere ? {
+    kind: room.bossKind, phaseT: 0,
     x: PLAY_X0 + PLAY_W / 2 - 40, y: PLAY_Y0 + PLAY_H / 2 - 40, w: 80, h: 80,
-    hp: BOSS_HP, maxHp: BOSS_HP, alive: true, attackCooldown: 90, vx: 1, vy: 0,
+    hp: bossHp, maxHp: bossHp, alive: true, attackCooldown: 90, vx: room.bossKind === 'shadow' ? 1.6 : 1, vy: 0,
     burnTicksLeft: 0, burnDamage: 0, burnTimer: 0, burnInterval: 0,
   } : null
 
@@ -172,6 +176,10 @@ export function freshState(characterId) {
     score: 0,
     message: '', messageTimer: 0,
     collectedItems: new Set(),
+    defeatedBosses: new Set(),
+    shards: 0,
+    drops: [],
+    shake: 0,
     destroyedTiles: new Set(),
     visitedRooms: new Set(),
     player: {
@@ -242,6 +250,7 @@ function hurtPlayer(state, amount) {
   if (p.invincible > 0) return
   p.hearts -= amount
   p.invincible = INVINCIBLE_FRAMES
+  state.shake = Math.max(state.shake || 0, 7)
   spawnParticles(state, p.x + p.w / 2, p.y + p.h / 2, '#ff5c5c', 10)
   if (p.hearts <= 0) { p.hearts = 0; state.status = 'gameover' }
 }
@@ -250,7 +259,14 @@ function hurtEnemy(state, e, dmg, color) {
   e.hp -= dmg
   e.hitFlash = 8
   spawnParticles(state, e.x + e.w / 2, e.y + e.h / 2, color, 6)
-  if (e.hp <= 0) { e.alive = false; state.score += 50 }
+  if (e.hp <= 0) {
+    e.alive = false; state.score += 50
+    // loot! hearts when you're hurt, otherwise usually a gem
+    const hurt = state.player.hearts < state.player.maxHearts
+    const roll = Math.random()
+    const kind = hurt && roll < 0.45 ? 'heart' : roll < 0.8 ? 'gem' : roll < 0.9 ? 'bigGem' : null
+    if (kind) state.drops.push({ kind, x: e.x + e.w / 2 - 9, y: e.y + e.h / 2 - 9, w: 18, h: 18, t: 600 })
+  }
 }
 
 function hurtBoss(state, dmg) {
@@ -263,7 +279,11 @@ function hurtBoss(state, dmg) {
     b.alive = false
     state.score += 2000
     spawnParticles(state, b.x + b.w / 2, b.y + b.h / 2, '#ffd873', 40)
-    state.status = 'win'
+    state.defeatedBosses.add(state.roomFullKey)
+    state.shards++
+    state.shake = 18
+    if (state.shards >= 2) state.status = 'win'
+    else showMessage(state, `☀️ Sun Shard ${state.shards}/2! ${state.world === 'dungeon' ? 'The other one is in the Shadow Temple, deep in the south-east ruins.' : 'The other one is in the dungeon past Cave Ridge.'}`, 360)
   }
 }
 
@@ -665,7 +685,10 @@ function stepEnemies(state) {
       if (e.changeDirTimer <= 0) {
         e.changeDirTimer = e.type === 'bat' ? (30 + Math.random() * 30) : (70 + Math.random() * 70)
         const speed = ENEMY_SPEED[e.type]
-        const ang = Math.random() * Math.PI * 2
+        // blobs and skeletons usually shuffle toward you if you're close
+        const dx = (p.x + p.w / 2) - (e.x + e.w / 2), dy = (p.y + p.h / 2) - (e.y + e.h / 2)
+        const chase = e.type !== 'bat' && Math.hypot(dx, dy) < 260 && Math.random() < 0.7
+        const ang = chase ? Math.atan2(dy, dx) + (Math.random() - 0.5) * 0.6 : Math.random() * Math.PI * 2
         e.vx = Math.cos(ang) * speed
         e.vy = Math.sin(ang) * speed
       }
@@ -685,6 +708,20 @@ function stepEnemies(state) {
   state.enemies = state.enemies.filter(e => e.alive)
 }
 
+function stepDrops(state) {
+  const p = state.player
+  for (const d of state.drops) {
+    d.t--
+    if (aabb(p, d)) {
+      d.t = 0
+      if (d.kind === 'heart') p.hearts = Math.min(p.maxHearts, p.hearts + 2)
+      else state.score += d.kind === 'bigGem' ? 100 : 20
+      spawnParticles(state, d.x + 9, d.y + 9, d.kind === 'heart' ? '#ff4d6a' : '#5cffb0', 8)
+    }
+  }
+  state.drops = state.drops.filter(d => d.t > 0)
+}
+
 function stepBoss(state) {
   const b = state.boss
   if (!b || !b.alive) return
@@ -692,9 +729,25 @@ function stepBoss(state) {
   if (b.flash > 0) b.flash--
   b.x += b.vx
   if (b.x < PLAY_X0 + TILE * 4 || b.x + b.w > PLAY_X0 + PLAY_W - TILE * 4) b.vx *= -1
+  b.phaseT++
+  const angry = b.hp <= b.maxHp / 2
+  if (b.kind === 'shadow') {
+    // the Shadow King bobs, and every few seconds fires a ring of shadow fire
+    b.y = PLAY_Y0 + PLAY_H / 2 - 40 + Math.sin(b.phaseT * 0.03) * 90
+    if (b.phaseT % (angry ? 150 : 220) === 0) {
+      const n = angry ? 14 : 10
+      for (let k = 0; k < n; k++) {
+        const ang = k / n * Math.PI * 2 + b.phaseT * 0.01
+        state.enemyShots.push({ x: b.x + b.w / 2, y: b.y + b.h / 2, w: 12, h: 12, vx: Math.cos(ang) * 2.4, vy: Math.sin(ang) * 2.4, dmg: CONTACT_DAMAGE, shadow: true })
+      }
+    }
+  } else if (angry && b.phaseT % 240 === 0) {
+    // the Gloom Blob summons a little blob when it's angry
+    if (state.enemies.length < 3) state.enemies.push(makeEnemy({ type: 'blob', col: 6 + Math.floor(Math.random() * 12), row: 3 + Math.floor(Math.random() * 6), minCol: 2, maxCol: 21, minRow: 2, maxRow: 9 }))
+  }
   b.attackCooldown--
   if (b.attackCooldown <= 0) {
-    b.attackCooldown = 105
+    b.attackCooldown = angry ? 80 : 105
     const cx = b.x + b.w / 2, cy = b.y + b.h / 2
     const baseAngle = Math.atan2((p.y + p.h / 2) - cy, (p.x + p.w / 2) - cx)
     for (const off of [-0.3, 0, 0.3]) {
@@ -793,6 +846,7 @@ export function stepGame(state, input) {
   stepEnemyShots(state)
   stepEnemies(state)
   stepBoss(state)
+  stepDrops(state)
 
   for (const item of state.items) {
     if (aabb(p, item)) { collectItem(state, item); break }

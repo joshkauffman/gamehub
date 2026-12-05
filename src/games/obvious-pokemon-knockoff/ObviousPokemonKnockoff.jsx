@@ -1,9 +1,10 @@
+import { setupCanvas, fixedLoop } from '../shared/knockoffKit.js'
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import styles from './ObviousPokemonKnockoff.module.css'
 import { W, H } from './constants.js'
-import { SPECIES, MOVES } from './creatures.js'
-import { freshState, stepGame, chooseMove, attemptCatch, attemptRun, caughtCount, totalSpeciesCount } from './engine.js'
+import { SPECIES, MOVES, movesOf } from './creatures.js'
+import { freshState, stepGame, chooseMove, attemptCatch, attemptRun, switchCreature, caughtCount, totalSpeciesCount, loadRoom } from './engine.js'
 import { render } from './render.js'
 
 // ── The Obvious Pokémon Knockoff ───────────────────────────────────────
@@ -32,7 +33,8 @@ function GameCanvas({ onFinish }) {
 
   useEffect(() => {
     const canvas = canvasRef.current
-    const ctx = canvas.getContext('2d')
+    const ctx = setupCanvas(canvas, W, H)
+    if (import.meta.env.DEV) window.__pokemon = { get state() { return stateRef.current }, loadRoom: (w, k) => loadRoom(stateRef.current, w, k, 'start') } // dev/test hook
 
     function onKeyDown(e) {
       const blocked = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'KeyM'].includes(e.code)
@@ -43,7 +45,7 @@ function GameCanvas({ onFinish }) {
     window.addEventListener('keydown', onKeyDown)
     window.addEventListener('keyup', onKeyUp)
 
-    function loop() {
+    function step() {
       const k = keysRef.current
       const input = {
         left: k.has('ArrowLeft') || k.has('KeyA'),
@@ -54,20 +56,19 @@ function GameCanvas({ onFinish }) {
       }
       const state = stateRef.current
       stepGame(state, input)
-      render(ctx, state)
       setTick(t => t + 1)
       if (state.status === 'win' || state.status === 'gameover') {
         onFinish(state.status, state.score, caughtCount(state))
         return
       }
-      rafRef.current = requestAnimationFrame(loop)
     }
-    rafRef.current = requestAnimationFrame(loop)
+    // fixed 60 steps/second, so the game runs the same speed on every screen
+    const stop = fixedLoop(step, () => render(ctx, stateRef.current))
 
     return () => {
       window.removeEventListener('keydown', onKeyDown)
       window.removeEventListener('keyup', onKeyUp)
-      if (rafRef.current) cancelAnimationFrame(rafRef.current)
+      stop()
     }
   }, [onFinish])
 
@@ -82,9 +83,16 @@ function GameCanvas({ onFinish }) {
       <canvas ref={canvasRef} width={W} height={H} className={styles.canvas} />
       {showMenu && activeDef && (
         <div className={styles.battleMenu}>
-          {activeDef.moves.map(moveKey => (
-            <button key={moveKey} className={styles.moveBtn} onClick={() => chooseMove(state, moveKey)}>
+          {movesOf(activeCreature).map(moveKey => (
+            <button key={moveKey} className={`${styles.moveBtn} ${styles['type_' + MOVES[moveKey].type] || ''}`} onClick={() => chooseMove(state, moveKey)}>
               {MOVES[moveKey].name}
+              <small className={styles.moveInfo}>{MOVES[moveKey].type} · {MOVES[moveKey].power}{MOVES[moveKey].acc ? ` · ${Math.round(MOVES[moveKey].acc * 100)}%` : ''}</small>
+            </button>
+          ))}
+          {state.party.map((c, i) => (i !== battle.activeIndex && c.hp > 0) && (
+            <button key={'sw' + i} className={`${styles.moveBtn} ${styles.switchBtn}`} onClick={() => switchCreature(state, i)}>
+              ↔ {SPECIES[c.speciesId].name}
+              <small className={styles.moveInfo}>Lv {c.level} · {c.hp}/{c.maxHp} HP</small>
             </button>
           ))}
           {battle.canCatch && (
@@ -126,8 +134,9 @@ export default function ObviousPokemonKnockoff() {
           <p className={styles.blurb}>
             A research lab is, suspiciously, handing out starter critters today — pick one, then
             wander a small region finding wild ones hiding in the tall grass. Weaken one in battle
-            and throw a Catch Orb to add it to your party (up to 3), battle a rival once along the
-            way, and challenge the Gym Leader at the end. Any resemblance to a certain
+            and throw a Catch Orb to add it to your party (up to 3). Win battles to level up — at
+            level 7 your critters learn a big move, at level 9 they evolve. Beat trainers along the
+            routes, earn the Gym Badge, then take Victory Road to face the Champion. Any resemblance to a certain
             pocket-monster franchise is <em>extremely</em> on purpose and also legally just vibes.
           </p>
           <p className={styles.controls}>

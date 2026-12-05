@@ -257,12 +257,41 @@ function hexToRgb01(hex) {
 // Returns plain arrays (not typed yet — the caller/tests can wrap
 // them) of positions/normals/colors (3 per vertex) and indices (6 per
 // face, two triangles).
+// Texture atlas layout (see textures.js): a 4x4 grid of 16px tiles.
+export const ATLAS_TILES = 4
+export const TILE_INDEX = {
+  grass_top: 0, grass_side: 1, dirt: 2, stone: 3,
+  log_side: 4, log_top: 5, leaves: 6, planks: 7,
+  coal_ore: 8, iron_ore: 9, diamond_ore: 10, bedrock: 11,
+  furnace_front: 12, furnace_side: 13, furnace_top: 14,
+}
+function tileFor(block, face) {
+  const T = TILE_INDEX
+  switch (block) {
+    case BLOCK.GRASS: return face === 'py' ? T.grass_top : face === 'ny' ? T.dirt : T.grass_side
+    case BLOCK.DIRT: return T.dirt
+    case BLOCK.STONE: return T.stone
+    case BLOCK.LOG: return face === 'py' || face === 'ny' ? T.log_top : T.log_side
+    case BLOCK.LEAVES: return T.leaves
+    case BLOCK.PLANKS: return T.planks
+    case BLOCK.COAL_ORE: return T.coal_ore
+    case BLOCK.IRON_ORE: return T.iron_ore
+    case BLOCK.DIAMOND_ORE: return T.diamond_ore
+    case BLOCK.BEDROCK: return T.bedrock
+    case BLOCK.FURNACE: return face === 'py' || face === 'ny' ? T.furnace_top : face === 'pz' ? T.furnace_front : T.furnace_side
+    default: return T.stone
+  }
+}
+const AO_LEVELS = [1, 0.78, 0.62, 0.48]
+
 export function buildMeshData(world) {
   const positions = []
   const normals = []
   const colors = []
+  const uvs = []
   const indices = []
   let vertCount = 0
+  const solidAt = (x, y, z) => isSolid(getBlock(world, x, y, z))
 
   for (let y = 0; y < world.sizeY; y++) {
     for (let z = 0; z < world.sizeZ; z++) {
@@ -271,32 +300,50 @@ export function buildMeshData(world) {
         if (!isSolid(block)) continue
         for (const face of FACES) {
           const [nx, ny, nz] = face.normal
-          if (isSolid(getBlock(world, x + nx, y + ny, z + nz))) continue // buried face
+          if (solidAt(x + nx, y + ny, z + nz)) continue // buried face
 
           const cx = x + 0.5 + nx * 0.5
           const cy = y + 0.5 + ny * 0.5
           const cz = z + 0.5 + nz * 0.5
           const [ux, uy, uz] = face.u
           const [vx, vy, vz] = face.v
-          const corners = [
-            [cx - ux / 2 - vx / 2, cy - uy / 2 - vy / 2, cz - uz / 2 - vz / 2],
-            [cx + ux / 2 - vx / 2, cy + uy / 2 - vy / 2, cz + uz / 2 - vz / 2],
-            [cx + ux / 2 + vx / 2, cy + uy / 2 + vy / 2, cz + uz / 2 + vz / 2],
-            [cx - ux / 2 + vx / 2, cy - uy / 2 + vy / 2, cz - uz / 2 + vz / 2],
-          ]
-          const [r, g, b] = hexToRgb01(colorFor(block, face.name))
-          for (const [px, py, pz] of corners) {
+          const signs = [[-1, -1], [1, -1], [1, 1], [-1, 1]]
+          const tile = tileFor(block, face.name)
+          const tcol = tile % ATLAS_TILES, trow = Math.floor(tile / ATLAS_TILES)
+          const ao = []
+          for (const [su, sv] of signs) {
+            const px = cx + su * ux / 2 + sv * vx / 2
+            const py = cy + su * uy / 2 + sv * vy / 2
+            const pz = cz + su * uz / 2 + sv * vz / 2
             positions.push(px, py, pz)
             normals.push(nx, ny, nz)
-            colors.push(r, g, b)
+            // ambient occlusion: how many of the 3 blocks hugging this corner are solid
+            const bx = x + nx, by = y + ny, bz = z + nz
+            const s1 = solidAt(bx + su * ux, by + su * uy, bz + su * uz)
+            const s2 = solidAt(bx + sv * vx, by + sv * vy, bz + sv * vz)
+            const c = solidAt(bx + su * ux + sv * vx, by + su * uy + sv * vy, bz + su * uz + sv * vz)
+            const occ = s1 && s2 ? 3 : (s1 ? 1 : 0) + (s2 ? 1 : 0) + (c ? 1 : 0)
+            const k = AO_LEVELS[occ]
+            ao.push(occ)
+            colors.push(k, k, k)
+            // texture coords from the corner's spot on the block, so sides stay upright
+            const lx = px - x, ly = py - y, lz = pz - z
+            let U, V
+            if (nx !== 0) { U = nx > 0 ? 1 - lz : lz; V = ly }
+            else if (nz !== 0) { U = nz > 0 ? lx : 1 - lx; V = ly }
+            else { U = lx; V = lz }
+            U = Math.min(0.995, Math.max(0.005, U)); V = Math.min(0.995, Math.max(0.005, V))
+            uvs.push((tcol + U) / ATLAS_TILES, (ATLAS_TILES - 1 - trow + V) / ATLAS_TILES)
           }
-          indices.push(vertCount, vertCount + 1, vertCount + 2, vertCount, vertCount + 2, vertCount + 3)
+          // flip the quad's diagonal when it makes the shading smoother
+          if (ao[0] + ao[2] > ao[1] + ao[3]) indices.push(vertCount + 1, vertCount + 2, vertCount + 3, vertCount + 1, vertCount + 3, vertCount)
+          else indices.push(vertCount, vertCount + 1, vertCount + 2, vertCount, vertCount + 2, vertCount + 3)
           vertCount += 4
         }
       }
     }
   }
-  return { positions, normals, colors, indices, faceCount: indices.length / 6 }
+  return { positions, normals, colors, uvs, indices, faceCount: indices.length / 6 }
 }
 
 // A minimal, cheap collision check: true if any corner of the

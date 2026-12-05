@@ -159,6 +159,7 @@ function hitPlayer(state, fromX) {
     p.invincible = INVULN_FRAMES
   } else {
     p.hp -= 1
+    state.shake = Math.max(state.shake || 0, 8)
     p.vx = dir * KNOCKBACK_VX
     p.vy = KNOCKBACK_VY
     p.invincible = INVULN_FRAMES
@@ -173,6 +174,7 @@ function hitPlayer(state, fromX) {
 function hurtBoss(state, boss, amount, color) {
   if (boss.invincible > 0) return
   boss.hp -= amount
+  state.shake = Math.max(state.shake || 0, 6)
   boss.invincible = 40
   spawnParticles(state, boss.x + boss.w / 2, boss.y, color, 10)
   if (!boss.phase2 && boss.hp <= boss.maxHp / 2 && boss.hp > 0) {
@@ -473,7 +475,18 @@ export function stepGame(state, input) {
     const speedCap = p.starTimer > 0 ? MAX_SPEED * 1.5 : MAX_SPEED
     p.vx = Math.max(-speedCap, Math.min(speedCap, p.vx))
 
-    if (input.jump && p.onGround) p.vy = JUMP_V
+    // jump feel: a short grace period after walking off a ledge, and a
+    // press just before landing still counts
+    const jumpPressed = input.jump && !p.prevJumpHeld
+    if (p.onGround) p.coyote = 7; else if (p.coyote > 0) p.coyote--
+    if (jumpPressed) p.jumpBuf = 7; else if (p.jumpBuf > 0) p.jumpBuf--
+    if (p.jumpBuf > 0 && p.coyote > 0) { p.vy = JUMP_V; p.jumpBuf = 0; p.coyote = 0; p.puffs = 0 }
+    else if (jumpPressed && !p.onGround && p.coyote <= 0) {
+      // puff up and flap: each tap in the air gives a little lift
+      p.vy = Math.min(p.vy, -5.2); p.puffT = 14; p.puffs = (p.puffs || 0) + 1
+      p.jumpBuf = 0
+    }
+    if (p.puffT > 0) p.puffT--
     p.prevJumpHeld = input.jump
   }
 
@@ -481,6 +494,7 @@ export function stepGame(state, input) {
   // much lighter one with a low terminal fall speed — Shirby's answer to
   // precision platforming is "just go around it, from above."
   const floating = !p.dead && input.jump && !p.onGround
+  p.floating = floating
   if (floating) {
     p.vy += FLOAT_GRAVITY
     if (p.vy > FLOAT_MAX_VY) p.vy = FLOAT_MAX_VY
@@ -496,6 +510,8 @@ export function stepGame(state, input) {
     return
   }
 
+  // the sky has a ceiling: no puffing off the top of the screen
+  if (p.y < 56) { p.y = 56; if (p.vy < 0) p.vy = 0 }
   const solids = solidsNear(state)
   moveWithCollisions(p, solids, (block) => {
     if (block.kind === 'question' && !block.used) {

@@ -8,7 +8,14 @@ export const MOVES = {
   emberJab: { name: 'Ember Jab', type: 'ember', power: 10 },
   aquaSplash: { name: 'Aqua Splash', type: 'aqua', power: 10 },
   vineSnap: { name: 'Vine Snap', type: 'leaf', power: 10 },
+  // big moves, learned at level 7 — hit hard but can miss
+  flareBurst: { name: 'Flare Burst', type: 'ember', power: 17, acc: 0.85 },
+  tidalCrash: { name: 'Tidal Crash', type: 'aqua', power: 17, acc: 0.85 },
+  thornStorm: { name: 'Thorn Storm', type: 'leaf', power: 17, acc: 0.85 },
 }
+export const BIG_MOVE = { ember: 'flareBurst', aqua: 'tidalCrash', leaf: 'thornStorm' }
+export const BIG_MOVE_LEVEL = 7
+export const EVOLVE_LEVEL = 9
 
 // Every evolving species carries evolvesTo + evolveAt (a number of
 // battles won while that creature was the one that landed the final
@@ -51,12 +58,31 @@ export const SPECIES = {
   // A rare, no-evolution find waiting at the very end of the cave.
   embergeist: { name: 'Embergeist', type: 'ember', hp: 34, atk: 15, def: 11, spd: 12, moves: ['tackle', 'emberJab'], catchRate: 0.15, color: '#ff5c2a', shape: 'wing' },
 
+  // Victory Road.
+  magmole: { name: 'Magmole', type: 'ember', hp: 30, atk: 13, def: 11, spd: 10, moves: ['tackle', 'emberJab'], catchRate: 0.35, color: '#e8582a', shape: 'square' },
+  reefray: { name: 'Reefray', type: 'aqua', hp: 28, atk: 12, def: 10, spd: 14, moves: ['tackle', 'aquaSplash'], catchRate: 0.35, color: '#2ad8c8', shape: 'wing' },
+  thornback: { name: 'Thornback', type: 'leaf', hp: 33, atk: 12, def: 14, spd: 8, moves: ['tackle', 'vineSnap'], catchRate: 0.35, color: '#4aa83a', shape: 'square' },
+
   rivalstarter: { name: "Rival's Dampup", type: 'aqua', hp: 32, atk: 10, def: 10, spd: 10, moves: ['tackle', 'aquaSplash'], catchRate: 0, color: '#2d8fdf', shape: 'round' },
   magmadon: { name: 'Magmadon', type: 'ember', hp: 48, atk: 14, def: 12, spd: 9, moves: ['tackle', 'emberJab'], catchRate: 0, color: '#ff3d1a', shape: 'square' },
   anglerace: { name: "Angler's Driftkit", type: 'aqua', hp: 26, atk: 10, def: 9, spd: 11, moves: ['tackle', 'aquaSplash'], catchRate: 0, color: '#2a8fdf', shape: 'round' },
 }
 
-export function freshCreature(speciesId) {
-  const def = SPECIES[speciesId]
-  return { speciesId, hp: def.hp, maxHp: def.hp, wins: 0 }
+// Stats grow 10% per level above 5.
+export function levelScale(level) { return 1 + 0.1 * ((level || 5) - 5) }
+export function maxHpFor(speciesId, level) { return Math.round(SPECIES[speciesId].hp * levelScale(level)) }
+export function statsOf(c) {
+  const def = SPECIES[c.speciesId], k = levelScale(c.level)
+  return { name: def.name, type: def.type, atk: def.atk * k, def: def.def * k, spd: def.spd * k }
+}
+export function movesOf(c) {
+  const def = SPECIES[c.speciesId]
+  const big = BIG_MOVE[def.type]
+  return (c.level || 5) >= BIG_MOVE_LEVEL && big ? [...def.moves, big] : def.moves
+}
+export function xpToNext(level) { return level * 8 }
+
+export function freshCreature(speciesId, level = 5) {
+  const hp = maxHpFor(speciesId, level)
+  return { speciesId, hp, maxHp: hp, wins: 0, level, xp: 0 }
 }

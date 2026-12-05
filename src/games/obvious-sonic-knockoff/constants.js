@@ -34,6 +34,7 @@ export const RING_SCATTER_COUNT = 8
 export const ENEMY_DEFS = {
   crawler: { w: 30, h: 24, speed: 1.6 },
   buzzer: { w: 28, h: 26, speed: 1.3 },
+  hopper: { w: 28, h: 26, speed: 1.1 },
 }
 
 export const BOSS_HP = 5

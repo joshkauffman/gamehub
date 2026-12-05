@@ -4,7 +4,7 @@
 // Side-scrolling platformer physics (same family as The Obvious Mario
 // Knockoff) plus a weapon-switching run-and-gun layer.
 
-import {
+import { FINAL_BOSS_HP, CHARGE_FRAMES,
   W, H, GROUND_Y, GRAVITY, JUMP_V, MOVE_ACCEL, MAX_SPEED, FRICTION,
   PLAYER_SIZE, ENERGY_START, INVINCIBLE_FRAMES, CONTACT_DAMAGE,
   BUSTER_COOLDOWN, BUSTER_SPEED, BUSTER_DAMAGE,
@@ -77,6 +77,7 @@ export function freshState(stageId, progress) {
     player: freshPlayer(stageId),
     enemies: stage.enemies.map(makeEnemy),
     enemyShots: [], playerShots: [], particles: [],
+    pickups: (stage.pickups || []).map(pk => ({ ...pk, w: 20, h: 20, taken: false })),
     boss: null, bossActive: false, rewardWeaponId: null,
   }
   for (const w of progress.weapons) if (w !== 'buster') state.weaponAmmo[w] = WEAPON_AMMO_MAX
@@ -97,6 +98,7 @@ function killPlayer(state) {
 function hurtPlayer(state, amount) {
   const p = state.player
   if (p.invincible > 0 || p.dead) return
+  state.shake = Math.max(state.shake || 0, 6)
   p.energy -= amount
   p.invincible = INVINCIBLE_FRAMES
   spawnParticles(state, p.x + p.w / 2, p.y + p.h / 2, '#ff5c5c', 8)
@@ -133,8 +135,8 @@ function startBossIntro(state) {
   const bossDef = bossForStage(state.stageId)
   state.boss = {
     id: bossDef.id, x: stage.width - 160, y: GROUND_Y - 70, w: 60, h: 70,
-    hp: BOSS_HP, maxHp: BOSS_HP, alive: true, invincible: 0,
-    vx: 1.6, minX: stage.width - 420, maxX: stage.width - 100, attackCooldown: 70,
+    hp: bossDef.final ? FINAL_BOSS_HP : BOSS_HP, maxHp: bossDef.final ? FINAL_BOSS_HP : BOSS_HP, alive: true, invincible: 0,
+    vx: 1.6, minX: stage.width - 520, maxX: stage.width - 100, attackCooldown: 70, vy: 0, baseY: GROUND_Y - 70, mode: 0,
   }
   state.bossActive = true
   showMessage(state, `${bossDef.name} appears!`, 110)
@@ -145,7 +147,8 @@ function finishStage(state) {
   state.status = 'clear'
   state.rewardWeaponId = bossDef.weaponId
   state.score += 2000
-  showMessage(state, `${bossDef.name} defeated! ${WEAPONS[bossDef.weaponId].name} acquired!`, 160)
+  state.shake = 14
+  showMessage(state, bossDef.weaponId ? `${bossDef.name} defeated! ${WEAPONS[bossDef.weaponId].name} acquired!` : `${bossDef.name} is DEFEATED! The lab is saved!`, 160)
 }
 
 export function stepGame(state, input) {
@@ -171,12 +174,28 @@ export function stepGame(state, input) {
   else p.vx *= FRICTION
   p.vx = Math.max(-MAX_SPEED, Math.min(MAX_SPEED, p.vx))
 
-  if (input.jump && p.onGround) p.vy = JUMP_V
+  // friendlier jumping: coyote time, a remembered early press, short hops
+  const jumpPressed = input.jump && !p.prevJump
+  p.prevJump = input.jump
+  if (p.onGround) p.coyote = 7; else if (p.coyote > 0) p.coyote--
+  if (jumpPressed) p.jumpBuf = 7; else if (p.jumpBuf > 0) p.jumpBuf--
+  if (p.jumpBuf > 0 && p.coyote > 0) { p.vy = JUMP_V; p.jumpBuf = 0; p.coyote = 0; p.jumping = true }
+  else if (!input.jump && p.jumping && p.vy < -4) { p.vy = -4; p.jumping = false }
   p.vy += GRAVITY
   if (p.vy > 16) p.vy = 16
 
   if (p.shootCooldown > 0) p.shootCooldown--
-  if (input.shoot) fireShot(state)
+  // tap to shoot; HOLD the buster to charge a big blast, release to fire it
+  const shootPressed = input.shoot && !p.prevShoot
+  if (shootPressed) fireShot(state)
+  if (input.shoot && state.equippedWeapon === 'buster') p.charge = (p.charge || 0) + 1
+  else if (!input.shoot && p.prevShoot && (p.charge || 0) >= CHARGE_FRAMES) {
+    const def = WEAPONS.buster
+    state.playerShots.push({ x: p.facing > 0 ? p.x + p.w : p.x - 26, y: p.y + p.h * 0.3, w: 26, h: 16, vx: p.facing * 11, weaponId: 'buster', color: '#9dffb0', glow: def.glow, charged: true, pierce: true })
+    state.shake = Math.max(state.shake || 0, 4)
+    p.charge = 0
+  } else if (!input.shoot) p.charge = 0
+  p.prevShoot = input.shoot
 
   if (input.weaponSelect != null) {
     const wid = input.weaponSelect
@@ -202,6 +221,13 @@ export function stepGame(state, input) {
       e.x += e.vx * e.dir
       if (e.x < e.minX || e.x > e.maxX) e.dir *= -1
       e.y = e.baseY + Math.sin(state.frame * 0.05) * 18
+    } else if (e.type === 'hopper') {
+      e.x += e.vx * e.dir
+      if (e.x < e.minX || e.x > e.maxX) e.dir *= -1
+      if (e.baseY == null) e.baseY = e.y
+      e.vy = (e.vy || 0) + 0.55
+      e.y += e.vy
+      if (e.y >= e.baseY) { e.y = e.baseY; e.vy = -9 }
     } else if (e.type === 'turret') {
       e.attackCooldown--
       if (e.attackCooldown <= 0) {
@@ -218,13 +244,31 @@ export function stepGame(state, input) {
   if (state.boss && state.boss.alive) {
     const b = state.boss
     if (b.invincible > 0) b.invincible--
-    b.x += b.vx
-    if (b.x < b.minX || b.x > b.maxX) b.vx *= -1
+    // each Robot Master has its own trick; the final boss cycles through all of them
+    const pattern = b.id === 'brainbolt' ? ['blaze', 'volt', 'saw', 'frost'][Math.floor(state.frame / 360) % 4] : b.id
+    const dir = p.x < b.x ? -1 : 1
+    if (b.dashT > 0) { b.dashT--; b.x += b.dashV } else b.x += b.vx
+    if (b.x < b.minX) { b.x = b.minX; b.vx = Math.abs(b.vx); b.dashT = 0 }
+    if (b.x > b.maxX) { b.x = b.maxX; b.vx = -Math.abs(b.vx); b.dashT = 0 }
+    // hopping (blaze) uses real gravity
+    b.vy += GRAVITY * 0.7; b.y += b.vy
+    if (b.y >= b.baseY) { b.y = b.baseY; b.vy = 0 }
     b.attackCooldown--
     if (b.attackCooldown <= 0) {
-      b.attackCooldown = 95
-      const dir = p.x < b.x ? -1 : 1
-      state.enemyShots.push({ x: b.x + b.w / 2, y: b.y + b.h * 0.4, w: 12, h: 12, vx: dir * 4.5, vy: -2, boss: true })
+      const enraged = b.hp < b.maxHp / 2
+      b.attackCooldown = enraged ? 70 : 95
+      if (pattern === 'blaze') {
+        b.vy = -13; b.vx = dir * 2.2 // big hop toward you + a fireball
+        state.enemyShots.push({ x: b.x + b.w / 2, y: b.y + b.h * 0.4, w: 14, h: 14, vx: dir * 4.5, vy: -3, boss: true, color: '#ff6a2a' })
+      } else if (pattern === 'volt') {
+        for (const a of [-0.35, 0, 0.35]) state.enemyShots.push({ x: b.x + b.w / 2, y: b.y + b.h * 0.4, w: 12, h: 12, vx: dir * 5 * Math.cos(a), vy: 5 * Math.sin(a) - 1.5, color: '#ffe94a' })
+      } else if (pattern === 'saw') {
+        b.dashT = 40; b.dashV = dir * 7.5 // a spinning dash across the room
+        state.enemyShots.push({ x: b.x + b.w / 2, y: GROUND_Y - 12, w: 16, h: 16, vx: dir * 6, vy: 0, color: '#c8c8d8', saw: true })
+      } else if (pattern === 'frost') {
+        // icicles fall from the ceiling over where you're standing
+        for (const off of enraged ? [-60, 0, 60] : [-30, 30]) state.enemyShots.push({ x: p.x + p.w / 2 + off, y: 60, w: 12, h: 18, vx: 0, vy: 2, boss: true, color: '#9ae8ff', icicle: true })
+      }
     }
     if (p.invincible <= 0 && aabb(p, b)) hurtPlayer(state, BOSS_CONTACT_DAMAGE)
   }
@@ -246,14 +290,15 @@ export function stepGame(state, input) {
       if (e.alive && aabb(s, e)) {
         e.hp -= currentWeaponDamageTo(state, false)
         e.hitFlash = 8
-        s.dead = true
+        if (!s.pierce) s.dead = true
         spawnParticles(state, e.x + e.w / 2, e.y, s.color, 6)
         if (e.hp <= 0) { e.alive = false; state.score += 50 }
       }
     }
     if (!s.dead && state.boss && state.boss.alive && aabb(s, state.boss)) {
       if (state.boss.invincible <= 0) {
-        const isWeak = s.weaponId === bossDef.weakTo
+        const isWeak = s.weaponId === bossDef.weakTo || (bossDef.weakTo === 'any' && s.weaponId !== 'buster') || s.charged
+        state.shake = Math.max(state.shake || 0, isWeak ? 6 : 3)
         state.boss.hp -= currentWeaponDamageTo(state, isWeak)
         state.boss.invincible = 12
         spawnParticles(state, state.boss.x + state.boss.w / 2, state.boss.y + state.boss.h / 2, isWeak ? '#fff' : s.color, isWeak ? 16 : 8)
@@ -264,6 +309,13 @@ export function stepGame(state, input) {
   })
   state.playerShots = state.playerShots.filter(s => !s.dead && s.x > -20 && s.x < stage.width + 20)
 
+  for (const pk of state.pickups) {
+    if (pk.taken || !aabb(p, pk)) continue
+    pk.taken = true
+    if (pk.kind === 'ammo') { for (const w in state.weaponAmmo) state.weaponAmmo[w] = WEAPON_AMMO_MAX; showMessage(state, 'Weapon energy refilled!', 50) }
+    else { p.energy = Math.min(p.maxEnergy, p.energy + (pk.kind === 'bigEnergy' ? 16 : 7)) }
+    spawnParticles(state, pk.x + 10, pk.y + 10, pk.kind === 'ammo' ? '#ffe94a' : '#5cff8a', 10)
+  }
   state.particles.forEach(pt => { pt.x += pt.vx; pt.y += pt.vy; pt.vy += 0.3; pt.life-- })
   state.particles = state.particles.filter(pt => pt.life > 0)
 

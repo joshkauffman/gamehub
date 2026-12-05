@@ -30,6 +30,21 @@ export const PLANTS = {
     color: '#a85a2a', accent: '#6a3414', desc: 'Arms itself after a moment, then erupts under the next zombie that steps close.',
     armFrames: 90, blastRadius: 70, blastDamage: 999,
   },
+  chomper: {
+    id: 'chomper', name: 'Gulp Trap', cost: 150, cooldown: 7.5, hp: 30,
+    color: '#a83ad8', accent: '#6a1a8a', desc: 'Swallows the zombie right in front of it whole, then chews for a while.',
+    biteRange: 110, chewFrames: 540,
+  },
+  cherry: {
+    id: 'cherry', name: 'Kaboom Berries', cost: 150, cooldown: 35, hp: 999,
+    color: '#e83a3a', accent: '#8a1a1a', desc: 'Explodes a moment after planting, flattening every zombie nearby.',
+    fuse: 40, blastRadius: 150, blastDamage: 90,
+  },
+  spike: {
+    id: 'spike', name: 'Thorn Mat', cost: 100, cooldown: 7.5, hp: 999,
+    color: '#7a6a5a', accent: '#4a3a2a', desc: 'Zombies can\'t eat it — it just pokes everything walking over it.',
+    spikeRate: 40, damage: 1,
+  },
 }
 
-export const PLANT_ORDER = ['shooter', 'sun', 'wall', 'twin', 'frost', 'mine']
+export const PLANT_ORDER = ['shooter', 'sun', 'wall', 'mine', 'twin', 'frost', 'chomper', 'cherry', 'spike']

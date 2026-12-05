@@ -2,7 +2,7 @@
 // Pure state/physics, no rendering. One frame of simulation per stepGame
 // call; render.js reads the resulting state to draw it.
 
-import {
+import { THEMES,
   H, GROUND_Y, GRAVITY, JUMP_V, MOVE_ACCEL, MAX_SPEED, FRICTION,
   LIVES_START, STAR_DURATION, FIRE_COOLDOWN, SMALL_SIZE, BIG_SIZE, TILE, W,
   SNEAKER_DURATION, SNEAKER_SPEED_MULT, SNEAKER_JUMP_MULT,
@@ -99,6 +99,7 @@ function spawnParticles(state, x, y, color, n = 8) {
 }
 
 function killPlayer(state) {
+  state.shake = 12
   if (state.player.dead) return
   state.lives -= 1
   state.player.dead = true
@@ -158,6 +159,7 @@ function grow(state) {
 // (so one stomp/fireball doesn't chain into three), and clear the level if
 // that was the last point of health.
 function hurtBoss(state, boss, amount, particleColor) {
+  state.shake = Math.max(state.shake || 0, 8)
   if (boss.invincible > 0) return
   boss.hp -= amount
   boss.invincible = 45
@@ -191,15 +193,24 @@ export function stepGame(state, input) {
     if (p.sneakerTimer > 0) speedMult *= SNEAKER_SPEED_MULT
     if (input.left) { p.vx -= MOVE_ACCEL; p.facing = -1 }
     if (input.right) { p.vx += MOVE_ACCEL; p.facing = 1 }
-    if (!input.left && !input.right) p.vx *= FRICTION
+    if (!input.left && !input.right) p.vx *= (THEMES[currentLevel(state).theme].slippery ? 0.965 : FRICTION)
     p.vx = Math.max(-MAX_SPEED * speedMult, Math.min(MAX_SPEED * speedMult, p.vx))
     // A held-vs-just-pressed distinction: ground jumps stay level-triggered
     // (onGround itself flips false the frame after leaving it), but the cape's
     // double jump needs an edge so holding jump mid-air doesn't hover forever.
     const jumpPressed = input.jump && !p.prevJumpHeld
-    if (input.jump && p.onGround) {
+    // friendlier jumping: a short "coyote" window after running off a ledge,
+    // a jump pressed just before landing still counts, and letting go early
+    // makes a shorter hop
+    if (p.onGround) p.coyote = 7; else if (p.coyote > 0) p.coyote--
+    if (jumpPressed) p.jumpBuf = 7; else if (p.jumpBuf > 0) p.jumpBuf--
+    if (p.jumpBuf > 0 && p.coyote > 0) {
       p.vy = JUMP_V * (p.sneakerTimer > 0 ? SNEAKER_JUMP_MULT : 1)
       p.usedDoubleJump = false
+      p.jumpBuf = 0; p.coyote = 0; p.jumping = true
+      p.squashT = 8
+    } else if (!input.jump && p.jumping && p.vy < -5) {
+      p.vy = -5; p.jumping = false
     } else if (jumpPressed && !p.onGround && p.powerState === 'cape' && !p.usedDoubleJump) {
       // min(), not a flat assignment: a double jump thrown early in the first
       // jump's ascent shouldn't ever brake it — it should always feel like a
@@ -355,6 +366,12 @@ export function stepGame(state, input) {
     if (e.squish > 0) { e.squish--; return }
     e.x += e.vx
     if (e.x < e.min || e.x + e.w > e.max) e.vx *= -1
+    if (e.baseY == null) e.baseY = e.y
+    if (e.kind === 'hopper') {
+      e.vy = (e.vy || 0) + GRAVITY * 0.8
+      e.y += e.vy
+      if (e.y >= e.baseY) { e.y = e.baseY; e.vy = state.frame % 2 ? -10 : -8 }
+    } else if (e.flying) e.y = e.baseY + Math.sin(state.frame * 0.05 + e.x * 0.01) * 50
 
     for (const fb of state.fireballs) {
       if (fb.owner !== 'boss' && !fb.dead && aabb(fb, e)) {
@@ -372,13 +389,14 @@ export function stepGame(state, input) {
         spawnParticles(state, e.x + e.w / 2, e.y, '#ffd873', 8)
         return
       }
-      const stomp = p.vy > 2 && (p.y + p.h - e.y) < 18
+      const stomp = p.vy > 2 && (p.y + p.h - e.y) < 18 && e.kind !== 'spiky'
       if (stomp) {
         e.alive = false
         e.squish = 20
-        p.vy = -9
+        p.vy = input.jump ? -12 : -9
         state.score += 100
-        spawnParticles(state, e.x + e.w / 2, e.y, '#7a4a22', 6)
+        state.shake = Math.max(state.shake || 0, 4)
+        spawnParticles(state, e.x + e.w / 2, e.y, '#ffffff', 10)
       } else {
         shrinkOrDie(state)
       }

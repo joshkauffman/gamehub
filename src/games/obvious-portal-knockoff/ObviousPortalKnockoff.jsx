@@ -3,7 +3,8 @@ import { Link } from 'react-router-dom'
 import styles from './ObviousPortalKnockoff.module.css'
 import { W, H } from './constants.js'
 import { CHAMBERS } from './levels.js'
-import { freshState, stepGame, shootPortal, resetChamber } from './engine.js'
+import { freshState, stepGame, shootPortal, resetChamber, gunMuzzle } from './engine.js'
+import { setupCanvas, fixedLoop } from '../shared/knockoffKit.js'
 import { renderGame } from './render.js'
 import { UNLOCK_ALL } from '../../shared/devUnlock.js'
 
@@ -25,13 +26,13 @@ function GameCanvas({ chamberIndex, onCleared }) {
   const stateRef = useRef(null)
   const keysRef = useRef(new Set())
   const aimRef = useRef(null)
-  const rafRef = useRef(null)
   const chamber = CHAMBERS[chamberIndex]
   if (!stateRef.current || stateRef.current.chamberId !== chamber.id) stateRef.current = freshState(chamber.id)
 
   useEffect(() => {
     const canvas = canvasRef.current
-    const ctx = canvas.getContext('2d')
+    const ctx = setupCanvas(canvas, W, H)
+    if (import.meta.env.DEV) window.__portal = { get state() { return stateRef.current } } // dev/test hook
 
     function onKeyDown(e) {
       if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'Space'].includes(e.code)) e.preventDefault()
@@ -44,7 +45,9 @@ function GameCanvas({ chamberIndex, onCleared }) {
       e.preventDefault()
       const pos = canvasToGame(canvas, e.clientX, e.clientY)
       const p = stateRef.current.player
-      const fromX = p.x + p.w / 2, fromY = p.y + p.h / 2
+      const m = gunMuzzle(p, pos.x)
+      const fromX = m.x, fromY = m.y
+      p.facing = pos.x >= p.x + p.w / 2 ? 1 : -1
       const color = e.button === 2 ? 'orange' : 'blue'
       shootPortal(stateRef.current, color, fromX, fromY, pos.x, pos.y)
     }
@@ -55,7 +58,8 @@ function GameCanvas({ chamberIndex, onCleared }) {
     canvas.addEventListener('mousedown', onMouseDown)
     canvas.addEventListener('contextmenu', onContextMenu)
 
-    function loop() {
+    let clearedSent = false
+    function step() {
       const k = keysRef.current
       const input = {
         left: k.has('ArrowLeft') || k.has('KeyA'),
@@ -64,16 +68,12 @@ function GameCanvas({ chamberIndex, onCleared }) {
       }
       const state = stateRef.current
       stepGame(state, input)
-      renderGame(ctx, state, chamberIndex, aimRef.current)
-
-      if (state.status === 'cleared') {
+      if (state.status === 'cleared' && !clearedSent) {
+        clearedSent = true
         setTimeout(() => onCleared(), 900)
-        rafRef.current = requestAnimationFrame(loop)
-        return
       }
-      rafRef.current = requestAnimationFrame(loop)
     }
-    rafRef.current = requestAnimationFrame(loop)
+    const stop = fixedLoop(step, () => renderGame(ctx, stateRef.current, chamberIndex, aimRef.current))
 
     return () => {
       window.removeEventListener('keydown', onKeyDown)
@@ -81,7 +81,7 @@ function GameCanvas({ chamberIndex, onCleared }) {
       canvas.removeEventListener('mousemove', onMouseMove)
       canvas.removeEventListener('mousedown', onMouseDown)
       canvas.removeEventListener('contextmenu', onContextMenu)
-      if (rafRef.current) cancelAnimationFrame(rafRef.current)
+      stop()
     }
   }, [chamberIndex, onCleared])
 

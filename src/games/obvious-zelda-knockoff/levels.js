@@ -78,6 +78,43 @@ function buildLakeside(rows) {
   rect(rows, 5, 6, 10, 13, '.')
 }
 
+function buildWindyBluff(rows) {
+  rect(rows, 2, 3, 2, 8, '#')
+  rect(rows, 8, 9, 15, 20, '#')
+  rect(rows, 5, 6, 16, 18, 'T')
+}
+function buildMushroomHollow(rows) {
+  rect(rows, 2, 4, 2, 4, 'T'); rect(rows, 7, 9, 2, 4, 'T')
+  rect(rows, 2, 3, 16, 20, 'T'); rect(rows, 8, 9, 16, 20, 'T')
+  put(rows, 6, 8, 'T'); put(rows, 4, 14, 'T')
+}
+function buildSunkenRuins(rows) {
+  // broken pillars around the temple stairs in the middle
+  for (const [r, c] of [[2, 4], [2, 19], [9, 4], [9, 19], [3, 8], [3, 15]]) put(rows, r, c, '#')
+  rect(rows, 8, 9, 10, 13, '#') // temple mouth
+  put(rows, 8, 11, '.'); put(rows, 8, 12, '.')
+  put(rows, 9, 11, '.'); put(rows, 9, 12, '.')
+  rect(rows, 5, 6, 18, 21, 'W')
+}
+
+// ── Shadow Temple ──────────────────────────────────────────────────────
+function buildTempleGate(rows) {
+  hline(rows, 10, 1, 22); hline(rows, 1, 1, 22)
+  for (const c of [6, 17]) { put(rows, 3, c, '#'); put(rows, 8, c, '#') }
+}
+function buildPillarHall(rows) {
+  hline(rows, 10, 1, 22); hline(rows, 1, 1, 22)
+  for (let c = 4; c <= 19; c += 5) { rect(rows, 3, 4, c, c + 1, '#'); rect(rows, 8, 9, c, c + 1, '#') }
+}
+function buildBatRoost(rows) {
+  hline(rows, 10, 1, 22); hline(rows, 1, 1, 22)
+  rect(rows, 4, 7, 8, 9, '#'); rect(rows, 4, 7, 14, 15, '#')
+}
+function buildTreasureVault(rows) {
+  hline(rows, 10, 1, 22); hline(rows, 1, 1, 22)
+  rect(rows, 2, 9, 6, 7, 'B')
+}
+
 // ── Sword Cave (single room, its own tiny world) ───────────────────────
 
 function buildSwordCave(rows) {
@@ -126,7 +163,7 @@ const OVERWORLD_ROOMS = [
     items: [{ type: 'weapon_item1', col: 12, row: 5 }],
     enemies: [{ type: 'blob', col: 8, row: 6, minCol: 6, maxCol: 17, minRow: 3, maxRow: 9 }] },
   { gx: 1, gy: 0, name: 'North Field', biome: 'field', build: buildNorthField,
-    enemies: [{ type: 'blob', col: 11, row: 6, minCol: 8, maxCol: 15, minRow: 3, maxRow: 9 }] },
+    enemies: [{ type: 'blob', col: 11, row: 6, minCol: 8, maxCol: 15, minRow: 3, maxRow: 9 }, { type: 'blob', col: 18, row: 3, minCol: 8, maxCol: 21, minRow: 2, maxRow: 9 }] },
   { gx: 2, gy: 0, name: 'Cave Ridge', biome: 'field', build: buildCaveRidge,
     enemies: [{ type: 'pebblefoot', col: 17, row: 4, facing: 'down' }] },
   { gx: 0, gy: 1, name: 'West Woods', biome: 'forest', build: buildWestWoods,
@@ -141,9 +178,16 @@ const OVERWORLD_ROOMS = [
     enemies: [{ type: 'blob', col: 6, row: 6, minCol: 3, maxCol: 9, minRow: 3, maxRow: 9 }] },
   { gx: 1, gy: 2, name: 'South Field', biome: 'field', build: buildSouthField,
     items: [{ type: 'weapon_item3', col: 12, row: 7 }],
-    enemies: [{ type: 'blob', col: 8, row: 7, minCol: 5, maxCol: 18, minRow: 6, maxRow: 9 }] },
+    enemies: [{ type: 'blob', col: 8, row: 7, minCol: 5, maxCol: 18, minRow: 6, maxRow: 9 }, { type: 'bat', col: 16, row: 3, minCol: 3, maxCol: 20, minRow: 2, maxRow: 9 }, { type: 'pebblefoot', col: 3, row: 3, facing: 'right' }] },
   { gx: 2, gy: 2, name: 'Lakeside', biome: 'shore', build: buildLakeside,
-    enemies: [{ type: 'pebblefoot', col: 11, row: 6, facing: 'up' }] },
+    enemies: [{ type: 'pebblefoot', col: 11, row: 6, facing: 'up' }, { type: 'bat', col: 4, row: 8, minCol: 2, maxCol: 6, minRow: 2, maxRow: 9 }] },
+  { gx: 3, gy: 0, name: 'Windy Bluff', biome: 'field', build: buildWindyBluff,
+    enemies: [{ type: 'bat', col: 11, row: 5, minCol: 3, maxCol: 20, minRow: 2, maxRow: 9 }, { type: 'pebblefoot', col: 20, row: 4, facing: 'left' }, { type: 'blob', col: 6, row: 7, minCol: 2, maxCol: 12, minRow: 5, maxRow: 9 }] },
+  { gx: 0, gy: 2, name: 'Mushroom Hollow', biome: 'forest', build: buildMushroomHollow,
+    items: [{ type: 'heart_container', col: 18, row: 5 }],
+    enemies: [{ type: 'blob', col: 10, row: 5, minCol: 6, maxCol: 15, minRow: 2, maxRow: 9 }, { type: 'blob', col: 13, row: 8, minCol: 6, maxCol: 15, minRow: 2, maxRow: 9 }, { type: 'bat', col: 9, row: 3, minCol: 5, maxCol: 18, minRow: 2, maxRow: 9 }] },
+  { gx: 3, gy: 2, name: 'Sunken Ruins', biome: 'shore', build: buildSunkenRuins,
+    enemies: [{ type: 'skeleton', col: 6, row: 6, minCol: 2, maxCol: 9, minRow: 2, maxRow: 9 }, { type: 'pebblefoot', col: 15, row: 2, facing: 'down' }] },
 ]
 
 const CAVE_ROOMS = [
@@ -165,6 +209,19 @@ const DUNGEON_ROOMS = [
   { gx: 2, gy: 1, name: 'Locked Hall', biome: 'dungeon', build: buildLockedHall,
     enemies: [{ type: 'skeleton', col: 12, row: 6, minCol: 3, maxCol: 20, minRow: 3, maxRow: 9 }, { type: 'bat', col: 16, row: 4, minCol: 10, maxCol: 20, minRow: 2, maxRow: 9 }] },
   { gx: 2, gy: 2, name: 'Boss Chamber', biome: 'boss', build: buildBossRoom, isBoss: true },
+]
+
+const TEMPLE_ROOMS = [
+  { gx: 0, gy: 0, name: 'Temple Gate', biome: 'temple', build: buildTempleGate, isStart: true,
+    enemies: [{ type: 'skeleton', col: 12, row: 4, minCol: 3, maxCol: 20, minRow: 2, maxRow: 9 }, { type: 'skeleton', col: 14, row: 8, minCol: 3, maxCol: 20, minRow: 2, maxRow: 9 }] },
+  { gx: 1, gy: 0, name: 'Pillar Hall', biome: 'temple', build: buildPillarHall,
+    enemies: [{ type: 'pebblefoot', col: 12, row: 2, facing: 'down' }, { type: 'pebblefoot', col: 12, row: 9, facing: 'up' }, { type: 'bat', col: 6, row: 6, minCol: 2, maxCol: 21, minRow: 2, maxRow: 9 }] },
+  { gx: 2, gy: 0, name: 'Bat Roost', biome: 'temple', build: buildBatRoost,
+    enemies: [0, 1, 2, 3].map(i => ({ type: 'bat', col: 5 + i * 4, row: 3 + (i % 2) * 5, minCol: 2, maxCol: 21, minRow: 2, maxRow: 9 })) },
+  { gx: 3, gy: 0, name: 'Treasure Vault', biome: 'temple', build: buildTreasureVault,
+    items: [{ type: 'heart_container', col: 16, row: 6 }],
+    enemies: [{ type: 'skeleton', col: 15, row: 4, minCol: 9, maxCol: 20, minRow: 2, maxRow: 9 }] },
+  { gx: 2, gy: 1, name: 'Shadow Throne', biome: 'boss', build: buildBossRoom, isBoss: true, bossKind: 'shadow' },
 ]
 
 function buildGraph(list) {
@@ -190,7 +247,7 @@ function buildGraph(list) {
     clearDoorGaps(rows, n)
     rooms[key] = {
       key, gx: d.gx, gy: d.gy, name: d.name, biome: d.biome, rows, neighbors: neighborKeys,
-      items: d.items || [], enemies: d.enemies || [], isBoss: !!d.isBoss, isStart: !!d.isStart,
+      items: d.items || [], enemies: d.enemies || [], isBoss: !!d.isBoss, isStart: !!d.isStart, bossKind: d.bossKind || 'gloom',
     }
   }
   return rooms
@@ -200,6 +257,7 @@ export const WORLDS = {
   overworld: buildGraph(OVERWORLD_ROOMS),
   cave: buildGraph(CAVE_ROOMS),
   dungeon: buildGraph(DUNGEON_ROOMS),
+  temple: buildGraph(TEMPLE_ROOMS),
 }
 
 export const START_WORLD = 'overworld'
@@ -227,7 +285,15 @@ export const PORTALS = [
     fromWorld: 'dungeon', fromKey: '0,0', col: 4, row: 6,
     toWorld: 'overworld', toKey: '2,0', entryCol: 11, entryRow: 7,
   },
+  {
+    fromWorld: 'overworld', fromKey: '3,2', col: 11, row: 8,
+    toWorld: 'temple', toKey: '0,0', entryCol: 6, entryRow: 6,
+  },
+  {
+    fromWorld: 'temple', fromKey: '0,0', col: 3, row: 6,
+    toWorld: 'overworld', toKey: '3,2', entryCol: 11, entryRow: 6,
+  },
 ]
 
-export const TOTAL_ITEMS = [...OVERWORLD_ROOMS, ...CAVE_ROOMS, ...DUNGEON_ROOMS]
+export const TOTAL_ITEMS = [...OVERWORLD_ROOMS, ...CAVE_ROOMS, ...DUNGEON_ROOMS, ...TEMPLE_ROOMS]
   .reduce((n, r) => n + (r.items ? r.items.length : 0), 0)

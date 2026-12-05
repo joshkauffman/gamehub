@@ -1,3 +1,4 @@
+import { setupCanvas, fixedLoop } from '../shared/knockoffKit.js'
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import styles from './ObviousMegaManKnockoff.module.css'
@@ -31,7 +32,8 @@ function GameCanvas({ stageId, progress, onClear }) {
 
   useEffect(() => {
     const canvas = canvasRef.current
-    const ctx = canvas.getContext('2d')
+    const ctx = setupCanvas(canvas, W, H)
+    if (import.meta.env.DEV) window.__megaman = { get state() { return stateRef.current } } // dev/test hook
 
     function onKeyDown(e) {
       const blocked = ['ArrowLeft', 'ArrowRight', 'Space', 'Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5'].includes(e.code)
@@ -44,7 +46,7 @@ function GameCanvas({ stageId, progress, onClear }) {
 
     const weaponKeys = { Digit1: 'buster', Digit2: WEAPONS.fire.id, Digit3: WEAPONS.volt.id, Digit4: WEAPONS.saw.id, Digit5: WEAPONS.ice.id }
 
-    function loop() {
+    function step() {
       const k = keysRef.current
       let weaponSelect = null
       for (const [code, wid] of Object.entries(weaponKeys)) if (k.has(code)) { weaponSelect = wid; break }
@@ -57,22 +59,21 @@ function GameCanvas({ stageId, progress, onClear }) {
       }
       const state = stateRef.current
       stepGame(state, input)
-      render(ctx, state)
 
       if (state.status === 'retry' && state.transitionTimer <= 0) {
         stateRef.current = freshState(stageId, progressRef.current)
       } else if (state.status === 'clear' && state.transitionTimer <= 0) {
         onClear(state.rewardWeaponId, stageId)
-        return
+        return false
       }
-      rafRef.current = requestAnimationFrame(loop)
     }
-    rafRef.current = requestAnimationFrame(loop)
+    // fixed 60 steps/second, so the game runs the same speed on every screen
+    const stop = fixedLoop(step, () => render(ctx, stateRef.current))
 
     return () => {
       window.removeEventListener('keydown', onKeyDown)
       window.removeEventListener('keyup', onKeyUp)
-      if (rafRef.current) cancelAnimationFrame(rafRef.current)
+      stop()
     }
   }, [stageId, onClear])
 
@@ -90,10 +91,12 @@ function StageSelect({ progress, defeated, onPick }) {
       <div className={styles.bossGrid}>
         {BOSSES.map(boss => {
           const done = defeated.has(boss.id)
+          const locked = boss.final && BOSSES.some(b => !b.final && !defeated.has(b.id))
           return (
-            <button key={boss.id} className={`${styles.bossCard} ${done ? styles.bossDone : ''}`} onClick={() => onPick(boss.stageId)}>
+            <button key={boss.id} className={`${styles.bossCard} ${done ? styles.bossDone : ''}`} disabled={locked} style={boss.final ? { gridColumn: '1 / -1', opacity: locked ? 0.5 : 1 } : undefined} onClick={() => onPick(boss.stageId)}>
               <div className={styles.bossPortrait} style={{ background: boss.color }}>
                 {done && <span className={styles.checkmark}>✓</span>}
+                {locked && <span className={styles.checkmark}>🔒</span>}
               </div>
               <div className={styles.bossName}>{boss.name}</div>
               <div className={styles.stageName}>{boss.stageName}</div>
@@ -127,10 +130,11 @@ export default function ObviousMegaManKnockoff() {
     setDefeated(nextDefeated)
     setProgress(prev => {
       const weapons = new Set(prev.weapons)
-      weapons.add(rewardWeaponId)
+      if (rewardWeaponId) weapons.add(rewardWeaponId)
       return { weapons, equippedWeapon: prev.equippedWeapon }
     })
-    if (nextDefeated.size >= BOSSES.length) setScreen('win')
+    // beating Doc Brainbolt (the final fortress) wins the game
+    if (boss?.final) setScreen('win')
     else setScreen('select')
   }
 
@@ -140,14 +144,14 @@ export default function ObviousMegaManKnockoff() {
         <div className={styles.center}>
           <h1 className={styles.title}>🔵 The Obvious Mega Man Knockoff</h1>
           <p className={styles.blurb}>
-            Four Robot Masters, in whatever order you like. Run and gun through each stage with an
+            Four Robot Masters, in whatever order you like — then Doc Brainbolt's fortress. Run and gun through each stage with an
             infinite buster, take down the boss at the end, and steal their signature weapon — the
             trick is figuring out which weapon each boss actually hates. Any resemblance to a
             certain blue bomber and his rogues' gallery is <em>extremely</em> on purpose and also
             legally just vibes.
           </p>
           <p className={styles.controls}>
-            ← → move · ↑ / Space jump · Z or X shoot · 1–5 switch weapon (once you've got more than
+            ← → move · ↑ / Space jump · Z or X shoot (hold to charge a big shot!) · 1–5 switch weapon (once you've got more than
             the buster)
           </p>
           <button className={styles.bigBtn} onClick={() => setScreen('select')}>▶ Start Knocking Off</button>

@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import styles from './ObviousDonkeyKongKnockoff.module.css'
 import { W, H } from './constants.js'
-import { freshState, stepGame, nextStageState, restartRun } from './engine.js'
+import { freshState, stepGame, nextStageState, nextRoundState, restartRun } from './engine.js'
+import { setupCanvas, fixedLoop } from '../shared/knockoffKit.js'
 import { renderGame } from './render.js'
 
 // ── The Obvious Donkey Kong Knockoff ──────────────────────────────────
@@ -23,7 +24,8 @@ function GameCanvas({ initialState, onCleared, onGameOver }) {
 
   useEffect(() => {
     const canvas = canvasRef.current
-    const ctx = canvas.getContext('2d')
+    const ctx = setupCanvas(canvas, W, H)
+    if (import.meta.env.DEV) window.__dk = { get state() { return stateRef.current } } // dev/test hook
 
     function onKeyDown(e) {
       if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space'].includes(e.code)) e.preventDefault()
@@ -33,7 +35,7 @@ function GameCanvas({ initialState, onCleared, onGameOver }) {
     window.addEventListener('keydown', onKeyDown)
     window.addEventListener('keyup', onKeyUp)
 
-    function loop() {
+    function step() {
       const k = keysRef.current
       const input = {
         left: k.has('ArrowLeft') || k.has('KeyA'),
@@ -44,7 +46,6 @@ function GameCanvas({ initialState, onCleared, onGameOver }) {
       }
       const state = stateRef.current
       stepGame(state, input)
-      renderGame(ctx, state)
 
       if (!advancedRef.current && state.status === 'cleared') {
         advancedRef.current = true
@@ -53,14 +54,14 @@ function GameCanvas({ initialState, onCleared, onGameOver }) {
         advancedRef.current = true
         setTimeout(() => onGameOver(state), 1500)
       }
-      rafRef.current = requestAnimationFrame(loop)
     }
-    rafRef.current = requestAnimationFrame(loop)
+    // fixed 60 steps/second, so the game runs the same speed on every screen
+    const stop = fixedLoop(step, () => renderGame(ctx, stateRef.current))
 
     return () => {
       window.removeEventListener('keydown', onKeyDown)
       window.removeEventListener('keyup', onKeyUp)
-      if (rafRef.current) cancelAnimationFrame(rafRef.current)
+      stop()
     }
   }, [])
 
@@ -76,6 +77,7 @@ export default function ObviousDonkeyKongKnockoff() {
     setRunState(freshState(0))
     setScreen('playing')
   }
+  const [lastState, setLastState] = useState(null)
   function handleCleared(clearedState) {
     const next = nextStageState(clearedState)
     if (next) {
@@ -83,6 +85,7 @@ export default function ObviousDonkeyKongKnockoff() {
       setScreen('playing')
     } else {
       setFinalScore(clearedState.score)
+      setLastState(clearedState)
       setScreen('win')
     }
   }
@@ -99,7 +102,8 @@ export default function ObviousDonkeyKongKnockoff() {
           <p className={styles.blurb}>
             Krunk the ape has snatched Biscuit the dog and he is <em>not</em> giving them back.
             Climb the girders, dodge the barrels he keeps rolling down at you, grab the hammer when
-            you see it, and work your way up through three stages to get Biscuit home. Any
+            you see it (it smashes living flames too), and work your way up through five stages to
+            get Biscuit home — then try the faster rounds. Any
             resemblance to a certain barrel-throwing arcade classic is <em>extremely</em> on purpose
             and also legally just vibes.
           </p>
@@ -114,14 +118,19 @@ export default function ObviousDonkeyKongKnockoff() {
       )}
 
       {screen === 'playing' && runState && (
-        <GameCanvas key={runState.stageIndex} initialState={runState} onCleared={handleCleared} onGameOver={handleGameOver} />
+        <GameCanvas key={`${runState.round || 1}-${runState.stageIndex}`} initialState={runState} onCleared={handleCleared} onGameOver={handleGameOver} />
       )}
 
       {screen === 'win' && (
         <div className={styles.center}>
           <h1 className={styles.title}>🐶 Biscuit is home!</h1>
-          <p className={styles.blurb}>Krunk gave up after three stages. Final score: {finalScore}.</p>
+          <p className={styles.blurb}>Krunk gave up after all five stages. Score so far: {finalScore}.</p>
           <div className={styles.row}>
+            {lastState && (
+              <button className={styles.bigBtn} onClick={() => { setRunState(nextRoundState(lastState)); setScreen('playing') }}>
+                🔥 Round {(lastState.round || 1) + 1} (faster!)
+              </button>
+            )}
             <button className={styles.bigBtn} onClick={() => { setRunState(restartRun()); setScreen('playing') }}>
               Play Again
             </button>

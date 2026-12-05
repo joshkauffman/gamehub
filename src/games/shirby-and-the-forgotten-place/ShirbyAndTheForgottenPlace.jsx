@@ -2,10 +2,11 @@ import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import styles from './ShirbyAndTheForgottenPlace.module.css'
 import { W, H } from './constants.js'
-import { freshState, stepGame } from './engine.js'
+import { freshState, stepGame, loadLevel } from './engine.js'
 import { render } from './render.js'
 import { LEVELS } from './levels.js'
 import { useHorrorMode } from '../../HorrorMode.jsx'
+import { setupCanvas, fixedLoop } from '../shared/knockoffKit.js'
 
 // ── Shirby and the Forgotten Place ────────────────────────────────────
 // Everything here is original code and procedurally-drawn shapes (no
@@ -23,7 +24,6 @@ function GameCanvas({ onFinish }) {
   const canvasRef = useRef(null)
   const stateRef = useRef(null)
   const keysRef = useRef(new Set())
-  const rafRef = useRef(null)
   if (!stateRef.current) stateRef.current = freshState()
 
   const horrorMode = useHorrorMode()
@@ -32,7 +32,8 @@ function GameCanvas({ onFinish }) {
 
   useEffect(() => {
     const canvas = canvasRef.current
-    const ctx = canvas.getContext('2d')
+    const ctx = setupCanvas(canvas, W, H)
+    if (import.meta.env.DEV) window.__shirby = { get state() { return stateRef.current }, loadLevel: (i) => loadLevel(stateRef.current, i, false) } // dev/test hook
 
     function onKeyDown(e) {
       const blocked = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space'].includes(e.code)
@@ -43,7 +44,7 @@ function GameCanvas({ onFinish }) {
     window.addEventListener('keydown', onKeyDown)
     window.addEventListener('keyup', onKeyUp)
 
-    function loop() {
+    function step() {
       const k = keysRef.current
       const input = {
         left: k.has('ArrowLeft') || k.has('KeyA'),
@@ -56,19 +57,18 @@ function GameCanvas({ onFinish }) {
       const state = stateRef.current
       state.horrorMode = horrorModeRef.current
       stepGame(state, input)
-      render(ctx, state)
       if (state.status === 'win' || state.status === 'gameover') {
         onFinish(state.status, state.score)
-        return
+        return false
       }
-      rafRef.current = requestAnimationFrame(loop)
     }
-    rafRef.current = requestAnimationFrame(loop)
+    // fixed 60 steps/second so it plays the same speed on every screen
+    const stop = fixedLoop(step, () => render(ctx, stateRef.current))
 
     return () => {
       window.removeEventListener('keydown', onKeyDown)
       window.removeEventListener('keyup', onKeyUp)
-      if (rafRef.current) cancelAnimationFrame(rafRef.current)
+      stop()
     }
   }, [onFinish])
 
@@ -109,7 +109,7 @@ export default function ShirbyAndTheForgottenPlace() {
             <em>extremely</em> on purpose and also legally just vibes.
           </p>
           <p className={styles.controls}>
-            ← → move · ↑ / Space jump (hold in the air to float) · Z hold to inhale, tap ↓ to
+            ← → move · ↑ / Space jump (tap again in the air to puff up and fly, hold to float) · Z hold to inhale, tap ↓ to
             swallow (or discard an equipped power) · X spit a mouthful or use a copied power · H
             toggle horror mode
           </p>

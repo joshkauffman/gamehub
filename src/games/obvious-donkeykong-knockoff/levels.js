@@ -103,4 +103,55 @@ function stage3() {
   }
 }
 
-export const STAGES = [stage1(), stage2(), stage3()]
+// ── Stage 4 — Crossroads ────────────────────────────────────────────
+// Three ladder lanes, and two living flames are already out patrolling.
+function stage4() {
+  const rows = blank()
+  const girderRows = [18, 15, 12, 9, 6, 3]
+  for (const r of girderRows) girder(rows, r, 0, 39)
+  const lanes = [[5, 20, 34], [12, 27], [5, 20, 34], [12, 27], [20]]
+  lanes.forEach((cols, i) => cols.forEach(c => ladder(rows, c, girderRows[i + 1], girderRows[i])))
+  return {
+    id: 'crossroads', name: 'Crossroads', rows,
+    playerStart: { col: 2, row: 18 },
+    ape: { col: 6, row: 3 },
+    goal: { col: 34, row: 3 },
+    hammers: [{ col: 30, row: 15 }, { col: 9, row: 9 }],
+    rivets: [],
+    bonuses: [{ col: 36, row: 12, kind: 'toolbox' }, { col: 2, row: 6, kind: 'lunchbox' }],
+    startFlames: [{ col: 30, row: 18 }, { col: 16, row: 12 }],
+    barrelSpawn: { col: 8, row: 3 },
+    barrelInterval: 120,
+    chutes: [{ row: 3, col: 20 }, { row: 6, col: 12 }, { row: 9, col: 34 }, { row: 12, col: 12 }, { row: 15, col: 34 }],
+  }
+}
+
+// ── Stage 5 — Big Rivets ────────────────────────────────────────────
+// Three rivets on every girder, flames, and barrels — the grand finale.
+function stage5() {
+  const rows = blank()
+  const girderRows = [18, 15, 12, 9, 6, 3]
+  for (const r of girderRows) girder(rows, r, 0, 39)
+  const lanes = [[4, 35], [19], [4, 35], [19], [10, 29]]
+  lanes.forEach((cols, i) => cols.forEach(c => ladder(rows, c, girderRows[i + 1], girderRows[i])))
+  const rivets = []
+  for (const r of girderRows) for (const c of [12, 24, 32]) rivets.push({ col: c, row: r })
+  return {
+    id: 'big-rivets', name: 'Big Rivets', rows,
+    playerStart: { col: 2, row: 18 },
+    ape: { col: 18, row: 3 },
+    goal: null,
+    hammers: [{ col: 27, row: 12 }, { col: 8, row: 6 }],
+    rivets,
+    bonuses: [{ col: 37, row: 9, kind: 'helmet' }],
+    startFlames: [{ col: 25, row: 15 }],
+    barrelSpawn: { col: 16, row: 3 },
+    barrelInterval: 130,
+    chutes: [{ row: 3, col: 10 }, { row: 6, col: 19 }, { row: 9, col: 35 }, { row: 12, col: 19 }, { row: 15, col: 4 }],
+  }
+}
+
+export const STAGES = [stage1(), stage2(), stage3(), stage4(), stage5()]
+STAGES[0].bonuses = [{ col: 36, row: 9, kind: 'lunchbox' }]
+STAGES[1].bonuses = [{ col: 3, row: 12, kind: 'toolbox' }]
+STAGES[2].bonuses = [{ col: 36, row: 15, kind: 'helmet' }]

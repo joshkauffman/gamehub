@@ -103,7 +103,7 @@ function makeEnemy(def) {
   }
 }
 
-function loadRoom(state, roomKey, entrySide) {
+export function loadRoom(state, roomKey, entrySide) {
   const room = WORLD[roomKey]
   state.roomKey = roomKey
   state.roomName = room.name
@@ -231,6 +231,7 @@ function collectItem(state, item) {
 }
 
 function hurtPlayer(state, amount) {
+  state.shake = Math.max(state.shake || 0, 6)
   const p = state.player
   if (p.invincible > 0) return
   p.energy -= amount
@@ -287,6 +288,7 @@ function hurtBoss(state, dmg) {
   const b = state.boss
   if (!b || !b.alive) return
   b.hp -= dmg
+  state.shake = Math.max(state.shake || 0, 5)
   b.flash = 8
   spawnParticles(state, b.x + b.w / 2, b.y + b.h / 2, '#ff8a8a', 10)
   if (b.hp <= 0) {
@@ -489,11 +491,13 @@ export function stepGame(state, input) {
   if (!input.left && !input.right) p.boosting = false
 
   // ── Jump ──────────────────────────────────────────────────────────
-  if (!p.morphed) {
-    if (input.jump && p.onGround) {
-      p.vy = JUMP_V * (p.abilities.highJump ? HIGH_JUMP_MULT : 1)
-    }
-  }
+  // friendlier jumping: coyote time, a remembered early press, short hops
+  if (p.onGround) p.coyote = 7; else if (p.coyote > 0) p.coyote--
+  if (upPressed) p.jumpBuf = 7; else if (p.jumpBuf > 0) p.jumpBuf--
+  if (!p.morphed && p.jumpBuf > 0 && p.coyote > 0) {
+    p.vy = JUMP_V * (p.abilities.highJump ? HIGH_JUMP_MULT : 1)
+    p.jumpBuf = 0; p.coyote = 0; p.jumping = true
+  } else if (!input.jump && p.jumping && p.vy < -4) { p.vy = -4; p.jumping = false }
   p.prevJumpHeld = input.jump
 
   p.vy += GRAVITY

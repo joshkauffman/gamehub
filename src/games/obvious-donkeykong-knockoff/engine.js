@@ -42,10 +42,15 @@ function moveVerticalOnGirders(state, e) {
   }
 }
 
-export function freshState(stageIndex = 0, lives = LIVES_START, score = 0) {
+export function freshState(stageIndex = 0, lives = LIVES_START, score = 0, round = 1) {
   const stage = STAGES[stageIndex]
   return {
-    stageIndex,
+    stageIndex, round,
+    // each new round speeds the barrels up
+    speedMult: 1 + (round - 1) * 0.25,
+    flames: (stage.startFlames || []).map(f => makeFlame(f.col, f.row)),
+    bonuses: (stage.bonuses || []).map(b => ({ ...b, taken: false })),
+    popups: [],
     tiles: stage.rows.map(r => r.slice()),
     stage,
     lives, score,
@@ -64,6 +69,21 @@ export function freshState(stageIndex = 0, lives = LIVES_START, score = 0) {
   }
 }
 
+// Living flames: they creep along a girder and sometimes climb a ladder up
+// (or down). The hammer smashes them.
+// The girder row at the far end of a ladder that starts at (row, col) going
+// dir (-1 up, +1 down), or null if there's no ladder there.
+function ladderEnd(state, row, col, dir) {
+  if (!isLadderAt(state, row + dir, col) && !(dir > 0 && isLadderAt(state, row, col) && isLadderAt(state, row + 1, col))) return null
+  for (let r = row + dir; r >= 0 && r < ROWS; r += dir) {
+    if (isSolidAt(state, r, col)) return r
+    if (!isLadderAt(state, r, col)) return null
+  }
+  return null
+}
+function makeFlame(col, row) {
+  return { x: colToX(col), y: rowToY(row) - 18, w: 16, h: 18, vx: 0.8, vy: 0, onGround: true, climbing: 0, decideT: 60, dead: false }
+}
 function showMessage(state, text, frames = 90) { state.message = text; state.messageTimer = frames }
 
 function respawnPlayer(state) {
@@ -72,6 +92,7 @@ function respawnPlayer(state) {
   p.x = colToX(stage.playerStart.col); p.y = rowToY(stage.playerStart.row) - p.h
   p.vx = 0; p.vy = 0; p.climbing = false; p.hammerTimer = 0; p.invulnTimer = 90
   state.barrels = []
+  state.flames = (state.stage.startFlames || []).map(f => makeFlame(f.col, f.row))
   state.barrelTimer = 90
 }
 
@@ -97,7 +118,7 @@ function spawnBarrel(state) {
   const dir = chute && colToX(chute.col) < startX ? -1 : 1
   state.barrels.push({
     x: startX, y: rowToY(sp.row) - BARREL_SIZE.h, w: BARREL_SIZE.w, h: BARREL_SIZE.h,
-    vx: BARREL_SPEED * dir, vy: 0, onGround: true, scored: false, rollPhase: 0, age: 0,
+    vx: BARREL_SPEED * dir * (state.speedMult || 1), vy: 0, onGround: true, scored: false, rollPhase: 0, age: 0,
   })
 }
 
@@ -113,6 +134,9 @@ export function stepGame(state, input) {
   const foot = footTile(p)
   const onLadderNow = isLadderAt(state, foot.row, foot.col)
 
+  // jumping: a jump pressed a few frames early still counts
+  if (input.jump && !p.prevJump) p.jumpBuf = 6; else if (p.jumpBuf > 0) p.jumpBuf--
+  p.prevJump = input.jump
   if (onLadderNow && !input.left && !input.right && (input.up || input.down || p.climbing)) {
     p.climbing = true
     p.vy = input.up ? -CLIMB_SPEED : input.down ? CLIMB_SPEED : 0
@@ -136,7 +160,7 @@ export function stepGame(state, input) {
     p.x += p.vx
     p.x = Math.max(TILE, Math.min(COLS * TILE - TILE - p.w, p.x))
 
-    if (input.jump && p.onGround) { p.vy = JUMP_V; p.onGround = false; p.jumping = true }
+    if (p.jumpBuf > 0 && p.onGround) { p.vy = JUMP_V; p.onGround = false; p.jumping = true; p.jumpBuf = 0 }
     p.vy += GRAVITY
     if (p.vy > 14) p.vy = 14
     moveVerticalOnGirders(state, p)
@@ -165,7 +189,8 @@ export function stepGame(state, input) {
   // during a multi-tile fall, which could otherwise carry a barrel
   // past the next girder's solid columns entirely.
   state.barrelTimer--
-  if (state.barrelTimer <= 0) { spawnBarrel(state); state.barrelTimer = state.stage.barrelInterval }
+  if (state.barrelTimer <= 0) { spawnBarrel(state); state.barrelTimer = Math.round(state.stage.barrelInterval / (state.speedMult || 1)) }
+  if (state.barrelTimer === 30) state.apeThrow = 30 // wind-up animation before the throw
 
   for (const b of state.barrels) {
     b.age++
@@ -187,14 +212,18 @@ export function stepGame(state, input) {
           b.y = rowToY(row) + TILE
           b.onGround = false
         } else {
-          b.vx = b.x < chuteX ? Math.abs(BARREL_SPEED) : -Math.abs(BARREL_SPEED)
+          b.vx = (b.x < chuteX ? 1 : -1) * BARREL_SPEED * (state.speedMult || 1)
           b.x += b.vx
         }
       } else {
-        // No chute at this row (the floor) — just pace back and forth.
+        // No chute at this row (the floor): roll to the left into the oil
+        // drum, which bursts into a living flame (max 3 at a time).
+        b.vx = -Math.abs(b.vx)
         b.x += b.vx
-        if (b.x < 0) { b.x = 0; b.vx = Math.abs(b.vx) }
-        else if (b.x > W - b.w) { b.x = W - b.w; b.vx = -Math.abs(b.vx) }
+        if (b.x < TILE * 1.5) {
+          b.dead = true
+          if (state.flames.length < 3) { state.flames.push(makeFlame(2, ROWS - 2)); showMessage(state, '🔥 The oil drum caught fire!', 50) }
+        }
       }
     }
     b.vy += GRAVITY
@@ -211,19 +240,59 @@ export function stepGame(state, input) {
       // just below the player's feet.
       if (!b.scored && !p.onGround && p.x < b.x + b.w && p.x + p.w > b.x) {
         const feetY = p.y + p.h
-        if (b.y > feetY - 6 && b.y < feetY + 18) { b.scored = true; state.score += SCORE_JUMP_BARREL }
+        if (b.y > feetY - 6 && b.y < feetY + 18) { b.scored = true; state.score += SCORE_JUMP_BARREL; state.popups.push({ x: b.x, y: b.y - 20, text: String(SCORE_JUMP_BARREL), t: 40 }) }
       }
       continue
     }
     if (p.hammerTimer > 0) {
       b.dead = true
       state.score += SCORE_SMASH_BARREL
+      state.popups.push({ x: b.x, y: b.y, text: String(SCORE_SMASH_BARREL), t: 40 })
     } else if (p.invulnTimer <= 0) {
       loseLife(state)
       break
     }
   }
   state.barrels = state.barrels.filter(b => !b.dead)
+
+  // ── Flames ───────────────────────────────────────────────────────
+  for (const f of state.flames) {
+    const fc = Math.floor((f.x + f.w / 2) / TILE)
+    const fr = Math.floor((f.y + f.h - PLAY_Y0) / TILE)
+    if (f.climbing) {
+      // climb toward the girder at the other end of this ladder
+      const dy = f.targetY - f.y
+      f.y += Math.sign(dy) * Math.min(Math.abs(dy), 0.9)
+      if (Math.abs(f.targetY - f.y) < 0.5) { f.y = f.targetY; f.climbing = 0; f.vy = 0 }
+    } else {
+      f.x += f.vx * (state.speedMult || 1)
+      if (f.x < TILE || f.x > COLS * TILE - TILE - f.w) f.vx *= -1
+      f.vy += GRAVITY; if (f.vy > 8) f.vy = 8
+      moveVerticalOnGirders(state, f)
+      f.decideT--
+      if (f.decideT <= 0 && f.onGround) {
+        f.decideT = 80 + Math.floor(Math.random() * 120)
+        const up = ladderEnd(state, fr, fc, -1), down = ladderEnd(state, fr, fc, 1)
+        if (up != null && Math.random() < 0.6) { f.climbing = -1; f.targetY = rowToY(up) - f.h; f.x = colToX(fc) + TILE / 2 - f.w / 2 }
+        else if (down != null && Math.random() < 0.3) { f.climbing = 1; f.targetY = rowToY(down) - f.h; f.x = colToX(fc) + TILE / 2 - f.w / 2 }
+        else if (Math.random() < 0.3) f.vx *= -1
+      }
+    }
+    if (aabb(p, f)) {
+      if (p.hammerTimer > 0) { f.dead = true; state.score += 200; state.popups.push({ x: f.x, y: f.y, text: '200', t: 40 }) }
+      else if (p.invulnTimer <= 0) { loseLife(state); break }
+    }
+  }
+  state.flames = state.flames.filter(f => !f.dead)
+
+  // ── Bonus items ──────────────────────────────────────────────────
+  for (const bo of state.bonuses) {
+    if (bo.taken) continue
+    if (aabb(p, { x: colToX(bo.col), y: rowToY(bo.row) - TILE, w: TILE, h: TILE })) { bo.taken = true; state.score += 300; state.popups.push({ x: colToX(bo.col), y: rowToY(bo.row) - TILE, text: '300', t: 50 }) }
+  }
+  state.popups.forEach(pp => { pp.t--; pp.y -= 0.6 })
+  state.popups = state.popups.filter(pp => pp.t > 0)
+  if (state.apeThrow > 0) state.apeThrow--
 
   // ── Win conditions ─────────────────────────────────────────────────
   if (state.status === 'playing') {
@@ -240,7 +309,9 @@ export function stepGame(state, input) {
 export function nextStageState(state) {
   const nextIndex = state.stageIndex + 1
   if (nextIndex >= STAGES.length) return null
-  return freshState(nextIndex, state.lives, state.score)
+  return freshState(nextIndex, state.lives, state.score, state.round || 1)
 }
+// After the last stage: start over from stage 1, faster, keeping the score.
+export function nextRoundState(state) { return freshState(0, Math.max(state.lives, 3), state.score, (state.round || 1) + 1) }
 
 export function restartRun() { return freshState(0, LIVES_START, 0) }
