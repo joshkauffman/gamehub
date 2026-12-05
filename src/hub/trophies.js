@@ -63,6 +63,13 @@ const READERS = {
     if (!kinds) return null
     return { medal: medal(kinds / 60), stats: [`🍪 ${kinds} different cards`, `🪙 ${s.coins} coins`] }
   },
+  'pixel-beasts': () => {
+    const s = json('pixel-beasts-v1')
+    if (!s) return null
+    const cups = Object.keys(s.trophies || {}).length, mons = (s.monsters || []).length
+    if (!cups && mons <= 4) return null
+    return { medal: s.bossBeaten ? 'gold' : cups >= 2 ? 'silver' : 'bronze', stats: [`🏆 ${cups} / 4 cups`, `👾 ${mons} / 12 monsters`, s.bossBeaten ? '🚪 escaped the game!' : null].filter(Boolean) }
+  },
   'five-nights-at-noahs': () => {
     const s = json('five-nights-at-noahs-v1')
     const n = s?.cleared ? Object.keys(s.cleared).length : 0

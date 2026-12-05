@@ -220,6 +220,13 @@ export const CATEGORIES = [
         path: '/avatar',
       },
       {
+        id: 'pixel-beasts',
+        title: 'Pixel Beasts',
+        description: "You got sucked into a video game… and you're a MONSTER. Race on your feet, in monster karts and flying through the sky across Candy World, Lava Castle, Cloud Sky and a Haunted City. Grab item boxes (homing fireballs, slime, ice bolts, glitch bombs), use your monster's power, find secret portals and hidden golden eggs, and hang on when the game GLITCHES: low gravity, pixel storms, missing track! Hatch mystery eggs for 12 monsters and parts to build your own, win all 4 cups, beat the Glitch Boss and escape. Race computer monsters or friends with a room code.",
+        emoji: '👾',
+        path: '/pixel-beasts',
+      },
+      {
         id: 'five-nights-at-noahs',
         title: "5 Nights at Noah's",
         description: "Noah has turned into an animatronic and hidden his favorite books inside five book worlds: the Eragon dragon-rider peaks, the Wings of Fire dragon kingdom, the Warriors clan forest, the Harry Potter wizard castle, and a Dungeons & Dragons dungeon. Sneak through each one in 3D, find every book and escape, while Noah (dressed as a dragon rider, a dragon, a clan cat, a wizard and a Dungeon Master) hunts you. Shine your flashlight to freeze him… if the battery lasts.",
