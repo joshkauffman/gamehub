@@ -7,7 +7,7 @@
 
 import {
   CELL, PLAYER_R, WALK, SPRINT, STAMINA_MAX, BATTERY_MAX, BATTERY_DRAIN, BATTERY_FREEZE_DRAIN,
-  BATTERY_RECHARGE, CATCH_DIST, FREEZE_RANGE, SIGHT_RANGE, NIGHTS,
+  BATTERY_RECHARGE, CATCH_DIST, FREEZE_RANGE, SIGHT_RANGE, ALL_NIGHTS,
 } from './constants.js'
 
 function rng(seed) {
@@ -111,8 +111,38 @@ export function lineOfSight(g, ax, az, bx, bz) {
 }
 
 // ── A night ───────────────────────────────────────────────────────────
-export function createNight(nightIndex, seed = Date.now()) {
-  const night = NIGHTS[nightIndex]
+export function makePlayer(id, name, start, idx = 0) {
+  return {
+    id, name, x: toWorld(start[0]) + (idx % 2) * 0.6 - 0.3, z: toWorld(start[1]) + (idx > 1 ? 0.6 : 0) - 0.3, yaw: Math.PI * 0.25 + Math.PI, pitch: 0,
+    stamina: STAMINA_MAX, staminaMax: STAMINA_MAX, battery: BATTERY_MAX, batteryMax: BATTERY_MAX, rechargeMul: 1, wide: false, turbo: false,
+    light: true, bob: 0, moving: false, sprinting: false, down: 0, graceT: 0, speedT: 0, lives: 0,
+  }
+}
+
+// Shop upgrades (perks = { bigBattery, fastCharge, wideBeam, turbo, sneakers, lives })
+export function applyPerks(p, perks = {}) {
+  if (perks.bigBattery) { p.batteryMax = BATTERY_MAX * 1.5; p.battery = p.batteryMax }
+  if (perks.fastCharge) p.rechargeMul = 2
+  if (perks.wideBeam) p.wide = true
+  if (perks.turbo) p.turbo = true
+  if (perks.sneakers) { p.staminaMax = STAMINA_MAX * 1.6; p.stamina = p.staminaMax }
+  p.lives = perks.lives || 0
+}
+
+// Power-ups (bought in the lobby). Returns true if it was used.
+export function useItem(s, p, kind) {
+  if (s.status !== 'playing' || p.down > 0) return false
+  if (kind === 'speed') { p.speedT = 6; s.events.push({ type: 'item', kind }); return true }
+  if (kind === 'battery') { if (p.battery >= p.batteryMax - 1) return false; p.battery = p.batteryMax; s.events.push({ type: 'item', kind }); return true }
+  if (kind === 'decoy') { dropDecoy(s, p.x, p.z); s.events.push({ type: 'item', kind }); return true }
+  return false
+}
+export function dropDecoy(s, x, z) { s.decoy = { x, z, t: 9 } }
+
+// players: [{ id, name }] (solo: omitted). The first one is "you" on this computer
+// unless the caller swaps s.player afterwards.
+export function createNight(nightIndex, seed = Date.now(), players = null) {
+  const night = ALL_NIGHTS[nightIndex]
   const rand = rng(seed + nightIndex * 977)
   const size = night.size
   const grid = makeMaze(size, rand)
@@ -145,18 +175,23 @@ export function createNight(nightIndex, seed = Date.now()) {
   // decorations: some open cells get props (rendered per theme)
   const props = open.filter(([x, y]) => dist[y][x] > 1 && rand() < 0.12 && !books.some(b => b.cx === x && b.cy === y)).map(([x, y]) => ({ x: toWorld(x) + (rand() - 0.5) * 1.2, z: toWorld(y) + (rand() - 0.5) * 1.2, kind: Math.floor(rand() * 3), rot: rand() * 6.28 }))
 
-  return {
+  const st = {
     nightIndex, night, size, grid, seed,
     status: 'intro', // intro | playing | caught | escaped
     t: 0, introT: 3.2,
-    player: { x: toWorld(start[0]), z: toWorld(start[1]), yaw: Math.PI * 0.25 + Math.PI, pitch: 0, stamina: STAMINA_MAX, battery: BATTERY_MAX, light: true, bob: 0, moving: false },
+    start,
     noah: {
       x: toWorld(nc[0]), z: toWorld(nc[1]), yaw: 0, mode: 'wander', path: [], repath: 0, frozen: false, lastSeen: null,
-      stepT: 0, alertT: 0, graceT: 6, walkPhase: 0,
+      stepT: 0, alertT: 0, graceT: 6, walkPhase: 0, steps: 0, spots: 0, retreats: 0, catches: 0,
     },
     books, exit: { cx: exit[0], cy: exit[1], x: toWorld(exit[0]), z: toWorld(exit[1]) }, exitOpen: false, props,
     events: [], rand,
+    multi: !!players,
   }
+  const list = (players || [{ id: 'me', name: 'You' }]).map((pl, i) => makePlayer(pl.id, pl.name, start, i))
+  st.players = list
+  st.player = list[0]
+  return st
 }
 
 export function booksLeft(s) { return s.books.filter(b => !b.taken).length }
@@ -168,16 +203,22 @@ function moveCircle(g, ent, dx, dz, r) {
   if (tryAxis(ent.x, ent.z + dz)) ent.z += dz
 }
 
-// input: { forward, back, left, right, sprint, turn (radians this step), lookUp }
-export function step(s, input, dt) {
-  if (dt <= 0) return
-  dt = Math.min(dt, 0.05)
-  s.t += dt
-  if (s.status === 'intro') { s.introT -= dt; if (s.introT <= 0) s.status = 'playing'; return }
-  if (s.status !== 'playing') return
-  const p = s.player, n = s.noah, night = s.night
+// Is this player's flashlight pointed at Noah (in range, in view, nothing in between)?
+export function lightOnNoah(s, p) {
+  const n = s.noah
+  if (!p.light || p.down > 0 || n.mode === 'retreat') return false
+  const dx = n.x - p.x, dz = n.z - p.z, d = Math.hypot(dx, dz)
+  if (d > FREEZE_RANGE || d < 0.01) return false
+  const fx = -Math.sin(p.yaw), fz = -Math.cos(p.yaw)
+  return (fx * dx + fz * dz) / d > (p.wide ? 0.6 : 0.75) && lineOfSight(s.grid, p.x, p.z, n.x, n.z)
+}
 
-  // ── player
+// One player's own movement, stamina and flashlight. In multiplayer each
+// computer runs this only for its own player.
+// input: { forward, back, left, right, sprint, turn, pitch, toggleLight }
+export function stepPlayer(s, p, input, dt) {
+  if (p.down > 0) return
+  if (p.graceT > 0) p.graceT -= dt
   p.yaw += input.turn || 0
   p.pitch = Math.max(-1.2, Math.min(1.2, p.pitch + (input.pitch || 0)))
   const fx = -Math.sin(p.yaw), fz = -Math.cos(p.yaw)
@@ -189,80 +230,108 @@ export function step(s, input, dt) {
   if (input.right) { mx += rx; mz += rz }
   const ml = Math.hypot(mx, mz)
   p.moving = ml > 0
-  const sprinting = input.sprint && p.moving && p.stamina > 0
-  if (sprinting) p.stamina = Math.max(0, p.stamina - dt)
-  else p.stamina = Math.min(STAMINA_MAX, p.stamina + dt * 0.6)
+  if (p.speedT > 0) p.speedT -= dt
+  p.sprinting = !!input.sprint && p.moving && p.stamina > 0
+  if (p.sprinting) p.stamina = Math.max(0, p.stamina - dt)
+  else p.stamina = Math.min(p.staminaMax || STAMINA_MAX, p.stamina + dt * 0.6)
   if (ml > 0) {
-    const sp = (sprinting ? SPRINT : WALK) * dt / ml
+    const sp = (p.sprinting ? SPRINT : WALK) * (p.speedT > 0 ? 1.7 : 1) * dt / ml
     moveCircle(s.grid, p, mx * sp, mz * sp, PLAYER_R)
-    p.bob += dt * (sprinting ? 13 : 9)
+    p.bob += dt * (p.sprinting ? 13 : 9)
   }
-  // flashlight battery
   if (input.toggleLight) { p.light = !p.light && p.battery > 1; s.events.push({ type: 'click' }) }
-  if (p.light) { p.battery -= BATTERY_DRAIN * dt; if (p.battery <= 0) { p.battery = 0; p.light = false; s.events.push({ type: 'batteryDead' }) } }
-  else p.battery = Math.min(BATTERY_MAX, p.battery + BATTERY_RECHARGE * dt)
+  if (p.light) {
+    p.battery -= (BATTERY_DRAIN + (s.noah.frozen && lightOnNoah(s, p) ? BATTERY_FREEZE_DRAIN : 0)) * dt
+    if (p.battery <= 0) { p.battery = 0; p.light = false; s.events.push({ type: 'batteryDead' }) }
+  } else p.battery = Math.min(p.batteryMax || BATTERY_MAX, p.battery + BATTERY_RECHARGE * (p.rechargeMul || 1) * dt)
+}
 
-  // ── books
+const alive = (p) => p.down <= 0
+
+// Books, the exit, and Noah. Solo runs this every frame; in multiplayer
+// only the host does, and sends the results to everyone.
+export function stepWorld(s, dt) {
+  const n = s.noah, night = s.night
+  const players = s.players
+
+  // knocked-out players come back at the start after a while
+  for (const p of players) {
+    if (p.down > 0) {
+      p.down -= dt
+      if (p.down <= 0) { p.down = 0; p.x = toWorld(s.start[0]); p.z = toWorld(s.start[1]); p.graceT = 4; p.battery = p.batteryMax || BATTERY_MAX; s.events.push({ type: 'revived', id: p.id }) }
+    }
+  }
+
+  // ── books (anyone can grab them)
   for (const b of s.books) {
     if (b.taken) continue
-    if (Math.hypot(b.x - p.x, b.z - p.z) < 1.1) {
+    const p = players.find(pl => alive(pl) && Math.hypot(b.x - pl.x, b.z - pl.z) < 1.1)
+    if (p) {
       b.taken = true
-      s.events.push({ type: 'book', left: booksLeft(s) })
+      s.events.push({ type: 'book', left: booksLeft(s), by: p.id })
       // grabbing a book makes noise: Noah hears where you are
       n.lastSeen = { x: p.x, z: p.z }
       if (n.mode === 'wander') { n.mode = 'hunt'; n.repath = 0 }
       if (booksLeft(s) === 0) { s.exitOpen = true; s.events.push({ type: 'exitOpen' }) }
     }
   }
-  if (s.exitOpen && Math.hypot(s.exit.x - p.x, s.exit.z - p.z) < 1.2) { s.status = 'escaped'; s.events.push({ type: 'escaped' }); return }
+  if (s.exitOpen && players.some(p => alive(p) && Math.hypot(s.exit.x - p.x, s.exit.z - p.z) < 1.2)) { s.status = 'escaped'; s.events.push({ type: 'escaped' }); return }
 
   // ── Noah
   if (n.graceT > 0) n.graceT -= dt
-  const dx = p.x - n.x, dz = p.z - n.z
-  const dist = Math.hypot(dx, dz)
   const sightRange = SIGHT_RANGE * (0.6 + s.nightIndex * 0.1)
-  const sees = dist < sightRange && lineOfSight(s.grid, n.x, n.z, p.x, p.z)
-  // frozen if the flashlight is on him: he's in front of you, in range, visible
-  const toNx = -dx / (dist || 1), toNz = -dz / (dist || 1)
-  const facing = fx * toNx + fz * toNz
-  n.frozen = p.light && dist < FREEZE_RANGE && facing > 0.75 && lineOfSight(s.grid, n.x, n.z, p.x, p.z) && n.mode !== 'retreat'
+  // who can he see? he goes for the closest one
+  let target = null, tDist = Infinity
+  for (const p of players) {
+    if (!alive(p) || p.graceT > 0) continue
+    const d = Math.hypot(p.x - n.x, p.z - n.z)
+    if (d < sightRange && d < tDist && lineOfSight(s.grid, n.x, n.z, p.x, p.z)) { target = p; tDist = d }
+  }
+  // anyone shining a light on him freezes him
+  const holders = players.filter(p => lightOnNoah(s, p))
+  n.frozen = holders.length > 0
   if (n.frozen) {
-    p.battery = Math.max(0, p.battery - BATTERY_FREEZE_DRAIN * dt)
-    n.freezeT = (n.freezeT || 0) + dt
+    n.freezeT = (n.freezeT || 0) + dt * (1 + (holders.length - 1) * 0.5) * (holders.some(h => h.turbo) ? 1.6 : 1)
     // held in the light long enough: he powers down and stomps off somewhere far away
     if (n.freezeT > 1.2) {
-      n.freezeT = 0; n.frozen = false; n.mode = 'retreat'; n.retreatT = 7 - s.nightIndex * 0.6
-      const far = []
-      for (let y = 1; y < s.size - 1; y++) for (let x = 1; x < s.size - 1; x++) if (s.grid[y][x] === false && Math.abs(x - toCell(p.x)) + Math.abs(y - toCell(p.z)) > s.size * 0.7) far.push([x, y])
-      const g = far[Math.floor(s.rand() * far.length)]
-      n.path = g ? findPath(s.grid, toCell(n.x), toCell(n.z), g[0], g[1]) : []
+      n.freezeT = 0; n.frozen = false
+      sendAway(s, holders[0])
+      n.retreats++
       s.events.push({ type: 'noahRetreat' })
     }
   } else if (n.freezeT > 0) n.freezeT = Math.max(0, n.freezeT - dt * 0.5)
   if (n.mode === 'retreat') { n.retreatT -= dt; if (n.retreatT <= 0) { n.mode = 'wander'; n.path = [] } }
 
-  if (sees && n.graceT <= 0 && n.mode !== 'retreat') {
-    if (n.mode !== 'chase') { s.events.push({ type: 'spotted' }); n.alertT = 1.2 }
-    n.mode = 'chase'; n.lastSeen = { x: p.x, z: p.z }
+  // a decoy book pulls him away unless someone is right in front of him
+  if (s.decoy) {
+    s.decoy.t -= dt
+    if (s.decoy.t <= 0 || Math.hypot(s.decoy.x - n.x, s.decoy.z - n.z) < 1) { s.decoy = null; s.events.push({ type: 'decoyGone' }) }
+    else if (n.mode !== 'retreat' && !(target && tDist < 3.5)) {
+      if (n.mode !== 'decoy') { n.path = []; n.repath = 0 }
+      n.mode = 'decoy'; n.lastSeen = { x: s.decoy.x, z: s.decoy.z }; target = null
+    }
+  } else if (n.mode === 'decoy') { n.mode = 'wander'; n.path = [] }
+  if (target && n.graceT <= 0 && n.mode !== 'retreat') {
+    if (n.mode !== 'chase') { s.events.push({ type: 'spotted', id: target.id }); n.spots++; n.alertT = 1.2 }
+    n.mode = 'chase'; n.lastSeen = { x: target.x, z: target.z }
   } else if (n.mode === 'chase') {
     n.mode = 'hunt'; n.repath = 0
   }
   // noise: sprinting nearby gives you away
-  if (sprinting && dist < 7 && n.mode === 'wander') { n.mode = 'hunt'; n.lastSeen = { x: p.x, z: p.z }; n.repath = 0 }
+  for (const p of players) if (alive(p) && p.sprinting && n.mode === 'wander' && Math.hypot(p.x - n.x, p.z - n.z) < 7) { n.mode = 'hunt'; n.lastSeen = { x: p.x, z: p.z }; n.repath = 0 }
   if (n.alertT > 0) n.alertT -= dt
 
   if (!n.frozen) {
     const speed = n.mode === 'chase' ? night.noahChase : n.mode === 'retreat' ? night.noahSpeed * 1.4 : night.noahSpeed
     let tx, tz
-    if (n.mode === 'chase' && dist < CELL * 1.2) { tx = p.x; tz = p.z }
+    if (n.mode === 'chase' && target && tDist < CELL * 1.2) { tx = target.x; tz = target.z }
     else {
       n.repath -= dt
       if (n.mode !== 'retreat' && (n.repath <= 0 || !n.path.length)) {
         n.repath = n.mode === 'chase' ? 0.35 : 1.5
         let goal
-        if ((n.mode === 'chase' || n.mode === 'hunt') && n.lastSeen) goal = [toCell(n.lastSeen.x), toCell(n.lastSeen.z)]
+        if ((n.mode === 'chase' || n.mode === 'hunt' || n.mode === 'decoy') && n.lastSeen) goal = [toCell(n.lastSeen.x), toCell(n.lastSeen.z)]
         else if (!n.path.length) {
-          // wander toward a random open cell — usually somewhere near the player's half
           for (let k = 0; k < 20; k++) {
             const gx = 1 + Math.floor(s.rand() * (s.size - 2)), gy = 1 + Math.floor(s.rand() * (s.size - 2))
             if (s.grid[gy][gx] === false) { goal = [gx, gy]; break }
@@ -288,14 +357,63 @@ export function step(s, input, dt) {
         let d = want - n.yaw; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2
         n.yaw += d * Math.min(1, dt * 8)
         n.walkPhase += dt * speed * 2.2
-        // heavy animatronic footsteps
+        // heavy animatronic footsteps (each computer plays them by its own distance)
         n.stepT -= dt * speed
-        if (n.stepT <= 0) { n.stepT = 1.15; s.events.push({ type: 'noahStep', dist }) }
+        if (n.stepT <= 0) { n.stepT = 1.15; n.steps++; s.events.push({ type: 'noahStep' }) }
       }
     }
   }
 
-  if (dist < CATCH_DIST && n.graceT <= 0 && n.mode !== 'retreat') { s.status = 'caught'; s.events.push({ type: 'caught' }) }
+  // ── catching
+  if (n.graceT <= 0 && n.mode !== 'retreat') {
+    for (const p of players) {
+      if (!alive(p) || p.graceT > 0) continue
+      if (Math.hypot(p.x - n.x, p.z - n.z) >= CATCH_DIST) continue
+      n.catches++
+      if (p.lives > 0) {
+        // an Extra Life: you slip away back to the start
+        p.lives--
+        p.x = toWorld(s.start[0]); p.z = toWorld(s.start[1]); p.graceT = 4
+        sendAway(s, p)
+        s.events.push({ type: 'lifeUsed', id: p.id })
+        break
+      }
+      s.events.push({ type: 'caught', id: p.id })
+      if (!s.multi) { s.status = 'caught'; return }
+      // multiplayer: that player is knocked out for a bit; Noah stomps off
+      p.down = 10
+      p.light = false
+      sendAway(s, p)
+      n.retreatT = 4
+      if (players.every(pl => !alive(pl))) { s.status = 'caught'; return }
+      break
+    }
+  }
+}
+
+function sendAway(s, from) {
+  const n = s.noah
+  n.mode = 'retreat'; n.retreatT = 7 - s.nightIndex * 0.6
+  const far = []
+  for (let y = 1; y < s.size - 1; y++) for (let x = 1; x < s.size - 1; x++) if (s.grid[y][x] === false && Math.abs(x - toCell(from.x)) + Math.abs(y - toCell(from.z)) > s.size * 0.7) far.push([x, y])
+  const g = far[Math.floor(s.rand() * far.length)]
+  n.path = g ? findPath(s.grid, toCell(n.x), toCell(n.z), g[0], g[1]) : []
+}
+
+// The intro countdown + game clock. Everyone runs this.
+export function stepClock(s, dt) {
+  s.t += dt
+  if (s.status === 'intro') { s.introT -= dt; if (s.introT <= 0) s.status = 'playing' }
+}
+
+// Solo: everything, every frame.
+export function step(s, input, dt) {
+  if (dt <= 0) return
+  dt = Math.min(dt, 0.05)
+  stepClock(s, dt)
+  if (s.status !== 'playing') return
+  stepPlayer(s, s.player, input, dt)
+  stepWorld(s, dt)
 }
 
 // Helper for the HUD: direction (radians, relative to where you're

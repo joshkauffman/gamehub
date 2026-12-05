@@ -10,6 +10,7 @@ export const GAME_DATES = {
   'dungeon-crawler-free-roam': { added: '2026-09-06', updated: '2026-11-23' },
   'dungeon-crawler-max': { added: '2026-09-06', updated: '2026-11-28' },
   'easy-game': { added: '2026-11-14', updated: '2026-11-14' },
+  'five-nights-at-noahs': { added: '2026-12-05', updated: '2026-12-05' },
   'flappy-goose': { added: '2026-07-11', updated: '2026-11-28' },
   'geometry-rush': { added: '2026-08-30', updated: '2026-11-28' },
   'guugle': { added: '2026-10-18', updated: '2026-10-18' },

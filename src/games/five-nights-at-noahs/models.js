@@ -112,6 +112,9 @@ export function buildWorld(scene, s) {
     forest: () => noiseTex(hex(night.ground), ['#4a7a32', '#2a3a1a', '#6a4a2a', '#8a6a2a'], 64, { big: 4 }),
     castle: () => noiseTex(hex(night.ground), ['#6a4a32', '#4a3222'], 64, { planks: true }),
     dungeon: () => noiseTex(hex(night.ground), ['#4a4644', '#2a2624'], 64, { tiles: true }),
+    greek: () => noiseTex(hex(night.ground), ['#e8dcb8', '#b8ac88', '#c8d8a0'], 64, { tiles: true }),
+    school: () => noiseTex(hex(night.ground), ['#d8d4c8', '#a8a498', '#8ab8d8'], 64, { tiles: true }),
+    gameshow: () => noiseTex(hex(night.ground), ['#3a2a4a', '#ff4ad8', '#5affe8'], 64, { tiles: true }),
   }[night.decor]()
   floorTex.repeat.set(size, size)
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(span, span), new THREE.MeshLambertMaterial({ map: floorTex, color: 0xffffff }))
@@ -141,6 +144,29 @@ export function buildWorld(scene, s) {
   } else if (night.decor === 'kingdom') {
     instanced(new THREE.BoxGeometry(CELL, WALL_H + 1.5, CELL), new THREE.MeshLambertMaterial({ map: noiseTex(hex(night.wall), ['#a84a1a', '#d8783a', '#7a3412'], 64, { big: 6 }) }), (d, x, y) => { d.position.set(toWorld(x), (WALL_H + 1.5) / 2 - (hash(x, y) % 3) * 0.3, toWorld(y)); d.rotation.set(0, 0, 0); d.scale.set(1, 1, 1) })
     instanced(new THREE.ConeGeometry(1.0, 1.6, 5), new THREE.MeshLambertMaterial({ color: night.wallTop, flatShading: true }), (d, x, y) => { d.position.set(toWorld(x) + ((hash(x, y) % 3) - 1) * 0.5, WALL_H + 1.4, toWorld(y)); d.rotation.set(0, hash(x, y), 0); d.scale.setScalar(0.7 + (hash(y, x) % 4) * 0.15) })
+  } else if (night.decor === 'greek') {
+    // white marble columns with gold caps, hedges between them
+    instanced(new THREE.CylinderGeometry(0.6, 0.7, WALL_H + 0.6, 12), new THREE.MeshLambertMaterial({ map: noiseTex('#ece8dc', ['#d8d4c8', '#f8f4ec'], 32) }), (d, x, y) => { d.position.set(toWorld(x), (WALL_H + 0.6) / 2, toWorld(y)); d.rotation.set(0, 0, 0); d.scale.set(1, 1, 1) })
+    instanced(new THREE.BoxGeometry(CELL, 0.4, CELL), new THREE.MeshLambertMaterial({ color: night.wallTop }), (d, x, y) => { d.position.set(toWorld(x), WALL_H + 0.8, toWorld(y)); d.rotation.set(0, 0, 0); d.scale.set(1, 1, 1) })
+    instanced(new THREE.BoxGeometry(CELL * 0.95, 1.6, CELL * 0.95), new THREE.MeshLambertMaterial({ color: 0x3a7a3a, flatShading: true }), (d, x, y) => { d.position.set(toWorld(x), 0.8, toWorld(y)); d.rotation.set(0, 0, 0); d.scale.set(1, 1, 1) })
+  } else if (night.decor === 'school') {
+    // rows of blue lockers
+    const lockerTex = canvasTex(64, 128, (ctx, w, h) => {
+      ctx.fillStyle = hex(night.wall); ctx.fillRect(0, 0, w, h)
+      ctx.strokeStyle = 'rgba(0,0,0,0.45)'; ctx.lineWidth = 3
+      for (let x = 0; x <= w; x += w / 2) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke() }
+      ctx.fillStyle = 'rgba(0,0,0,0.4)'
+      for (let x = 6; x < w; x += w / 2) for (let k = 0; k < 4; k++) ctx.fillRect(x, 10 + k * 5, 18, 2)
+      ctx.fillStyle = '#d8d8e0'; for (let x = w / 2 - 6; x < w; x += w / 2) ctx.fillRect(x, h / 2, 3, 12)
+    })
+    lockerTex.wrapS = lockerTex.wrapT = THREE.RepeatWrapping; lockerTex.magFilter = THREE.NearestFilter
+    instanced(new THREE.BoxGeometry(CELL, WALL_H, CELL), new THREE.MeshLambertMaterial({ map: lockerTex }), (d, x, y) => { d.position.set(toWorld(x), WALL_H / 2, toWorld(y)); d.rotation.set(0, 0, 0); d.scale.set(1, 1, 1) })
+  } else if (night.decor === 'gameshow') {
+    // dark stage blocks with glowing neon trim
+    const tex = noiseTex(hex(night.wall), ['#2a2238', '#4a3a5a'], 64, { bricks: true })
+    instanced(new THREE.BoxGeometry(CELL, WALL_H, CELL), new THREE.MeshLambertMaterial({ map: tex }), (d, x, y) => { d.position.set(toWorld(x), WALL_H / 2, toWorld(y)); d.rotation.set(0, 0, 0); d.scale.set(1, 1, 1) })
+    instanced(new THREE.BoxGeometry(CELL * 1.01, 0.12, CELL * 1.01), new THREE.MeshBasicMaterial({ color: night.wallTop }), (d, x, y) => { d.position.set(toWorld(x), 2.2, toWorld(y)); d.rotation.set(0, 0, 0); d.scale.set(1, 1, 1) })
+    instanced(new THREE.BoxGeometry(CELL * 1.01, 0.08, CELL * 1.01), new THREE.MeshBasicMaterial({ color: night.accent }), (d, x, y) => { d.position.set(toWorld(x), 0.35, toWorld(y)); d.rotation.set(0, 0, 0); d.scale.set(1, 1, 1) })
   } else {
     // castle / dungeon: brick blocks with a slightly lighter cap
     const tex = noiseTex(hex(night.wall), night.decor === 'castle' ? ['#5a5a68', '#7a7a88'] : ['#3a3430', '#5a524c'], 64, { bricks: true })
@@ -150,21 +176,21 @@ export function buildWorld(scene, s) {
   }
 
   // ceiling for indoor worlds
-  if (night.decor === 'castle' || night.decor === 'dungeon') {
-    const ceil = new THREE.Mesh(new THREE.PlaneGeometry(span, span), new THREE.MeshLambertMaterial({ color: night.decor === 'castle' ? 0x1a1424 : 0x0e0a08 }))
+  if (['castle', 'dungeon', 'school', 'gameshow'].includes(night.decor)) {
+    const ceil = new THREE.Mesh(new THREE.PlaneGeometry(span, span), new THREE.MeshLambertMaterial({ color: { castle: 0x1a1424, dungeon: 0x0e0a08, school: 0xc8c8c0, gameshow: 0x0a0612 }[night.decor] }))
     ceil.rotation.x = Math.PI / 2; ceil.position.set(span / 2, WALL_H, span / 2)
     group.add(ceil)
   }
 
   // sky extras
-  if (night.decor === 'peaks' || night.decor === 'forest' || night.decor === 'kingdom') {
+  if (['peaks', 'forest', 'kingdom', 'greek'].includes(night.decor)) {
     const starGeo = new THREE.BufferGeometry()
     const pts = []
     for (let i = 0; i < 500; i++) { const a = Math.random() * Math.PI * 2, e = 0.15 + Math.random() * 1.2; pts.push(Math.cos(a) * Math.cos(e) * 140 + span / 2, Math.sin(e) * 140, Math.sin(a) * Math.cos(e) * 140 + span / 2) }
     starGeo.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3))
     const starsMesh = new THREE.Points(starGeo, new THREE.PointsMaterial({ color: 0xffffff, size: 0.6, fog: false }))
     group.add(starsMesh)
-    const moon = new THREE.Mesh(new THREE.SphereGeometry(8, 24, 16), new THREE.MeshBasicMaterial({ color: night.decor === 'kingdom' ? 0xff9a5a : 0xf4f0d8, fog: false }))
+    const moon = new THREE.Mesh(new THREE.SphereGeometry(8, 24, 16), new THREE.MeshBasicMaterial({ color: night.decor === 'kingdom' ? 0xff9a5a : night.decor === 'greek' ? 0x9ae8ff : 0xf4f0d8, fog: false }))
     moon.position.set(span / 2 + 60, 70, span / 2 - 90)
     group.add(moon)
     if (night.decor === 'peaks') {
@@ -186,16 +212,17 @@ export function buildWorld(scene, s) {
   const openCells = []
   for (let y = 1; y < size - 1; y++) for (let x = 1; x < size - 1; x++) if (!s.grid[y][x]) openCells.push([x, y])
   const nLights = 7
-  const flameMat = glow(night.decor === 'forest' ? 0xb8ff6a : night.decor === 'castle' ? 0xffe0a0 : 0xffa040)
+  const lightCol = { forest: 0x9aff6a, castle: 0xffd08a, greek: 0x8ae8ff, school: 0xe8f4ff, gameshow: 0xff4ad8 }[night.decor] || 0xff8a3a
+  const flameMat = glow(night.decor === 'forest' ? 0xb8ff6a : night.decor === 'castle' ? 0xffe0a0 : night.decor === 'school' ? 0xffffff : night.decor === 'greek' ? 0xb8f4ff : night.decor === 'gameshow' ? 0xff8ae8 : 0xffa040)
   for (let k = 0; k < nLights; k++) {
     const [x, y] = openCells[Math.floor((k + 0.5) / nLights * openCells.length)]
-    const light = new THREE.PointLight(night.decor === 'forest' ? 0x9aff6a : night.decor === 'castle' ? 0xffd08a : 0xff8a3a, 6, 9, 1.8)
-    light.position.set(toWorld(x), night.decor === 'castle' ? 2.6 : 1.8, toWorld(y))
+    const light = new THREE.PointLight(lightCol, 6, 9, 1.8)
+    light.position.set(toWorld(x), ['castle', 'school', 'gameshow'].includes(night.decor) ? 3.0 : 1.8, toWorld(y))
     group.add(light)
     const flame = sph(0.12, flameMat, 8, 6)
     flame.position.copy(light.position)
     group.add(flame)
-    if (night.decor !== 'forest') {
+    if (!['forest', 'school', 'gameshow'].includes(night.decor)) {
       const post = cyl(0.05, 0.07, light.position.y, toonMat(0x3a2a1a))
       post.position.set(light.position.x, light.position.y / 2, light.position.z)
       group.add(post)
@@ -210,6 +237,9 @@ export function buildWorld(scene, s) {
     else if (night.decor === 'kingdom') { m = new THREE.Mesh(new THREE.OctahedronGeometry(0.4), new THREE.MeshBasicMaterial({ color: [0xff5a1a, 0xffd23a, 0xff8a2a][pr.kind] })); m.position.y = 0.4; m.scale.y = 1.8 }
     else if (night.decor === 'forest') { m = new THREE.Group(); const st = cyl(0.08, 0.1, 0.4, toonMat(0xf0e8d0)); st.position.y = 0.2; const cap = sph(0.28, toonMat([0xd83a3a, 0xd8a83a, 0x9a6ad8][pr.kind])); cap.scale.y = 0.6; cap.position.y = 0.42; m.add(st, cap) }
     else if (night.decor === 'castle') { m = box(1.0, 1.8, 0.45, toonMat(0x5a3a22)); m.position.y = 0.9; for (let r = 0; r < 3; r++) { const shelf = box(0.9, 0.3, 0.35, toonMat([0x8a1a2a, 0x2a4a8a, 0x2a6a3a][(r + pr.kind) % 3])); shelf.position.set(0, -0.5 + r * 0.55, 0.06); m.add(shelf) } }
+    else if (night.decor === 'greek') { m = new THREE.Group(); const urn = sph(0.35, toonMat(0xc86a3a)); urn.scale.y = 1.3; urn.position.y = 0.45; const neck = cyl(0.14, 0.2, 0.3, toonMat(0xc86a3a)); neck.position.y = 0.95; m.add(urn, neck); const band = cyl(0.36, 0.36, 0.08, toonMat(0x1a1a1a)); band.position.y = 0.5; m.add(band) }
+    else if (night.decor === 'school') { m = new THREE.Group(); const top = box(1.2, 0.08, 0.7, toonMat(0xc8a878)); top.position.y = 0.75; m.add(top); for (const [dx, dz] of [[-0.5, -0.28], [0.5, -0.28], [-0.5, 0.28], [0.5, 0.28]]) { const leg = cyl(0.03, 0.03, 0.75, toonMat(0x6a6a72)); leg.position.set(dx, 0.37, dz); m.add(leg) } const tray = box(0.4, 0.04, 0.3, toonMat([0xff8a3a, 0x3a8aff, 0x6ad86a][pr.kind])); tray.position.set(0.2, 0.81, 0); m.add(tray) }
+    else if (night.decor === 'gameshow') { m = box(0.8, 0.8, 0.8, new THREE.MeshBasicMaterial({ color: [0xff4ad8, 0x5affe8, 0xffd23a][pr.kind] })); m.position.y = 0.4; const q = box(0.82, 0.15, 0.82, toonMat(0x1a1424)); q.position.y = 0.0; m.add(q) }
     else { m = box(0.9, 0.6, 0.6, toonMat(0x7a4a22)); m.position.y = 0.3; const lid = box(0.92, 0.2, 0.62, toonMat(0xd8a83a)); lid.position.y = 0.38; m.add(lid) }
     m.position.x = pr.x; m.position.z = pr.z; m.rotation.y = pr.rot
     group.add(m)
@@ -240,6 +270,9 @@ export function makeNoah(kind) {
     cat: { skin: 0x6a6a72, suit: 0x4a4a52, trim: 0xe8e0d0, eye: 0x9aff4a },
     wizard: { skin: 0xc8a888, suit: 0x2a1a3a, trim: 0xffc84a, eye: 0xff4a2a },
     dm: { skin: 0x6a2a2a, suit: 0x3a1a1a, trim: 0xd8a83a, eye: 0xff2a2a },
+    minotaur: { skin: 0x7a4a2a, suit: 0x8a3a1a, trim: 0xffd86a, eye: 0xff6a1a },
+    monitor: { skin: 0xd8b890, suit: 0x4a5a7a, trim: 0xffd23a, eye: 0xff3a3a },
+    host: { skin: 0xc8a8a8, suit: 0x2a0a3a, trim: 0xff4ad8, eye: 0x5affe8 },
   }[kind]
   eyeMat.color.setHex(C.eye)
   const skin = toonMat(C.skin), suit = toonMat(C.suit), trim = toonMat(C.trim)
@@ -353,6 +386,51 @@ export function makeNoah(kind) {
     const cape = box(0.85, 1.6, 0.05, toonMat(0x5a0a1a)); cape.position.set(0, 1.2, -0.26); body.add(cape)
     const bag = sph(0.15, toonMat(0x6a4a2a)); bag.position.set(0, -1.15, 0.05); arms[0].add(bag)
   }
+  else if (kind === 'minotaur') {
+    // a bull head with big curved horns and a nose ring, bronze armor
+    const skull = box(0.5, 0.48, 0.5, skin); head.add(skull)
+    const snout = box(0.38, 0.26, 0.24, toonMat(0x9a6a4a)); snout.position.set(0, -0.1, 0.32); head.add(snout)
+    for (const s of [-1, 1]) { const nostril = sph(0.035, dark); nostril.position.set(s * 0.08, -0.06, 0.45); head.add(nostril) }
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.07, 0.015, 6, 14), trim); ring.position.set(0, -0.2, 0.46); head.add(ring)
+    addEyes(0.08, 0.26, 0.15)
+    for (const s of [-1, 1]) {
+      const horn = new THREE.Mesh(new THREE.TorusGeometry(0.25, 0.05, 6, 10, Math.PI * 0.6), toonMat(0xf4ead0))
+      horn.position.set(s * 0.28, 0.25, 0); horn.rotation.set(0, s > 0 ? 0 : Math.PI, 0.3)
+      head.add(horn)
+      const ear = box(0.14, 0.06, 0.1, skin); ear.position.set(s * 0.3, 0.12, 0); head.add(ear)
+    }
+    const jawM = box(0.34, 0.1, 0.22, skin); jawM.position.set(0, -0.26, 0.26); jaw.add(jawM)
+    teeth(0.3, -0.21, 0.37, 5)
+    const chest = box(0.76, 0.5, 0.46, toonMat(0xc8883a)); chest.position.y = 1.55; body.add(chest)
+    const axe = box(0.06, 1.2, 0.06, toonMat(0x5a3a22)); axe.position.y = -1.4; arms[1].add(axe)
+    const blade = cyl(0.3, 0.3, 0.04, metal, 3); blade.rotation.x = Math.PI / 2; blade.position.set(0.15, -1.9, 0); arms[1].add(blade)
+  } else if (kind === 'monitor') {
+    // a strict hall monitor: cap, glasses, orange sash, whistle, clipboard
+    const skull = sph(0.27, skin); head.add(skull)
+    const cap = cyl(0.27, 0.28, 0.12, toonMat(0x2a3a6a), 16); cap.position.y = 0.18; head.add(cap)
+    const brim = box(0.3, 0.03, 0.2, toonMat(0x2a3a6a)); brim.position.set(0, 0.13, 0.25); head.add(brim)
+    addEyes(0.02, 0.24, 0.1, 0.06)
+    for (const s of [-1, 1]) { const lens = new THREE.Mesh(new THREE.TorusGeometry(0.075, 0.012, 6, 14), dark); lens.position.set(s * 0.1, 0.02, 0.27); head.add(lens) }
+    const jawM = box(0.22, 0.06, 0.12, skin); jawM.position.set(0, -0.2, 0.2); jaw.add(jawM)
+    teeth(0.2, -0.15, 0.26, 5)
+    const sash = box(0.12, 0.95, 0.46, toonMat(0xff8a1a)); sash.position.set(0, 1.45, 0); sash.rotation.z = 0.7; body.add(sash)
+    const whistle = cyl(0.04, 0.04, 0.1, trim); whistle.rotation.x = Math.PI / 2; whistle.position.set(0.1, 1.75, 0.24); body.add(whistle)
+    const board = box(0.35, 0.45, 0.03, toonMat(0xa87a4a)); board.position.set(0, -1.15, 0.12); arms[0].add(board)
+    const paper = box(0.3, 0.38, 0.01, toonMat(0xf8f8f0)); paper.position.set(0, -1.15, 0.14); arms[0].add(paper)
+  } else if (kind === 'host') {
+    // a game-show host: shiny top hat, huge grin, bow tie, sparkly jacket, microphone
+    const skull = sph(0.27, skin); head.add(skull)
+    const brim = cyl(0.36, 0.36, 0.04, toonMat(0x1a0a2a), 20); brim.position.y = 0.2; head.add(brim)
+    const hat = cyl(0.22, 0.22, 0.4, toonMat(0x1a0a2a), 20); hat.position.y = 0.42; head.add(hat)
+    const band = cyl(0.225, 0.225, 0.07, trim, 20); band.position.y = 0.28; head.add(band)
+    addEyes(0.05, 0.24, 0.1, 0.065)
+    const grin = box(0.3, 0.07, 0.05, toonMat(0xf8f8f0)); grin.position.set(0, -0.12, 0.25); head.add(grin)
+    const jawM = box(0.26, 0.06, 0.14, skin); jawM.position.set(0, -0.2, 0.2); jaw.add(jawM)
+    for (const s of [-1, 1]) { const bow = cone(0.08, 0.14, trim, 4); bow.rotation.z = s * Math.PI / 2; bow.position.set(s * 0.08, 1.88, 0.23); body.add(bow) }
+    for (let k = 0; k < 8; k++) { const sp = new THREE.Mesh(new THREE.OctahedronGeometry(0.03), glow(k % 2 ? 0xff4ad8 : 0x5affe8)); sp.position.set(((k * 37) % 60) / 100 - 0.3, 1.2 + ((k * 23) % 50) / 100, 0.22); sp.userData.noOutline = true; body.add(sp) }
+    const mic = cyl(0.025, 0.02, 0.3, metal); mic.position.set(0, -1.2, 0.08); arms[1].add(mic)
+    const micHead = sph(0.06, dark); micHead.position.set(0, -1.38, 0.08); arms[1].add(micHead)
+  }
   addInkOutline(root, { width: 0.008 })
   root.userData = { body, legs, arms, head, jaw, eyes, eyeMat, kind }
   return root
@@ -375,7 +453,83 @@ export function animateNoah(model, n, t) {
   head.rotation.z = n.frozen ? 0.15 : 0
   jaw.rotation.x = n.mode === 'chase' ? 0.35 + Math.sin(t * 18) * 0.08 : 0.05
   eyeMat.color.setScalar(1)
-  const base = { rider: 0x6ab8ff, dragon: 0xffd23a, cat: 0x9aff4a, wizard: 0xff4a2a, dm: 0xff2a2a }[model.userData.kind]
+  const base = { rider: 0x6ab8ff, dragon: 0xffd23a, cat: 0x9aff4a, wizard: 0xff4a2a, dm: 0xff2a2a, minotaur: 0xff6a1a, monitor: 0xff3a3a, host: 0x5affe8 }[model.userData.kind]
   eyeMat.color.setHex(n.mode === 'chase' ? 0xff1a0a : base)
   if (n.frozen && Math.floor(t * 10) % 2) eyeMat.color.setHex(0x222222) // flickering when held in the light
+}
+
+// ── Hats (shop) ───────────────────────────────────────────────────────
+export function makeHat(id) {
+  const g = new THREE.Group()
+  if (!id) return g
+  const kind = id.replace('hat:', '')
+  if (kind === 'cap') {
+    const dome = sph(0.25, toonMat(0xd83a3a), 16, 8); dome.scale.y = 0.6; g.add(dome)
+    const bill = box(0.26, 0.03, 0.22, toonMat(0xd83a3a)); bill.position.set(0, -0.02, -0.25); g.add(bill)
+  } else if (kind === 'crown') {
+    const band = cyl(0.22, 0.22, 0.14, toonMat(0xffd23a), 12); band.position.y = 0.04; g.add(band)
+    for (let k = 0; k < 6; k++) { const pt = cone(0.05, 0.14, toonMat(0xffd23a), 4); const a = k / 6 * Math.PI * 2; pt.position.set(Math.cos(a) * 0.2, 0.17, Math.sin(a) * 0.2); g.add(pt) }
+    const gem = sph(0.04, glow(0xff3a6a), 8, 6); gem.position.set(0, 0.05, -0.22); g.add(gem)
+  } else if (kind === 'wizard') {
+    const brim = cyl(0.34, 0.34, 0.03, toonMat(0x3a2a8a), 16); g.add(brim)
+    const tall = cone(0.22, 0.6, toonMat(0x3a2a8a), 14); tall.position.y = 0.3; tall.rotation.x = 0.2; g.add(tall)
+    const star = new THREE.Mesh(new THREE.OctahedronGeometry(0.05), glow(0xffd84a)); star.position.set(0, 0.25, -0.16); g.add(star)
+  } else if (kind === 'viking') {
+    const dome = sph(0.25, toonMat(0xa8b0c0), 16, 8); dome.scale.y = 0.7; g.add(dome)
+    for (const sd of [-1, 1]) { const horn = cone(0.06, 0.3, toonMat(0xf4ead0), 8); horn.position.set(sd * 0.27, 0.12, 0); horn.rotation.z = -sd * 0.9; g.add(horn) }
+  } else if (kind === 'bunny') {
+    for (const sd of [-1, 1]) { const ear = sph(0.08, toonMat(0xffffff), 10, 8); ear.scale.set(0.7, 2.6, 0.5); ear.position.set(sd * 0.1, 0.25, 0); g.add(ear); const inner = sph(0.05, toonMat(0xffa8c8), 8, 6); inner.scale.set(0.6, 2.2, 0.3); inner.position.set(sd * 0.1, 0.25, -0.03); g.add(inner) }
+  } else if (kind === 'tophat') {
+    const brim = cyl(0.3, 0.3, 0.03, toonMat(0x1a1a22), 16); g.add(brim)
+    const tall = cyl(0.19, 0.19, 0.34, toonMat(0x1a1a22), 16); tall.position.y = 0.18; g.add(tall)
+    const band = cyl(0.195, 0.195, 0.06, toonMat(0xd83a3a), 16); band.position.y = 0.05; g.add(band)
+  } else if (kind === 'dragon') {
+    const hood = sph(0.27, toonMat(0x3aa85a), 16, 10); hood.scale.set(1, 0.8, 1.05); g.add(hood)
+    for (let k = 0; k < 4; k++) { const sp = cone(0.05, 0.13, toonMat(0xffd23a), 4); sp.position.set(0, 0.2 - k * 0.02, 0.05 + k * 0.08); sp.rotation.x = 0.5; g.add(sp) }
+    for (const sd of [-1, 1]) { const e = sph(0.05, toonMat(0xffffff), 8, 6); e.position.set(sd * 0.12, 0.12, -0.2); g.add(e) }
+  }
+  return g
+}
+const outfitColor = (look, fallback) => {
+  const map = { 'outfit:pajamas': '#6a8aff', 'outfit:knight': '#b8c0d0', 'outfit:astro': '#f4f4f8', 'outfit:ninja': '#2a2a34', 'outfit:camo': '#5a7a3a' }
+  return (look && map[look.outfit]) || fallback
+}
+
+// A kid character (used for friends and the lobby mirror). Faces -z.
+export function makeKid(color, look) {
+  const g = new THREE.Group()
+  const hoodie = toonMat(new THREE.Color(outfitColor(look, color)).getHex())
+  const body = cyl(0.26, 0.3, 0.75, hoodie, 14); body.position.y = 0.95; g.add(body)
+  for (const sd of [-1, 1]) { const leg = cyl(0.09, 0.09, 0.6, toonMat(look?.outfit === 'outfit:knight' ? 0x8a92a4 : 0x2a3a5a)); leg.position.set(sd * 0.12, 0.3, 0); g.add(leg) }
+  if (look?.outfit === 'outfit:knight') { const plate = box(0.4, 0.4, 0.08, toonMat(0xd8dce8)); plate.position.set(0, 1.0, -0.26); g.add(plate) }
+  if (look?.outfit === 'outfit:astro') { const pack = box(0.36, 0.5, 0.2, toonMat(0xc8c8d0)); pack.position.set(0, 1.0, 0.3); g.add(pack) }
+  if (look?.outfit === 'outfit:pajamas') for (let k = 0; k < 4; k++) { const st = new THREE.Mesh(new THREE.OctahedronGeometry(0.04), glow(0xffd84a)); st.position.set(Math.sin(k * 2) * 0.2, 0.7 + k * 0.15, -0.27); st.userData.noOutline = true; g.add(st) }
+  const head = sph(0.22, toonMat(0xf4c89a)); head.position.y = 1.52; g.add(head)
+  if (look?.outfit === 'outfit:ninja') { const mask = sph(0.225, toonMat(0x2a2a34)); mask.position.y = 1.52; mask.scale.set(1, 0.6, 1); mask.position.y = 1.46; g.add(mask) }
+  if (look?.outfit === 'outfit:astro') { const visor = sph(0.3, new THREE.MeshBasicMaterial({ color: 0x9ad8ff, transparent: true, opacity: 0.3 })); visor.position.y = 1.52; visor.userData.noOutline = true; g.add(visor) }
+  for (const sd of [-1, 1]) { const e = sph(0.035, new THREE.MeshBasicMaterial({ color: 0x1a1220 }), 8, 6); e.position.set(sd * 0.08, 1.54, -0.2); e.userData.noOutline = true; g.add(e) }
+  const hat = makeHat(look?.hat); hat.position.y = 1.7; g.add(hat)
+  const arm = cyl(0.07, 0.07, 0.5, hoodie); arm.rotation.x = Math.PI / 2; arm.position.set(0.28, 1.1, -0.22); g.add(arm)
+  const torch = cyl(0.05, 0.05, 0.22, toonMat(0x3a3a44)); torch.rotation.x = Math.PI / 2; torch.position.set(0.28, 1.1, -0.5); g.add(torch)
+  g.userData = { body, hat }
+  return g
+}
+
+// ── Friends (other players) ───────────────────────────────────────────
+// A kid in their outfit (or a hoodie of their color) holding a flashlight
+// that casts a visible beam, with a name tag floating above.
+export function makeFriend(name, color, look) {
+  const g = makeKid(color, look)
+  const beam = new THREE.Mesh(new THREE.ConeGeometry(1.4, 7, 16, 1, true), new THREE.MeshBasicMaterial({ color: 0xfff2c0, transparent: true, opacity: 0.08, depthWrite: false, side: THREE.DoubleSide }))
+  beam.rotation.x = -Math.PI / 2; beam.position.set(0.28, 1.1, -4.1); beam.userData.noOutline = true
+  g.add(beam)
+  const tag = new THREE.Sprite(new THREE.SpriteMaterial({ map: canvasTex(256, 64, (ctx, w, h) => {
+    ctx.fillStyle = 'rgba(10,6,16,0.7)'; ctx.beginPath(); ctx.roundRect(4, 8, w - 8, h - 16, 20); ctx.fill()
+    ctx.fillStyle = color; ctx.font = '900 30px "Arial Black", sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(name.slice(0, 12), w / 2, h / 2)
+  }), depthTest: false }))
+  tag.scale.set(1.2, 0.3, 1); tag.position.y = 2.2
+  g.add(tag)
+  addInkOutline(g, { width: 0.006 })
+  g.userData.beam = beam
+  return g
 }

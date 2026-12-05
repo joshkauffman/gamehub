@@ -167,6 +167,21 @@ export const SHOP = [
     flag: 'packPool', name: 'Floor 5: The Pool', icon: '🏊', price: 150,
     desc: 'A whole new floor: the hotel pool, with two (not very) scary new monsters and a gift shop.',
     contents: ['🏊 Floor 5: 30 doors of pool deck and changing rooms (pick it in the lobby elevator)', '🦭 Wanda the walrus lifeguard: NO RUNNING!', '🦆 Sir Quacksalot, the giant rubber duck: CANNONBALL!', '🛍️ The Pool Gift Shop'],
+  },  {
+    id: 'pack:noah-percy', kind: 'pack', game: 'five-nights-at-noahs', gameName: "5 Nights at Noah's", path: '/five-nights-at-noahs',
+    flag: 'packPercy', name: 'Percy Jackson Night', icon: '🔱', price: 90,
+    desc: 'A bonus night at a camp for Greek heroes, with marble temples and a glowing sea.',
+    contents: ['🏛️ A new world: temples, columns and a glowing sea', '🐂 Minotaur Noah: horns, hooves and a big stomp', '📚 7 books to find'],
+  },  {
+    id: 'pack:noah-wimpy', kind: 'pack', game: 'five-nights-at-noahs', gameName: "5 Nights at Noah's", path: '/five-nights-at-noahs',
+    flag: 'packWimpy', name: 'Diary of a Wimpy Kid Night', icon: '📓', price: 90,
+    desc: 'A bonus night in a middle school after dark: lockers, hallway lights and a very strict hall monitor.',
+    contents: ['🏫 A new world: school hallways and lockers', '🦺 Hall Monitor Noah: sash, whistle and clipboard', '📚 8 books to find'],
+  },  {
+    id: 'pack:noah-crawler', kind: 'pack', game: 'five-nights-at-noahs', gameName: "5 Nights at Noah's", path: '/five-nights-at-noahs',
+    flag: 'packCrawler', name: 'Dungeon Crawler Carl Night', icon: '🎤', price: 110,
+    desc: 'A bonus night in a dungeon that is also a TV game show: neon signs, loot boxes and a spotlight.',
+    contents: ['📺 A new world: a neon game-show dungeon with loot boxes', '🎩 Game-Show Host Noah: top hat, bow tie and a microphone', '📚 9 books to find'],
   },
 ]
 export const shopItem = (id) => SHOP.find(i => i.id === id)

@@ -66,4 +66,78 @@ export const NIGHTS = [
   },
 ]
 
+// Expansion nights: bought as hub expansion packs (hub/coins.js SHOP, game
+// 'five-nights-at-noahs'); each one has its own world and Noah costume.
+export const BONUS_NIGHTS = [
+  {
+    id: 'percy', book: 'Percy Jackson', title: 'Bonus Night — Camp of the Greek Heroes',
+    intro: 'Marble temples, strawberry fields, and a glowing sea. Minotaur Noah stomps between the columns.',
+    noah: 'minotaur', noahName: 'Minotaur Noah', pack: 'packPercy',
+    size: 19, books: 7, noahSpeed: 2.6, noahChase: 3.65,
+    sky: 0x0a1a2a, fog: 0x12283a, fogNear: 4, fogFar: 24, ambient: 0x6a8aaa, ambientI: 0.55,
+    ground: 0xd8cca8, groundAlt: 0xc8bc98, wall: 0xe8e4d8, wallTop: 0xffd86a, accent: 0x5ae8ff,
+    bookColor: 0x1a6a8a, decor: 'greek',
+  },
+  {
+    id: 'wimpy', book: 'Diary of a Wimpy Kid', title: 'Bonus Night — Middle School After Dark',
+    intro: 'Lockers, cafeteria trays, and buzzing hallway lights. Hall Monitor Noah is checking passes…',
+    noah: 'monitor', noahName: 'Hall Monitor Noah', pack: 'packWimpy',
+    size: 21, books: 8, noahSpeed: 2.8, noahChase: 3.85,
+    sky: 0x101418, fog: 0x1a2028, fogNear: 3, fogFar: 22, ambient: 0x8a9aaa, ambientI: 0.5,
+    ground: 0xc8c4b8, groundAlt: 0xb0aca0, wall: 0x3a6ab8, wallTop: 0xd8d8d8, accent: 0xffe85a,
+    bookColor: 0xc8a83a, decor: 'school',
+  },
+  {
+    id: 'crawler', book: 'Dungeon Crawler Carl', title: 'Bonus Night — The Game-Show Dungeon',
+    intro: 'A dungeon that\'s also a TV show: neon signs, loot boxes, and a cheering crowd nobody can see. Host Noah wants a big finale!',
+    noah: 'host', noahName: 'Game-Show Host Noah', pack: 'packCrawler',
+    size: 23, books: 9, noahSpeed: 3.0, noahChase: 4.05,
+    sky: 0x0a0414, fog: 0x1a0a28, fogNear: 2.5, fogFar: 20, ambient: 0x9a5aba, ambientI: 0.5,
+    ground: 0x2a2434, groundAlt: 0x221c2c, wall: 0x3a3048, wallTop: 0xff4ad8, accent: 0x5affe8,
+    bookColor: 0xff4ad8, decor: 'gameshow',
+  },
+]
+export const ALL_NIGHTS = [...NIGHTS, ...BONUS_NIGHTS]
+
+// ── The lobby shop (bought with hub coins) ───────────────────────────────
+// kind: upgrade (keeps forever), hat / outfit (wear one of each),
+// item (a power-up you use up; keys 1–4 in a night), decor (shows up in
+// the lobby).
+export const SHOP_ITEMS = [
+  { id: 'bigBattery', kind: 'upgrade', name: 'Big Battery', icon: '🔋', price: 60, desc: 'Your flashlight lasts 50% longer.' },
+  { id: 'fastCharge', kind: 'upgrade', name: 'Quick Charger', icon: '⚡', price: 50, desc: 'Your battery recharges twice as fast with the light off.' },
+  { id: 'wideBeam', kind: 'upgrade', name: 'Wide Beam', icon: '🔦', price: 70, desc: 'A wider beam — it\'s easier to catch Noah in the light.' },
+  { id: 'turbo', kind: 'upgrade', name: 'Turbo Bulb', icon: '💡', price: 90, desc: 'Noah powers down faster when you hold him in the light.' },
+  { id: 'sneakers', kind: 'upgrade', name: 'Running Sneakers', icon: '👟', price: 70, desc: 'You can sprint for longer.' },
+
+  { id: 'hat:cap', kind: 'hat', name: 'Baseball Cap', icon: '🧢', price: 20 },
+  { id: 'hat:crown', kind: 'hat', name: 'Golden Crown', icon: '👑', price: 60 },
+  { id: 'hat:wizard', kind: 'hat', name: 'Wizard Hat', icon: '🧙', price: 40 },
+  { id: 'hat:viking', kind: 'hat', name: 'Viking Helmet', icon: '⚔️', price: 45 },
+  { id: 'hat:bunny', kind: 'hat', name: 'Bunny Ears', icon: '🐰', price: 30 },
+  { id: 'hat:tophat', kind: 'hat', name: 'Top Hat', icon: '🎩', price: 35 },
+  { id: 'hat:dragon', kind: 'hat', name: 'Dragon Hood', icon: '🐉', price: 70 },
+
+  { id: 'outfit:pajamas', kind: 'outfit', name: 'Rocket Pajamas', icon: '🚀', price: 25, color: '#6a8aff' },
+  { id: 'outfit:knight', kind: 'outfit', name: 'Knight Armor', icon: '🛡️', price: 55, color: '#b8c0d0' },
+  { id: 'outfit:astro', kind: 'outfit', name: 'Astronaut Suit', icon: '👨‍🚀', price: 60, color: '#f4f4f8' },
+  { id: 'outfit:ninja', kind: 'outfit', name: 'Ninja Suit', icon: '🥷', price: 45, color: '#2a2a34' },
+  { id: 'outfit:camo', kind: 'outfit', name: 'Camo Hoodie', icon: '🌿', price: 30, color: '#5a7a3a' },
+
+  { id: 'item:speed', kind: 'item', key: 1, name: 'Speed Potion', icon: '🧪', price: 15, desc: 'Run super fast for 6 seconds.' },
+  { id: 'item:decoy', kind: 'item', key: 2, name: 'Decoy Book', icon: '📘', price: 20, desc: 'Drop a fake glowing book. Noah goes after it instead of you!' },
+  { id: 'item:battery', kind: 'item', key: 3, name: 'Battery Pack', icon: '🔋', price: 10, desc: 'Instantly refills your flashlight.' },
+  { id: 'item:life', kind: 'item', key: 4, name: 'Extra Life', icon: '❤️', price: 30, desc: 'Used automatically: the next time Noah catches you, you get away!' },
+
+  { id: 'decor:couch', kind: 'decor', name: 'Comfy Couch', icon: '🛋️', price: 25 },
+  { id: 'decor:lavalamp', kind: 'decor', name: 'Lava Lamps', icon: '🪔', price: 20 },
+  { id: 'decor:fort', kind: 'decor', name: 'Book Fort', icon: '🏰', price: 40 },
+  { id: 'decor:fishtank', kind: 'decor', name: 'Fish Tank', icon: '🐠', price: 45 },
+  { id: 'decor:disco', kind: 'decor', name: 'Disco Ball', icon: '🪩', price: 50 },
+  { id: 'decor:arcade', kind: 'decor', name: 'Arcade Machine', icon: '🕹️', price: 60 },
+  { id: 'decor:statue', kind: 'decor', name: 'Golden Noah Statue', icon: '🗿', price: 100 },
+  { id: 'decor:dragon', kind: 'decor', name: 'Giant Dragon Plush', icon: '🐲', price: 80 },
+]
+export const shopItemById = (id) => SHOP_ITEMS.find(i => i.id === id)
+
 export const SAVE_KEY = 'five-nights-at-noahs-v1'
