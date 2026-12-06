@@ -9,9 +9,11 @@ import { Link } from 'react-router-dom'
 import * as THREE from 'three'
 import styles from './BobGame.module.css'
 import { SAVE_KEY, BUILDS, SHOP, HATS, COPY, QUESTS, NPCS, RACE_RINGS, CHECKPOINTS, CHIPS, LOLLIPOPS, DECOR_SPOTS, SHOUTS, pick } from './data.js'
-import { newSave, createWorld, step, nearby, acceptQuest, completeQuest, questReady, build, startRace, terrainH, groundH, KING_HP, WIZARD_HP, ALL_QUESTS, ALL_BUILDS } from './world.js'
+import { newSave, createWorld, step, nearby, acceptQuest, completeQuest, questReady, build, startRace, terrainH, groundH, caveFloor, KING_HP, WIZARD_HP, MECH_VENT_HP, EMPEROR_HP, ALL_QUESTS, ALL_BUILDS } from './world.js'
 import { SKY_Y, SKY_NPCS, SKY_QUESTS, SKY_CHIPS, BABY_CLOUDS, TOWER, COLOSSEUM } from './sky.js'
 import { createBattle, stepBattle, heroMove, press, MOVES } from './battle.js'
+import { CAVE_Y, CAVE_NPCS, CAVE_CHIPS, GLOW_CRYSTALS, FORMS, THRONE, CART_LAPS } from './cave.js'
+import { buildCave, makeMole, makeCarrotBot, makeTurnip, makeBoulder, makeEmperor, makeMech, makeMissile, makeLaserShot, makeCart } from './models3.js'
 import { buildSky, makePuff, makeBull, makeCopter, makeKaleWizard, makeLeaf, makeSeed, makeRideCloud } from './models2.js'
 import { makeBob, setBobHat, makeDonut, makeFrog, makeMuffin, makeGus, makePea, makeCarrot, makeCelery, makeKing, makeBomb, makeSpear, makeShot, makePet, makeDecor, makeCandy, buildWorld } from './models.js'
 import { audio, sfx, setMuted, isMuted, playMusic, stopMusic } from './sound.js'
@@ -35,7 +37,13 @@ function objective(s) {
   if (!s.beaten.bruiser) return 'GLIDE to Beetroot Ranch, then beat Bruiser in the Cloud Colosseum'
   if (!s.hedgeBurned) return 'Bounce up the mushrooms to Kale Tower and ZAP (L) the thorny hedge'
   if (!s.beaten.wizard) return 'Defeat the Kale Wizard! Zap his shield, then attack him while he\'s down'
-  return 'Chapter 2 complete! Find any secrets you missed.'
+  if (!s.intro3) return 'A Mole Hole opened by Bob\'s hut in the swamp — jump in!'
+  if (!s.builds.rope) return 'Build the Rope Bridge over the chasm south of Diggington (40 🍬)'
+  if (!s.forms.hot) return 'Find the Chili Shrine in the Chili Cavern (southwest)'
+  if (!s.forms.jelly) return 'Burn the roots east of Diggington (Hot Sauce Bob: J) and find the Jelly Pool'
+  if (!s.escaped) return 'As Jelly Bob, BOING up the High Ledge past the chasm (hold SPACE)'
+  if (!s.beaten.emperor) return 'Defeat Emperor Brussels in his throne room!'
+  return 'Chapter 3 complete! Find any secrets you missed.'
 }
 function hint(s) {
   const sneaky = Math.random() < 0.3 ? pick(['…heh heh heh.', '(Glazey is definitely not up to anything.)', 'Trust me, Bob. I\'m a donut. What could go wrong?', 'I am VERY wise. And VERY sprinkled.']) : null
@@ -50,7 +58,13 @@ function hint(s) {
   else if (!s.beaten.bruiser) lines = ['From Pancake Peak, jump off toward Beetroot Ranch (the big island far below) and HOLD SPACE to glide!', 'Then cross the rainbow to the Cloud Colosseum and talk to Bruiser.', 'In the battle, press J just as your attack hits, and SPACE just as Bruiser reaches you!']
   else if (!s.hedgeBurned) lines = ['Use the bouncy mushrooms by the Colosseum to hop up to Kale Tower. Glide between them!', 'The tower has a thorny kale hedge. Press L to ZAP it with Soda Lightning!']
   else if (!s.beaten.wizard) lines = ['The Kale Wizard hides behind a leaf shield. ZAP it (L) to knock him down!', 'While he\'s down, stomp him, roll into him, or spit things at him!', 'You can gobble his flying leaves and spit them back too!']
-  else lines = ['Two Council members down, Bob.', 'There are 5 golden chips hidden in the sky too. Find them all for a Cloud Halo!']
+  else if (!s.intro3) lines = ['Emperor Brussels is hiding UNDERGROUND, Bob!', 'The moles dug a Mole Hole right next to your hut in the swamp. Jump in!']
+  else if (!s.builds.rope) lines = ['A deep chasm splits the caves south of Diggington.', 'Build a Rope Bridge at the sign by the chasm. It costs 40 candy.', 'Falling in is okay — the moles will catch you. They\'re very good catchers.']
+  else if (!s.forms.hot) lines = ['Across the bridge, take the tunnel to the southwest. That\'s the Chili Cavern.', 'Eat the giant chili at the shrine and you\'ll become HOT SAUCE BOB!']
+  else if (!s.forms.jelly) lines = ['As Hot Sauce Bob, press J to breathe FIRE.', 'Burn the roots in the tunnel east of Diggington. The Jelly Pool is behind them!', 'Press F any time to switch between your food forms.']
+  else if (!s.escaped) lines = ['Jelly Bob jumps WAY higher. Hold SPACE to squish, let go to BOING!', 'Jump up the High Ledge, just past the chasm. And Bob… I hear rumbling down there. When it starts, ROLL (Shift)!']
+  else if (!s.beaten.emperor) lines = ['Emperor Brussels hides inside a giant carrot robot!', 'Gobble his missiles and spit them back at the robot to stun it — or jump over its laser and wait for it to overheat.', 'When the vents on its back glow, switch to HOT SAUCE BOB (F) and burn them with fire (J)!', 'When he pops out, he\'s tiny. Jelly Slam him: jump, then J in the air!']
+  else lines = ['Three Council members down. Only Mega Salad is left, Bob.', 'There are 5 golden chips in the caves. Find them all for a Gem Crown!']
   if (sneaky) lines = [...lines, sneaky]
   return lines
 }
@@ -96,6 +110,26 @@ function npcDialog(w, id) {
     const st = q.skyrace
     if (st?.s === 'active') return { lines: [L('Zippy', 'WHOA, you\'re fast for a blob! Here\'s your prize!')], after: () => completeQuest(w, 'skyrace') }
     return { lines: [L('Zippy', st?.s === 'done' ? 'Rematch? Cloud racing is LIFE!' : 'Yo! I\'m Zippy, fastest Puff in the sky! Race me on a cloud! LEFT/RIGHT to steer, UP/DOWN to climb and dive. Fly through all 10 rings!'), ...(st ? [] : [L('Bob', 'I\'VE NEVER RIDDEN A CLOUD.'), L('Zippy', 'It\'s easy! Probably! 35 candy and some sweet goggles if you win!')])], options: [{ label: '☁️ Race!', act: () => startRace(w, 'zippy') }, { label: 'Maybe later', act: () => {} }] }
+  }
+  if (id === 'mayor') {
+    const st = q.crystals
+    if (!st) return { lines: [L('Mayor Mole', 'Welcome to Diggington, stranger! I am Mayor Mole. Please excuse the dark — Emperor Brussels stole our glow crystals!'), L('Bob', 'DID HE STEAL SNACKS TOO?'), L('Mayor Mole', 'Every last worm-cookie. Find 3 glow crystals and I\'ll pay you 30 candy!'), L('Bob', 'WORM-COOKIES. GROSS. BUT ALSO… INTERESTING.')], options: [{ label: 'Find the crystals', act: () => acceptQuest(w, 'crystals') }, { label: 'Not now', act: () => {} }] }
+    if (st.s === 'active' && questReady(w, 'crystals')) return { lines: [L('Mayor Mole', 'The crystals! Diggington glows again! Thank you, Bob!'), L('Bob', pick(SHOUTS.thanks))], after: () => completeQuest(w, 'crystals') }
+    if (st.s === 'active') return { lines: [L('Mayor Mole', `${s.got.crystals.length} of 3 crystals. Two are in the Crystal Grotto to the west — and one fell into the Jelly Pool, past the roots.`)] }
+    return { lines: [L('Mayor Mole', 'Diggington is forever grateful. Have a worm-cookie. No? More for me.')] }
+  }
+  if (id === 'doug') {
+    const st = q.bots
+    if (!st) return { lines: [L('Digger Doug', 'Those Carrot-Bots keep wrecking my tunnels! Robots! CARROT robots!'), L('Bob', 'HEALTHY ROBOTS?! WHAT KIND OF NIGHTMARE…'), L('Digger Doug', 'Zap \'em or burn \'em to short-circuit them, then gobble \'em up! Get 6 and I\'ll pay ya.')], options: [{ label: 'Defeat 6 Carrot-Bots', act: () => acceptQuest(w, 'bots') }, { label: 'Not now', act: () => {} }] }
+    if (st.s === 'active' && questReady(w, 'bots')) return { lines: [L('Digger Doug', 'HA! Scrap metal! Nice work, blob!')], after: () => completeQuest(w, 'bots') }
+    if (st.s === 'active') return { lines: [L('Digger Doug', `${st.n || 0} of 6 bots scrapped. Keep at it!`)] }
+    return { lines: [L('Digger Doug', 'My tunnels are safe! Now I can dig in peace. Dig dig dig.')] }
+  }
+  if (id === 'dusty') {
+    const st = q.cartrace
+    if (!s.builds.rails) return { lines: [L('Dusty', 'Yo! I\'m Dusty, mine cart CHAMPION! But the rails are busted. Fix \'em at the sign and we can race!')] }
+    if (st?.s === 'active') return { lines: [L('Dusty', 'You beat me?! Nobody beats Dusty! …Here\'s your prize, champ.')], after: () => completeQuest(w, 'cartrace') }
+    return { lines: [L('Dusty', st?.s === 'done' ? 'Rematch?! I\'ve been oiling my wheels!' : 'Mine cart race! Two laps! UP to go faster, DOWN to brake, SPACE to jump the broken rails. Too fast on the corners and you\'ll fly off!'), ...(st ? [] : [L('Bob', 'I LOVE CARTS. I THINK. I\'VE NEVER BEEN IN ONE.'), L('Dusty', '35 candy and a miner\'s helmet if you win!')])], options: [{ label: '🛒 Race!', act: () => startRace(w, 'dusty') }, { label: 'Maybe later', act: () => {} }] }
   }
   if (id === 'bruiser') return { lines: [L('Bruiser', 'Heh. You beat me fair and square, little blob. You\'re a real champion.'), L('Bob', 'I KNOW. WHERE\'S THE KALE WIZARD?'), L('Bruiser', 'Up the mushrooms, on Kale Tower. Zap that hedge!')] }
   return { lines: [L('?', '…')] }
@@ -163,6 +197,20 @@ function Game({ save, onEnd, onQuit }) {
     const rideCloud = makeRideCloud(); rideCloud.visible = false; scene.add(rideCloud)
     const zippyRide = makeRideCloud(); zippyRide.visible = false; scene.add(zippyRide)
     const skyBlue = new THREE.Color('#8ad0ff')
+    const cave = buildCave(scene)
+    const caveDark = new THREE.Color('#1a1028')
+    const hemi = scene.children.find(o => o.isHemisphereLight)
+    const bobLight = new THREE.PointLight(0xffd8a8, 0, 28, 1.2); scene.add(bobLight)
+    const caveNpcs = { mayor: makeMole({ hat: 'top' }), doug: makeMole({ hat: 'hard' }), dusty: makeMole({ scarf: true }), muffinmiddle: makeMuffin() }
+    for (const [id, m] of Object.entries(caveNpcs)) { const n = CAVE_NPCS[id]; m.position.set(n.x, n.y, n.z); cave.group.add(m) }
+    const boulder = makeBoulder(); boulder.visible = false; scene.add(boulder)
+    const mechModel = makeMech(); mechModel.visible = false; scene.add(mechModel)
+    const emperorModel = makeEmperor(); emperorModel.visible = false; scene.add(emperorModel)
+    const bobCart = makeCart(); bobCart.visible = false; scene.add(bobCart)
+    const dustyCart = makeCart('#5a7a9a'); dustyCart.visible = false; scene.add(dustyCart)
+    const beam = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.25, THRONE.r * 2), new THREE.MeshBasicMaterial({ color: 0xff2a3a })); beam.geometry.translate(0, 0, THRONE.r); beam.visible = false; scene.add(beam)
+    const flamePool = []
+    const flame = (i) => { while (flamePool.length <= i) { const m = new THREE.Mesh(new THREE.ConeGeometry(0.9, 4.5, 10, 1, true), new THREE.MeshBasicMaterial({ color: 0xff7a1a, transparent: true, opacity: 0.5, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending })); m.geometry.rotateX(Math.PI / 2); m.geometry.translate(0, 0, 2.25); scene.add(m); flamePool.push(m) } flamePool[i].visible = true; return flamePool[i] }
 
     // characters
     const bob = makeBob(); scene.add(bob)
@@ -174,12 +222,13 @@ function Game({ save, onEnd, onQuit }) {
     const candyMeshes = new Map()
     w.candies.forEach((c, i) => { const m = makeCandy(i, c.big); m.position.set(c.x, terrainH(c.x, c.z), c.z); scene.add(m); candyMeshes.set(c, m) })
     const enemyModels = new Map()
-    const mkEnemyModel = (e) => e.type === 'pea' ? makePea(e.fromBoss) : e.type === 'carrot' ? makeCarrot() : e.type === 'bull' ? makeBull() : e.type === 'copter' ? makeCopter() : makeCelery(e.type === 'crunch')
+    const mkEnemyModel = (e) => e.type === 'pea' ? makePea(e.fromBoss) : e.type === 'carrot' ? makeCarrot() : e.type === 'bull' ? makeBull() : e.type === 'copter' ? makeCopter() : e.type === 'carrotbot' ? makeCarrotBot() : e.type === 'turnip' ? makeTurnip() : makeCelery(e.type === 'crunch')
     let kingModel = null
     // pools
     const pool = (maker) => { const list = []; return { get(i) { while (list.length <= i) { const m = maker(); scene.add(m); list.push(m) } list[i].visible = true; return list[i] }, hideFrom(i) { for (let k = i; k < list.length; k++) list[k].visible = false } } }
     const shotPools = { pea: pool(() => makeShot('pea')), carrot: pool(() => makeShot('carrot')), celery: pool(() => makeShot('celery')), bomb: pool(() => makeShot('bomb')) }
-    const bombPool = pool(makeBomb), spearPool = pool(makeSpear), leafPool = pool(makeLeaf), seedPool = pool(makeSeed)
+    const bombPool = pool(makeBomb), spearPool = pool(makeSpear), leafPool = pool(makeLeaf), seedPool = pool(makeSeed), missilePool = pool(makeMissile), laserPool = pool(makeLaserShot)
+    const shotPoolsExtra = { bull: pool(() => makeShot('celery')), copter: pool(() => makeCopter()), kale: pool(makeLeaf), carrotbot: pool(makeCarrotBot), turnip: pool(makeTurnip), laser: pool(makeLaserShot) }
     const warnPool = pool(() => { const m = new THREE.Mesh(new THREE.CircleGeometry(1, 24), new THREE.MeshBasicMaterial({ color: 0xff3a3a, transparent: true, opacity: 0.45, depthWrite: false })); m.rotation.x = -Math.PI / 2; return m })
     const boltPool = pool(() => new THREE.Line(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(3 * 40), 3)), new THREE.LineBasicMaterial({ color: 0xfff26a })))
     const dropPool = pool(() => { const m = makeCandy(Math.floor(Math.random() * 6), false); m.scale.setScalar(0.8); return m })
@@ -265,7 +314,7 @@ function Game({ save, onEnd, onQuit }) {
           mx, mz,
           jump: keys.has('Space'), jumpPressed: tapped.has('Space'), jumpReleased: released.has('Space'),
           roll: keys.has('ShiftLeft') || keys.has('ShiftRight'),
-          gobble: tapped.has('KeyJ'), swallow: tapped.has('KeyK'), zap: tapped.has('KeyL'), ix, iz,
+          gobble: tapped.has('KeyJ'), swallow: tapped.has('KeyK'), zap: tapped.has('KeyL'), form: tapped.has('KeyF'), ix, iz,
         }, dt)
       }
       // the turn-based battle runs instead of the world
@@ -281,7 +330,7 @@ function Game({ save, onEnd, onQuit }) {
       tapped.clear(); released.clear()
       // the camera drifts behind Bob while he moves forward (and while rolling)
       const moving = Math.hypot(mx, mz) > 0.1
-      if (w.race?.mode === 'fly') { let d = (b.yaw + Math.PI) - camYaw; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2; camYaw += d * Math.min(1, dt * 5) }
+      if (w.race?.mode === 'fly' || w.race?.mode === 'cart' || w.chase) { let d = (b.yaw + Math.PI) - camYaw; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2; camYaw += d * Math.min(1, dt * 5) }
       else if (moving && iz >= 0 && !dragging && !keys.has('KeyZ') && !keys.has('KeyX')) {
         let d = (b.yaw + Math.PI) - camYaw; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2
         camYaw += d * Math.min(1, dt * (b.rolling ? 2.2 : 0.9) * (Math.abs(ix) > 0 && iz === 0 ? 0.6 : 1))
@@ -314,9 +363,11 @@ function Game({ save, onEnd, onQuit }) {
           case 'stomp': sfx.squish(); break
           case 'checkpoint': sfx.coin(); showToast(`📍 ${ev.name} — checkpoint! Hearts refilled.`); persist(); break
           case 'lollipop': sfx.bigCandy(); showToast(`🍭 Golden lollipop! (${ev.n} / 3)`, 'good'); persist(); break
-          case 'chip': sfx.power(); showToast(`✨ Secret GOLDEN CHIP! +10 candy (${ev.n} / ${ev.sky ? SKY_CHIPS.length : CHIPS.length})`, 'good'); persist(); break
+          case 'chip': sfx.power(); showToast(`✨ Secret GOLDEN CHIP! +10 candy (${ev.n} / ${ev.sky ? SKY_CHIPS.length : ev.cave ? CAVE_CHIPS.length : CHIPS.length})`, 'good'); persist(); break
           case 'hat': sfx.power(); showToast(`🎩 New hat: ${HATS[ev.id].icon} ${HATS[ev.id].name}! (Press I to wear it)`, 'good'); persist(); break
-          case 'power': sfx.power(); if (ev.id === 'glide') { setDialog({ i: 0, lines: [{ who: '🥞 MAGIC PANCAKES', text: 'Bob learned PANCAKE GLIDE!' }, { who: '🍩 Glazey', text: 'Hold SPACE while you\'re falling and you\'ll flatten into a pancake and float!' }, { who: '🟢 Bob', text: 'I\'M A PANCAKE! THE BEST KIND OF FOOD! WAIT—' }, { who: '🍩 Glazey', text: 'Now glide down to Beetroot Ranch — the big island below Pancake Peak.' }] }); persist(); break } setDialog({ i: 0, lines: [{ who: '🍮 SPRING PUDDING', text: 'Bob learned SPRING JUMP!' }, { who: '🍩 Glazey', text: 'Hold SPACE to squish down… then LET GO to BOING way up high!' }, { who: '🟢 Bob', text: 'BOING! …THAT PUDDING WAS DELICIOUS, BY THE WAY.' }, { who: '🍩 Glazey', text: 'Now BOING up onto King Broccoli\'s cliff, far to the north!' }] }); persist(); break
+          case 'power': sfx.power(); if (ev.id === 'hot') { setDialog({ i: 0, lines: [{ who: '🌶️ GIANT CHILI', text: 'Bob became HOT SAUCE BOB!' }, { who: '🟢 Bob', text: 'HOT HOT HOT HOT HOT!! I LOVE IT! I HATE IT! I LOVE IT!' }, { who: '🍩 Glazey', text: 'Hot Sauce Bob runs super fast and breathes FIRE with J! Press F to switch back to normal Bob.' }, { who: '🍩 Glazey', text: 'Now go burn those roots east of Diggington!' }] }); persist(); break }
+            if (ev.id === 'jelly') { setDialog({ i: 0, lines: [{ who: '🍮 MAGIC JELLY', text: 'Bob became JELLY BOB!' }, { who: '🟢 Bob', text: 'I\'M SO WOBBLY! THIS IS THE BEST DAY OF MY LIFE!' }, { who: '🍩 Glazey', text: 'Jelly Bob jumps WAY higher! Hold SPACE and let go to BOING. In the air, press J to JELLY SLAM!' }, { who: '🍩 Glazey', text: 'Use it to jump up the High Ledge past the chasm. Press F to switch forms.' }] }); persist(); break }
+            if (ev.id === 'glide') { setDialog({ i: 0, lines: [{ who: '🥞 MAGIC PANCAKES', text: 'Bob learned PANCAKE GLIDE!' }, { who: '🍩 Glazey', text: 'Hold SPACE while you\'re falling and you\'ll flatten into a pancake and float!' }, { who: '🟢 Bob', text: 'I\'M A PANCAKE! THE BEST KIND OF FOOD! WAIT—' }, { who: '🍩 Glazey', text: 'Now glide down to Beetroot Ranch — the big island below Pancake Peak.' }] }); persist(); break } setDialog({ i: 0, lines: [{ who: '🍮 SPRING PUDDING', text: 'Bob learned SPRING JUMP!' }, { who: '🍩 Glazey', text: 'Hold SPACE to squish down… then LET GO to BOING way up high!' }, { who: '🟢 Bob', text: 'BOING! …THAT PUDDING WAS DELICIOUS, BY THE WAY.' }, { who: '🍩 Glazey', text: 'Now BOING up onto King Broccoli\'s cliff, far to the north!' }] }); persist(); break
           case 'factory': sfx.coin(); showToast(`🏭 The snack factory made ${ev.n} candy!`); break
           case 'built': sfx.build(); burst(BUILDS[ev.id].x, 1, BUILDS[ev.id].z, '#ffd23a', 24, 8, 1.5); showToast(`🔨 Built the ${BUILDS[ev.id].name}!`, 'good'); persist(); break
           case 'quest': { const qq = w.save.quests[ev.id]; if (ev.id === 'carrots' && qq.n >= QUESTS.carrots.goal) { completeQuest(w, 'carrots'); showToast(`🥕 Carrot Camp cleared! +${QUESTS.carrots.reward} candy`, 'good'); persist() } else if (qq) showToast(`${ALL_QUESTS[ev.id].name}: ${qq.n} / ${ALL_QUESTS[ev.id].goal}`) } break
@@ -325,8 +376,8 @@ function Game({ save, onEnd, onQuit }) {
           case 'raceStart': sfx.beep(); break
           case 'raceGo': sfx.go(); break
           case 'ring': sfx.ring(); break
-          case 'raceWin': sfx.fanfare(); showToast(`🏁 YOU WIN! Talk to ${ev.id === 'zippy' ? 'Zippy' : 'Gus'} for your prize!`, 'good'); persist(); break
-          case 'raceLose': sfx.hurt(); showToast(`${ev.id === 'zippy' ? '☁️ Zippy' : '🐛 Gus'} won this time. Talk to ${ev.id === 'zippy' ? 'Zippy' : 'Gus'} for a rematch!`, 'bad'); break
+          case 'raceWin': sfx.fanfare(); showToast(`🏁 YOU WIN! Talk to ${{ zippy: 'Zippy', dusty: 'Dusty' }[ev.id] || 'Gus'} for your prize!`, 'good'); persist(); break
+          case 'raceLose': sfx.hurt(); showToast(`${{ zippy: '☁️ Zippy', dusty: '🦔 Dusty' }[ev.id] || '🐛 Gus'} won this time. Talk to them for a rematch!`, 'bad'); break
           case 'crunchWake': sfx.bossRoar(); showToast('🥬 SIR CRUNCHALOT, the giant celery knight!', 'boss'); break
           case 'thud': sfx.bonk(); shake = 0.25; break
           case 'crunchDefeated': sfx.fanfare(); showToast('🥬 Sir Crunchalot is defeated! The Spring Pudding appeared at the shrine!', 'good'); persist(); break
@@ -361,6 +412,31 @@ function Game({ save, onEnd, onQuit }) {
           case 'enemyFall': sfx.whoosh(); break
           case 'wizardDefeated': sfx.fanfare(); shake = 0.6; break
           case 'chapter2Clear': persist(); onEnd(2); break
+          case 'holeDown': sfx.whoosh(); break
+          case 'elevator': sfx.build(); break
+          case 'caveArrive': sfx.land(); persist(); if (!w.save.intro3) { w.save.intro3 = true; persist(); setDialog({ i: 0, lines: [{ who: '🟢 Bob', text: 'IT\'S DARK DOWN HERE! AND IT SMELLS LIKE… DIRT. AND WORMS.' }, { who: '🦔 Mayor Mole', text: 'A visitor! Welcome to Diggington, the finest mole town under the swamp!' }, { who: '🍩 Glazey', text: 'Emperor Brussels is somewhere down here, Bob. Deep down. In his throne room.' }, { who: '🦔 Mayor Mole', text: 'Past the great chasm! You\'ll need a bridge. Talk to us if you need help, little blob.' }, { who: '🍩 Glazey', text: 'The Mole Elevator takes you back up to the swamp any time. Heh heh.' }] }) } break
+          case 'form': sfx.form(); burst(b.x, b.y + 1, b.z, w.save.form === 'hot' ? '#ff5a1a' : w.save.form === 'jelly' ? '#ff8ac8' : '#6ad84a', 16, 5); showToast(w.save.form ? `${FORMS[w.save.form].icon} ${FORMS[w.save.form].name}! ${FORMS[w.save.form].desc}` : '🟢 Normal Bob', 'power'); break
+          case 'noForm': showToast('You don\'t have any food forms yet!'); break
+          case 'fire': sfx.fire(); break
+          case 'rootsBurn': sfx.smash(); shake = 0.3; burst(30, -38, 5, '#ff8a1a', 30, 7, 1.5); showToast('🔥 The roots burned away! The Jelly Pool is that way!', 'good'); persist(); break
+          case 'slamStart': sfx.jump(); break
+          case 'slam': sfx.stomp(); shake = 0.35; ringFX(ev.x, ev.y, ev.z, 4.5, '#ff8ac8'); break
+          case 'wobble': sfx.wobble(); break
+          case 'turnipUp': sfx.squish(); burst(ev.x, b.y + 0.2, ev.z, '#8a6a4a', 10, 4); break
+          case 'turnipDown': sfx.squish(); break
+          case 'crystal': sfx.bigCandy(); showToast(`💎 Found a glow crystal! (${ev.n} / 3)`, 'good'); persist(); break
+          case 'chaseStart': sfx.rumble(); shake = 0.6; showToast('😱 A GIANT BRUSSELS SPROUT! ROLL (SHIFT) TO ESCAPE!', 'boss'); break
+          case 'chaseReset': sfx.crash(); shake = 0.5; showToast('SQUASHED! Try again — hold SHIFT to roll!', 'bad'); break
+          case 'escaped': sfx.fanfare(); shake = 0.6; showToast('🎉 You escaped the giant sprout!', 'good'); persist(); break
+          case 'cartCrash': sfx.crash(); shake = 0.35; break
+          case 'emperorStart': sfx.bossRoar(); setDialog({ i: 0, lines: [{ who: '🌱 Emperor Brussels', text: 'SO! The blob who ruined King Broccoli AND the Kale Wizard! I have been expecting you!' }, { who: '🟢 Bob', text: 'YOU\'RE A SPROUT. A TINY SPROUT. IN A… WHAT IS THAT.' }, { who: '🌱 Emperor Brussels', text: 'BEHOLD! THE CARROT-TRON 3000! Built by my robot carrot army! Prepare to be… NOURISHED!' }, { who: '🍩 Glazey', text: 'Gobble its missiles and spit them back to stun it! When the vents glow, switch to Hot Sauce Bob (F) and BURN them (J)!' }] }); break
+          case 'mechStun': sfx.bonk(); break
+          case 'overheat': sfx.whoosh(); break
+          case 'laserOn': sfx.laser(); showToast('⚡ LASER! Jump over it!', 'boss'); break
+          case 'ventHit': sfx.hit(); burst(mechModel.position.x, mechModel.position.y + 4.4, mechModel.position.z, '#ff8a1a', 10, 4); break
+          case 'mechBoom': sfx.boom(); sfx.smash(); shake = 0.8; for (let k = 0; k < 4; k++) burst(ev.x, ev.y + 2 + k, ev.z, k % 2 ? '#ff8a1a' : '#a8a8b8', 20, 9, 2); setDialog({ i: 0, lines: [{ who: '🌱 Emperor Brussels', text: 'MY CARROT-TRON! You… you… BLOB!' }, { who: '🟢 Bob', text: 'COME HERE, LITTLE SPROUT.' }, { who: '🍩 Glazey', text: 'He\'s tiny and fast! Turn into Jelly Bob (F), jump, and press J in the air to JELLY SLAM him!' }] }); break
+          case 'emperorDefeated': sfx.fanfare(); shake = 0.6; break
+          case 'chapter3Clear': persist(); onEnd(3); break
           default: break
         }
       }
@@ -376,7 +452,12 @@ function Game({ save, onEnd, onQuit }) {
       if (b.charge > 0) { sy = 1 - b.charge * 0.45; sxz = 1 + b.charge * 0.25 }
       if (!b.onGround && b.vy > 4) { sy = 1.15; sxz = 0.9 }
       if (b.gliding) { sy = 0.35; sxz = 1.6 }
-      rideCloud.visible = !!b.riding || (w.race?.mode === 'fly')
+      rideCloud.visible = b.riding === true || (w.race?.mode === 'fly')
+      bobCart.visible = w.race?.mode === 'cart'
+      if (bobCart.visible) { bobCart.position.set(b.x, b.y - 0.75, b.z); bobCart.rotation.y = b.yaw }
+      dustyCart.visible = w.race?.mode === 'cart'
+      if (dustyCart.visible) { const g2 = w.race.gus; dustyCart.position.set(g2.x, -39.95, g2.z); dustyCart.rotation.y = g2.yaw || 0; caveNpcs.dusty.position.set(g2.x, -39.4, g2.z); caveNpcs.dusty.rotation.y = g2.yaw || 0 } else caveNpcs.dusty.position.set(CAVE_NPCS.dusty.x, CAVE_NPCS.dusty.y, CAVE_NPCS.dusty.z)
+      if (b.slamming) { sy = 0.7; sxz = 1.25 }
       if (rideCloud.visible) { rideCloud.position.set(b.x, b.y - 0.2, b.z); rideCloud.rotation.y = b.yaw }
       bob.scale.set(sz * sxz, sz * sy, sz * sxz)
       if (b.rolling) { roll += b.speed * dt / 0.8; u.rig.rotation.x = roll; u.rig.position.y = 0.15 * Math.abs(Math.sin(roll)) } else { roll = 0; u.rig.rotation.x = b.trip > 0 ? 1.3 : 0; u.rig.position.y = 0 }
@@ -388,7 +469,11 @@ function Game({ save, onEnd, onQuit }) {
       u.tongue.visible = b.gross > 0.2
       for (const e of u.eyes) e.scale.y = b.gross > 0 ? 0.25 : b.trip > 0 ? 0.15 : 1
       for (const c of u.cheeks) c.visible = !!b.held
-      const tint = b.gross > 0 ? new THREE.Color('#b8d84a') : b.copy ? new THREE.Color({ pea: '#5ad84a', carrot: '#ffaa4a', celery: '#c8ffaa', bomb: '#6ad84a' }[b.copy.kind]) : u.base
+      const form = s.form
+      u.bodyMat.transparent = form === 'jelly'; u.bodyMat.opacity = form === 'jelly' ? 0.72 : 1
+      if (form === 'jelly' && b.onGround) { const wob = Math.sin(t * 14) * 0.05; bob.scale.x *= 1 + wob; bob.scale.y *= 1 - wob }
+      if (form === 'hot' && Math.random() < dt * 14) burst(b.x + (Math.random() - 0.5) * 0.8, b.y + 1.5 * b.size, b.z + (Math.random() - 0.5) * 0.8, Math.random() < 0.5 ? '#ff5a1a' : '#ffd23a', 1, 2, 0.8)
+      const tint = form === 'hot' ? new THREE.Color('#ff3a1a') : form === 'jelly' ? new THREE.Color('#ff7ab8') : b.gross > 0 ? new THREE.Color('#b8d84a') : b.copy ? new THREE.Color({ pea: '#5ad84a', carrot: '#ffaa4a', celery: '#c8ffaa', bomb: '#6ad84a' }[b.copy.kind]) : u.base
       u.bodyMat.color.lerp(tint, Math.min(1, dt * 8))
       bob.visible = !(b.inv > 0 && Math.floor(t * 14) % 2 === 0)
       const sh = groundH(w, b.x, b.z, b.y + 0.3)
@@ -451,6 +536,34 @@ function Game({ save, onEnd, onQuit }) {
       sky.rings.forEach((r, i) => { r.visible = w.race?.mode === 'fly' && w.race.state === 'go' && i >= w.race.ring; if (r.visible) r.scale.setScalar(i === w.race.ring ? 1 + Math.sin(t * 8) * 0.06 : 0.85) })
       sky.downArrow.position.y = 72.4 + Math.sin(t * 3) * 0.3
       sky.clouds.forEach((c, i) => { c.position.x += dt * (0.6 + (i % 3) * 0.3); if (c.position.x > 130) c.position.x = -130 })
+      // the caves
+      for (const [id, m] of Object.entries(caveNpcs)) { if (id === 'dusty' && w.race?.mode === 'cart') continue; const n = CAVE_NPCS[id]; if (Math.hypot(b.x - n.x, b.z - n.z) < 14 && b.y < CAVE_Y) m.rotation.y = Math.atan2(b.x - n.x, b.z - n.z) }
+      cave.hole.visible = !!s.beaten.wizard
+      cave.rope.visible = !!s.builds.rope
+      cave.plots.rope.visible = !s.builds.rope; cave.plots.rails.visible = !s.builds.rails
+      cave.roots.visible = !s.rootsBurned
+      cave.jelly.scale.set(1 + Math.sin(t * 5) * 0.08, 1 - Math.sin(t * 5) * 0.08, 1 + Math.sin(t * 5) * 0.08)
+      cave.chili.visible = true
+      cave.crystals.forEach((m, i) => { m.visible = !s.got.crystals.includes(i); m.rotation.y = t * 1.5 })
+      cave.chips.forEach((m, i) => { m.visible = !s.got.cavechips.includes(i); m.rotation.y = t * 2 })
+      boulder.visible = !!(w.chase && w.chase.x != null)
+      if (boulder.visible) { boulder.position.set(w.chase.x, w.chase.y + 3.1, w.chase.z); boulder.rotation.y = w.chase.yaw; boulder.children[0].rotation.x += dt * w.chase.v / 3.1; boulder.rotation.x = 0 }
+      const mc = w.mech
+      mechModel.visible = !!mc
+      if (mc) {
+        mechModel.position.set(mc.x, mc.y + (mc.state === 'stomp' ? Math.max(0, Math.sin(Math.min(1, (1.3 - mc.st) / 0.9) * Math.PI)) * 3 : 0), mc.z); mechModel.rotation.y = mc.yaw
+        const steaming = mc.open > 0 || mc.stun > 0
+        mechModel.userData.vents.forEach((v, i) => { v.group.visible = mc.vents[i].hp > 0; v.grill.material.color.set(steaming ? (Math.floor(t * 8) % 2 ? '#ff6a1a' : '#ffd23a') : '#3a1a1a') })
+        if (steaming && Math.random() < dt * 10) burst(mc.x + (Math.random() - 0.5) * 3, mc.y + 5, mc.z + (Math.random() - 0.5) * 3, '#dddddd', 1, 3, 1.5)
+        mechModel.userData.arms.forEach((a, i) => { a.rotation.x = mc.state === 'missiles' ? -0.6 : Math.sin(t * 2 + i) * 0.1 })
+        mechModel.rotation.z = mc.stun > 0 ? Math.sin(t * 20) * 0.04 : 0
+      }
+      beam.visible = !!w.beams.length && !!mc
+      if (beam.visible) { beam.position.set(mc.x, THRONE.y + 0.5, mc.z); beam.rotation.y = w.beams[0].a }
+      const em = w.emperor
+      emperorModel.visible = !!em && !(em.flash > 0 && Math.floor(t * 30) % 2 === 0)
+      if (em) { emperorModel.position.set(em.x, em.y, em.z); emperorModel.rotation.y = em.yaw; emperorModel.rotation.z = em.state === 'dead' ? Math.min(1.5, (3 - em.st)) : 0 }
+      w.fires.forEach((f, i) => { const m = flame(i); m.position.set(f.x, f.y, f.z); m.rotation.y = f.yaw; const k = f.t / 0.5; m.scale.set(0.4 + k * 0.8, 0.4 + k * 0.8, 0.5 + k * 0.6); m.material.opacity = 0.55 * (1 - k); if (Math.random() < 0.5) burst(f.x + Math.sin(f.yaw) * (1 + k * 4), f.y, f.z + Math.cos(f.yaw) * (1 + k * 4), k < 0.4 ? '#ffd23a' : '#ff5a1a', 1, 2, 0.9); m.material.color.set(k < 0.3 ? '#ffd23a' : '#ff5a1a') }); for (let i = w.fires.length; i < flamePool.length; i++) flamePool[i].visible = false
       // pets follow
       if (s.pet !== petId) { if (petModel) scene.remove(petModel); petId = s.pet; petModel = petId ? (pets[petId] ||= makePet(petId)) : null; if (petModel) { scene.add(petModel); petModel.position.set(b.x, b.y, b.z) } }
       if (petModel) {
@@ -507,16 +620,20 @@ function Game({ save, onEnd, onQuit }) {
       }
       // projectiles
       const counts = { pea: 0, carrot: 0, celery: 0, bomb: 0 }
-      for (const sh of w.shots) { const m = shotPools[sh.kind].get(counts[sh.kind]++); m.position.set(sh.x, sh.y, sh.z); m.rotation.y = Math.atan2(sh.vx, sh.vz); if (sh.kind === 'pea') m.rotation.x = t * 10 }
+      const cx2 = {}
+      for (const sh of w.shots) { const P = shotPools[sh.kind] || shotPoolsExtra[sh.kind]; const m = P.get(sh.kind in counts ? counts[sh.kind]++ : (cx2[sh.kind] = (cx2[sh.kind] || 0) + 1) - 1); if (sh.kind in shotPoolsExtra) m.scale.setScalar(sh.kind === 'laser' ? 1 : 0.6); m.position.set(sh.x, sh.y, sh.z); m.rotation.y = Math.atan2(sh.vx, sh.vz); if (sh.kind === 'pea') m.rotation.x = t * 10 }
       for (const k of Object.keys(counts)) shotPools[k].hideFrom(counts[k])
-      let nb = 0, ns = 0, nl = 0, nsd = 0
+      for (const k of Object.keys(shotPoolsExtra)) shotPoolsExtra[k].hideFrom(cx2[k] || 0)
+      let nb = 0, ns = 0, nl = 0, nsd = 0, nm = 0, nla = 0
       for (const sh of w.eshots) {
+        if (sh.missile) { const m = missilePool.get(nm++); m.position.set(sh.x, sh.y, sh.z); m.userData.fuse.visible = !sh.landed || Math.floor(t * (sh.fuse < 1 ? 14 : 6)) % 2 === 0; if (!sh.landed) m.lookAt(sh.x + sh.vx, sh.y + sh.vy, sh.z + sh.vz); else m.rotation.set(0, 0, 0); continue }
+        if (sh.kind === 'laser') { const m = laserPool.get(nla++); m.position.set(sh.x, sh.y, sh.z); m.lookAt(sh.x + sh.vx, sh.y + sh.vy, sh.z + sh.vz); continue }
         if (sh.kind === 'leaf') { const m = leafPool.get(nl++); m.position.set(sh.x, sh.y, sh.z); m.rotation.y = t * 12; continue }
         if (sh.kind === 'seed') { const m = seedPool.get(nsd++); m.position.set(sh.x, sh.y, sh.z); continue }
         if (sh.kind === 'bomb') { const m = bombPool.get(nb++); m.position.set(sh.x, sh.y, sh.z); const blink = sh.landed && Math.floor(t * (sh.fuse < 1 ? 14 : 6)) % 2 === 0; m.userData.fuse.visible = !sh.landed || blink; m.scale.setScalar(sh.landed && sh.fuse < 0.8 ? 1 + (0.8 - sh.fuse) * 0.6 : 1); m.rotation.y = t * (sh.landed ? 0 : 6) }
         else { const m = spearPool.get(ns++); m.position.set(sh.x, sh.y, sh.z); m.lookAt(sh.x + sh.vx, sh.y + sh.vy, sh.z + sh.vz) }
       }
-      bombPool.hideFrom(nb); spearPool.hideFrom(ns); leafPool.hideFrom(nl); seedPool.hideFrom(nsd)
+      bombPool.hideFrom(nb); spearPool.hideFrom(ns); leafPool.hideFrom(nl); seedPool.hideFrom(nsd); missilePool.hideFrom(nm); laserPool.hideFrom(nla)
       w.warns.forEach((r, i) => { const m = warnPool.get(i); m.position.set(r.x, r.y + 0.12, r.z); m.scale.setScalar(r.r * (1.2 - Math.max(0, r.t) * 0.3)); m.material.opacity = r.done ? 0 : 0.3 + Math.sin(t * 20) * 0.15 }); warnPool.hideFrom(w.warns.length)
       // lightning bolts
       w.zaps.forEach((z, i) => {
@@ -543,11 +660,16 @@ function Game({ save, onEnd, onQuit }) {
       dyn.rings.forEach((r, i) => { r.visible = !!w.race && w.race.state === 'go' && i >= w.race.ring; if (r.visible) r.scale.setScalar(i === w.race.ring ? 1 + Math.sin(t * 8) * 0.08 : 0.85) })
 
       // sky + music by area
-      const inCandy = b.z < -50, inSky = b.y > SKY_Y - 10 || !!w.flight
-      const bossy = (w.boss && w.boss.state !== 'dead') || (w.crunch?.awake && Math.hypot(b.x - w.crunch.x, b.z - w.crunch.z) < 26) || (w.wizard && w.wizard.state !== 'dead') || !!battleRef.current
-      scene.background.lerp(bossy ? skyBoss : inSky ? skyBlue : inCandy ? skyCandy : skySwamp, Math.min(1, dt * 1.5)); scene.fog.color.copy(scene.background)
-      scene.fog.far += ((inSky ? 260 : 150) - scene.fog.far) * Math.min(1, dt * 2); scene.fog.near = inSky ? 80 : 45
-      playMusic(bossy ? 'boss' : inSky ? 'sky' : inCandy ? 'candy' : 'swamp')
+      const inCave = b.y < CAVE_Y + 2 && !(w.flight && w.flight.kind !== 'cavein' && b.y > CAVE_Y - 4)
+      const inCandy = b.z < -50, inSky = (b.y > SKY_Y - 10 || !!w.flight) && !inCave
+      const bossy = !!w.mech || (w.emperor && w.emperor.state !== 'dead') || !!w.chase || (w.boss && w.boss.state !== 'dead') || (w.crunch?.awake && Math.hypot(b.x - w.crunch.x, b.z - w.crunch.z) < 26) || (w.wizard && w.wizard.state !== 'dead') || !!battleRef.current
+      scene.background.lerp(inCave ? caveDark : bossy ? skyBoss : inSky ? skyBlue : inCandy ? skyCandy : skySwamp, Math.min(1, dt * (inCave ? 4 : 1.5))); scene.fog.color.copy(scene.background)
+      scene.fog.far += ((inCave ? 75 : inSky ? 260 : 150) - scene.fog.far) * Math.min(1, dt * 2); scene.fog.near = inCave ? 12 : inSky ? 80 : 45
+      if (hemi) hemi.intensity += ((inCave ? 0.75 : 1.5) - hemi.intensity) * Math.min(1, dt * 3)
+      sun.intensity += ((inCave ? 0.2 : 1.5) - sun.intensity) * Math.min(1, dt * 3)
+      bobLight.intensity = inCave ? 2.2 : 0; bobLight.position.set(b.x, b.y + 3, b.z)
+      cave.group.visible = inCave || b.y < -5
+      playMusic(bossy ? 'boss' : inCave ? 'cave' : inSky ? 'sky' : inCandy ? 'candy' : 'swamp')
 
       // camera
       if (shake > 0) shake -= dt
@@ -571,11 +693,18 @@ function Game({ save, onEnd, onQuit }) {
         if (shake > 0) camera.position.add(v3.set((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake, 0))
         camera.lookAt(ax, ay + 1.6, az)
       } else {
-      const dist = (w.boss || w.wizard ? 13 : w.race?.mode === 'fly' ? 11 : 9.5) * (0.85 + b.size * 0.15)
+      let dist = (w.boss || w.wizard || w.mech || w.emperor ? 13 : w.race?.mode === 'fly' ? 11 : 9.5) * (0.85 + b.size * 0.15)
+      if (b.y < CAVE_Y && !w.flight) {
+        // keep the camera inside the cave (pull in closer when there's rock behind Bob)
+        let ok = dist
+        for (let k = 1; k <= 12; k++) { const d = dist * k / 12; const px = b.x + Math.sin(camYaw) * Math.cos(camPitch) * d, pz = b.z + Math.cos(camYaw) * Math.cos(camPitch) * d; if (caveFloor(px, pz) > b.y + 2.5) { ok = Math.max(2.5, d - 1.5); break } }
+        dist = ok
+      }
       const cx = b.x + Math.sin(camYaw) * Math.cos(camPitch) * dist, cz = b.z + Math.cos(camYaw) * Math.cos(camPitch) * dist
       let cy = b.y + 1.2 + Math.sin(camPitch) * dist
-      if (b.y < SKY_Y) cy = Math.max(cy, terrainH(cx, cz) + 1.2)
-      camera.position.lerp(v3.set(cx, cy, cz), Math.min(1, dt * (w.flight ? 3 : 8)))
+      if (b.y < CAVE_Y && !w.flight) cy = Math.min(cy, -23, Math.max(cy, caveFloor(cx, cz) + 1))
+      else if (b.y < SKY_Y && b.y > CAVE_Y && !(w.flight && (w.flight.kind === 'cavein' || w.flight.kind === 'caveout'))) cy = Math.max(cy, terrainH(cx, cz) + 1.2)
+      camera.position.lerp(v3.set(cx, cy, cz), Math.min(1, dt * (w.flight ? (w.flight.kind === 'cavein' || w.flight.kind === 'caveout' ? 10 : 3) : 8)))
       if (shake > 0) camera.position.add(v3.set((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake, 0))
       camera.lookAt(b.x, b.y + 1.3 * b.size, b.z)
       }
@@ -597,12 +726,12 @@ function Game({ save, onEnd, onQuit }) {
         const nbI = blockRef.current ? null : nearby(w)
         const r = w.race
         setUi({
-          hp: b.hp, maxHp: s.maxHp, candy: s.candy, held: b.held, copy: b.copy ? { ...b.copy } : null, size: b.size, spring: s.powers.spring, charge: b.charge, glide: s.powers.glide, zap: s.powers.zap,
+          hp: b.hp, maxHp: s.maxHp, candy: s.candy, held: b.held, copy: b.copy ? { ...b.copy } : null, size: b.size, spring: s.powers.spring, charge: b.charge, glide: s.powers.glide, zap: s.powers.zap, form: s.form, forms: (s.forms.hot ? 1 : 0) + (s.forms.jelly ? 1 : 0),
           prompt: nbI ? (nbI.kind === 'build' ? `E — Build ${ALL_BUILDS[nbI.id].name} (${ALL_BUILDS[nbI.id].cost} 🍬)` : nbI.kind === 'shop' ? `E — Shop at ${nbI.id === 'muffinbottom' ? 'Muffinbottom' : 'Muffintop'}'s` : nbI.kind === 'battle' ? 'E — Challenge Bruiser!' : `E — Talk to ${(NPCS[nbI.id] || SKY_NPCS[nbI.id]).name}`) : null,
           objective: objective(s),
           quests: Object.entries(s.quests).filter(([, q]) => q.s === 'active').map(([id, q]) => ({ id, name: ALL_QUESTS[id].name, n: id === 'race' || id === 'skyrace' ? (q.n ? `Talk to ${id === 'race' ? 'Gus' : 'Zippy'}!` : '') : `${q.n || 0} / ${ALL_QUESTS[id].goal}`, ready: questReady(w, id) })),
-          boss: w.boss && w.boss.state !== 'dead' ? { name: 'KING BROCCOLI', hp: w.boss.hp / KING_HP } : w.wizard && w.wizard.state !== 'dead' ? { name: `THE KALE WIZARD${w.wizard.shield ? ' 🛡️' : ''}`, hp: w.wizard.hp / WIZARD_HP } : w.crunch?.awake && w.crunch.alive && Math.hypot(b.x - w.crunch.x, b.z - w.crunch.z) < 28 ? { name: 'SIR CRUNCHALOT', hp: w.crunch.hp / 12 } : null,
-          race: r ? { state: r.state, count: Math.ceil(r.t), ring: r.ring, total: r.mode === 'fly' ? 10 : RACE_RINGS.length, gus: r.gus.seg, time: r.time, fly: r.mode === 'fly' } : null,
+          boss: w.mech ? { name: `THE CARROT-TRON 3000${w.mech.open > 0 || w.mech.stun > 0 ? ' 🔥 VENTS OPEN!' : ''}`, hp: w.mech.vents.reduce((a2, v) => a2 + Math.max(0, v.hp), 0) / (MECH_VENT_HP * 3) } : w.emperor && w.emperor.state !== 'dead' ? { name: 'EMPEROR BRUSSELS', hp: w.emperor.hp / EMPEROR_HP } : w.boss && w.boss.state !== 'dead' ? { name: 'KING BROCCOLI', hp: w.boss.hp / KING_HP } : w.wizard && w.wizard.state !== 'dead' ? { name: `THE KALE WIZARD${w.wizard.shield ? ' 🛡️' : ''}`, hp: w.wizard.hp / WIZARD_HP } : w.crunch?.awake && w.crunch.alive && Math.hypot(b.x - w.crunch.x, b.z - w.crunch.z) < 28 ? { name: 'SIR CRUNCHALOT', hp: w.crunch.hp / 12 } : null,
+          race: r ? { state: r.state, count: Math.ceil(r.t), ring: r.ring, total: r.mode === 'fly' ? 10 : RACE_RINGS.length, gus: r.gus.seg, time: r.time, fly: r.mode === 'fly', cart: r.mode === 'cart' ? { lap: Math.min(CART_LAPS, (r.lap || 0) + 1), dlap: Math.min(CART_LAPS, (r.gus.lap || 0) + 1), v: r.cart.v, crash: r.cart.crashT > 0, ahead: r.cart.s > r.gus.s } : null } : null,
           factory: s.builds.factory ? Math.floor(s.factoryClock / 8) : null,
         })
       }
@@ -650,6 +779,7 @@ function Game({ save, onEnd, onQuit }) {
           {ui.spring && <span title="Spring Jump (hold Space)">🍮 Spring</span>}
           {ui.glide && <span title="Pancake Glide (hold Space while falling)">🥞 Glide</span>}
           {ui.zap && <span title="Soda Lightning (L)">⚡ Zap (L)</span>}
+          {ui.forms > 0 && <span className={ui.form ? styles.copy : ''} title="Food forms (F)">{ui.form ? `${FORMS[ui.form].icon} ${FORMS[ui.form].name}` : '🟢 Normal'} (F)</span>}
           {ui.held && <span className={styles.held}>😮 Holding: {ui.held} — J spit · K swallow</span>}
           {ui.copy && <span className={styles.copy}>{COPY[ui.copy.kind].icon} {COPY[ui.copy.kind].name} {Math.ceil(ui.copy.t)}s</span>}
         </div>
@@ -665,12 +795,12 @@ function Game({ save, onEnd, onQuit }) {
       {ui.boss && <div className={styles.bossBar}><b>{ui.boss.name}</b><div className={styles.bar}><i style={{ width: `${Math.max(0, ui.boss.hp) * 100}%` }} /></div></div>}
       {ui.race && (
         <div className={styles.race}>
-          {ui.race.state === 'count' ? <div className={styles.count}>{ui.race.count}</div> : ui.race.state === 'go' ? <>🏁 Ring {ui.race.ring} / {ui.race.total} &nbsp; {ui.race.fly ? '☁️ Zippy' : '🐛 Gus'}: {ui.race.gus} / {ui.race.total} &nbsp; ⏱ {ui.race.time.toFixed(1)}s<br /><small>{ui.race.fly ? '←→ steer · ↑↓ climb / dive — fly through the rings!' : 'Hold SHIFT to roll — go through the glowing rings!'}</small></> : ui.race.state === 'won' ? '🏆 YOU WIN!' : ui.race.fly ? '☁️ Zippy wins!' : '🐛 Gus wins!'}
+          {ui.race.state === 'count' ? <div className={styles.count}>{ui.race.count}</div> : ui.race.state === 'go' && ui.race.cart ? <>🛒 Lap {ui.race.cart.lap} / {CART_LAPS} &nbsp; {ui.race.cart.ahead ? '🥇 You\'re ahead!' : '🦔 Dusty is ahead!'} &nbsp; ⚡ {Math.round(ui.race.cart.v * 3.6)} km/h {ui.race.cart.crash ? '💥' : ''}<br /><small>↑ faster · ↓ brake for corners · SPACE jump the broken rails</small></> : ui.race.state === 'go' ? <>🏁 Ring {ui.race.ring} / {ui.race.total} &nbsp; {ui.race.fly ? '☁️ Zippy' : '🐛 Gus'}: {ui.race.gus} / {ui.race.total} &nbsp; ⏱ {ui.race.time.toFixed(1)}s<br /><small>{ui.race.fly ? '←→ steer · ↑↓ climb / dive — fly through the rings!' : 'Hold SHIFT to roll — go through the glowing rings!'}</small></> : ui.race.state === 'won' ? '🏆 YOU WIN!' : ui.race.fly ? '☁️ Zippy wins!' : ui.race.cart ? '🦔 Dusty wins!' : '🐛 Gus wins!'}
         </div>
       )}
       {ui.prompt && !dialog && !panel && <div className={styles.prompt}>{ui.prompt}</div>}
       {toast && <div key={toast.k} className={`${styles.toast} ${styles[toast.kind] || ''}`} onAnimationEnd={() => setToast(null)}>{toast.text}</div>}
-      {!dialog && !panel && !battle && <div className={styles.controls}>WASD/arrows move · SPACE jump{ui.spring ? ' (hold = BOING)' : ''}{ui.glide ? ' (hold in air = glide)' : ''} · SHIFT roll · J gobble/spit · K swallow{ui.zap ? ' · L zap' : ''} · E talk · H ask Glazey · I hats · drag/Z/X camera · Esc menu</div>}
+      {!dialog && !panel && !battle && <div className={styles.controls}>WASD/arrows move · SPACE jump{ui.spring ? ' (hold = BOING)' : ''}{ui.glide ? ' (hold in air = glide)' : ''} · SHIFT roll · J gobble/spit · K swallow{ui.zap ? ' · L zap' : ''}{ui.forms ? ' · F form' : ''} · E talk · H ask Glazey · I hats · drag/Z/X camera · Esc menu</div>}
       {battle && <BattleUI battle={battleRef.current} save={s} onMove={(id) => { if (heroMove(battleRef.current, id, s)) { sfx.talk(); setBattle({ ...battleRef.current }) } }} onDone={(won) => {
         const bt = battleRef.current
         setBattle(null)
@@ -692,7 +822,7 @@ function Game({ save, onEnd, onQuit }) {
           ) : <div className={styles.more}>▶ SPACE</div>}
         </div>
       )}
-      {panel === 'shop' && <ShopPanel save={s} bob={w.bob} onClose={() => { setPanel(null); writeSave(s) }} />}
+      {panel === 'shop' && <ShopPanel save={s} bob={w.bob} who={w.bob.y < CAVE_Y ? 'Muffinmiddle' : w.bob.y > SKY_Y ? 'Muffinbottom' : 'Muffintop'} onClose={() => { setPanel(null); writeSave(s) }} />}
       {panel === 'inv' && <InvPanel save={s} onClose={() => { setPanel(null); writeSave(s) }} />}
       {panel === 'pause' && (
         <div className={styles.overlay}><div className={styles.panel}>
@@ -743,8 +873,8 @@ function BattleUI({ battle: b, save, onMove, onDone }) {
   )
 }
 
-function ShopPanel({ save, bob, onClose }) {
-  const [msg, setMsg] = useState("Muffintop: \"W-welcome! P-please don't eat me.\"")
+function ShopPanel({ save, bob, who = 'Muffintop', onClose }) {
+  const [msg, setMsg] = useState(who === 'Muffintop' ? 'Muffintop: "W-welcome! P-please don\'t eat me."' : who === 'Muffinbottom' ? 'Muffinbottom: "Welcome! Muffintop warned me about you. Please don\'t eat me either."' : 'Muffinmiddle: "Oh no. It\'s the blob my cousins warned me about. W-welcome!"')
   const [, force] = useState(0)
   useEffect(() => { const k = (e) => { if (e.code === 'Escape' || e.code === 'KeyE') onClose() }; window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k) }, [onClose])
   const owned = (it) => (it.kind === 'hat' && save.hats.includes(it.id)) || (it.kind === 'pet' && save.pets.includes(it.id)) || (it.kind === 'upgrade' && save.maxHp > 5)
@@ -762,7 +892,7 @@ function ShopPanel({ save, bob, onClose }) {
   }
   return (
     <div className={styles.overlay}><div className={styles.panel}>
-      <h2>🧁 Muffintop's Shop <span className={styles.gold}>🍬 {save.candy}</span></h2>
+      <h2>🧁 {who}'s Shop <span className={styles.gold}>🍬 {save.candy}</span></h2>
       <p className={styles.small}>{msg}</p>
       <div className={styles.shopGrid}>
         {SHOP.map(it => <button key={it.id} className={`${styles.item} ${owned(it) ? styles.owned : ''}`} onClick={() => buy(it)}><span className={styles.icon}>{it.icon}</span><b>{it.name}</b><small>{it.desc}</small><em>{owned(it) ? 'Owned' : `${it.price} 🍬`}</em></button>)}
@@ -806,10 +936,10 @@ export default function BobGame() {
       {screen === 'title' && (
         <div className={styles.title}>
           <div className={styles.logo}>BOB<small>vs. THE</small><span>HEALTH FOOD</span></div>
-          <p className={styles.chapter}>{existing?.done ? 'Chapter 2: The Floating Sky Islands' : 'Chapter 1: The Candy Forest'}</p>
+          <p className={styles.chapter}>{existing?.done2 ? 'Chapter 3: The Underground Mushroom Caves' : existing?.done ? 'Chapter 2: The Floating Sky Islands' : 'Chapter 1: The Candy Forest'}</p>
           <p className={styles.tagline}>The Vegetable Council stole every snack in the magic land. Bob wants them back. <b>LOUDLY.</b></p>
           <div className={styles.row}>
-            {existing && <button className={styles.bigBtn} onClick={() => start(existing)}>▶ Continue <small>🍬 {existing.candy}{existing.done2 ? ' · ✓ Chapter 2 done' : existing.done ? ' · ✓ Chapter 1 done' : ''}</small></button>}
+            {existing && <button className={styles.bigBtn} onClick={() => start(existing)}>▶ Continue <small>🍬 {existing.candy}{existing.done3 ? ' · ✓ Chapter 3 done' : existing.done2 ? ' · ✓ Chapter 2 done' : existing.done ? ' · ✓ Chapter 1 done' : ''}</small></button>}
             <button className={existing ? styles.btn : styles.bigBtn} onClick={() => { if (existing && !window.confirm('Start over? Your saved game will be erased.')) return; const s = newSave(); writeSave(s); start(s) }}>✦ New game</button>
           </div>
           <div className={styles.controlsBox}>
@@ -819,8 +949,9 @@ export default function BobGame() {
           <Link to="/" className={styles.back}>← Back to GameHub</Link>
         </div>
       )}
-      {screen === 'game' && save && <Game key={gameKey} save={save} onEnd={(n) => setScreen(n === 2 ? 'end2' : 'end')} onQuit={() => setScreen('title')} />}
+      {screen === 'game' && save && <Game key={gameKey} save={save} onEnd={(n) => setScreen(n === 3 ? 'end3' : n === 2 ? 'end2' : 'end')} onQuit={() => setScreen('title')} />}
       {screen === 'end' && <Ending save={save} onBack={() => setScreen('title')} onContinue={() => start(save)} />}
+      {screen === 'end3' && <Ending3 save={save} onBack={() => setScreen('title')} onContinue={() => start(save)} />}
       {screen === 'end2' && <Ending2 save={save} onBack={() => setScreen('title')} onContinue={() => start(save)} />}
     </div>
   )
@@ -892,6 +1023,44 @@ function Ending2({ save, onBack, onContinue }) {
           <p className={styles.tagline}>The Kale Wizard is defeated! You earned <b>50 GameHub coins</b>.</p>
           <p className={styles.chapter}>Coming soon — Chapter 3: The Underground Mushroom Caves 🍄</p>
           <p className={styles.small}>Sky chips found: {save.got.skychips.length} / {SKY_CHIPS.length} · Hats: {save.hats.length}</p>
+          <div className={styles.row}>
+            <button className={styles.bigBtn} onClick={onContinue}>Keep exploring</button>
+            <button className={styles.btn} onClick={onBack}>Title screen</button>
+          </div>
+        </>
+      )}
+    </div>
+  )
+}
+
+function Ending3({ save, onBack, onContinue }) {
+  const [i, setI] = useState(0)
+  useEffect(() => { if (!save.coins3) { save.coins3 = true; earn('bob-vs-health-food', 50); writeSave(save) } sfx.fanfare() }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  const lines = [
+    ['🌱 Emperor Brussels', 'Impossible! My Carrot-Tron! My army! My… my dignity!'],
+    ['🟢 Bob', 'SNACKS. HAND THEM OVER, SPROUT.'],
+    ['🌱 Emperor Brussels', 'Fine! FINE! But Mega Salad will stop you! He\'s the biggest of us all! He\'s… he\'s made of EVERYTHING!'],
+    ['🦔 Mayor Mole', 'Diggington is free! Three cheers for Bob! Hip hip—'],
+    ['🟢 Bob', 'HOORAY FOR ME. NOW, ABOUT THOSE WORM-COOKIES…'],
+    ['🍩 Glazey', 'Three down… one to go. Then the snacks will all be in one place. Together. Heh heh heh.'],
+    ['🟢 Bob', 'WHY DO YOU KEEP LAUGHING LIKE THAT?'],
+    ['🍩 Glazey', 'Oh, I just love… snacks. That\'s all, Bob. Heh. Nothing to worry about.'],
+  ]
+  const done = i >= lines.length
+  return (
+    <div className={styles.title}>
+      {!done ? (
+        <div className={styles.endDialog} onClick={() => setI(i + 1)}>
+          <div className={styles.who}>{lines[i][0]}</div>
+          <div className={styles.say}>{lines[i][1]}</div>
+          <div className={styles.more}>▶ click</div>
+        </div>
+      ) : (
+        <>
+          <div className={styles.logo}>CHAPTER 3<span>COMPLETE!</span></div>
+          <p className={styles.tagline}>Emperor Brussels is defeated! You earned <b>50 GameHub coins</b>.</p>
+          <p className={styles.chapter}>Coming soon — Chapter 4: Frozen Ice-Cream Mountain 🍦</p>
+          <p className={styles.small}>Cave chips found: {save.got.cavechips.length} / {CAVE_CHIPS.length} · Hats: {save.hats.length}</p>
           <div className={styles.row}>
             <button className={styles.bigBtn} onClick={onContinue}>Keep exploring</button>
             <button className={styles.btn} onClick={onBack}>Title screen</button>

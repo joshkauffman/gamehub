@@ -48,7 +48,7 @@ export const SHOP = [
   { id: 'snail', kind: 'pet', name: 'Pet Snail "Zoom"', icon: '🐌', price: 25, desc: 'Follows you. Very slowly. Somehow keeps up.' },
   { id: 'bear', kind: 'pet', name: 'Pet Gummy Bear', icon: '🧸', price: 40, desc: 'A loyal gummy bear. Bob tries not to eat it.' },
 ]
-export const HATS = { crown: { name: 'Golden Crown', icon: '👑' }, helmet: { name: 'Racing Helmet', icon: '⛑️' }, goggles: { name: 'Pilot Goggles', icon: '🥽' }, horns: { name: 'Champion Horns', icon: '🐂' }, halo: { name: 'Cloud Halo', icon: '😇' }, chef: SHOP[2], cowboy: SHOP[3], tophat: SHOP[4], propeller: SHOP[5] }
+export const HATS = { crown: { name: 'Golden Crown', icon: '👑' }, helmet: { name: 'Racing Helmet', icon: '⛑️' }, goggles: { name: 'Pilot Goggles', icon: '🥽' }, horns: { name: 'Champion Horns', icon: '🐂' }, halo: { name: 'Cloud Halo', icon: '😇' }, miner: { name: 'Miner Helmet', icon: '⛏️' }, gemcrown: { name: 'Gem Crown', icon: '💎' }, chef: SHOP[2], cowboy: SHOP[3], tophat: SHOP[4], propeller: SHOP[5] }
 
 // ── Bob's copied powers (swallow health food to copy it) ──
 export const COPY = {
@@ -59,6 +59,8 @@ export const COPY = {
   bull: { name: 'Beet Rush', icon: '🟣', time: 16, desc: 'Your roll is SUPER fast and SUPER strong!' },
   copter: { name: 'Sprout Copter', icon: '🚁', time: 14, desc: 'Hold SPACE in the air to fly up!' },
   kale: { name: 'Leaf Armor', icon: '🍃', time: 10, desc: 'Nothing can hurt you!' },
+  carrotbot: { name: 'Laser Eyes', icon: '🔴', time: 16, desc: 'J shoots lasers!' },
+  turnip: { name: 'Turnip Armor', icon: '🟣', time: 12, desc: 'Nothing can hurt you!' },
 }
 
 // ── villagers & quests ──

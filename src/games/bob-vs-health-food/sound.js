@@ -68,6 +68,12 @@ export const sfx = {
   whoosh: () => noise(0.9, { vol: 0.25, freq: 600, q: 0.4 }),
   glide: () => tone(500, 0.4, { type: 'sine', slide: -150, vol: 0.06 }),
   shield: () => { tone(900, 0.15, { type: 'triangle', vol: 0.1 }); tone(1350, 0.2, { type: 'triangle', vol: 0.06, delay: 0.05 }) },
+  fire: () => { noise(0.45, { vol: 0.3, freq: 900, q: 0.5 }); tone(140, 0.4, { type: 'sawtooth', slide: -60, vol: 0.06 }) },
+  wobble: () => tone(220, 0.35, { type: 'sine', slide: 180, vol: 0.12 }),
+  rumble: () => { noise(1.4, { vol: 0.35, freq: 90 }); tone(45, 1.2, { type: 'sawtooth', vol: 0.12 }) },
+  laser: () => tone(1400, 0.12, { type: 'square', slide: -900, vol: 0.05 }),
+  crash: () => { noise(0.6, { vol: 0.35, freq: 500 }); tone(120, 0.3, { type: 'square', slide: -60, vol: 0.12 }) },
+  form: () => [300, 450, 600, 900].forEach((f, i) => tone(f, 0.1, { type: 'triangle', vol: 0.1, delay: i * 0.05 })),
   bossRoar: () => { tone(80, 1, { type: 'sawtooth', slide: 40, vol: 0.2 }); noise(1, { vol: 0.2, freq: 250 }) },
   stomp: () => { noise(0.5, { vol: 0.4, freq: 120 }); tone(55, 0.5, { type: 'sine', vol: 0.3 }) },
 }
@@ -77,6 +83,7 @@ const SONGS = {
   swamp: { bpm: 104, notes: [55, 0, 59, 0, 62, 60, 59, 0, 55, 0, 57, 0, 59, 57, 55, 0], bass: [43, 43, 47, 47, 45, 45, 43, 43], wave: 'triangle' },
   candy: { bpm: 126, notes: [72, 76, 79, 76, 74, 77, 81, 77, 72, 76, 79, 84, 83, 79, 76, 74], bass: [48, 48, 53, 53, 55, 55, 48, 48], wave: 'square' },
   sky: { bpm: 112, notes: [76, 0, 79, 81, 83, 0, 81, 79, 76, 0, 74, 76, 79, 0, 0, 0], bass: [52, 52, 57, 57, 55, 55, 50, 50], wave: 'triangle' },
+  cave: { bpm: 96, notes: [57, 0, 60, 0, 64, 0, 62, 60, 57, 0, 55, 0, 57, 0, 0, 0], bass: [45, 45, 41, 41, 43, 43, 40, 40], wave: 'triangle' },
   boss: { bpm: 150, notes: [57, 57, 60, 57, 63, 62, 60, 57, 57, 57, 60, 57, 64, 63, 62, 60], bass: [45, 45, 45, 45, 48, 48, 44, 44], wave: 'sawtooth' },
 }
 const midi = (n) => 440 * Math.pow(2, (n - 69) / 12)
