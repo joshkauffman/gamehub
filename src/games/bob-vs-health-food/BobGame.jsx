@@ -9,7 +9,7 @@ import { Link } from 'react-router-dom'
 import * as THREE from 'three'
 import styles from './BobGame.module.css'
 import { SAVE_KEY, BUILDS, SHOP, HATS, COPY, QUESTS, NPCS, RACE_RINGS, CHECKPOINTS, CHIPS, LOLLIPOPS, DECOR_SPOTS, SHOUTS, pick } from './data.js'
-import { newSave, createWorld, step, nearby, acceptQuest, completeQuest, questReady, build, startRace, terrainH, groundH, caveFloor, KING_HP, WIZARD_HP, MECH_VENT_HP, EMPEROR_HP, ALL_QUESTS, ALL_BUILDS } from './world.js'
+import { goDown, newSave, createWorld, step, nearby, acceptQuest, completeQuest, questReady, build, startRace, terrainH, groundH, caveFloor, KING_HP, WIZARD_HP, MECH_VENT_HP, EMPEROR_HP, ALL_QUESTS, ALL_BUILDS } from './world.js'
 import { SKY_Y, SKY_NPCS, SKY_QUESTS, SKY_CHIPS, BABY_CLOUDS, TOWER, COLOSSEUM } from './sky.js'
 import { createBattle, stepBattle, heroMove, press, MOVES } from './battle.js'
 import { CAVE_Y, CAVE_NPCS, CAVE_CHIPS, GLOW_CRYSTALS, FORMS, THRONE, CART_LAPS } from './cave.js'
@@ -54,7 +54,7 @@ function hint(s) {
   else if (!s.powers.spring) lines = ['The Spring Pudding is on the shrine where Sir Crunchalot was. Go eat it!']
   else if (!s.beaten.king) lines = ['Hold SPACE to squish down, then let go to BOING up high!', 'King Broccoli is on the big cliff at the far north. BOING up there!', 'When he throws broccoli bombs, GOBBLE one (J) and SPIT it back at him (J)!', 'When he stomps, jump over the shockwave!']
   else if (!s.intro2) lines = ['The Kale Wizard lives up in the Floating Sky Islands!', 'A giant Sky Mushroom just popped up in the Candy Forest, near the forest signpost. Jump on it!']
-  else if (!s.powers.glide) lines = ['Walk across the rainbow bridge to Pancake Peak.', 'Eat the magic pancakes and you\'ll be able to GLIDE: hold SPACE while you\'re falling!', 'If you fall off an island, don\'t worry — the clouds will catch you.']
+  else if (!s.powers.glide) lines = ['To go back down to the ground, jump off the edge of Puffton Village.', 'Walk across the rainbow bridge to Pancake Peak.', 'Eat the magic pancakes and you\'ll be able to GLIDE: hold SPACE while you\'re falling!', 'If you fall off an island, don\'t worry — the clouds will catch you.']
   else if (!s.beaten.bruiser) lines = ['From Pancake Peak, jump off toward Beetroot Ranch (the big island far below) and HOLD SPACE to glide!', 'Then cross the rainbow to the Cloud Colosseum and talk to Bruiser.', 'In the battle, press J just as your attack hits, and SPACE just as Bruiser reaches you!']
   else if (!s.hedgeBurned) lines = ['Use the bouncy mushrooms by the Colosseum to hop up to Kale Tower. Glide between them!', 'The tower has a thorny kale hedge. Press L to ZAP it with Soda Lightning!']
   else if (!s.beaten.wizard) lines = ['The Kale Wizard hides behind a leaf shield. ZAP it (L) to knock him down!', 'While he\'s down, stomp him, roll into him, or spit things at him!', 'You can gobble his flying leaves and spit them back too!']
@@ -391,7 +391,7 @@ function Game({ save, onEnd, onQuit }) {
           case 'shout': bubble.text = ev.text; bubble.t = 2.6; break
           case 'launch': sfx.boing(); setTimeout(() => sfx.whoosh(), 200); burst(b.x, b.y, b.z, '#ffffff', 20, 8); break
           case 'cloudDown': sfx.whoosh(); break
-          case 'skyArrive': sfx.fanfare(); persist(); if (!w.save.intro2) { w.save.intro2 = true; persist(); setDialog({ i: 0, lines: [{ who: '🟢 Bob', text: 'WHOOOAAA! I\'M IN THE SKY! THERE ARE NO SNACKS IN THE SKY!' }, { who: '🍩 Glazey', text: 'Welcome to the Floating Sky Islands, Bob. The Kale Wizard lives at the top of Kale Tower.' }, { who: '☁️ Chief Nimbus', text: 'A visitor! Welcome to Puffton. Careful near the edges — but don\'t worry, our clouds catch anyone who falls.' }, { who: '🍩 Glazey', text: 'First, cross the rainbow to Pancake Peak. The magic pancakes there will teach you to GLIDE. Heh heh.' }, { who: '🍩 Glazey', text: 'The Down Cloud by the village takes you back to the ground any time.' }] }) } break
+          case 'skyArrive': sfx.fanfare(); persist(); if (!w.save.intro2) { w.save.intro2 = true; persist(); setDialog({ i: 0, lines: [{ who: '🟢 Bob', text: 'WHOOOAAA! I\'M IN THE SKY! THERE ARE NO SNACKS IN THE SKY!' }, { who: '🍩 Glazey', text: 'Welcome to the Floating Sky Islands, Bob. The Kale Wizard lives at the top of Kale Tower.' }, { who: '☁️ Chief Nimbus', text: 'A visitor! Welcome to Puffton. Careful near the edges — but don\'t worry, our clouds catch anyone who falls.' }, { who: '🍩 Glazey', text: 'First, cross the rainbow to Pancake Peak. The magic pancakes there will teach you to GLIDE. Heh heh.' }, { who: '🍩 Glazey', text: 'Want to go back down to the ground? Just jump off the edge of Puffton Village — a cloud will float you down. (Or use the Esc menu.)' }] }) } break
           case 'groundArrive': sfx.land(); break
           case 'caught': sfx.whoosh(); burst(b.x, b.y, b.z, '#ffffff', 16, 4, 2); break
           case 'boing': sfx.boing(); break
@@ -831,6 +831,7 @@ function Game({ save, onEnd, onQuit }) {
           <p className={styles.small}>Candy collected: {s.candy} · Golden chips: {s.got.chips.length} / {CHIPS.length} · Golden lollipops: {s.got.lollipops.length} / {LOLLIPOPS.length}</p>
           <div className={styles.row}>
             <button className={styles.btn} autoFocus onClick={() => setPanel(null)}>▶ Keep playing</button>
+            {w.bob.y > SKY_Y && !w.race && <button className={styles.btn} onClick={() => { goDown(w); setPanel(null) }}>☁️ Go back down to the ground</button>}
             <button className={styles.btn} onClick={() => { setMuted(!isMuted()); force(x => x + 1) }}>{isMuted() ? '🔇 Sound off' : '🔊 Sound on'}</button>
             <button className={styles.btn} onClick={() => { writeSave(s); onQuit() }}>💾 Save & quit</button>
           </div>

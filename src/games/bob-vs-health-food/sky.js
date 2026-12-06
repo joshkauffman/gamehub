@@ -43,7 +43,7 @@ export const SKY_PILLARS = [{ x: -62, z: -110, r: 1.6, top: 70.6 }]
 export const SKY_MUSHROOM = { x: 14, z: -74 } // on the Candy Forest floor
 export const LAUNCH_TO = { x: 3, z: -57, y: 70 }
 export const DOWN_CLOUD = { x: 8, z: -50, y: 70 }
-export const LAND_AT = { x: 17, z: -78 }
+export const LAND_AT = { x: 4, z: -88 } // well away from the Sky Mushroom, so you don't bounce straight back up
 
 export const SKY_CHECKPOINTS = [
   { id: 'sky', x: -3, z: -62, y: 70, name: 'Puffton Village' },

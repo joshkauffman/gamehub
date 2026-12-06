@@ -529,6 +529,8 @@ export function step(w, input, dt) {
     b.x = b.safe.x; b.z = b.safe.z; b.y = b.safe.y + 0.5; b.vx = b.vy = b.vz = 0; b.inv = 1
   }
   // fell off a sky island: a friendly cloud catches you
+  const village = ISLANDS[0]
+  if (b.safe?.sky && b.y < village.y - 4 && !w.flight && Math.hypot(b.safe.x - village.x, b.safe.z - village.z) < village.r && !RAINBOWS.some(r => rainbowY(r, b.safe.x, b.safe.z) != null)) { goDown(w); return }
   if (b.safe?.sky && b.y < SKY_Y - 6 && !w.flight) {
     emit(w, 'caught'); shout(w, SHOUTS.caught, true)
     b.x = b.safe.x; b.z = b.safe.z; b.y = b.safe.y + 0.5; b.vx = b.vy = b.vz = 0; b.inv = 1
@@ -1112,7 +1114,7 @@ function stepFlight(w, dt) {
     b.y = f.ty + 0.3
     if (f.kind === 'up') { w.save.checkpoint = 'sky'; b.safe = { x: b.x, z: b.z, y: f.ty, sky: true }; emit(w, 'skyArrive') }
     else if (f.kind === 'cavein') { w.save.checkpoint = 'dig'; b.safe = { x: b.x, z: b.z, y: f.ty, cave: true }; emit(w, 'caveArrive') }
-    else { b.safe = { x: b.x, z: b.z, y: b.y, sky: false }; emit(w, 'groundArrive') }
+    else { b.safe = { x: b.x, z: b.z, y: b.y, sky: false }; w.noLaunchT = 4; emit(w, 'groundArrive') }
   }
 }
 
@@ -1135,7 +1137,8 @@ function stepSkyPickups(w) {
   const near3 = (x, y, z, r) => Math.hypot(x - b.x, z - b.z) < r && Math.abs(y - b.y) < 2.2
   b.riding = false
   // the way up (once King Broccoli is beaten) and the way down
-  if (s.beaten.king && b.y < SKY_Y && b.onGround && Math.hypot(SKY_MUSHROOM.x - b.x, SKY_MUSHROOM.z - b.z) < 2.4) startFlight(w, LAUNCH_TO, 2.8, 14, 'up')
+  if (w.noLaunchT > 0) w.noLaunchT -= 1 / 60
+  if (s.beaten.king && b.y < SKY_Y && b.onGround && !(w.noLaunchT > 0) && Math.hypot(SKY_MUSHROOM.x - b.x, SKY_MUSHROOM.z - b.z) < 2.4) startFlight(w, LAUNCH_TO, 2.8, 14, 'up')
   if (b.y > SKY_Y && b.onGround && near3(DOWN_CLOUD.x, DOWN_CLOUD.y, DOWN_CLOUD.z, 1.8)) startFlight(w, { x: LAND_AT.x, y: terrainH(LAND_AT.x, LAND_AT.z), z: LAND_AT.z }, 3.2, 3, 'down')
   if (b.y < SKY_Y) return
   if (!s.powers.glide && near3(PANCAKE_SHRINE.x, PANCAKE_SHRINE.y, PANCAKE_SHRINE.z, 2.4)) { s.powers.glide = true; emit(w, 'power', { id: 'glide' }) }
@@ -1498,4 +1501,15 @@ function stepEmperor(w, dt) {
     else if (b.rolling && b.speed > 6) hitEmperor(w, 2)
     else if (k.vy < -2) hurtBob(w, k.x, k.z)
   }
+}
+
+// a cloud carries Bob gently down to the Candy Forest floor (from right below where he is)
+export function goDown(w) {
+  const b = w.bob
+  if (b.y < SKY_Y - 10 && !b.safe?.sky) return
+  let x = b.x, z = b.z
+  for (let k = 0; k < 20 && (waterAt(x, z) || terrainH(x, z) > 3); k++) { x += (LAND_AT.x - x) * 0.25; z += (LAND_AT.z - z) * 0.25 }
+  if (Math.hypot(x - SKY_MUSHROOM.x, z - SKY_MUSHROOM.z) < 8) { x = LAND_AT.x; z = LAND_AT.z }
+  startFlight(w, { x, y: terrainH(x, z), z }, 3, 1, 'down')
+  shout(w, 'WHEEEE! BYE, SKY!', true)
 }
