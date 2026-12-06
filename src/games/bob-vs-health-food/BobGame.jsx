@@ -154,7 +154,7 @@ function Game({ save, onEnd, onQuit }) {
   battleRef.current = battle
   const [, force] = useState(0)
   const wRef = useRef(null)
-  if (!wRef.current) wRef.current = createWorld(save)
+  if (!wRef.current) wRef.current = createWorld(save, { dev: UNLOCK_ALL })
   const blockRef = useRef(false)
   blockRef.current = !!(dialog || panel || battle)
   const actRef = useRef({})
@@ -169,8 +169,8 @@ function Game({ save, onEnd, onQuit }) {
     if (!nb) return
     sfx.talk()
     if (nb.kind === 'build') {
-      const b = ALL_BUILDS[nb.id], can = w.save.candy >= b.cost
-      setDialog({ i: 0, lines: [{ who: '🔨 ' + b.name, text: `${b.desc}  Costs ${b.cost} 🍬 (you have ${w.save.candy}).` }], options: can ? [{ label: `Build it! (${b.cost} 🍬)`, act: () => { if (build(w, nb.id)) { sfx.build(); persist() } } }, { label: 'Not yet', act: () => {} }] : [{ label: 'I need more candy', act: () => {} }] })
+      const b = ALL_BUILDS[nb.id], can = UNLOCK_ALL || w.save.candy >= b.cost, price = UNLOCK_ALL ? 'FREE' : `${b.cost} 🍬`
+      setDialog({ i: 0, lines: [{ who: '🔨 ' + b.name, text: `${b.desc}  Costs ${price}${UNLOCK_ALL ? '' : ` (you have ${w.save.candy})`}.` }], options: can ? [{ label: `Build it! (${price})`, act: () => { if (build(w, nb.id)) { sfx.build(); persist() } } }, { label: 'Not yet', act: () => {} }] : [{ label: 'I need more candy', act: () => {} }] })
     } else if (nb.kind === 'shop') setPanel('shop')
     else if (nb.kind === 'battle') setDialog({ i: 0, lines: [{ who: '🐂 Bruiser', text: 'WHO DARES ENTER MY COLOSSEUM?! A BLOB? HAH! I am BRUISER, Beetroot Champion of the Sky!' }, { who: '🟢 Bob', text: 'I HEARD THE WINNER GETS A PRIZE.' }, { who: '🐂 Bruiser', text: 'The winner gets the FIZZY SODA GAUNTLET! But you\'ll never win! Nobody beats a beet!' }, { who: '🍩 Glazey', text: 'Bob! Press J just as your attack lands, and SPACE just as he charges into you!' }], options: [{ label: '⚔️ FIGHT!', act: () => setBattle(createBattle(w.save)) }, { label: 'Not yet', act: () => {} }] })
     else setDialog({ i: 0, ...npcDialog(w, nb.id) })
@@ -532,7 +532,7 @@ function Game({ save, onEnd, onQuit }) {
         wizardModel.scale.setScalar(wz.angry ? 1.12 : 1)
       }
       // sky things that change
-      sky.skyMushroom.visible = !!s.beaten.king
+      sky.skyMushroom.visible = !!s.beaten.king || UNLOCK_ALL
       if (sky.skyMushroom.visible) sky.skyMushroom.userData.cap.scale.y = 0.6 + Math.sin(t * 3) * 0.04
       sky.rainbows.rainbow.visible = !!s.builds.rainbow
       sky.plots.rainbow.visible = !s.builds.rainbow
@@ -544,7 +544,7 @@ function Game({ save, onEnd, onQuit }) {
       sky.clouds.forEach((c, i) => { c.position.x += dt * (0.6 + (i % 3) * 0.3); if (c.position.x > 130) c.position.x = -130 })
       // the caves
       for (const [id, m] of Object.entries(caveNpcs)) { if (id === 'dusty' && w.race?.mode === 'cart') continue; const n = CAVE_NPCS[id]; if (Math.hypot(b.x - n.x, b.z - n.z) < 14 && b.y < CAVE_Y) m.rotation.y = Math.atan2(b.x - n.x, b.z - n.z) }
-      cave.hole.visible = !!s.beaten.wizard
+      cave.hole.visible = !!s.beaten.wizard || UNLOCK_ALL
       cave.rope.visible = !!s.builds.rope
       cave.plots.rope.visible = !s.builds.rope; cave.plots.rails.visible = !s.builds.rails
       cave.roots.visible = !s.rootsBurned
@@ -732,8 +732,8 @@ function Game({ save, onEnd, onQuit }) {
         const nbI = blockRef.current ? null : nearby(w)
         const r = w.race
         setUi({
-          hp: b.hp, maxHp: s.maxHp, candy: s.candy, held: b.held, copy: b.copy ? { ...b.copy } : null, size: b.size, spring: s.powers.spring, charge: b.charge, glide: s.powers.glide, zap: s.powers.zap, form: s.form, forms: (s.forms.hot ? 1 : 0) + (s.forms.jelly ? 1 : 0),
-          prompt: nbI ? (nbI.kind === 'build' ? `E — Build ${ALL_BUILDS[nbI.id].name} (${ALL_BUILDS[nbI.id].cost} 🍬)` : nbI.kind === 'shop' ? `E — Shop at ${nbI.id === 'muffinbottom' ? 'Muffinbottom' : 'Muffintop'}'s` : nbI.kind === 'battle' ? 'E — Challenge Bruiser!' : `E — Talk to ${(NPCS[nbI.id] || SKY_NPCS[nbI.id]).name}`) : null,
+          hp: b.hp, maxHp: s.maxHp, candy: s.candy, held: b.held, copy: b.copy ? { ...b.copy } : null, size: b.size, spring: s.powers.spring, charge: b.charge, glide: s.powers.glide, zap: s.powers.zap, form: s.form, forms: Object.values(s.forms).filter(Boolean).length,
+          prompt: nbI ? (nbI.kind === 'build' ? `E — Build ${ALL_BUILDS[nbI.id].name} (${UNLOCK_ALL ? 'FREE' : ALL_BUILDS[nbI.id].cost + ' 🍬'})` : nbI.kind === 'shop' ? `E — Shop at ${nbI.id === 'muffinbottom' ? 'Muffinbottom' : 'Muffintop'}'s` : nbI.kind === 'battle' ? 'E — Challenge Bruiser!' : `E — Talk to ${(NPCS[nbI.id] || SKY_NPCS[nbI.id]).name}`) : null,
           objective: objective(s),
           quests: Object.entries(s.quests).filter(([, q]) => q.s === 'active').map(([id, q]) => ({ id, name: ALL_QUESTS[id].name, n: id === 'race' || id === 'skyrace' ? (q.n ? `Talk to ${id === 'race' ? 'Gus' : 'Zippy'}!` : '') : `${q.n || 0} / ${ALL_QUESTS[id].goal}`, ready: questReady(w, id) })),
           boss: w.mech ? { name: `THE CARROT-TRON 3000${w.mech.open > 0 || w.mech.stun > 0 ? ' 🔥 VENTS OPEN!' : ''}`, hp: w.mech.vents.reduce((a2, v) => a2 + Math.max(0, v.hp), 0) / (MECH_VENT_HP * 3) } : w.emperor && w.emperor.state !== 'dead' ? { name: 'EMPEROR BRUSSELS', hp: w.emperor.hp / EMPEROR_HP } : w.boss && w.boss.state !== 'dead' ? { name: 'KING BROCCOLI', hp: w.boss.hp / KING_HP } : w.wizard && w.wizard.state !== 'dead' ? { name: `THE KALE WIZARD${w.wizard.shield ? ' 🛡️' : ''}`, hp: w.wizard.hp / WIZARD_HP } : w.crunch?.awake && w.crunch.alive && Math.hypot(b.x - w.crunch.x, b.z - w.crunch.z) < 28 ? { name: 'SIR CRUNCHALOT', hp: w.crunch.hp / 12 } : null,
@@ -807,7 +807,7 @@ function Game({ save, onEnd, onQuit }) {
       {ui.prompt && !dialog && !panel && <div className={styles.prompt}>{ui.prompt}</div>}
       {toast && <div key={toast.k} className={`${styles.toast} ${styles[toast.kind] || ''}`} onAnimationEnd={() => setToast(null)}>{toast.text}</div>}
       {!dialog && !panel && !battle && <div className={styles.controls}>WASD/arrows move · SPACE jump{ui.spring ? ' (hold = BOING)' : ''}{ui.glide ? ' (hold in air = glide)' : ''} · SHIFT roll · J gobble/spit · K swallow{ui.zap ? ' · L zap' : ''}{ui.forms ? ' · F form' : ''} · E talk · H ask Glazey · I hats · drag/Z/X camera · Esc menu</div>}
-      {battle && <BattleUI battle={battleRef.current} save={s} onMove={(id) => { if (heroMove(battleRef.current, id, s)) { sfx.talk(); setBattle({ ...battleRef.current }) } }} onDone={(won) => {
+      {battle && <BattleUI battle={battleRef.current} save={s} onMove={(id) => { if (heroMove(battleRef.current, id, s, UNLOCK_ALL)) { sfx.talk(); setBattle({ ...battleRef.current }) } }} onDone={(won) => {
         const bt = battleRef.current
         setBattle(null)
         if (won) {
@@ -889,8 +889,9 @@ function ShopPanel({ save, bob, who = 'Muffintop', onClose }) {
   const buy = (it) => {
     if (owned(it)) { setMsg('You already have that!'); return }
     if (it.kind === 'decor' && save.decor.length >= DECOR_SPOTS.length) { setMsg('Your swamp is full of decorations!'); return }
-    if (save.candy < it.price) { sfx.hurt(); setMsg(`Not enough candy! (${it.price} 🍬)`); return }
-    save.candy -= it.price
+    const price = UNLOCK_ALL ? 0 : it.price
+    if (save.candy < price) { sfx.hurt(); setMsg(`Not enough candy! (${it.price} 🍬)`); return }
+    save.candy -= price
     if (it.kind === 'snack') { save.cookies = (save.cookies || 0); bob.hp = Math.min(save.maxHp, bob.hp + 2); setMsg('Bob: "MMMM. COOKIE." (+2 hearts)') }
     if (it.kind === 'upgrade') { save.maxHp += 1; bob.hp = save.maxHp; setMsg('Bob feels TOUGHER! (+1 max heart)') }
     if (it.kind === 'hat') { save.hats.push(it.id); save.hat = it.id; setMsg(`Bob is now wearing the ${it.name}!`) }
@@ -904,7 +905,7 @@ function ShopPanel({ save, bob, who = 'Muffintop', onClose }) {
       <h2>🧁 {who}'s Shop <span className={styles.gold}>🍬 {save.candy}</span></h2>
       <p className={styles.small}>{msg}</p>
       <div className={styles.shopGrid}>
-        {SHOP.map(it => <button key={it.id} className={`${styles.item} ${owned(it) ? styles.owned : ''}`} onClick={() => buy(it)}><span className={styles.icon}>{it.icon}</span><b>{it.name}</b><small>{it.desc}</small><em>{owned(it) ? 'Owned' : `${it.price} 🍬`}</em></button>)}
+        {SHOP.map(it => <button key={it.id} className={`${styles.item} ${owned(it) ? styles.owned : ''}`} onClick={() => buy(it)}><span className={styles.icon}>{it.icon}</span><b>{it.name}</b><small>{it.desc}</small><em>{owned(it) ? 'Owned' : UNLOCK_ALL ? 'FREE' : `${it.price} 🍬`}</em></button>)}
       </div>
       <button className={styles.btn} onClick={onClose}>Leave (Esc)</button>
     </div></div>

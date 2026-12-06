@@ -42,14 +42,14 @@ export function press(b) {
   a.pressedAt = a.t
 }
 
-export function heroMove(b, id, save) {
+export function heroMove(b, id, save, free = false) {
   if (b.phase !== 'menu') return false
   const m = MOVES[id]
   if (id === 'burp' && b.hero.burp < 3) return false
-  if (id === 'snack' && (b.hero.snacks <= 0 || save.candy < m.cost)) return false
+  if (id === 'snack' && (b.hero.snacks <= 0 || (!free && save.candy < m.cost))) return false
   b.act = { who: 'hero', id, t: 0, impactAt: id === 'snack' ? 0.4 : id === 'burp' ? 0.9 : 0.85, dur: id === 'snack' ? 1 : 1.7, done: false }
   b.phase = 'hero'
-  if (id === 'snack') { save.candy -= m.cost; b.hero.snacks-- }
+  if (id === 'snack') { if (!free) save.candy -= m.cost; b.hero.snacks-- }
   b.log = [`Bob uses ${m.name}!`]
   return true
 }
