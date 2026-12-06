@@ -529,12 +529,8 @@ export function step(w, input, dt) {
     b.x = b.safe.x; b.z = b.safe.z; b.y = b.safe.y + 0.5; b.vx = b.vy = b.vz = 0; b.inv = 1
   }
   // fell off a sky island: a friendly cloud catches you
-  const village = ISLANDS[0]
-  if (b.safe?.sky && b.y < village.y - 4 && !w.flight && Math.hypot(b.safe.x - village.x, b.safe.z - village.z) < village.r && !RAINBOWS.some(r => rainbowY(r, b.safe.x, b.safe.z) != null)) { goDown(w); return }
-  if (b.safe?.sky && b.y < SKY_Y - 6 && !w.flight) {
-    emit(w, 'caught'); shout(w, SHOUTS.caught, true)
-    b.x = b.safe.x; b.z = b.safe.z; b.y = b.safe.y + 0.5; b.vx = b.vy = b.vz = 0; b.inv = 1
-  }
+  // fell off a sky island: float down to the ground below
+  if (b.safe?.sky && b.y < SKY_Y - 6 && !w.flight) { goDown(w); return }
   // blobs can't swim
   if (b.y > CAVE_Y && waterAt(b.x, b.z)?.kind === 'river' && b.y < -1.4 && !onBridge(s, b.x, b.z)) {
     emit(w, 'splash', { x: b.x, z: b.z })
