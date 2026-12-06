@@ -1,3 +1,4 @@
+import { devPrice } from '../../shared/devUnlock.js'
 import { useEffect, useRef, useState, useCallback } from 'react'
 import { Link } from 'react-router-dom'
 import * as THREE from 'three'
@@ -1058,7 +1059,7 @@ function ShopMenu({ state, onBuy, onClose }) {
               {SHOP.filter(i => i.kind === kind).map(item => {
                 const owned = !!state.owned[item.id]
                 const wearing = state.hat === item.id
-                const afford = state.coins >= item.price
+                const afford = state.coins >= devPrice(item.price)
                 const packLocked = !!item.pack && !state.packs.has(item.pack)
                 return (
                   <button key={item.id} className={`${styles.card} ${owned || afford ? '' : styles.cardOff} ${wearing ? styles.cardOn : ''}`}

@@ -35,6 +35,7 @@ export function earnedToday(prefix) {
 
 export function spend(n) {
   const w = loadWallet()
+  if (UNLOCK_ALL) return w // localhost: everything is free
   if (w.balance < n) return null
   const next = { ...w, balance: w.balance - n }
   save(next)
@@ -43,6 +44,7 @@ export function spend(n) {
 
 export function buy(item) {
   const w = loadWallet()
+  if (UNLOCK_ALL) return w // localhost: already owned, and free
   if (w.owned.includes(item.id) || w.balance < item.price) return null
   const next = { ...w, balance: w.balance - item.price, owned: [...w.owned, item.id] }
   if (item.kind === 'frame') next.frame = item.id

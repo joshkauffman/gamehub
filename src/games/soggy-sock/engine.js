@@ -3,7 +3,7 @@ import {
   ELEMENTS, BEATS, EVOLVE_LV, STAGE_STATS, xpNeeded, FORMS, EVOLUTIONS, RAINBOW_NEED,
   MOVES, food, gear, MONSTERS, PLACES, ADVENTURE_STEPS,
 } from './constants.js'
-import { UNLOCK_ALL } from '../../shared/devUnlock.js'
+import { UNLOCK_ALL, devPrice } from '../../shared/devUnlock.js'
 
 export function newSave(name = 'Soggy') {
   const s = {
@@ -103,15 +103,15 @@ export function shopUnlocked(s, item) { return UNLOCK_ALL || (item.need || 0) <=
 
 export function buyFood(s, id, n = 1) {
   const f = food(id)
-  if (!f || !shopUnlocked(s, f) || s.coins < f.price * n) return false
-  s.coins -= f.price * n
+  if (!f || !shopUnlocked(s, f) || s.coins < devPrice(f.price) * n) return false
+  s.coins -= devPrice(f.price) * n
   s.inv[id] = (s.inv[id] || 0) + n
   return true
 }
 export function buyGear(s, id) {
   const g = gear(id)
-  if (!g || g.shop === false || s.gear.owned.includes(id) || !shopUnlocked(s, g) || s.coins < g.price) return false
-  s.coins -= g.price
+  if (!g || g.shop === false || s.gear.owned.includes(id) || !shopUnlocked(s, g) || s.coins < devPrice(g.price)) return false
+  s.coins -= devPrice(g.price)
   s.gear.owned.push(id)
   equip(s, id)
   return true

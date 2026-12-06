@@ -1,3 +1,4 @@
+import { devPrice } from '../../shared/devUnlock.js'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import styles from './SnackSquad.module.css'
@@ -79,12 +80,12 @@ export default function SnackSquad() {
   const totalCards = CARDS.length
 
   function buyPack() {
-    if (save.coins < PACK_COST || packCards) return
+    if (save.coins < devPrice(PACK_COST) || packCards) return
     const cards = openPack()
     setSave(s => {
       const owned = { ...s.owned }
       for (const c of cards) owned[c.id] = (owned[c.id] || 0) + 1
-      return { coins: s.coins - PACK_COST, owned }
+      return { coins: s.coins - devPrice(PACK_COST), owned }
     })
     setPackCards(cards)
     setRevealed([])
@@ -158,10 +159,10 @@ export default function SnackSquad() {
                 <span key={k} style={{ color: RARITIES[k].color }}>{RARITIES[k].label} {RARITIES[k].weight}%</span>
               ))}
             </div>
-            <button className={styles.buyBtn} onClick={buyPack} disabled={save.coins < PACK_COST || !!packCards}>
+            <button className={styles.buyBtn} onClick={buyPack} disabled={save.coins < devPrice(PACK_COST) || !!packCards}>
               Open a Pack — {PACK_COST} 🪙
             </button>
-            {save.coins < PACK_COST && <p className={styles.warnMsg}>Not enough coins — sell or trade some snacks first!</p>}
+            {save.coins < devPrice(PACK_COST) && <p className={styles.warnMsg}>Not enough coins — sell or trade some snacks first!</p>}
           </section>
         )}
 

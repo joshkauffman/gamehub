@@ -1,3 +1,4 @@
+import { devPrice } from '../../shared/devUnlock.js'
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import * as THREE from 'three'
@@ -870,7 +871,7 @@ function ShopPanel({ save, onBuy, onRecruit, onClose }) {
             const tier = save.gear[g.key]
             const maxed = tier >= g.tiers.length - 1
             const cost = maxed ? null : gearCost(g.key, tier + 1)
-            const canAfford = cost !== null && save.cash >= cost
+            const canAfford = cost !== null && save.cash >= devPrice(cost)
             return (
               <div key={g.key} className={styles.gearCard}>
                 <span className={styles.gearIcon}>{g.icon}</span>
@@ -898,7 +899,7 @@ function ShopPanel({ save, onBuy, onRecruit, onClose }) {
           {MINIONS.map(m => {
             const owned = save.minions.includes(m.key)
             const cost = minionCost(m.key)
-            const canAfford = save.cash >= cost
+            const canAfford = save.cash >= devPrice(cost)
             return (
               <div key={m.key} className={styles.gearCard}>
                 <span className={styles.gearIcon}>{m.icon}</span>
@@ -998,13 +999,13 @@ export default function LootAndScoot() {
     if (shopOpenRef.buy?.(key, cost, nextTier)) {
       // saveRef/save get updated on the next tick's dirty-flush; nudge
       // local state immediately too so the shop UI feels responsive.
-      setSave(s => ({ ...s, cash: s.cash - cost, gear: { ...s.gear, [key]: nextTier } }))
+      setSave(s => ({ ...s, cash: s.cash - devPrice(cost), gear: { ...s.gear, [key]: nextTier } }))
     }
   }
 
   function handleRecruit(key, cost) {
     if (shopOpenRef.recruit?.(key, cost)) {
-      setSave(s => (s.minions.includes(key) ? s : { ...s, cash: s.cash - cost, minions: [...s.minions, key] }))
+      setSave(s => (s.minions.includes(key) ? s : { ...s, cash: s.cash - devPrice(cost), minions: [...s.minions, key] }))
     }
   }
 

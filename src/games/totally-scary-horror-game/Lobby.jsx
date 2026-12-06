@@ -1,3 +1,4 @@
+import { devPrice } from '../../shared/devUnlock.js'
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import * as THREE from 'three'
@@ -941,7 +942,7 @@ export default function Lobby({ onStart, onFair, fromFair, showTitle, onDismissT
         found13={!!progress.unlocks.floor13 || isLocalhost()} smokeUnlocked={!!progress.unlocks.smokestack || isLocalhost()}
         onFind13={() => { const p2 = updateProgress(pp => { pp.unlocks.floor13 = true }); setProgress(p2); sfx.roar() }}
         onUnlock={() => {
-          const p2 = updateProgress(pp => { if (pp.wallet >= FLOOR3_PRICE && !pp.unlocks.floor3) { pp.wallet -= FLOOR3_PRICE; pp.unlocks.floor3 = true } })
+          const p2 = updateProgress(pp => { if (pp.wallet >= devPrice(FLOOR3_PRICE) && !pp.unlocks.floor3) { pp.wallet -= devPrice(FLOOR3_PRICE); pp.unlocks.floor3 = true } })
           setProgress(p2)
           sfx.chime()
           api.current.checkAchievements?.()

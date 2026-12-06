@@ -1,3 +1,4 @@
+import { devPrice } from '../../shared/devUnlock.js'
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import * as THREE from 'three'
@@ -2076,7 +2077,7 @@ export default function DungeonCrawlerFreeRoam() {
                 <div className={styles.gearSection}>
                   <h2 className={styles.gearHeading}>General Store</h2>
                   <div className={styles.gearList}>
-                    <button className={styles.gearItem} onClick={handleBuyPotion} disabled={snap.gold < SHOP_POTION_COST || snap.potions >= 5}>
+                    <button className={styles.gearItem} onClick={handleBuyPotion} disabled={snap.gold < devPrice(SHOP_POTION_COST) || snap.potions >= 5}>
                       <span className={styles.gearItemEmoji}>🧃</span>
                       <span className={styles.gearItemName}>Snack Potion</span>
                       <span className={styles.gearItemStat}>{snap.potions >= 5 ? 'Full up!' : `🪙 ${SHOP_POTION_COST}`}</span>
@@ -2094,7 +2095,7 @@ export default function DungeonCrawlerFreeRoam() {
                         const owned = snap.weapons.some(x => x.name === w.name)
                         const cost = w.atk * 4
                         return (
-                          <button key={w.name} className={styles.gearItem} onClick={() => handleBuyWeapon(i)} disabled={owned || snap.gold < cost}>
+                          <button key={w.name} className={styles.gearItem} onClick={() => handleBuyWeapon(i)} disabled={owned || snap.gold < devPrice(cost)}>
                             <span className={styles.gearItemEmoji}>{w.emoji}</span>
                             <span className={styles.gearItemName}>{w.name}</span>
                             <span className={styles.gearItemStat}>{owned ? 'Owned' : `🪙 ${cost}`}</span>
@@ -2110,7 +2111,7 @@ export default function DungeonCrawlerFreeRoam() {
                         const owned = snap.rangedWeapons.some(x => x.name === w.name)
                         const cost = w.atk * 4
                         return (
-                          <button key={w.name} className={styles.gearItem} onClick={() => handleBuyRangedWeapon(i)} disabled={owned || snap.gold < cost}>
+                          <button key={w.name} className={styles.gearItem} onClick={() => handleBuyRangedWeapon(i)} disabled={owned || snap.gold < devPrice(cost)}>
                             <span className={styles.gearItemEmoji}>{w.emoji}</span>
                             <span className={styles.gearItemName}>{w.name}</span>
                             <span className={styles.gearItemStat}>{owned ? 'Owned' : `🪙 ${cost}`}</span>
@@ -2126,7 +2127,7 @@ export default function DungeonCrawlerFreeRoam() {
                         const owned = snap.armors.some(x => x.name === a.name)
                         const cost = a.def * 4
                         return (
-                          <button key={a.name} className={styles.gearItem} onClick={() => handleBuyArmor(i)} disabled={owned || snap.gold < cost}>
+                          <button key={a.name} className={styles.gearItem} onClick={() => handleBuyArmor(i)} disabled={owned || snap.gold < devPrice(cost)}>
                             <span className={styles.gearItemEmoji}>{a.emoji}</span>
                             <span className={styles.gearItemName}>{a.name}</span>
                             <span className={styles.gearItemStat}>{owned ? 'Owned' : `🪙 ${cost}`}</span>
@@ -2147,7 +2148,7 @@ export default function DungeonCrawlerFreeRoam() {
                       const maxed = known && known.level >= MAX_SPELL_LEVEL
                       const cost = known ? (known.level + 1) * 12 : 25
                       return (
-                        <button key={s.id} className={styles.gearItem} onClick={() => handleLearnSpell(s.id)} disabled={maxed || snap.gold < cost}>
+                        <button key={s.id} className={styles.gearItem} onClick={() => handleLearnSpell(s.id)} disabled={maxed || snap.gold < devPrice(cost)}>
                           <span className={styles.gearItemEmoji}>{s.emoji}</span>
                           <span className={styles.gearItemName}>{s.name}</span>
                           <span className={styles.gearItemStat}>{maxed ? 'Maxed' : known ? `Lv.${known.level}→${known.level + 1} — 🪙 ${cost}` : `Learn — 🪙 ${cost}`}</span>
@@ -2164,7 +2165,7 @@ export default function DungeonCrawlerFreeRoam() {
                   {!snap.activePetId && <p className={styles.gearEmpty}>No active pet — tame one wandering the floor first, then come back!</p>}
                   {snap.activePetId && (
                     <div className={styles.gearList}>
-                      <button className={styles.gearItem} onClick={handleTrainPet} disabled={snap.gold < SHOP_PET_TRAIN_COST}>
+                      <button className={styles.gearItem} onClick={handleTrainPet} disabled={snap.gold < devPrice(SHOP_PET_TRAIN_COST)}>
                         <span className={styles.gearItemEmoji}>🐾</span>
                         <span className={styles.gearItemName}>Train Active Pet</span>
                         <span className={styles.gearItemStat}>🪙 {SHOP_PET_TRAIN_COST}</span>

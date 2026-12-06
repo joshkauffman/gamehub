@@ -1,3 +1,4 @@
+import { devPrice } from '../../shared/devUnlock.js'
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import styles from './IntergalacticPoker.module.css'
@@ -240,12 +241,12 @@ function ShopSection({ title, items, equippedId, wallet, owned, onBuyOrEquip, re
         {items.map(item => {
           const isOwned = item.price === 0 || owned.includes(item.id)
           const isEquipped = item.id === equippedId
-          const canAfford = wallet >= item.price
+          const canAfford = wallet >= devPrice(item.price)
           return (
             <div key={item.id} className={`${styles.shopItem} ${isEquipped ? styles.equipped : ''}`}>
               {renderPreview(item)}
               <span className={styles.shopItemName}>{item.name}</span>
-              {!isOwned && <span className={styles.shopItemPrice}>{item.price} Secrets</span>}
+              {!isOwned && <span className={styles.shopItemPrice}>{devPrice(item.price) ? `${item.price} Secrets` : 'FREE'}</span>}
               {isEquipped ? (
                 <button className={`${styles.shopItemBtn} ${styles.owned}`} disabled>Equipped</button>
               ) : isOwned ? (
@@ -373,8 +374,8 @@ export default function IntergalacticPoker() {
       saveCosmetics(next)
       return
     }
-    if (wallet < item.price) return
-    const nextWallet = wallet - item.price
+    if (wallet < devPrice(item.price)) return
+    const nextWallet = wallet - devPrice(item.price)
     setWallet(nextWallet)
     saveWallet(nextWallet)
     const next = { owned: [...cosmetics.owned, id], equipped: { ...cosmetics.equipped, [category]: id } }

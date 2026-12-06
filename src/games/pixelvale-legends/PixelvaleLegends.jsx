@@ -4,6 +4,7 @@
 // each), stomping and fighting monsters in real time with your class's
 // attack and skills, and beat the boss at the end of every land.
 
+import { UNLOCK_ALL, devPrice } from '../../shared/devUnlock.js'
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import styles from './PixelvaleLegends.module.css'
@@ -104,7 +105,7 @@ function Shop({ hero, onClose }) {
   const [, force] = useState(0)
   const [msg, setMsg] = useState(null)
   useEffect(() => { const k = (e) => { if (e.code === 'Escape') onClose() }; window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k) }, [onClose])
-  const buy = (price, fn, label) => { if (hero.gold < price) { setMsg('Not enough gold!'); SFX.back(); return } hero.gold -= price; fn(); setMsg(`Bought ${label}!`); SFX.coin(); saveGame(hero); force(x => x + 1) }
+  const buy = (price0, fn, label) => { const price = devPrice(price0); if (hero.gold < price) { setMsg('Not enough gold!'); SFX.back(); return } hero.gold -= price; fn(); setMsg(`Bought ${label}!`); SFX.coin(); saveGame(hero); force(x => x + 1) }
   return (
     <div className={styles.overlay}>
       <div className={`${styles.window} ${styles.shopWin}`}>
@@ -113,7 +114,7 @@ function Shop({ hero, onClose }) {
         <div className={styles.shopGrid}>
           {Object.entries(ITEMS).map(([id, it]) => (
             <button key={id} className={styles.shopItem} onClick={() => buy(it.price, () => { hero.items[id] = (hero.items[id] || 0) + 1 }, it.name)}>
-              <span>{it.icon} {it.name}</span><small>{it.desc} (have {hero.items[id] || 0})</small><b>{it.price} G</b>
+              <span>{it.icon} {it.name}</span><small>{it.desc} (have {hero.items[id] || 0})</small><b>{UNLOCK_ALL ? 'FREE' : `${it.price} G`}</b>
             </button>
           ))}
           {['weapon', 'armor'].map(slot => {
@@ -432,7 +433,7 @@ function WorldMap({ hero, onPlay, onShop, onSheet, onQuit, panelOpen }) {
             <div className={styles.mapNodes}>
               {[0, 1].map(k => {
                 const idx = li * 2 + k
-                const done = hero.cleared.includes(idx), open = idx <= hero.level
+                const done = hero.cleared.includes(idx), open = idx <= hero.level || UNLOCK_ALL
                 return <button key={k} disabled={!open} className={`${styles.node} ${done ? styles.nodeDone : ''} ${idx === next ? styles.nodeNext : ''}`} onClick={() => onPlay(idx)}>{done ? '★ ' : open ? '' : '🔒 '}{li + 1}-{k + 1}{k === 1 ? ' 👑' : ''}</button>
               })}
             </div>

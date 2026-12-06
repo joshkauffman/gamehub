@@ -11,6 +11,7 @@
 // The final floor (TOTAL_FLOORS) has no staircase: its boss guards the
 // way out, and beating it wins the show.
 
+import { devPrice } from '../../shared/devUnlock.js'
 import {
   WORLD_HALF, PLAYER_RADIUS, MOVE_SPEED, TURN_SPEED, PITCH_LIMIT,
   ATTACK_REACH, ATTACK_ARC_R, ATTACK_DURATION, ATTACK_COOLDOWN,
@@ -1270,8 +1271,8 @@ export function isInVillage(state, player) {
   return !!v && Math.hypot(player.x - v.x, player.z - v.z) < VILLAGE_SAFE_RADIUS
 }
 export function shopBuyPotion(state, player) {
-  if (player.gold < SHOP_POTION_COST || player.potions >= 5) return
-  player.gold -= SHOP_POTION_COST
+  if (player.gold < devPrice(SHOP_POTION_COST) || player.potions >= 5) return
+  player.gold -= devPrice(SHOP_POTION_COST)
   player.potions += 1
   pushBanner(state, '🧃', 'Bought a snack potion!', '#7CFF6B')
   saveGame(state)
@@ -1280,8 +1281,8 @@ export function shopBuyWeapon(state, player, floor, index) {
   const w = WEAPONS[index]
   if (!w || index > lootTierFor(floor.index)) return
   const cost = w.atk * 4
-  if (player.gold < cost || player.weapons.some(x => x.name === w.name)) return
-  player.gold -= cost
+  if (player.gold < devPrice(cost) || player.weapons.some(x => x.name === w.name)) return
+  player.gold -= devPrice(cost)
   player.weapons.push(w)
   pushBanner(state, w.emoji, `Bought ${w.name}! Open Gear (I) to equip it.`, '#8FD3FF')
   saveGame(state)
@@ -1290,8 +1291,8 @@ export function shopBuyArmor(state, player, floor, index) {
   const a = ARMORS[index]
   if (!a || index > lootTierFor(floor.index)) return
   const cost = a.def * 4
-  if (player.gold < cost || player.armors.some(x => x.name === a.name)) return
-  player.gold -= cost
+  if (player.gold < devPrice(cost) || player.armors.some(x => x.name === a.name)) return
+  player.gold -= devPrice(cost)
   player.armors.push(a)
   pushBanner(state, a.emoji, `Bought ${a.name}! Open Gear (I) to equip it.`, '#8FD3FF')
   saveGame(state)
@@ -1300,8 +1301,8 @@ export function shopBuyRangedWeapon(state, player, floor, index) {
   const w = RANGED_WEAPONS[index]
   if (!w || index > lootTierFor(floor.index)) return
   const cost = w.atk * 4
-  if (player.gold < cost || player.rangedWeapons.some(x => x.name === w.name)) return
-  player.gold -= cost
+  if (player.gold < devPrice(cost) || player.rangedWeapons.some(x => x.name === w.name)) return
+  player.gold -= devPrice(cost)
   player.rangedWeapons.push(w)
   pushBanner(state, w.emoji, `Bought ${w.name}! Open Gear (I) to equip it.`, '#8FD3FF')
   saveGame(state)
@@ -1311,8 +1312,8 @@ export function shopLearnOrLevelSpell(state, player, spellId) {
   const known = player.spells.find(s => s.id === spellId)
   const cost = known ? (known.level + 1) * 12 : 25
   if (known && known.level >= MAX_SPELL_LEVEL) return
-  if (player.gold < cost) return
-  player.gold -= cost
+  if (player.gold < devPrice(cost)) return
+  player.gold -= devPrice(cost)
   if (known) {
     known.level += 1
     resetSpellXp(known)
@@ -1327,8 +1328,8 @@ export function shopLearnOrLevelSpell(state, player, spellId) {
 }
 export function shopTrainPet(state, player) {
   const info = activePetInfo(player)
-  if (!info || player.gold < SHOP_PET_TRAIN_COST) return
-  player.gold -= SHOP_PET_TRAIN_COST
+  if (!info || player.gold < devPrice(SHOP_PET_TRAIN_COST)) return
+  player.gold -= devPrice(SHOP_PET_TRAIN_COST)
   info.pet.xp += 15
   checkPetLevelUp(state, player, info.pet)
   pushBanner(state, '🐾', `${info.pet.name} trained a little!`, '#7CFF9E')

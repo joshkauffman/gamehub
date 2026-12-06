@@ -8,3 +8,7 @@
 export const UNLOCK_ALL = (() => {
   try { return ['localhost', '127.0.0.1', '::1', '[::1]'].includes(window.location.hostname) } catch { return false }
 })()
+
+// Localhost: everything costs nothing. Wrap any price check/charge with it:
+//   if (coins < devPrice(item.price)) …   coins -= devPrice(item.price)
+export const devPrice = (price) => (UNLOCK_ALL ? 0 : price)

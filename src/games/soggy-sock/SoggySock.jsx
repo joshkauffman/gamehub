@@ -1,3 +1,4 @@
+import { devPrice } from '../../shared/devUnlock.js'
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import styles from './SoggySock.module.css'
@@ -602,7 +603,7 @@ export default function SoggySock() {
               {FOODS.map(f => {
                 const open = E.shopUnlocked(s, f)
                 return (
-                  <button key={f.id} className={styles.item} disabled={!open || s.coins < f.price} onClick={() => { if (E.buyFood(s, f.id)) { sfx('coin'); commit() } }}>
+                  <button key={f.id} className={styles.item} disabled={!open || s.coins < devPrice(f.price)} onClick={() => { if (E.buyFood(s, f.id)) { sfx('coin'); commit() } }}>
                     <span className={styles.itemEmoji}>{open ? f.emoji : '🔒'}</span>
                     <span>{f.name}</span>
                     <small>{open ? `🪙 ${f.price} · ${Object.entries(f.el).map(([k, v]) => `+${v}${EL_INFO[k].icon}`).join(' ') || `+${f.heal}❤️`}${f.xp >= 10 ? ` +${f.xp}XP` : ''}` : `Beat ${f.need} boss${f.need > 1 ? 'es' : ''}`}</small>
@@ -618,7 +619,7 @@ export default function SoggySock() {
                 const open = E.shopUnlocked(s, g)
                 const owned = s.gear.owned.includes(g.id)
                 return (
-                  <button key={g.id} className={styles.item} disabled={owned || !open || s.coins < g.price} onClick={() => { if (E.buyGear(s, g.id)) { sfx('equip'); say(`${s.name} put on the ${g.name}!`); commit() } }}>
+                  <button key={g.id} className={styles.item} disabled={owned || !open || s.coins < devPrice(g.price)} onClick={() => { if (E.buyGear(s, g.id)) { sfx('equip'); say(`${s.name} put on the ${g.name}!`); commit() } }}>
                     <span className={styles.itemEmoji}>{open ? g.emoji : '🔒'}</span>
                     <span>{g.name}</span>
                     <small>{owned ? '✅ owned' : open ? `🪙 ${g.price} · ${gearStats(g)}` : `Beat ${g.need} boss${g.need > 1 ? 'es' : ''}`}</small>

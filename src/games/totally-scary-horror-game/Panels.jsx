@@ -1,3 +1,4 @@
+import { devPrice } from '../../shared/devUnlock.js'
 import { useState } from 'react'
 import styles from './TotallyScaryHorrorGame.module.css'
 import { MONSTER_DEFS, MONSTER_ORDER, JOURNAL, DIFFICULTIES, FLOOR3_PRICE } from './constants.js'
@@ -93,8 +94,8 @@ export function ElevatorPanel({ settings, perks, wallet, unlocked3, unlocked4, h
       ) : floor === 4 && !unlocked4 ? (
         <button className={styles.bigBtn} disabled>🔒 Escape the attic first</button>
       ) : floor === 3 && !unlocked3 ? (
-        <button className={styles.bigBtn} disabled={wallet < FLOOR3_PRICE} onClick={onUnlock}>
-          {wallet >= FLOOR3_PRICE ? `🔓 Unlock the attic (🪙 ${FLOOR3_PRICE})` : `Need 🪙 ${FLOOR3_PRICE - wallet} more tips`}
+        <button className={styles.bigBtn} disabled={wallet < devPrice(FLOOR3_PRICE)} onClick={onUnlock}>
+          {wallet >= devPrice(FLOOR3_PRICE) ? `🔓 Unlock the attic (🪙 ${FLOOR3_PRICE})` : `Need 🪙 ${FLOOR3_PRICE - wallet} more tips`}
         </button>
       ) : (
         <button className={styles.bigBtn} onClick={() => onGo({ floor, difficulty: diff, smokestack: smoke })}>▶ {floor === 5 ? 'Down to the pool! 🏊' : floor === 4 ? 'Out to the garden…' : floor === -1 ? 'Down. All the way down…' : `Going ${floor === 2 ? 'down' : 'up'}!`}</button>

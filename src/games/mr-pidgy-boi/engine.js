@@ -1,6 +1,7 @@
 // ── Mr. Pidgy Boi — game engine ──────────────────────────────────────────
 // Pure state + rules (no THREE, no DOM) so it can be tested with Node.
 // x/z is the ground, y is up. yaw 0 faces -z (north), forward = (-sin, -cos).
+import { devPrice } from '../../shared/devUnlock.js'
 import {
   GRID, BLOCK, PITCH, HALF, RIVER_X, MAX_FLY, PIGEON, MATERIALS, PICKUP_SPOTS, PICKUP_RESPAWN,
   BUILDINGS, BUILDING_BY_ID, MISSIONS, MONSTER, FLOOD, FLOOD_CELL, FLOOD_KINDS, COINS, SHOP_BY_ID, GIANT, FRIENDS,
@@ -767,8 +768,8 @@ export function buy(state, id) {
     if (item.kind === 'hat') { state.hat = state.hat === id ? null : id; state.dirty = true; return { ok: true, wore: state.hat === id } }
     return { ok: false, why: 'You already have it!' }
   }
-  if (state.coins < item.price) return { ok: false, why: `Need ${item.price - state.coins} more coins` }
-  state.coins -= item.price
+  if (state.coins < devPrice(item.price)) return { ok: false, why: `Need ${item.price - state.coins} more coins` }
+  state.coins -= devPrice(item.price)
   state.owned[id] = true
   if (item.kind === 'hat') state.hat = id
   state.dirty = true

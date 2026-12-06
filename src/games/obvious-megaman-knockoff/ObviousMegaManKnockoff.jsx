@@ -1,3 +1,4 @@
+import { UNLOCK_ALL } from '../../shared/devUnlock.js'
 import { setupCanvas, fixedLoop } from '../shared/knockoffKit.js'
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
@@ -91,7 +92,7 @@ function StageSelect({ progress, defeated, onPick }) {
       <div className={styles.bossGrid}>
         {BOSSES.map(boss => {
           const done = defeated.has(boss.id)
-          const locked = boss.final && BOSSES.some(b => !b.final && !defeated.has(b.id))
+          const locked = !UNLOCK_ALL && boss.final && BOSSES.some(b => !b.final && !defeated.has(b.id))
           return (
             <button key={boss.id} className={`${styles.bossCard} ${done ? styles.bossDone : ''}`} disabled={locked} style={boss.final ? { gridColumn: '1 / -1', opacity: locked ? 0.5 : 1 } : undefined} onClick={() => onPick(boss.stageId)}>
               <div className={styles.bossPortrait} style={{ background: boss.color }}>
