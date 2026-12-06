@@ -7,6 +7,12 @@ import {
   MAX_HP, BOUNDS, RIVER, BRIDGE, RIDGE, WALL, PLATEAU, CHOC, SPAWN, CHECKPOINTS, BUILDS, DECOR_SPOTS,
   COPY, QUESTS, NPCS, LOLLIPOPS, CHIPS, CARROT_CAMP, CRUNCH_ARENA, SHRINE, RACE_RINGS, SHOUTS, pick,
 } from './data.js'
+import {
+  SKY_Y, ISLANDS, RAINBOWS, MUSHROOMS, SKY_PILLARS, SKY_MUSHROOM, LAUNCH_TO, DOWN_CLOUD, LAND_AT, SKY_CHECKPOINTS, PANCAKE_SHRINE,
+  TOWER, SKY_NPCS, SKY_BUILDS, BABY_CLOUDS, SKY_CHIPS, SKY_RINGS, SKY_QUESTS, COLOSSEUM,
+} from './sky.js'
+export const ALL_QUESTS = { ...QUESTS, ...SKY_QUESTS }
+export const ALL_BUILDS = { ...BUILDS, ...SKY_BUILDS }
 
 export const GRAV = 24, JUMP_V = 8.6, SPRING_V = 16.2
 const WALK = 7.2, ROLL_MAX = 15.5, BOB_R = 0.75
@@ -61,7 +67,30 @@ export function waterAt(x, z) {
   return null
 }
 const onBridge = (s, x, z) => s.builds.bridge && x > BRIDGE.x0 && x < BRIDGE.x1 && z > BRIDGE.z0 && z < BRIDGE.z1
-export function groundH(w, x, z, fromY = 99) {
+// the top of whatever island / rainbow / pillar is under (x, z), if you're above it
+export function skyH(w, x, z, fromY) {
+  let best = -999
+  for (const i of ISLANDS) { const d = Math.hypot(x - i.x, z - i.z); if (d < i.r) { const top = i.y + (1 - (d / i.r) ** 2) * 0.4; if (fromY >= top - 0.7 && top > best) best = top } }
+  for (const p of SKY_PILLARS) if (Math.hypot(x - p.x, z - p.z) < p.r && fromY >= p.top - 0.7) best = Math.max(best, p.top)
+  for (const r of RAINBOWS) {
+    if (r.build && !w.save.builds[r.id]) continue
+    const y = rainbowY(r, x, z)
+    if (y != null && fromY >= y - 0.7 && y > best) best = y
+  }
+  return best
+}
+export function rainbowY(r, x, z) {
+  const [ax, az, ay] = r.a, [bx, bz, by] = r.b
+  const L2 = (bx - ax) ** 2 + (bz - az) ** 2
+  const t = ((x - ax) * (bx - ax) + (z - az) * (bz - az)) / L2
+  if (t < -0.02 || t > 1.02) return null
+  const px = ax + (bx - ax) * t, pz = az + (bz - az) * t
+  if (Math.hypot(x - px, z - pz) > r.w / 2) return null
+  const tt = Math.max(0, Math.min(1, t))
+  return ay + (by - ay) * tt + Math.sin(tt * Math.PI) * Math.min(3, Math.sqrt(L2) * 0.08)
+}
+export function groundH(w, x, z, fromY = 0) {
+  if (fromY > SKY_Y) return skyH(w, x, z, fromY)
   const t = terrainH(x, z)
   if (onBridge(w.save, x, z) && fromY >= BRIDGE.y - 0.6) return Math.max(t, BRIDGE.y)
   return t
@@ -147,6 +176,7 @@ export function newSave() {
     candy: 0, maxHp: MAX_HP, builds: {}, decor: [], hats: [], hat: null, pets: [], pet: null,
     quests: {}, got: { big: [], lollipops: [], chips: [] }, powers: { roll: true, spring: false },
     checkpoint: 'home', wallSmashed: false, beaten: {}, factoryClock: 0, kills: { pea: 0, camp: 0 }, intro: false, done: false, cookies: 0,
+    hedgeBurned: false, done2: false, intro2: false,
   }
 }
 
@@ -173,10 +203,12 @@ const SPEC = {
   carrot: { hp: 2, r: 0.6, h: 1.9, drop: 2 },
   celery: { hp: 4, r: 0.8, h: 2.8, drop: 4 },
   crunch: { hp: 12, r: 1.4, h: 5, drop: 15 },
+  bull: { hp: 5, r: 1.0, h: 1.8, drop: 4 },
+  copter: { hp: 2, r: 0.7, h: 1.0, drop: 3 },
 }
 let EID = 0
 function mkEnemy(type, x, z, extra = {}) {
-  return { id: ++EID, type, x, z, y: terrainH(x, z), vx: 0, vy: 0, vz: 0, hp: SPEC[type].hp, alive: true, t: Math.random() * 3, hx: x, hz: z, yaw: 0, flash: 0, stun: 0, cd: 1 + Math.random() * 2, state: 'idle', ...extra }
+  return { id: ++EID, type, x, z, y: extra.y ?? terrainH(x, z), vx: 0, vy: 0, vz: 0, hp: SPEC[type].hp, alive: true, t: Math.random() * 3, hx: x, hz: z, yaw: 0, flash: 0, stun: 0, cd: 1 + Math.random() * 2, state: 'idle', ...extra }
 }
 const GROUPS = [
   // swamp peas
@@ -188,19 +220,36 @@ const GROUPS = [
   // deep candy woods
   { type: 'celery', x: 30, z: -150, n: 1, respawn: 45 }, { type: 'celery', x: -80, z: -150, n: 1, respawn: 45 }, { type: 'celery', x: 62, z: -186, n: 1, respawn: 45 },
   { type: 'pea', x: 20, z: -145, n: 4, respawn: 25 }, { type: 'pea', x: -75, z: -185, n: 4, respawn: 25 }, { type: 'carrot', x: 85, z: -160, n: 2, respawn: 40 },
+  // ── up in the sky ──
+  { type: 'pea', x: -34, z: -77, n: 2, y: 72, respawn: 25, ring: 4 },
+  { type: 'pea', x: -58, z: -50, n: 2, y: 66, respawn: 25, ring: 2 },
+  { type: 'bull', x: -54, z: -120, n: 3, y: 66, respawn: 40, ring: 6 },
+  { type: 'pea', x: -44, z: -108, n: 3, y: 66, respawn: 25, ring: 3 },
+  { type: 'copter', x: -40, z: -98, n: 2, y: 66, respawn: 25 },
+  { type: 'copter', x: 14, z: -82, n: 2, y: 70, respawn: 25 },
+  { type: 'copter', x: 20, z: -158, n: 2, y: 72, respawn: 25 },
+  { type: 'copter', x: -20, z: -120, n: 2, y: 66, respawn: 25 },
 ]
 function spawnGroup(w, g, gi) {
   const out = []
   for (let k = 0; k < g.n; k++) {
     const a = (k / g.n) * Math.PI * 2, rr = g.ring || 2.5
-    const e = mkEnemy(g.type, g.x + Math.cos(a) * rr, g.z + Math.sin(a) * rr, { group: gi, camp: !!g.camp })
+    const e = mkEnemy(g.type, g.x + Math.cos(a) * rr, g.z + Math.sin(a) * rr, { group: gi, camp: !!g.camp, ...(g.y != null ? { y: g.y + 0.4, sky: true, baseY: g.y } : {}) })
     out.push(e)
   }
   return out
 }
 
 // ── world ──
+function upgradeSave(s) {
+  s.got = { big: [], lollipops: [], chips: [], babies: [], skychips: [], ...s.got }
+  s.got.babies ||= []; s.got.skychips ||= []
+  s.powers = { roll: true, spring: false, glide: false, zap: false, ...s.powers }
+  s.beaten ||= {}; s.kills ||= { pea: 0, camp: 0 }
+  return s
+}
 export function createWorld(save) {
+  upgradeSave(save)
   const w = {
     t: 0, save, events: [],
     bob: { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, yaw: Math.PI, onGround: true, hp: save.maxHp, inv: 0, size: 1, held: null, copy: null, rolling: false, charge: 0, chargeT: 0, gross: 0, gobbleT: 0, spitT: 0, trip: 0, hurtT: 0, safe: null, shootCd: 0, squash: 0, speed: 0, airT: 0 },
@@ -208,17 +257,20 @@ export function createWorld(save) {
     candies: makeCandies().filter(c => !(c.big && save.got.big.includes(c.id))),
     drops: [], shots: [], eshots: [], fx: [], waves: [],
     boss: null, crunch: null, race: null, shoutCd: 0, tripCd: 30,
+    wizard: null, warns: [], flight: null, zaps: [],
   }
   GROUPS.forEach((g, gi) => { if (g.camp && (save.quests.carrots?.s === 'done' || save.kills.camp >= 5)) return; w.enemies.push(...spawnGroup(w, g, gi)) })
+  w.bob.zapCd = 0
   if (!save.beaten.crunch) { w.crunch = mkEnemy('crunch', CRUNCH_ARENA.x, CRUNCH_ARENA.z - 4, { boss: true, awake: false }); w.enemies.push(w.crunch) }
   respawnBob(w)
   return w
 }
 export function respawnBob(w) {
-  const cp = CHECKPOINTS.find(c => c.id === w.save.checkpoint) || CHECKPOINTS[0]
+  const cp = [...CHECKPOINTS, ...SKY_CHECKPOINTS].find(c => c.id === w.save.checkpoint) || CHECKPOINTS[0]
   const b = w.bob
-  b.x = cp.x; b.z = cp.z; b.y = groundH(w, b.x, b.z) + 0.01; b.vx = b.vy = b.vz = 0
-  b.hp = w.save.maxHp; b.inv = 2; b.held = null; b.rolling = false; b.size = 1; b.safe = { x: b.x, z: b.z }
+  b.x = cp.x; b.z = cp.z; b.y = cp.y != null ? cp.y + 0.3 : groundH(w, b.x, b.z) + 0.01; b.vx = b.vy = b.vz = 0
+  b.hp = w.save.maxHp; b.inv = 2; b.held = null; b.rolling = false; b.size = 1; b.safe = { x: b.x, z: b.z, y: b.y, sky: b.y > SKY_Y }
+  w.flight = null
 }
 
 function emit(w, type, data = {}) { w.events.push({ type, ...data }) }
@@ -232,7 +284,7 @@ export function shout(w, list, force = false) {
 function hurtBob(w, fromX, fromZ, dmg = 1) {
   const b = w.bob
   if (b.inv > 0) return
-  if (b.copy?.kind === 'celery') { emit(w, 'block'); b.inv = 0.4; return }
+  if (b.copy?.kind === 'celery' || b.copy?.kind === 'kale') { emit(w, 'block'); b.inv = 0.4; return }
   b.hp -= dmg; b.inv = 1.4; b.hurtT = 0.35
   const dx = b.x - fromX, dz = b.z - fromZ, d = Math.hypot(dx, dz) || 1
   b.vx = dx / d * 9; b.vz = dz / d * 9; b.vy = 6; b.onGround = false; b.rolling = false
@@ -242,6 +294,7 @@ function hurtBob(w, fromX, fromZ, dmg = 1) {
     emit(w, 'faint')
     w.save.candy = Math.max(0, w.save.candy - Math.min(10, w.save.candy))
     if (w.boss) { w.boss.state = 'idle'; w.boss.t = 0; w.eshots = []; w.waves = [] }
+    if (w.wizard && w.wizard.state !== 'dead') { w.wizard = null; w.eshots = []; w.warns = [] }
     respawnBob(w)
   }
 }
@@ -252,6 +305,7 @@ function damageEnemy(w, e, dmg, fromX, fromZ, kind = 'hit') {
   if (!e.alive || (e.hitCd > 0 && kind !== 'burp' && kind !== 'boom')) return
   e.hp -= dmg; e.flash = 0.15; e.hitCd = 0.35
   emit(w, 'enemyHit', { x: e.x, y: e.y, z: e.z, kind })
+  if (e.type === 'copter') e.stun = Math.max(e.stun, 2.6) // knocked out of the air
   if (e.type !== 'crunch') { const dx = e.x - fromX, dz = e.z - fromZ, d = Math.hypot(dx, dz) || 1; e.vx = dx / d * 7; e.vz = dz / d * 7; e.vy = 5 }
   if (e.hp <= 0) {
     e.alive = false
@@ -264,11 +318,12 @@ function damageEnemy(w, e, dmg, fromX, fromZ, kind = 'hit') {
 function countKill(w, e) {
   const q = w.save.quests
   if (e.type === 'pea') { w.save.kills.pea++; if (q.peas?.s === 'active') { q.peas.n = Math.min(QUESTS.peas.goal, (q.peas.n || 0) + 1); emit(w, 'quest', { id: 'peas' }) } }
+  if (e.type === 'copter' && q.copters?.s === 'active') { q.copters.n = Math.min(SKY_QUESTS.copters.goal, (q.copters.n || 0) + 1); emit(w, 'quest', { id: 'copters' }) }
   if (e.camp) { w.save.kills.camp++; if (q.carrots?.s === 'active' || !q.carrots) { q.carrots = q.carrots || { s: 'active', n: 0 }; q.carrots.n = Math.min(5, (q.carrots.n || 0) + 1); emit(w, 'quest', { id: 'carrots' }) } }
 }
 
 // ── Bob's moves ──
-const GOBBLE_OK = (w, e) => e.type === 'pea' || e.type === 'carrot' || (e.type === 'celery' && (w.bob.size >= 1.25 || e.stun > 0))
+const GOBBLE_OK = (w, e) => e.type === 'pea' || e.type === 'carrot' || ((e.type === 'celery' || e.type === 'bull') && (w.bob.size >= 1.25 || e.stun > 0 || e.state === 'dizzy')) || (e.type === 'copter' && e.stun > 0)
 function tryGobble(w) {
   const b = w.bob
   const fx = Math.sin(b.yaw), fz = Math.cos(b.yaw)
@@ -281,12 +336,12 @@ function tryGobble(w) {
     if (d < bestD) { bestD = d; best = { obj, kind } }
   }
   for (const e of w.enemies) if (e.alive && !e.boss && GOBBLE_OK(w, e)) consider(e, e.type)
-  for (const s of w.eshots) if ((s.kind === 'bomb' && s.landed) || s.kind === 'spear') consider(s, s.kind === 'bomb' ? 'bomb' : 'carrot')
+  for (const s of w.eshots) if ((s.kind === 'bomb' && s.landed) || s.kind === 'spear' || s.kind === 'leaf') consider(s, s.kind === 'bomb' ? 'bomb' : s.kind === 'leaf' ? 'kale' : 'carrot')
   b.gobbleT = 0.35
   // also slurp up any loose candy in front
   for (const c of w.candies) if (!c.taken) { const dx = c.x - b.x, dz = c.z - b.z, d = Math.hypot(dx, dz); if (d < reach + 1 && (d < 1 || (dx * fx + dz * fz) / d > 0.4)) collectCandy(w, c) }
   if (!best) { emit(w, 'gobbleMiss'); return }
-  if (best.kind === 'bomb' || best.obj.kind) { best.obj.dead = true } else { best.obj.alive = false; if (best.obj.camp || best.obj.type === 'pea') countKill(w, best.obj) }
+  if (best.kind === 'bomb' || best.obj.kind) { best.obj.dead = true } else { best.obj.alive = false; if (best.obj.camp || best.obj.type === 'pea' || best.obj.type === 'copter') countKill(w, best.obj) }
   b.held = best.kind
   emit(w, 'gobble', { x: best.obj.x, y: best.obj.y ?? b.y, z: best.obj.z, kind: best.kind })
   if (best.kind !== 'bomb') { b.gross = 0.5 }
@@ -294,7 +349,7 @@ function tryGobble(w) {
 function spit(w, kind) {
   const b = w.bob
   const fx = Math.sin(b.yaw), fz = Math.cos(b.yaw)
-  const spec = { pea: { dmg: 1, r: 0.5, sp: 24 }, carrot: { dmg: 2, r: 0.6, sp: 26, pierce: true }, celery: { dmg: 3, r: 1.1, sp: 20, pierce: true }, bomb: { dmg: 3, r: 0.8, sp: 20, boom: true } }[kind]
+  const spec = { pea: { dmg: 1, r: 0.5, sp: 24 }, carrot: { dmg: 2, r: 0.6, sp: 26, pierce: true }, celery: { dmg: 3, r: 1.1, sp: 20, pierce: true }, bomb: { dmg: 3, r: 0.8, sp: 20, boom: true }, bull: { dmg: 3, r: 1.1, sp: 20, pierce: true }, copter: { dmg: 2, r: 0.7, sp: 22, boom: true }, kale: { dmg: 2, r: 0.6, sp: 24, pierce: true } }[kind]
   w.shots.push({ kind, x: b.x + fx * 1.2 * b.size, y: b.y + 0.9 * b.size, z: b.z + fz * 1.2 * b.size, vx: fx * spec.sp, vy: 2.5, vz: fz * spec.sp, life: 1.3, ...spec, hit: new Set() })
   b.spitT = 0.25
   emit(w, 'spit', { kind })
@@ -344,6 +399,9 @@ export function step(w, input, dt) {
   if (b.copy && b.copy.t > 0) { b.copy.t -= dt; if (b.copy.t <= 0) { b.copy = null; emit(w, 'copyEnd') } }
   if (s.builds.factory) s.factoryClock = Math.min(8 * 30, s.factoryClock + dt)
 
+  if (b.zapCd > 0) b.zapCd -= dt
+  if (w.flight) { stepFlight(w, dt); return }
+  if (w.race && w.race.mode === 'fly' && (w.race.state === 'count' || w.race.state === 'go')) { stepFlying(w, input, dt); stepRace(w, dt); return }
   const frozen = w.race && w.race.state === 'count'
   // ── movement ──
   let mx = frozen || b.trip > 0 ? 0 : input.mx || 0, mz = frozen || b.trip > 0 ? 0 : input.mz || 0
@@ -354,7 +412,7 @@ export function step(w, input, dt) {
   if (b.rolling) {
     const acc = b.onGround ? 26 : 10
     b.vx += mx * acc * dt; b.vz += mz * acc * dt
-    const sp = Math.hypot(b.vx, b.vz), max = ROLL_MAX * (wading ? 0.55 : 1)
+    const sp = Math.hypot(b.vx, b.vz), max = ROLL_MAX * (wading ? 0.55 : 1) * (b.copy?.kind === 'bull' ? 1.35 : 1)
     if (sp > max) { b.vx *= max / sp; b.vz *= max / sp }
     if (b.onGround && !ml) { b.vx *= Math.pow(0.4, dt); b.vz *= Math.pow(0.4, dt) }
   } else if (b.hurtT <= 0) {
@@ -376,8 +434,9 @@ export function step(w, input, dt) {
   // ── jumping (tap = hop; once you have Spring Jump, hold to squish and BOING) ──
   if (!frozen) {
     if (s.powers.spring) {
-      if (input.jump && b.onGround && b.trip <= 0) { b.chargeT += dt; b.charge = Math.min(1, Math.max(0, (b.chargeT - 0.18) / 0.45)) }
-      if (input.jumpReleased && b.onGround && b.chargeT > 0) {
+      if (input.jumpPressed && b.onGround && b.rolling && b.trip <= 0) { rollJump(w); b.chargeT = -99 }
+      if (input.jump && b.onGround && !b.rolling && b.trip <= 0 && b.chargeT >= 0) { b.chargeT += dt; b.charge = Math.min(1, Math.max(0, (b.chargeT - 0.18) / 0.45)) }
+      if (input.jumpReleased && b.onGround && b.chargeT > 0 && !b.rolling) {
         const springing = b.charge > 0.05
         b.vy = springing ? JUMP_V + (SPRING_V - JUMP_V) * b.charge : JUMP_V
         b.onGround = false; b.squash = 0.2
@@ -385,11 +444,25 @@ export function step(w, input, dt) {
         b.chargeT = 0; b.charge = 0
       }
       if (!input.jump) { b.chargeT = 0; b.charge = 0 }
-    } else if (input.jumpPressed && b.onGround && b.trip <= 0) { b.vy = JUMP_V; b.onGround = false; b.squash = 0.2; emit(w, 'jump') }
+    } else if (input.jumpPressed && b.onGround && b.trip <= 0) { if (b.rolling) rollJump(w); else { b.vy = JUMP_V; b.onGround = false; b.squash = 0.2; emit(w, 'jump') } }
   }
+  if (!input.jump && b.chargeT < 0) b.chargeT = 0
   // gravity + motion, in small sub-steps so fast rolling can't tunnel through things
   b.vy -= GRAV * dt
   if (!input.jump && b.vy > 3 && !s.powers.spring) b.vy -= GRAV * dt * 0.8 // let go early = shorter hop
+  // Pancake Glide: hold SPACE while falling to flatten out and float
+  const wasGliding = b.gliding
+  b.gliding = s.powers.glide && !b.onGround && input.jump && b.vy < 0 && !b.rolling
+  if (b.gliding) {
+    b.vy = Math.max(b.vy, -1.8)
+    const gx = ml > 0.1 ? mx : Math.sin(b.yaw), gz = ml > 0.1 ? mz : Math.cos(b.yaw)
+    b.vx += (gx * 9 - b.vx) * Math.min(1, dt * 3); b.vz += (gz * 9 - b.vz) * Math.min(1, dt * 3)
+    if (!wasGliding) { emit(w, 'glide'); if (Math.random() < 0.3) shout(w, SHOUTS.glide) }
+  }
+  // copied Sprout Copter power: hold SPACE in the air to fly up
+  b.flying = b.copy?.kind === 'copter' && input.jump && !b.onGround && b.chargeT <= 0.01
+  if (b.flying) b.vy = Math.min(5, b.vy + 40 * dt)
+  b.speed = Math.hypot(b.vx, b.vz)
   const steps = Math.max(1, Math.ceil(b.speed * dt / 0.2))
   for (let i = 0; i < steps; i++) moveBob(w, dt / steps)
   b.y += b.vy * dt
@@ -397,8 +470,15 @@ export function step(w, input, dt) {
   if (b.y <= g) {
     if (!b.onGround && b.vy < -6) { b.squash = 0.2; emit(w, 'land', { hard: b.vy < -14 }) }
     b.y = g; b.vy = 0; b.onGround = true
+    // bouncy mushrooms
+    if (b.y > SKY_Y) for (const m of MUSHROOMS) if (Math.hypot(m.x - b.x, m.z - b.z) < 1.7) { b.vy = m.power; b.onGround = false; b.squash = 0.25; emit(w, 'boing'); break }
   } else if (b.y > g + 0.05) b.onGround = false
-  if (b.onGround) { b.airT = 0; const wa = waterAt(b.x, b.z); if (!wa || wa.kind !== 'river') b.safe = { x: b.x, z: b.z } } else b.airT += dt
+  if (b.onGround) { b.airT = 0; const wa = b.y > SKY_Y ? null : waterAt(b.x, b.z); if (!wa || wa.kind !== 'river') b.safe = { x: b.x, z: b.z, y: b.y, sky: b.y > SKY_Y } } else b.airT += dt
+  // fell off a sky island: a friendly cloud catches you
+  if (b.safe?.sky && b.y < SKY_Y - 6 && !w.flight) {
+    emit(w, 'caught'); shout(w, SHOUTS.caught, true)
+    b.x = b.safe.x; b.z = b.safe.z; b.y = b.safe.y + 0.5; b.vx = b.vy = b.vz = 0; b.inv = 1
+  }
   // blobs can't swim
   if (waterAt(b.x, b.z)?.kind === 'river' && b.y < -1.4 && !onBridge(s, b.x, b.z)) {
     emit(w, 'splash', { x: b.x, z: b.z })
@@ -415,6 +495,7 @@ export function step(w, input, dt) {
       else if (b.gobbleT <= 0) tryGobble(w)
     }
     if (input.swallow && b.held) swallow(w)
+    if (input.zap) zap(w)
   }
 
   // ── candy, drops, special pickups ──
@@ -424,7 +505,9 @@ export function step(w, input, dt) {
     if (d.taken) continue
     d.t += dt
     d.vy -= GRAV * dt; d.x += d.vx * dt; d.y += d.vy * dt; d.z += d.vz * dt
-    const gh = terrainH(d.x, d.z); if (d.y < gh + 0.3) { d.y = gh + 0.3; d.vy = Math.abs(d.vy) * 0.3; d.vx *= 0.6; d.vz *= 0.6 }
+    const gh = d.y > SKY_Y - 2 ? skyH(w, d.x, d.z, d.y + 0.6) : terrainH(d.x, d.z)
+    if (gh < -900 && d.y < SKY_Y - 10) { d.taken = true; continue }
+    if (d.y < gh + 0.3) { d.y = gh + 0.3; d.vy = Math.abs(d.vy) * 0.3; d.vx *= 0.6; d.vz *= 0.6 }
     const dd = Math.hypot(d.x - b.x, d.z - b.z)
     if (d.t > 0.4 && dd < 5) { d.x += (b.x - d.x) * Math.min(1, dt * 6); d.z += (b.z - d.z) * Math.min(1, dt * 6) } // candy magnet
     if (d.t > 0.4 && dd < 1.4) { d.taken = true; s.candy += 1; growBob(w, 0.012); emit(w, 'candy', { x: d.x, z: d.z }) }
@@ -434,12 +517,16 @@ export function step(w, input, dt) {
   CHIPS.forEach(([x, z, h], i) => { if (!s.got.chips.includes(i) && Math.hypot(x - b.x, z - b.z) < 1.6 && b.y > terrainH(x, z) - 0.5) { s.got.chips.push(i); s.candy += 10; emit(w, 'chip', { n: s.got.chips.length }); if (s.got.chips.length === CHIPS.length && !s.hats.includes('crown')) { s.hats.push('crown'); emit(w, 'hat', { id: 'crown' }) } } })
   if (s.beaten.crunch && !s.powers.spring && Math.hypot(SHRINE.x - b.x, SHRINE.z - b.z) < 2.2) { s.powers.spring = true; emit(w, 'power', { id: 'spring' }) }
   for (const cp of CHECKPOINTS) if (s.checkpoint !== cp.id && Math.hypot(cp.x - b.x, cp.z - b.z) < 3) { s.checkpoint = cp.id; b.hp = s.maxHp; emit(w, 'checkpoint', { name: cp.name }) }
+  stepSkyPickups(w)
   if (s.builds.factory && s.factoryClock >= 8 && Math.hypot(BUILDS.factory.x - b.x, BUILDS.factory.z - b.z) < 5) { const n = Math.floor(s.factoryClock / 8); s.factoryClock -= n * 8; s.candy += n; emit(w, 'factory', { n }) }
 
   stepEnemies(w, dt)
   stepShots(w, dt)
   stepBoss(w, dt)
+  stepWizard(w, dt)
   stepRace(w, dt)
+  for (const z of w.zaps) z.t += dt
+  w.zaps = w.zaps.filter(z => z.t < 0.35)
   for (const f of w.fx) f.t += dt
   w.fx = w.fx.filter(f => f.t < (f.life || 0.6))
 }
@@ -466,8 +553,13 @@ function moveBob(w, dt) {
     if (b.rolling && sp > 9) { w.save.wallSmashed = true; emit(w, 'smash', { x: WALL.x, z: WALL.z }); shout(w, SHOUTS.smash, true) }
     else { x = b.x; z = b.z; if (Math.abs(b.z - WALL.z) > WALL.d / 2) b.vz *= -0.3; else b.vx *= -0.3; if (sp > 4) bonk(w, sp) }
   }
+  // the thorny kale hedge around the Kale Wizard's tower
+  if (b.y > SKY_Y && !w.save.hedgeBurned && b.y < TOWER.y + 7) {
+    const d0 = Math.hypot(b.x - TOWER.x, b.z - TOWER.z), d1 = Math.hypot(x - TOWER.x, z - TOWER.z), H = TOWER.hedge
+    if ((d0 >= H + r && d1 < H + r) || (d0 <= H - r && d1 > H - r)) { x = b.x; z = b.z; b.vx *= -0.3; b.vz *= -0.3; if (!w.hedgeTold) { w.hedgeTold = true; shout(w, 'OW! THORNY KALE! I NEED SOMETHING ZAPPY!', true) } }
+  }
   // trees, huts, gumdrops...
-  for (const o of collidersNear(w, x, z)) {
+  for (const o of (b.y > SKY_Y ? [] : collidersNear(w, x, z))) {
     const dx = x - o.x, dz = z - o.z, d = Math.hypot(dx, dz), min = o.r + r
     if (d < min && d > 0.0001) {
       const sp = Math.hypot(b.vx, b.vz)
@@ -509,12 +601,13 @@ function stepEnemies(w, dt) {
   for (const e of w.enemies) {
     if (!e.alive) continue
     const dx = b.x - e.x, dz = b.z - e.z, dist = Math.hypot(dx, dz)
-    if (dist > 70 && !e.boss) continue // asleep when far away
+    if ((dist > 70 && !e.boss) || !!e.sky !== (b.y > SKY_Y - 5)) continue // asleep when far away (or on the other layer)
+    if (e.type === 'copter') { stepCopter(w, e, dt, dx, dz, dist); continue }
     e.t += dt
     if (e.flash > 0) e.flash -= dt
     if (e.hitCd > 0) e.hitCd -= dt
     const sp = SPEC[e.type]
-    const gy = enemyGround(e)
+    const gy = enemySurface(w, e)
     const onG = e.y <= gy + 0.02
     let wantX = 0, wantZ = 0, speed = 0
     if (e.stun > 0) { e.stun -= dt }
@@ -548,8 +641,8 @@ function stepEnemies(w, dt) {
         const tx = e.hx + Math.cos(a) * 4, tz = e.hz + Math.sin(a) * 4
         e.yaw = Math.atan2(tx - e.x, tz - e.z); wantX = Math.sin(e.yaw); wantZ = Math.cos(e.yaw); speed = 1.6
       }
-    } else if (e.type === 'celery' || e.type === 'crunch') {
-      const big = e.type === 'crunch'
+    } else if (e.type === 'celery' || e.type === 'crunch' || e.type === 'bull') {
+      const big = e.type === 'crunch', bull = e.type === 'bull'
       const home = big && Math.hypot(b.x - CRUNCH_ARENA.x, b.z - CRUNCH_ARENA.z) < 24
       if (big) {
         const _home = Math.hypot(b.x - CRUNCH_ARENA.x, b.z - CRUNCH_ARENA.z) < 24
@@ -560,13 +653,13 @@ function stepEnemies(w, dt) {
       if (active) {
         if (e.state === 'charge') {
           e.st -= dt
-          wantX = Math.sin(e.yaw); wantZ = Math.cos(e.yaw); speed = big ? 13 : 11
+          wantX = Math.sin(e.yaw); wantZ = Math.cos(e.yaw); speed = big ? 13 : bull ? 13 : 11
           const outside = big && Math.hypot(e.x - CRUNCH_ARENA.x, e.z - CRUNCH_ARENA.z) > 14
           if (outside || e.st <= 0) { e.state = 'dizzy'; e.st = big ? 3.6 : 2.2; if (outside || big) { emit(w, 'thud', { x: e.x, z: e.z }) } }
         } else if (e.state === 'windup') {
           e.st -= dt
           e.yaw = Math.atan2(dx, dz)
-          if (e.st <= 0) { e.state = 'charge'; e.st = big ? 1.05 : 1.0; emit(w, 'charge', { x: e.x, z: e.z }) }
+          if (e.st <= 0) { e.state = 'charge'; e.st = big ? 1.05 : bull ? 0.9 : 1.0; emit(w, 'charge', { x: e.x, z: e.z }) }
         } else if (e.state === 'dizzy') {
           e.st -= dt; e.stunVis = true
           if (e.st <= 0) { e.state = 'idle'; e.stunVis = false; e.cd = 1 + Math.random() }
@@ -574,7 +667,7 @@ function stepEnemies(w, dt) {
           e.yaw = Math.atan2(dx, dz)
           wantX = Math.sin(e.yaw); wantZ = Math.cos(e.yaw); speed = big ? 3.2 : 2.4
           e.cd -= dt
-          if (e.cd <= 0 && dist < (big ? 22 : 10)) { e.state = 'windup'; e.st = big ? 1.0 : 0.7; emit(w, 'windup', { x: e.x, z: e.z }) }
+          if (e.cd <= 0 && dist < (big ? 22 : bull ? 13 : 10)) { e.state = 'windup'; e.st = big ? 1.0 : bull ? 0.55 : 0.7; emit(w, 'windup', { x: e.x, z: e.z }) }
           // the big one calls in pea helpers (ammo for Bob!)
           if (big && !e.called && e.hp <= 6) { e.called = true; for (let k = 0; k < 4; k++) w.enemies.push(mkEnemy('pea', e.x + Math.cos(k) * 4, e.z + Math.sin(k) * 4)); shout(w, 'PEAS! FREE AMMO!', true) }
         }
@@ -591,15 +684,16 @@ function stepEnemies(w, dt) {
     e.vy -= GRAV * dt
     const ox = e.x, oz = e.z
     e.x += e.vx * dt; e.z += e.vz * dt; e.y += e.vy * dt
-    // don't walk into the deep river or up cliffs
-    const ng = terrainH(e.x, e.z)
-    if (ng > e.y + 0.15 + Math.hypot(e.x - ox, e.z - oz) * 1.5 || waterAt(e.x, e.z)?.kind === 'river' || hitsWall(w, e.x, e.z, sp.r)) {
+    // don't walk into the deep river, up cliffs, or off the edge of a sky island
+    const ng = enemySurface(w, e)
+    if (ng > e.y + 0.15 + Math.hypot(e.x - ox, e.z - oz) * 1.5 || (!e.sky && waterAt(e.x, e.z)?.kind === 'river') || (e.sky && ng < e.y - 1.2 && e.y > e.baseY - 1) || hitsWall(w, e.x, e.z, sp.r)) {
       e.x = ox; e.z = oz; e.vx *= -0.5; e.vz *= -0.5
       if (e.state === 'charge') { e.state = 'dizzy'; e.st = 2.2; emit(w, 'thud', { x: e.x, z: e.z }) }
     }
-    if (pushOut(w, e) && e.state === 'charge') { e.state = 'dizzy'; e.st = 2.2; emit(w, 'thud', { x: e.x, z: e.z }) }
-    const g2 = terrainH(e.x, e.z)
+    if (!e.sky && pushOut(w, e) && e.state === 'charge') { e.state = 'dizzy'; e.st = 2.2; emit(w, 'thud', { x: e.x, z: e.z }) }
+    const g2 = enemySurface(w, e)
     if (e.y < g2) { e.y = g2; e.vy = 0 }
+    if (e.sky && e.y < SKY_Y - 8) { e.alive = false; emit(w, 'enemyFall', { type: e.type }); countKill(w, e); continue }
     // touching Bob
     const hd = Math.hypot(b.x - e.x, b.z - e.z)
     if (hd < sp.r + BOB_R * b.size && b.y < e.y + sp.h && b.y + 1.4 * b.size > e.y) {
@@ -633,6 +727,8 @@ function stepShots(w, dt) {
     }
     const k = w.boss
     if (k && k.hp > 0 && !s.hit.has(k) && Math.hypot(k.x - s.x, k.z - s.z) < 2.6 + s.r && s.y < k.y + 6.5) { s.hit.add(k); hitBoss(w, s.kind === 'bomb' ? 3 : s.dmg >= 2 ? 2 : 1, s.x, s.z, s.kind === 'bomb'); stop = true }
+    const wz = w.wizard
+    if (!stop && wz && wz.hp > 0 && !s.hit.has(wz) && Math.hypot(wz.x - s.x, wz.z - s.z) < 1.6 + s.r && Math.abs(s.y - (wz.y + 1.5)) < 2.5) { s.hit.add(wz); hitWizard(w, s.dmg >= 3 ? 3 : s.dmg, 'spit'); stop = true }
     if (stop || s.life <= 0) {
       s.life = 0
       if (s.boom) { emit(w, 'boom', { x: s.x, y: s.y, z: s.z }); for (const e of w.enemies) if (e.alive && !s.hit.has(e) && Math.hypot(e.x - s.x, e.z - s.z) < 3.2) damageEnemy(w, e, 2, s.x, s.z, 'boom') }
@@ -647,9 +743,11 @@ function stepShots(w, dt) {
       continue
     }
     s.life -= dt
-    s.vy -= s.g * dt
+    s.vy -= (s.g || 0) * dt
     s.x += s.vx * dt; s.y += s.vy * dt; s.z += s.vz * dt
-    const gh = terrainH(s.x, s.z)
+    const gh = s.y > SKY_Y - 2 ? skyH(w, s.x, s.z, s.y + 0.5) : terrainH(s.x, s.z)
+    if (s.kind === 'seed' && s.y < gh + 0.2) { s.life = 0; emit(w, 'pop', { x: s.x, y: gh, z: s.z }); if (Math.hypot(b.x - s.x, b.z - s.z) < 1.8 && Math.abs(b.y - gh) < 1.5) hurtBob(w, s.x, s.z); continue }
+    if (s.kind === 'leaf' && s.life > 0) { if (Math.hypot(b.x - s.x, b.z - s.z) < 0.9 * b.size + 0.3 && s.y > b.y - 0.2 && s.y < b.y + 1.7 * b.size) { s.life = 0; hurtBob(w, s.x, s.z) } continue }
     if (Math.hypot(b.x - s.x, b.z - s.z) < 0.9 * b.size + 0.3 && s.y > b.y && s.y < b.y + 1.6 * b.size) { s.life = 0; hurtBob(w, s.x, s.z); continue }
     if (s.y < gh) {
       if (s.kind === 'bomb') { s.landed = true; s.y = gh; s.fuse = s.fuse0 || 2.4; emit(w, 'bombLand', { x: s.x, z: s.z }) }
@@ -657,6 +755,9 @@ function stepShots(w, dt) {
     }
   }
   w.eshots = w.eshots.filter(s => s.life > 0 && !s.dead)
+  // falling kale leaves (warning circles first)
+  for (const r of w.warns) { r.t -= dt; if (r.t <= 0 && !r.done) { r.done = true; emit(w, 'leafCrash', { x: r.x, y: r.y, z: r.z }); if (Math.hypot(b.x - r.x, b.z - r.z) < r.r + 0.5 && Math.abs(b.y - r.y) < 2.5) hurtBob(w, r.x, r.z) } }
+  w.warns = w.warns.filter(r => r.t > -0.4)
   // shockwave rings from King Broccoli's stomp
   for (const r of w.waves) {
     r.r += r.sp * dt
@@ -741,12 +842,16 @@ function stepBoss(w, dt) {
 }
 
 // ── the ball-roll race against Gus ──
-export function startRace(w) {
-  const b = w.bob
-  b.x = RACE_RINGS[0][0] + 3; b.z = RACE_RINGS[0][1] + 6; b.y = groundH(w, b.x, b.z); b.vx = b.vz = 0
-  b.yaw = Math.atan2(RACE_RINGS[0][0] - b.x, RACE_RINGS[0][1] - b.z)
-  w.race = { state: 'count', t: 3, ring: 0, gus: { seg: 0, u: 0, x: RACE_RINGS[0][0] - 3, z: RACE_RINGS[0][1] + 6, lap: 0 }, time: 0 }
-  emit(w, 'raceStart')
+export const RACES = {
+  gus: { rings: RACE_RINGS.map(([x, z]) => [x, z, null]), speed: 11.2, mode: 'roll', quest: 'race', hat: 'helmet', limit: 90, start: [RACE_RINGS[0][0] + 3, RACE_RINGS[0][1] + 6], rival: [RACE_RINGS[0][0] - 3, RACE_RINGS[0][1] + 6] },
+  zippy: { rings: SKY_RINGS, speed: 15.4, mode: 'fly', quest: 'skyrace', hat: 'goggles', limit: 120, start: [9, -54, 73], rival: [4, -52, 73] },
+}
+export function startRace(w, id = 'gus') {
+  const R = RACES[id], b = w.bob
+  b.x = R.start[0]; b.z = R.start[1]; b.y = R.start[2] ?? groundH(w, b.x, b.z); b.vx = b.vz = b.vy = 0
+  b.yaw = Math.atan2(R.rings[0][0] - b.x, R.rings[0][1] - b.z)
+  w.race = { id, mode: R.mode, state: 'count', t: 3, ring: 0, gus: { seg: 0, x: R.rival[0], z: R.rival[1], y: R.rival[2] ?? null }, time: 0 }
+  emit(w, 'raceStart', { id })
 }
 function stepRace(w, dt) {
   const r = w.race
@@ -755,54 +860,283 @@ function stepRace(w, dt) {
   if (r.state === 'count') { r.t -= dt; if (r.t <= 0) { r.state = 'go'; emit(w, 'raceGo') } return }
   if (r.state !== 'go') { r.t -= dt; if (r.t <= 0) w.race = null; return }
   r.time += dt
-  const [rx, rz] = RACE_RINGS[r.ring]
-  if (Math.hypot(rx - b.x, rz - b.z) < 4.6) { r.ring++; emit(w, 'ring', { n: r.ring }); if (r.ring >= RACE_RINGS.length) { r.state = 'won'; r.t = 4; finishRace(w, true); return } }
-  // Gus slithers along the rings at a steady pace
+  const R = RACES[r.id], RR = R.rings
+  const [rx, rz, ry] = RR[r.ring]
+  if (Math.hypot(rx - b.x, rz - b.z) < (ry == null ? 4.6 : 5.5) && (ry == null || Math.abs(ry - b.y) < 5.5)) { r.ring++; emit(w, 'ring', { n: r.ring }); if (r.ring >= RR.length) { r.state = 'won'; r.t = 4; finishRace(w, true); return } }
+  // the rival follows the rings at a steady pace
   const g = r.gus
-  let move = 11.2 * dt
-  while (move > 0 && g.seg < RACE_RINGS.length) {
-    const [tx, tz] = RACE_RINGS[g.seg]
-    const d = Math.hypot(tx - g.x, tz - g.z)
-    if (d <= move) { g.x = tx; g.z = tz; move -= d; g.seg++ } else { g.x += (tx - g.x) / d * move; g.z += (tz - g.z) / d * move; move = 0 }
+  let move = R.speed * dt
+  while (move > 0 && g.seg < RR.length) {
+    const [tx, tz, ty] = RR[g.seg]
+    const d = Math.hypot(tx - g.x, tz - g.z, ty != null ? ty - g.y : 0)
+    if (d <= move) { g.x = tx; g.z = tz; if (ty != null) g.y = ty; move -= d; g.seg++ } else { g.x += (tx - g.x) / d * move; g.z += (tz - g.z) / d * move; if (ty != null) g.y += (ty - g.y) / d * move; move = 0 }
   }
-  g.yaw = g.seg < RACE_RINGS.length ? Math.atan2(RACE_RINGS[g.seg][0] - g.x, RACE_RINGS[g.seg][1] - g.z) : g.yaw
-  if (g.seg >= RACE_RINGS.length) { r.state = 'lost'; r.t = 4; finishRace(w, false) }
-  if (r.time > 90) { r.state = 'lost'; r.t = 4; finishRace(w, false) }
+  g.yaw = g.seg < RR.length ? Math.atan2(RR[g.seg][0] - g.x, RR[g.seg][1] - g.z) : g.yaw
+  if (g.seg >= RR.length) { r.state = 'lost'; r.t = 4; finishRace(w, false) }
+  if (r.time > R.limit) { r.state = 'lost'; r.t = 4; finishRace(w, false) }
 }
 function finishRace(w, won) {
-  const s = w.save
-  emit(w, won ? 'raceWin' : 'raceLose')
+  const s = w.save, R = RACES[w.race.id]
+  emit(w, won ? 'raceWin' : 'raceLose', { id: w.race.id })
+  if (R.mode === 'fly') { const b = w.bob; b.x = R.start[0]; b.z = R.start[1]; b.y = 70.5; b.vx = b.vy = b.vz = 0; b.safe = { x: b.x, z: b.z, y: b.y, sky: true } }
   if (won) {
-    s.quests.race = { s: s.quests.race?.s === 'done' ? 'done' : 'active', n: 1 }
-    if (!s.hats.includes('helmet')) { s.hats.push('helmet'); emit(w, 'hat', { id: 'helmet' }) }
+    s.quests[R.quest] = { s: s.quests[R.quest]?.s === 'done' ? 'done' : 'active', n: 1 }
+    if (!s.hats.includes(R.hat)) { s.hats.push(R.hat); emit(w, 'hat', { id: R.hat }) }
     shout(w, 'I\'M THE FASTEST BLOB ALIVE! WHERE\'S MY PRIZE?', true)
-  } else shout(w, 'THAT WORM CHEATED! PROBABLY!', true)
+  } else shout(w, R.mode === 'fly' ? 'THAT CLOUD CHEATED! PROBABLY!' : 'THAT WORM CHEATED! PROBABLY!', true)
 }
 
 // ── things to talk to / build / use (the renderer shows a prompt) ──
 export function nearby(w) {
   const b = w.bob, s = w.save
   const near = (x, z, r = 3.6) => Math.hypot(x - b.x, z - b.z) < r
-  if (w.race) return null
+  if (w.race || w.flight) return null
+  if (b.y > SKY_Y) {
+    for (const [id, bd] of Object.entries(SKY_BUILDS)) if (!s.builds[id] && near(bd.x, bd.z, 4) && Math.abs(b.y - bd.y) < 3) return { kind: 'build', id }
+    for (const [id, n] of Object.entries(SKY_NPCS)) if (near(n.x, n.z, id === 'bruiser' ? 6 : 3.4) && Math.abs(b.y - n.y) < 3) return { kind: id === 'muffinbottom' ? 'shop' : id === 'bruiser' && !s.beaten.bruiser ? 'battle' : 'npc', id }
+    return null
+  }
   for (const [id, bd] of Object.entries(BUILDS)) if (!s.builds[id] && near(bd.x, bd.z, 4.5)) return { kind: 'build', id }
   for (const id of ['ribbit', 'croaky', 'muffin', 'gus']) { const n = NPCS[id]; if (near(n.x, n.z, 3.4)) return { kind: id === 'muffin' ? 'shop' : 'npc', id } }
   return null
 }
 export function questState(w, id) { return w.save.quests[id] || null }
-export function acceptQuest(w, id) { if (!w.save.quests[id]) w.save.quests[id] = { s: 'active', n: id === 'lollipops' ? w.save.got.lollipops.length : 0 }; emit(w, 'questStart', { id }) }
-export function questReady(w, id) { const q = w.save.quests[id]; return q && q.s === 'active' && (q.n || 0) >= QUESTS[id].goal }
+export function acceptQuest(w, id) { if (!w.save.quests[id]) w.save.quests[id] = { s: 'active', n: id === 'lollipops' ? w.save.got.lollipops.length : id === 'babies' ? w.save.got.babies.length : 0 }; emit(w, 'questStart', { id }) }
+export function questReady(w, id) { const q = w.save.quests[id]; return q && q.s === 'active' && (q.n || 0) >= ALL_QUESTS[id].goal }
 export function completeQuest(w, id) {
   const q = w.save.quests[id]
   if (!q || q.s === 'done') return false
-  q.s = 'done'; w.save.candy += QUESTS[id].reward
+  q.s = 'done'; w.save.candy += ALL_QUESTS[id].reward
   emit(w, 'questDone', { id })
   shout(w, SHOUTS.thanks, true)
   return true
 }
 export function build(w, id) {
-  const bd = BUILDS[id], s = w.save
+  const bd = ALL_BUILDS[id], s = w.save
   if (s.builds[id] || s.candy < bd.cost) return false
   s.candy -= bd.cost; s.builds[id] = true
   emit(w, 'built', { id })
   return true
+}
+
+// ═══════════════════ Chapter 2: the Floating Sky Islands ═══════════════════
+function enemySurface(w, e) {
+  if (!e.sky) return terrainH(e.x, e.z)
+  return skyH(w, e.x, e.z, e.y + 0.6)
+}
+
+// a little hop while rolling (no Spring Jump from a roll — that would skip glide gaps)
+function rollJump(w) {
+  const b = w.bob
+  b.vy = JUMP_V; b.onGround = false; b.squash = 0.2
+  const sp = Math.hypot(b.vx, b.vz)
+  if (sp > 10) { b.vx *= 10 / sp; b.vz *= 10 / sp }
+  emit(w, 'jump')
+}
+
+// Sprout Copters: brussels sprouts with propellers. They hover, chase you, and drop seed bombs.
+function stepCopter(w, e, dt, dx, dz, dist) {
+  const b = w.bob
+  e.t += dt
+  if (e.flash > 0) e.flash -= dt
+  if (e.hitCd > 0) e.hitCd -= dt
+  const surf = enemySurface(w, e)
+  if (e.stun > 0) {
+    // knocked down: falls to the ground and sits there (gobble it!)
+    e.stun -= dt
+    e.vy -= GRAV * dt
+    e.y += e.vy * dt
+    if (e.y < surf) { e.y = surf; e.vy = 0 }
+    if (e.y < SKY_Y - 8) { e.alive = false; emit(w, 'enemyFall', { type: e.type }); countKill(w, e) }
+    e.down = e.y <= surf + 0.05
+  } else {
+    e.down = false
+    const hoverY = (e.baseY ?? e.y) + 3.6 + Math.sin(e.t * 2 + e.id) * 0.5
+    const chase = dist < 22 && Math.abs(b.y - e.y) < 14
+    const tx = chase ? b.x - dx / (dist || 1) * 2.5 : e.hx + Math.cos(e.t * 0.4 + e.id) * 6
+    const tz = chase ? b.z - dz / (dist || 1) * 2.5 : e.hz + Math.sin(e.t * 0.4 + e.id) * 6
+    const ty = chase ? Math.max(b.y + 4, hoverY - 2) : hoverY
+    e.vx += ((tx - e.x) * 1.2 - e.vx) * Math.min(1, dt * 2)
+    e.vz += ((tz - e.z) * 1.2 - e.vz) * Math.min(1, dt * 2)
+    const sp = Math.hypot(e.vx, e.vz); if (sp > 5) { e.vx *= 5 / sp; e.vz *= 5 / sp }
+    e.vy = (ty - e.y) * 2
+    e.x += e.vx * dt; e.z += e.vz * dt; e.y += e.vy * dt
+    e.yaw = Math.atan2(dx, dz)
+    e.cd -= dt
+    if (chase && e.cd <= 0 && dist < 7) { e.cd = 2.6; w.eshots.push({ kind: 'seed', x: e.x, y: e.y - 0.4, z: e.z, vx: e.vx * 0.5, vz: e.vz * 0.5, vy: 0, g: GRAV * 0.7, life: 4 }); emit(w, 'drop', { x: e.x, z: e.z }) }
+  }
+  // touching it
+  const hd = Math.hypot(b.x - e.x, b.z - e.z)
+  if (hd < 0.7 + BOB_R * b.size && b.y < e.y + 1 && b.y + 1.4 * b.size > e.y) {
+    if (b.vy < -2 && b.y > e.y + 0.4) { damageEnemy(w, e, 2, b.x, b.z, 'stomp'); b.vy = 10; emit(w, 'stomp') }
+    else if (b.rolling && b.speed > 6) damageEnemy(w, e, 2, b.x, b.z, 'roll')
+    else if (e.stun <= 0) hurtBob(w, e.x, e.z)
+  }
+}
+
+// Soda Lightning: zaps the nearest enemy in front, then chains to two more
+function zap(w) {
+  const b = w.bob, s = w.save
+  if (!s.powers.zap || b.zapCd > 0) return
+  b.zapCd = 1.1
+  const fx = Math.sin(b.yaw), fz = Math.cos(b.yaw)
+  const pts = [[b.x, b.y + 1.1 * b.size, b.z]]
+  const hit = new Set()
+  const score = (x, y, z) => { const dx = x - b.x, dz = z - b.z, d = Math.hypot(dx, dz, y - b.y); return d - 7 * ((dx * fx + dz * fz) / (Math.hypot(dx, dz) || 1)) }
+  let from = { x: b.x, y: b.y, z: b.z }, range = 17
+  for (let k = 0; k < 3; k++) {
+    let best = null, bs = 1e9
+    for (const e of w.enemies) { if (!e.alive || hit.has(e)) continue; const d = Math.hypot(e.x - from.x, e.y - from.y, e.z - from.z); if (d > range) continue; const sc = k ? d : score(e.x, e.y, e.z); if (sc < bs) { bs = sc; best = e } }
+    const wz = w.wizard
+    if (wz && wz.hp > 0 && !hit.has(wz) && Math.hypot(wz.x - from.x, wz.y - from.y, wz.z - from.z) < range + 4) { best = wz }
+    if (!best) break
+    hit.add(best)
+    pts.push([best.x, best.y + (best === wz ? 1.8 : 0.7), best.z])
+    if (best === wz) zapWizard(w)
+    else { damageEnemy(w, best, 2, from.x, from.z, 'zap'); best.stun = Math.max(best.stun, best.type === 'copter' ? 2.6 : 1.2) }
+    from = best; range = 9
+  }
+  // burn the thorny kale hedge
+  if (!s.hedgeBurned && b.y > SKY_Y && Math.hypot(b.x - TOWER.x, b.z - TOWER.z) < TOWER.hedge + 10) {
+    s.hedgeBurned = true
+    const a = Math.atan2(b.x - TOWER.x, b.z - TOWER.z)
+    pts.push([TOWER.x + Math.sin(a) * TOWER.hedge, TOWER.y + 2, TOWER.z + Math.cos(a) * TOWER.hedge])
+    emit(w, 'hedgeBurn')
+    shout(w, 'THE HEDGE FIZZLED AWAY! HERE I COME, LEAFY!', true)
+  }
+  if (pts.length === 1) pts.push([b.x + fx * 9, b.y + 1.5, b.z + fz * 9])
+  w.zaps.push({ pts, t: 0 })
+  emit(w, 'zap', { n: pts.length - 1 })
+  if (Math.random() < 0.25) shout(w, SHOUTS.zap)
+}
+
+// scripted flights: the Sky Mushroom launch and the Down Cloud
+function startFlight(w, to, dur, arc, kind) {
+  const b = w.bob
+  w.flight = { fx: b.x, fy: b.y, fz: b.z, tx: to.x, ty: to.y, tz: to.z, t: 0, dur, arc, kind }
+  b.vx = b.vy = b.vz = 0; b.rolling = false; b.held = null
+  emit(w, kind === 'up' ? 'launch' : 'cloudDown')
+}
+function stepFlight(w, dt) {
+  const f = w.flight, b = w.bob
+  f.t += dt
+  const k = Math.min(1, f.t / f.dur), e = k < 0.5 ? 2 * k * k : 1 - (-2 * k + 2) ** 2 / 2
+  b.x = f.fx + (f.tx - f.fx) * e; b.z = f.fz + (f.tz - f.fz) * e
+  b.y = f.fy + (f.ty - f.fy) * (f.kind === 'up' ? Math.sin(k * Math.PI / 2) : e) + Math.sin(k * Math.PI) * f.arc
+  b.yaw = Math.atan2(f.tx - f.fx, f.tz - f.fz)
+  b.onGround = false
+  if (k >= 1) {
+    w.flight = null
+    b.y = f.ty + 0.3
+    if (f.kind === 'up') { w.save.checkpoint = 'sky'; b.safe = { x: b.x, z: b.z, y: f.ty, sky: true }; emit(w, 'skyArrive') }
+    else { b.safe = { x: b.x, z: b.z, y: b.y, sky: false }; emit(w, 'groundArrive') }
+  }
+}
+
+// riding a cloud in the cloud race: steer with left/right, climb/dive with up/down
+function stepFlying(w, input, dt) {
+  const b = w.bob, r = w.race
+  if (r.state === 'go') {
+    b.yaw -= (input.ix || 0) * 1.7 * dt
+    const sp = 17
+    b.vx = Math.sin(b.yaw) * sp; b.vz = Math.cos(b.yaw) * sp
+    b.vy += ((input.iz || 0) * 8 - b.vy) * Math.min(1, dt * 4)
+    b.x += b.vx * dt; b.z += b.vz * dt; b.y = Math.max(50, Math.min(108, b.y + b.vy * dt))
+    b.x = Math.max(BOUNDS.x0, Math.min(BOUNDS.x1, b.x)); b.z = Math.max(BOUNDS.z0, Math.min(BOUNDS.z1, b.z))
+  }
+  b.onGround = false; b.speed = 17; b.riding = true
+}
+
+function stepSkyPickups(w) {
+  const b = w.bob, s = w.save
+  const near3 = (x, y, z, r) => Math.hypot(x - b.x, z - b.z) < r && Math.abs(y - b.y) < 2.2
+  b.riding = false
+  // the way up (once King Broccoli is beaten) and the way down
+  if (s.beaten.king && b.y < SKY_Y && b.onGround && Math.hypot(SKY_MUSHROOM.x - b.x, SKY_MUSHROOM.z - b.z) < 2.4) startFlight(w, LAUNCH_TO, 2.8, 14, 'up')
+  if (b.y > SKY_Y && b.onGround && near3(DOWN_CLOUD.x, DOWN_CLOUD.y, DOWN_CLOUD.z, 1.8)) startFlight(w, { x: LAND_AT.x, y: terrainH(LAND_AT.x, LAND_AT.z), z: LAND_AT.z }, 3.2, 3, 'down')
+  if (b.y < SKY_Y) return
+  if (!s.powers.glide && near3(PANCAKE_SHRINE.x, PANCAKE_SHRINE.y, PANCAKE_SHRINE.z, 2.4)) { s.powers.glide = true; emit(w, 'power', { id: 'glide' }) }
+  BABY_CLOUDS.forEach(([x, z, y], i) => { if (!s.got.babies.includes(i) && near3(x, y + 0.5, z, 1.8)) { s.got.babies.push(i); emit(w, 'baby', { n: s.got.babies.length }); if (s.quests.babies?.s === 'active') s.quests.babies.n = s.got.babies.length } })
+  SKY_CHIPS.forEach(([x, z, y], i) => { if (!s.got.skychips.includes(i) && near3(x, y + 0.5, z, 1.7)) { s.got.skychips.push(i); s.candy += 10; emit(w, 'chip', { n: s.got.skychips.length, sky: true }); if (s.got.skychips.length === SKY_CHIPS.length && !s.hats.includes('halo')) { s.hats.push('halo'); emit(w, 'hat', { id: 'halo' }) } } })
+  for (const cp of SKY_CHECKPOINTS) if (s.checkpoint !== cp.id && near3(cp.x, cp.y, cp.z, 3)) { s.checkpoint = cp.id; b.hp = s.maxHp; emit(w, 'checkpoint', { name: cp.name }) }
+}
+
+// ── the Kale Wizard ──
+export const WIZARD_HP = 20
+function hitWizard(w, dmg) {
+  const k = w.wizard
+  if (!k || k.hp <= 0 || k.hitCd > 0 || k.state === 'intro') return
+  if (k.shield) { emit(w, 'shieldBlock'); return }
+  k.hitCd = 0.45; k.hp = Math.max(0, k.hp - dmg); k.flash = 0.2; k.hits++
+  emit(w, 'bossHit', { dmg })
+  if (k.hp <= 0) { k.state = 'dead'; k.st = 3; w.eshots = []; w.warns = []; for (const e of w.enemies) if (e.fromBoss) e.alive = false; emit(w, 'wizardDefeated'); return }
+  if (k.hits >= 4) { k.st = 0 } // after 4 hits he flees back up
+}
+function zapWizard(w) {
+  const k = w.wizard
+  if (!k || k.state === 'intro' || k.state === 'dead') return
+  if (k.shield) { k.shield = false; k.state = 'grounded'; k.st = 5; k.hits = 0; emit(w, 'shieldBreak'); shout(w, 'HIS SHIELD FIZZLED! GET HIM!', true) }
+  else hitWizard(w, 2)
+}
+function stepWizard(w, dt) {
+  const b = w.bob, s = w.save
+  const inArena = b.y > TOWER.y - 1 && Math.hypot(b.x - TOWER.x, b.z - TOWER.z) < TOWER.hedge - 0.5
+  if (!w.wizard && !s.beaten.wizard && s.hedgeBurned && inArena) {
+    w.wizard = { x: TOWER.x, z: TOWER.z - 4, y: TOWER.y + 3.5, hp: WIZARD_HP, state: 'intro', st: 3, shield: true, hits: 0, flash: 0, hitCd: 0, spot: 0, angry: false, yaw: 0, t: 0 }
+    emit(w, 'wizardStart')
+  }
+  const k = w.wizard
+  if (!k) return
+  k.t += dt
+  if (k.flash > 0) k.flash -= dt
+  if (k.hitCd > 0) k.hitCd -= dt
+  const dx = b.x - k.x, dz = b.z - k.z, dist = Math.hypot(dx, dz)
+  if (k.state !== 'dead') k.yaw = Math.atan2(dx, dz)
+  if (k.state === 'dead') { k.st -= dt; k.y = Math.max(TOWER.y, k.y - dt * 2); if (k.st <= 0 && !k.done) { k.done = true; s.beaten.wizard = true; s.done2 = true; emit(w, 'chapter2Clear') } return }
+  if (!k.angry && k.hp <= WIZARD_HP / 2) { k.angry = true; emit(w, 'bossAngry'); shout(w, 'HE\'S GETTING LEAFIER! AND ANGRIER!', true) }
+  const fast = k.angry ? 1.4 : 1
+  k.st -= dt * (k.state === 'grounded' ? 1 : fast)
+  if (k.state === 'grounded') {
+    k.y += (TOWER.y - k.y) * Math.min(1, dt * 6)
+    // stomp him or roll into him while he's down
+    if (dist < 1.8 && Math.abs(b.y - k.y) < 3) {
+      if (b.vy < -2 && b.y > k.y + 1.4) { hitWizard(w, 2); b.vy = 10; emit(w, 'stomp') }
+      else if (b.rolling && b.speed > 6) { hitWizard(w, 2); b.vx = -dx / (dist || 1) * 9; b.vz = -dz / (dist || 1) * 9; b.vy = 5 }
+    }
+    if (k.st <= 0) { k.shield = true; k.state = 'teleport'; k.st = 0; emit(w, 'shieldUp') }
+    if (k.state === 'grounded') return
+  } else {
+    k.y += (TOWER.y + 3.5 + Math.sin(k.t * 2) * 0.4 - k.y) * Math.min(1, dt * 3)
+    // bumping into his shield bounces you off
+    if (dist < 2 && Math.abs(b.y - k.y) < 2.5 && k.state !== 'intro') { b.vx = dx / (dist || 1) * 9; b.vz = dz / (dist || 1) * 9; b.vy = 7; emit(w, 'shieldBlock') }
+  }
+  if (k.st > 0) return
+  if (k.state === 'intro') { k.state = 'idle'; k.st = 1; return }
+  // pick the next spell
+  k.moves = (k.moves || 0) + 1
+  const roll = Math.random()
+  const move = k.state === 'teleport' || k.moves % 5 === 0 ? 'teleport' : k.moves % 4 === 0 ? 'summon' : roll < 0.55 ? 'leaves' : 'rain'
+  k.state = move
+  if (move === 'teleport') {
+    k.spot = (k.spot + 1 + Math.floor(Math.random() * 3)) % 4
+    const a = k.spot * Math.PI / 2 + 0.4
+    k.x = TOWER.x + Math.cos(a) * 7; k.z = TOWER.z + Math.sin(a) * 7
+    k.st = 0.9; emit(w, 'wizardPoof', { x: k.x, y: k.y, z: k.z })
+  } else if (move === 'leaves') {
+    const n = k.angry ? 7 : 5
+    for (let i = 0; i < n; i++) {
+      const a = Math.atan2(dx, dz) + (i - (n - 1) / 2) * 0.22
+      const tx = k.x + Math.sin(a) * dist, tz = k.z + Math.cos(a) * dist
+      const T = Math.max(0.5, dist / 11)
+      w.eshots.push({ kind: 'leaf', x: k.x, y: k.y + 1.2, z: k.z, vx: (tx - k.x) / T, vz: (tz - k.z) / T, vy: (b.y + 0.8 - (k.y + 1.2)) / T, g: 0, life: 3 })
+    }
+    k.st = 1.6; emit(w, 'wizardCast')
+  } else if (move === 'rain') {
+    const n = k.angry ? 7 : 5
+    for (let i = 0; i < n; i++) { const a = Math.random() * Math.PI * 2, r = i === 0 ? 0 : 2 + Math.random() * 4; const x = b.x + Math.cos(a) * r, z = b.z + Math.sin(a) * r; if (Math.hypot(x - TOWER.x, z - TOWER.z) < TOWER.hedge) w.warns.push({ x, z, y: TOWER.y, r: 1.6, t: 1.2 + i * 0.08 }) }
+    k.st = 2; emit(w, 'wizardCast')
+  } else {
+    if (w.enemies.filter(e => e.alive && e.fromBoss).length < 3) for (let i = 0; i < 2; i++) { const e = mkEnemy('copter', k.x + (i ? 3 : -3), k.z, { y: TOWER.y + 2, sky: true, baseY: TOWER.y, fromBoss: true }); e.hx = TOWER.x; e.hz = TOWER.z; w.enemies.push(e) }
+    k.st = 1.4; emit(w, 'wizardSummon')
+  }
 }

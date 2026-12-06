@@ -9,7 +9,10 @@ import { Link } from 'react-router-dom'
 import * as THREE from 'three'
 import styles from './BobGame.module.css'
 import { SAVE_KEY, BUILDS, SHOP, HATS, COPY, QUESTS, NPCS, RACE_RINGS, CHECKPOINTS, CHIPS, LOLLIPOPS, DECOR_SPOTS, SHOUTS, pick } from './data.js'
-import { newSave, createWorld, step, nearby, acceptQuest, completeQuest, questReady, build, startRace, terrainH, groundH, KING_HP, shout } from './world.js'
+import { newSave, createWorld, step, nearby, acceptQuest, completeQuest, questReady, build, startRace, terrainH, groundH, KING_HP, WIZARD_HP, ALL_QUESTS, ALL_BUILDS } from './world.js'
+import { SKY_Y, SKY_NPCS, SKY_QUESTS, SKY_CHIPS, BABY_CLOUDS, TOWER, COLOSSEUM } from './sky.js'
+import { createBattle, stepBattle, heroMove, press, MOVES } from './battle.js'
+import { buildSky, makePuff, makeBull, makeCopter, makeKaleWizard, makeLeaf, makeSeed, makeRideCloud } from './models2.js'
 import { makeBob, setBobHat, makeDonut, makeFrog, makeMuffin, makeGus, makePea, makeCarrot, makeCelery, makeKing, makeBomb, makeSpear, makeShot, makePet, makeDecor, makeCandy, buildWorld } from './models.js'
 import { audio, sfx, setMuted, isMuted, playMusic, stopMusic } from './sound.js'
 import { earn } from '../../hub/coins.js'
@@ -27,7 +30,12 @@ function objective(s) {
   if (!s.beaten.crunch) return 'Defeat Sir Crunchalot in the west of the Deep Candy Woods'
   if (!s.powers.spring) return 'Grab the Spring Pudding at the shrine!'
   if (!s.beaten.king) return 'BOING up onto King Broccoli\'s cliff (hold SPACE, let go) and take back the snacks!'
-  return 'Chapter 1 complete! Find any secrets you missed.'
+  if (!s.intro2) return 'Ride the giant Sky Mushroom in the Candy Forest up to the Floating Sky Islands!'
+  if (!s.powers.glide) return 'Cross the rainbow to Pancake Peak and eat the magic pancakes'
+  if (!s.beaten.bruiser) return 'GLIDE to Beetroot Ranch, then beat Bruiser in the Cloud Colosseum'
+  if (!s.hedgeBurned) return 'Bounce up the mushrooms to Kale Tower and ZAP (L) the thorny hedge'
+  if (!s.beaten.wizard) return 'Defeat the Kale Wizard! Zap his shield, then attack him while he\'s down'
+  return 'Chapter 2 complete! Find any secrets you missed.'
 }
 function hint(s) {
   const sneaky = Math.random() < 0.3 ? pick(['…heh heh heh.', '(Glazey is definitely not up to anything.)', 'Trust me, Bob. I\'m a donut. What could go wrong?', 'I am VERY wise. And VERY sprinkled.']) : null
@@ -37,7 +45,12 @@ function hint(s) {
   else if (!s.beaten.crunch) lines = ['Sir Crunchalot, the giant celery knight, guards the Spring Pudding in the west woods.', 'When he charges, get out of the way! When he crashes and gets dizzy, ROLL into him (Shift)!', 'If he calls peas, gobble them and spit them at him!']
   else if (!s.powers.spring) lines = ['The Spring Pudding is on the shrine where Sir Crunchalot was. Go eat it!']
   else if (!s.beaten.king) lines = ['Hold SPACE to squish down, then let go to BOING up high!', 'King Broccoli is on the big cliff at the far north. BOING up there!', 'When he throws broccoli bombs, GOBBLE one (J) and SPIT it back at him (J)!', 'When he stomps, jump over the shockwave!']
-  else lines = ['You did it, Bob. Chapter 1 is done.', 'There are 5 golden chips hidden on tall rock-candy pillars and in corners of the land. Find them all for a golden crown!']
+  else if (!s.intro2) lines = ['The Kale Wizard lives up in the Floating Sky Islands!', 'A giant Sky Mushroom just popped up in the Candy Forest, near the forest signpost. Jump on it!']
+  else if (!s.powers.glide) lines = ['Walk across the rainbow bridge to Pancake Peak.', 'Eat the magic pancakes and you\'ll be able to GLIDE: hold SPACE while you\'re falling!', 'If you fall off an island, don\'t worry — the clouds will catch you.']
+  else if (!s.beaten.bruiser) lines = ['From Pancake Peak, jump off toward Beetroot Ranch (the big island far below) and HOLD SPACE to glide!', 'Then cross the rainbow to the Cloud Colosseum and talk to Bruiser.', 'In the battle, press J just as your attack hits, and SPACE just as Bruiser reaches you!']
+  else if (!s.hedgeBurned) lines = ['Use the bouncy mushrooms by the Colosseum to hop up to Kale Tower. Glide between them!', 'The tower has a thorny kale hedge. Press L to ZAP it with Soda Lightning!']
+  else if (!s.beaten.wizard) lines = ['The Kale Wizard hides behind a leaf shield. ZAP it (L) to knock him down!', 'While he\'s down, stomp him, roll into him, or spit things at him!', 'You can gobble his flying leaves and spit them back too!']
+  else lines = ['Two Council members down, Bob.', 'There are 5 golden chips hidden in the sky too. Find them all for a Cloud Halo!']
   if (sneaky) lines = [...lines, sneaky]
   return lines
 }
@@ -65,6 +78,26 @@ function npcDialog(w, id) {
     if (st?.s === 'active') return { lines: [L('Gus', 'Wow, you beat me! Here\'s your prize, champ!'), L('Bob', 'I KNEW IT. FASTEST. BLOB. ALIVE.')], after: () => completeQuest(w, 'race') }
     return { lines: [L('Gus', st?.s === 'done' ? 'Rematch? I\'ve been practicing my slither!' : 'Heyyy, I\'m Gus! Wanna race? Roll into a ball (hold Shift) and go through all 10 rings before me!'), ...(st ? [] : [L('Bob', 'A RACE? WHAT DO I GET?'), L('Gus', '30 candy and a racing helmet!'), L('Bob', 'YOU\'RE ON, WORM.')])], options: [{ label: '🏁 Race!', act: () => startRace(w) }, { label: 'Maybe later', act: () => {} }] }
   }
+  if (id === 'nimbus') {
+    const st = q.babies
+    if (!st) return { lines: [L('Chief Nimbus', 'Welcome to Puffton, little blob. I am Chief Nimbus. I am very old. Possibly a thousand. I lost count.'), L('Bob', 'HAVE YOU SEEN ANY SNACKS?'), L('Chief Nimbus', 'The Kale Wizard took ours too. And three of our baby clouds floated away in the wind!'), L('Bob', 'I\'LL FIND THEM. IF THERE\'S CANDY IN IT.'), L('Chief Nimbus', '30 candy. And our thanks. Mostly the candy, I suspect.')], options: [{ label: 'Find the baby clouds', act: () => acceptQuest(w, 'babies') }, { label: 'Not now', act: () => {} }] }
+    if (st.s === 'active' && questReady(w, 'babies')) return { lines: [L('Chief Nimbus', 'Our babies! All three! Puffton thanks you, Bob.'), L('Bob', pick(SHOUTS.thanks))], after: () => completeQuest(w, 'babies') }
+    if (st.s === 'active') return { lines: [L('Chief Nimbus', `You have found ${s.got.babies.length} of 3 baby clouds. One is on Little Puff Island, one wandered to the ranch, and one is up on the Mushroom Hop.`)] }
+    return { lines: [L('Chief Nimbus', 'May the wind be at your back, little blob. And may it smell of snacks.')] }
+  }
+  if (id === 'drizzle') {
+    const st = q.copters
+    if (!st) return { lines: [L('Drizzle', '*sigh* Those Sprout Copters keep dropping seeds on my head. It\'s ruining my rainy mood. Defeat 6 of them?'), L('Bob', 'FLYING BRUSSELS SPROUTS?! THIS WORLD IS A NIGHTMARE.'), L('Drizzle', 'Knock them down with a spit or a zap, then gobble them. *sigh*')], options: [{ label: 'Defeat 6 copters', act: () => acceptQuest(w, 'copters') }, { label: 'Not now', act: () => {} }] }
+    if (st.s === 'active' && questReady(w, 'copters')) return { lines: [L('Drizzle', 'You did it. I\'m… almost happy. Here, candy.'), L('Bob', 'CHEER UP, CLOUD. YOU HAVE CANDY. WAIT, NO, I HAVE CANDY.')], after: () => completeQuest(w, 'copters') }
+    if (st.s === 'active') return { lines: [L('Drizzle', `${st.n || 0} of 6 copters down. *sigh* Keep going.`)] }
+    return { lines: [L('Drizzle', 'It\'s raining. Good. That\'s how I like it.')] }
+  }
+  if (id === 'zippy') {
+    const st = q.skyrace
+    if (st?.s === 'active') return { lines: [L('Zippy', 'WHOA, you\'re fast for a blob! Here\'s your prize!')], after: () => completeQuest(w, 'skyrace') }
+    return { lines: [L('Zippy', st?.s === 'done' ? 'Rematch? Cloud racing is LIFE!' : 'Yo! I\'m Zippy, fastest Puff in the sky! Race me on a cloud! LEFT/RIGHT to steer, UP/DOWN to climb and dive. Fly through all 10 rings!'), ...(st ? [] : [L('Bob', 'I\'VE NEVER RIDDEN A CLOUD.'), L('Zippy', 'It\'s easy! Probably! 35 candy and some sweet goggles if you win!')])], options: [{ label: '☁️ Race!', act: () => startRace(w, 'zippy') }, { label: 'Maybe later', act: () => {} }] }
+  }
+  if (id === 'bruiser') return { lines: [L('Bruiser', 'Heh. You beat me fair and square, little blob. You\'re a real champion.'), L('Bob', 'I KNOW. WHERE\'S THE KALE WIZARD?'), L('Bruiser', 'Up the mushrooms, on Kale Tower. Zap that hedge!')] }
   return { lines: [L('?', '…')] }
 }
 
@@ -77,11 +110,14 @@ function Game({ save, onEnd, onQuit }) {
   const [toast, setToast] = useState(null)
   const [dialog, setDialog] = useState(null) // { lines, i, options, after }
   const [panel, setPanel] = useState(null) // shop | inv | pause
+  const [battle, setBattle] = useState(null)
+  const battleRef = useRef(null)
+  battleRef.current = battle
   const [, force] = useState(0)
   const wRef = useRef(null)
   if (!wRef.current) wRef.current = createWorld(save)
   const blockRef = useRef(false)
-  blockRef.current = !!(dialog || panel)
+  blockRef.current = !!(dialog || panel || battle)
   const actRef = useRef({})
 
   const showToast = (text, kind = 'info') => setToast({ text, kind, k: Math.random() })
@@ -94,9 +130,10 @@ function Game({ save, onEnd, onQuit }) {
     if (!nb) return
     sfx.talk()
     if (nb.kind === 'build') {
-      const b = BUILDS[nb.id], can = w.save.candy >= b.cost
+      const b = ALL_BUILDS[nb.id], can = w.save.candy >= b.cost
       setDialog({ i: 0, lines: [{ who: '🔨 ' + b.name, text: `${b.desc}  Costs ${b.cost} 🍬 (you have ${w.save.candy}).` }], options: can ? [{ label: `Build it! (${b.cost} 🍬)`, act: () => { if (build(w, nb.id)) { sfx.build(); persist() } } }, { label: 'Not yet', act: () => {} }] : [{ label: 'I need more candy', act: () => {} }] })
     } else if (nb.kind === 'shop') setPanel('shop')
+    else if (nb.kind === 'battle') setDialog({ i: 0, lines: [{ who: '🐂 Bruiser', text: 'WHO DARES ENTER MY COLOSSEUM?! A BLOB? HAH! I am BRUISER, Beetroot Champion of the Sky!' }, { who: '🟢 Bob', text: 'I HEARD THE WINNER GETS A PRIZE.' }, { who: '🐂 Bruiser', text: 'The winner gets the FIZZY SODA GAUNTLET! But you\'ll never win! Nobody beats a beet!' }, { who: '🍩 Glazey', text: 'Bob! Press J just as your attack lands, and SPACE just as he charges into you!' }], options: [{ label: '⚔️ FIGHT!', act: () => setBattle(createBattle(w.save)) }, { label: 'Not yet', act: () => {} }] })
     else setDialog({ i: 0, ...npcDialog(w, nb.id) })
   }
   actRef.current.hint = () => { sfx.talk(); setDialog({ i: 0, lines: hint(wRef.current.save).map(text => ({ who: '🍩 Glazey', text })) }) }
@@ -119,6 +156,13 @@ function Game({ save, onEnd, onQuit }) {
     const sun = new THREE.DirectionalLight(0xffffff, 1.5); sun.position.set(40, 80, 30); scene.add(sun)
     const camera = new THREE.PerspectiveCamera(60, mount.clientWidth / mount.clientHeight, 0.3, 400)
     const dyn = buildWorld(scene)
+    const sky = buildSky(scene)
+    const skyNpcs = { nimbus: makePuff('#ffffff', { beard: true }), drizzle: makePuff('#a8b8c8', { rain: true }), zippy: makePuff('#e8f4ff', { goggles: true }), muffinbottom: makeMuffin(), bruiser: makeBull(true) }
+    for (const [id, m] of Object.entries(skyNpcs)) { const n = SKY_NPCS[id]; m.position.set(n.x, n.y, n.z); scene.add(m) }
+    const wizardModel = makeKaleWizard(); wizardModel.visible = false; scene.add(wizardModel)
+    const rideCloud = makeRideCloud(); rideCloud.visible = false; scene.add(rideCloud)
+    const zippyRide = makeRideCloud(); zippyRide.visible = false; scene.add(zippyRide)
+    const skyBlue = new THREE.Color('#8ad0ff')
 
     // characters
     const bob = makeBob(); scene.add(bob)
@@ -130,12 +174,14 @@ function Game({ save, onEnd, onQuit }) {
     const candyMeshes = new Map()
     w.candies.forEach((c, i) => { const m = makeCandy(i, c.big); m.position.set(c.x, terrainH(c.x, c.z), c.z); scene.add(m); candyMeshes.set(c, m) })
     const enemyModels = new Map()
-    const mkEnemyModel = (e) => e.type === 'pea' ? makePea(e.fromBoss) : e.type === 'carrot' ? makeCarrot() : makeCelery(e.type === 'crunch')
+    const mkEnemyModel = (e) => e.type === 'pea' ? makePea(e.fromBoss) : e.type === 'carrot' ? makeCarrot() : e.type === 'bull' ? makeBull() : e.type === 'copter' ? makeCopter() : makeCelery(e.type === 'crunch')
     let kingModel = null
     // pools
     const pool = (maker) => { const list = []; return { get(i) { while (list.length <= i) { const m = maker(); scene.add(m); list.push(m) } list[i].visible = true; return list[i] }, hideFrom(i) { for (let k = i; k < list.length; k++) list[k].visible = false } } }
     const shotPools = { pea: pool(() => makeShot('pea')), carrot: pool(() => makeShot('carrot')), celery: pool(() => makeShot('celery')), bomb: pool(() => makeShot('bomb')) }
-    const bombPool = pool(makeBomb), spearPool = pool(makeSpear)
+    const bombPool = pool(makeBomb), spearPool = pool(makeSpear), leafPool = pool(makeLeaf), seedPool = pool(makeSeed)
+    const warnPool = pool(() => { const m = new THREE.Mesh(new THREE.CircleGeometry(1, 24), new THREE.MeshBasicMaterial({ color: 0xff3a3a, transparent: true, opacity: 0.45, depthWrite: false })); m.rotation.x = -Math.PI / 2; return m })
+    const boltPool = pool(() => new THREE.Line(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(3 * 40), 3)), new THREE.LineBasicMaterial({ color: 0xfff26a })))
     const dropPool = pool(() => { const m = makeCandy(Math.floor(Math.random() * 6), false); m.scale.setScalar(0.8); return m })
     const wavePool = pool(() => { const m = new THREE.Mesh(new THREE.RingGeometry(0.85, 1, 48), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85, side: THREE.DoubleSide })); m.rotation.x = -Math.PI / 2; return m })
     // particles
@@ -159,6 +205,7 @@ function Game({ save, onEnd, onQuit }) {
     const onKeyDown = (e) => {
       if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'Tab'].includes(e.code)) e.preventDefault()
       audio()
+      if (battleRef.current) { if (!e.repeat) tapped.add(e.code); return }
       if (blockRef.current) return
       if (!e.repeat) tapped.add(e.code)
       keys.add(e.code)
@@ -218,13 +265,24 @@ function Game({ save, onEnd, onQuit }) {
           mx, mz,
           jump: keys.has('Space'), jumpPressed: tapped.has('Space'), jumpReleased: released.has('Space'),
           roll: keys.has('ShiftLeft') || keys.has('ShiftRight'),
-          gobble: tapped.has('KeyJ'), swallow: tapped.has('KeyK'),
+          gobble: tapped.has('KeyJ'), swallow: tapped.has('KeyK'), zap: tapped.has('KeyL'), ix, iz,
         }, dt)
+      }
+      // the turn-based battle runs instead of the world
+      const bt = battleRef.current
+      if (bt) {
+        if (tapped.has('KeyJ') && bt.act?.who === 'hero') press(bt)
+        if ((tapped.has('Space') || tapped.has('KeyJ')) && bt.act?.who === 'foe') press(bt)
+        const before = bt.act?.done
+        stepBattle(bt, dt)
+        if (bt.act && bt.act.done && !before) { const tm = bt.lastTiming; if (bt.act.who === 'hero') { if (bt.act.id === 'snack') sfx.heal?.() || sfx.bigCandy(); else if (bt.act.id === 'burp') sfx.burp(); else sfx.hit() } else sfx[tm === 'perfect' ? 'boing' : 'hurt']() ; if (tm === 'perfect') sfx.power(); shake = bt.act.who === 'foe' && tm !== 'perfect' ? 0.3 : 0.15 }
+        if (bt.phase !== bt.lastPhase) { bt.lastPhase = bt.phase; setBattle({ ...bt }) }
       }
       tapped.clear(); released.clear()
       // the camera drifts behind Bob while he moves forward (and while rolling)
       const moving = Math.hypot(mx, mz) > 0.1
-      if (moving && iz >= 0 && !dragging && !keys.has('KeyZ') && !keys.has('KeyX')) {
+      if (w.race?.mode === 'fly') { let d = (b.yaw + Math.PI) - camYaw; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2; camYaw += d * Math.min(1, dt * 5) }
+      else if (moving && iz >= 0 && !dragging && !keys.has('KeyZ') && !keys.has('KeyX')) {
         let d = (b.yaw + Math.PI) - camYaw; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2
         camYaw += d * Math.min(1, dt * (b.rolling ? 2.2 : 0.9) * (Math.abs(ix) > 0 && iz === 0 ? 0.6 : 1))
       }
@@ -256,19 +314,19 @@ function Game({ save, onEnd, onQuit }) {
           case 'stomp': sfx.squish(); break
           case 'checkpoint': sfx.coin(); showToast(`📍 ${ev.name} — checkpoint! Hearts refilled.`); persist(); break
           case 'lollipop': sfx.bigCandy(); showToast(`🍭 Golden lollipop! (${ev.n} / 3)`, 'good'); persist(); break
-          case 'chip': sfx.power(); showToast(`✨ Secret GOLDEN CHIP! +10 candy (${ev.n} / ${CHIPS.length})`, 'good'); persist(); break
+          case 'chip': sfx.power(); showToast(`✨ Secret GOLDEN CHIP! +10 candy (${ev.n} / ${ev.sky ? SKY_CHIPS.length : CHIPS.length})`, 'good'); persist(); break
           case 'hat': sfx.power(); showToast(`🎩 New hat: ${HATS[ev.id].icon} ${HATS[ev.id].name}! (Press I to wear it)`, 'good'); persist(); break
-          case 'power': sfx.power(); setDialog({ i: 0, lines: [{ who: '🍮 SPRING PUDDING', text: 'Bob learned SPRING JUMP!' }, { who: '🍩 Glazey', text: 'Hold SPACE to squish down… then LET GO to BOING way up high!' }, { who: '🟢 Bob', text: 'BOING! …THAT PUDDING WAS DELICIOUS, BY THE WAY.' }, { who: '🍩 Glazey', text: 'Now BOING up onto King Broccoli\'s cliff, far to the north!' }] }); persist(); break
+          case 'power': sfx.power(); if (ev.id === 'glide') { setDialog({ i: 0, lines: [{ who: '🥞 MAGIC PANCAKES', text: 'Bob learned PANCAKE GLIDE!' }, { who: '🍩 Glazey', text: 'Hold SPACE while you\'re falling and you\'ll flatten into a pancake and float!' }, { who: '🟢 Bob', text: 'I\'M A PANCAKE! THE BEST KIND OF FOOD! WAIT—' }, { who: '🍩 Glazey', text: 'Now glide down to Beetroot Ranch — the big island below Pancake Peak.' }] }); persist(); break } setDialog({ i: 0, lines: [{ who: '🍮 SPRING PUDDING', text: 'Bob learned SPRING JUMP!' }, { who: '🍩 Glazey', text: 'Hold SPACE to squish down… then LET GO to BOING way up high!' }, { who: '🟢 Bob', text: 'BOING! …THAT PUDDING WAS DELICIOUS, BY THE WAY.' }, { who: '🍩 Glazey', text: 'Now BOING up onto King Broccoli\'s cliff, far to the north!' }] }); persist(); break
           case 'factory': sfx.coin(); showToast(`🏭 The snack factory made ${ev.n} candy!`); break
           case 'built': sfx.build(); burst(BUILDS[ev.id].x, 1, BUILDS[ev.id].z, '#ffd23a', 24, 8, 1.5); showToast(`🔨 Built the ${BUILDS[ev.id].name}!`, 'good'); persist(); break
-          case 'quest': { const qq = w.save.quests[ev.id]; if (ev.id === 'carrots' && qq.n >= QUESTS.carrots.goal) { completeQuest(w, 'carrots'); showToast(`🥕 Carrot Camp cleared! +${QUESTS.carrots.reward} candy`, 'good'); persist() } else if (qq) showToast(`${QUESTS[ev.id].name}: ${qq.n} / ${QUESTS[ev.id].goal}`) } break
-          case 'questStart': sfx.coin(); showToast(`📜 New quest: ${QUESTS[ev.id].name}`); persist(); break
-          case 'questDone': sfx.fanfare(); showToast(`✅ ${QUESTS[ev.id].name} done! +${QUESTS[ev.id].reward} candy`, 'good'); persist(); break
+          case 'quest': { const qq = w.save.quests[ev.id]; if (ev.id === 'carrots' && qq.n >= QUESTS.carrots.goal) { completeQuest(w, 'carrots'); showToast(`🥕 Carrot Camp cleared! +${QUESTS.carrots.reward} candy`, 'good'); persist() } else if (qq) showToast(`${ALL_QUESTS[ev.id].name}: ${qq.n} / ${ALL_QUESTS[ev.id].goal}`) } break
+          case 'questStart': sfx.coin(); showToast(`📜 New quest: ${ALL_QUESTS[ev.id].name}`); persist(); break
+          case 'questDone': sfx.fanfare(); showToast(`✅ ${ALL_QUESTS[ev.id].name} done! +${ALL_QUESTS[ev.id].reward} candy`, 'good'); persist(); break
           case 'raceStart': sfx.beep(); break
           case 'raceGo': sfx.go(); break
           case 'ring': sfx.ring(); break
-          case 'raceWin': sfx.fanfare(); showToast('🏁 YOU WIN! Talk to Gus for your prize!', 'good'); persist(); break
-          case 'raceLose': sfx.hurt(); showToast('🐛 Gus won this time. Talk to him for a rematch!', 'bad'); break
+          case 'raceWin': sfx.fanfare(); showToast(`🏁 YOU WIN! Talk to ${ev.id === 'zippy' ? 'Zippy' : 'Gus'} for your prize!`, 'good'); persist(); break
+          case 'raceLose': sfx.hurt(); showToast(`${ev.id === 'zippy' ? '☁️ Zippy' : '🐛 Gus'} won this time. Talk to ${ev.id === 'zippy' ? 'Zippy' : 'Gus'} for a rematch!`, 'bad'); break
           case 'crunchWake': sfx.bossRoar(); showToast('🥬 SIR CRUNCHALOT, the giant celery knight!', 'boss'); break
           case 'thud': sfx.bonk(); shake = 0.25; break
           case 'crunchDefeated': sfx.fanfare(); showToast('🥬 Sir Crunchalot is defeated! The Spring Pudding appeared at the shrine!', 'good'); persist(); break
@@ -278,8 +336,31 @@ function Game({ save, onEnd, onQuit }) {
           case 'bossHit': sfx.hit(); break
           case 'bossStun': sfx.bonk(); break
           case 'kingDefeated': sfx.fanfare(); shake = 0.6; break
-          case 'chapterClear': persist(); onEnd(); break
+          case 'chapterClear': persist(); onEnd(1); break
           case 'shout': bubble.text = ev.text; bubble.t = 2.6; break
+          case 'launch': sfx.boing(); setTimeout(() => sfx.whoosh(), 200); burst(b.x, b.y, b.z, '#ffffff', 20, 8); break
+          case 'cloudDown': sfx.whoosh(); break
+          case 'skyArrive': sfx.fanfare(); persist(); if (!w.save.intro2) { w.save.intro2 = true; persist(); setDialog({ i: 0, lines: [{ who: '🟢 Bob', text: 'WHOOOAAA! I\'M IN THE SKY! THERE ARE NO SNACKS IN THE SKY!' }, { who: '🍩 Glazey', text: 'Welcome to the Floating Sky Islands, Bob. The Kale Wizard lives at the top of Kale Tower.' }, { who: '☁️ Chief Nimbus', text: 'A visitor! Welcome to Puffton. Careful near the edges — but don\'t worry, our clouds catch anyone who falls.' }, { who: '🍩 Glazey', text: 'First, cross the rainbow to Pancake Peak. The magic pancakes there will teach you to GLIDE. Heh heh.' }, { who: '🍩 Glazey', text: 'The Down Cloud by the village takes you back to the ground any time.' }] }) } break
+          case 'groundArrive': sfx.land(); break
+          case 'caught': sfx.whoosh(); burst(b.x, b.y, b.z, '#ffffff', 16, 4, 2); break
+          case 'boing': sfx.boing(); break
+          case 'glide': sfx.glide(); break
+          case 'baby': sfx.bigCandy(); showToast(`☁️ Found a baby cloud! (${ev.n} / 3)`, 'good'); persist(); break
+          case 'zap': sfx.zap(); break
+          case 'hedgeBurn': sfx.smash(); shake = 0.4; for (let k = 0; k < 10; k++) { const a = k / 10 * Math.PI * 2; burst(TOWER.x + Math.cos(a) * TOWER.hedge, TOWER.y + 2, TOWER.z + Math.sin(a) * TOWER.hedge, k % 2 ? '#3ab83a' : '#fff26a', 10, 6, 1.5) } showToast('⚡ The thorny kale hedge fizzled away!', 'good'); persist(); break
+          case 'wizardStart': sfx.bossRoar(); setDialog({ i: 0, lines: [{ who: '🥬 Kale Wizard', text: 'Who dares burn my beautiful hedge?! It took me SIX HUNDRED YEARS to grow!' }, { who: '🟢 Bob', text: 'IT WAS UGLY. GIVE ME MY SNACKS.' }, { who: '🥬 Kale Wizard', text: 'Snacks?! SNACKS?! You shall eat your GREENS, blob! ALL of them! FOREVER!' }, { who: '🍩 Glazey', text: 'Bob! ZAP his leaf shield with L, then attack him while he\'s down!' }] }); break
+          case 'wizardCast': sfx.shield(); break
+          case 'wizardPoof': sfx.poof(); burst(ev.x, ev.y + 1, ev.z, '#8aff6a', 14, 5); break
+          case 'wizardSummon': sfx.throw(); break
+          case 'shieldBreak': sfx.smash(); shake = 0.3; break
+          case 'shieldBlock': sfx.shield(); break
+          case 'shieldUp': sfx.shield(); break
+          case 'leafCrash': sfx.land(); burst(ev.x, ev.y + 0.3, ev.z, '#3ab83a', 10, 5); break
+          case 'pop': sfx.squish(); burst(ev.x, ev.y + 0.3, ev.z, '#8a6a2a', 8, 3); break
+          case 'drop': sfx.throw(); break
+          case 'enemyFall': sfx.whoosh(); break
+          case 'wizardDefeated': sfx.fanfare(); shake = 0.6; break
+          case 'chapter2Clear': persist(); onEnd(2); break
           default: break
         }
       }
@@ -294,6 +375,9 @@ function Game({ save, onEnd, onQuit }) {
       if (b.squash > 0) { sy = 0.8; sxz = 1.15 }
       if (b.charge > 0) { sy = 1 - b.charge * 0.45; sxz = 1 + b.charge * 0.25 }
       if (!b.onGround && b.vy > 4) { sy = 1.15; sxz = 0.9 }
+      if (b.gliding) { sy = 0.35; sxz = 1.6 }
+      rideCloud.visible = !!b.riding || (w.race?.mode === 'fly')
+      if (rideCloud.visible) { rideCloud.position.set(b.x, b.y - 0.2, b.z); rideCloud.rotation.y = b.yaw }
       bob.scale.set(sz * sxz, sz * sy, sz * sxz)
       if (b.rolling) { roll += b.speed * dt / 0.8; u.rig.rotation.x = roll; u.rig.position.y = 0.15 * Math.abs(Math.sin(roll)) } else { roll = 0; u.rig.rotation.x = b.trip > 0 ? 1.3 : 0; u.rig.position.y = 0 }
       if (b.rolling !== wasRolling) { wasRolling = b.rolling; for (const l of u.legs) l.visible = !b.rolling }
@@ -307,7 +391,9 @@ function Game({ save, onEnd, onQuit }) {
       const tint = b.gross > 0 ? new THREE.Color('#b8d84a') : b.copy ? new THREE.Color({ pea: '#5ad84a', carrot: '#ffaa4a', celery: '#c8ffaa', bomb: '#6ad84a' }[b.copy.kind]) : u.base
       u.bodyMat.color.lerp(tint, Math.min(1, dt * 8))
       bob.visible = !(b.inv > 0 && Math.floor(t * 14) % 2 === 0)
-      u.shadow.position.y = groundH(w, b.x, b.z, b.y + 0.3) - b.y + 0.03
+      const sh = groundH(w, b.x, b.z, b.y + 0.3)
+      u.shadow.visible = sh > -900 && b.y - sh < 30
+      u.shadow.position.y = sh - b.y + 0.03
       setBobHat(bob, s.hat)
       if (u.hat?.userData.spin) u.hat.userData.spin.rotation.y += dt * (4 + b.speed * 2)
 
@@ -334,6 +420,37 @@ function Game({ save, onEnd, onQuit }) {
         trail.unshift([g.position.x, g.position.z]); if (trail.length > 60) trail.pop()
         g.userData.segs.forEach((sg, k) => { if (!k) return; sg.position.set(0, Math.abs(Math.sin(t * 8 + k)) * 0.15, -k * 0.55) })
       }
+      // the sky folks
+      for (const [id, m] of Object.entries(skyNpcs)) {
+        const n = SKY_NPCS[id]
+        if (id === 'zippy' && w.race?.mode === 'fly') { m.position.set(w.race.gus.x, w.race.gus.y + 0.2, w.race.gus.z); m.rotation.y = w.race.gus.yaw ?? 0; zippyRide.visible = true; zippyRide.position.set(m.position.x, m.position.y - 0.3, m.position.z); zippyRide.rotation.y = m.rotation.y; continue }
+        if (id === 'zippy') zippyRide.visible = false
+        if (id === 'bruiser' && battleRef.current) continue
+        m.position.set(n.x, n.y + (id === 'bruiser' ? 0 : Math.sin(t * 2 + n.x) * 0.15), n.z)
+        if (Math.hypot(b.x - n.x, b.z - n.z) < 14) m.rotation.y = Math.atan2(b.x - n.x, b.z - n.z)
+      }
+      // the Kale Wizard
+      const wz = w.wizard
+      wizardModel.visible = !!wz && !(wz.flash > 0 && Math.floor(t * 30) % 2 === 0)
+      if (wz) {
+        wizardModel.position.set(wz.x, wz.y, wz.z); wizardModel.rotation.y = wz.yaw
+        const wu = wizardModel.userData
+        wu.shield.visible = wz.shield; wu.leafRing.visible = wz.shield; wu.leafRing.rotation.y = t * 2
+        wu.staff.rotation.x = wz.state === 'leaves' || wz.state === 'rain' ? -Math.sin(t * 12) * 0.6 : 0
+        wizardModel.rotation.z = wz.state === 'grounded' ? Math.sin(t * 6) * 0.25 : wz.state === 'dead' ? Math.min(1.4, (3 - wz.st) * 0.6) : 0
+        wizardModel.scale.setScalar(wz.angry ? 1.12 : 1)
+      }
+      // sky things that change
+      sky.skyMushroom.visible = !!s.beaten.king
+      if (sky.skyMushroom.visible) sky.skyMushroom.userData.cap.scale.y = 0.6 + Math.sin(t * 3) * 0.04
+      sky.rainbows.rainbow.visible = !!s.builds.rainbow
+      sky.plots.rainbow.visible = !s.builds.rainbow
+      sky.hedge.visible = !s.hedgeBurned
+      sky.babies.forEach((m, i) => { m.visible = !s.got.babies.includes(i); m.position.y = BABY_CLOUDS[i][2] + Math.sin(t * 2 + i) * 0.3; m.rotation.y = t })
+      sky.chips.forEach((m, i) => { m.visible = !s.got.skychips.includes(i); m.rotation.y = t * 2 })
+      sky.rings.forEach((r, i) => { r.visible = w.race?.mode === 'fly' && w.race.state === 'go' && i >= w.race.ring; if (r.visible) r.scale.setScalar(i === w.race.ring ? 1 + Math.sin(t * 8) * 0.06 : 0.85) })
+      sky.downArrow.position.y = 72.4 + Math.sin(t * 3) * 0.3
+      sky.clouds.forEach((c, i) => { c.position.x += dt * (0.6 + (i % 3) * 0.3); if (c.position.x > 130) c.position.x = -130 })
       // pets follow
       if (s.pet !== petId) { if (petModel) scene.remove(petModel); petId = s.pet; petModel = petId ? (pets[petId] ||= makePet(petId)) : null; if (petModel) { scene.add(petModel); petModel.position.set(b.x, b.y, b.z) } }
       if (petModel) {
@@ -341,7 +458,8 @@ function Game({ save, onEnd, onQuit }) {
         const d = Math.hypot(px - petModel.position.x, pz - petModel.position.z)
         if (d > 0.5) { petModel.position.x += (px - petModel.position.x) * Math.min(1, dt * 3); petModel.position.z += (pz - petModel.position.z) * Math.min(1, dt * 3); petModel.rotation.y = Math.atan2(px - petModel.position.x, pz - petModel.position.z) }
         if (d > 30) petModel.position.set(px, 0, pz)
-        petModel.position.y = groundH(w, petModel.position.x, petModel.position.z) + Math.abs(Math.sin(t * 9)) * 0.12
+        const pg = groundH(w, petModel.position.x, petModel.position.z, b.y + 0.5)
+        petModel.position.y = (pg > -900 ? pg : b.y) + Math.abs(Math.sin(t * 9)) * 0.12
       }
 
       // candies
@@ -361,6 +479,7 @@ function Game({ save, onEnd, onQuit }) {
         m.visible = !(e.flash > 0 && Math.floor(t * 30) % 2 === 0)
         if (e.type === 'pea') { const st = e.y > terrainH(e.x, e.z) + 0.05 ? 1.15 : 0.85; m.scale.set(1 / Math.sqrt(st), st, 1 / Math.sqrt(st)) }
         else if (e.type === 'carrot') { m.rotation.z = Math.sin(e.t * 8) * 0.06; m.userData.spear.rotation.x = Math.sin(e.t * 2) * 0.2 }
+        else if (e.type === 'copter') { m.userData.prop.rotation.y += dt * (e.stun > 0 ? 3 : 30); m.rotation.z = e.stun > 0 ? 1.2 : Math.sin(t * 3 + e.id) * 0.1 }
         else {
           const big = e.type === 'crunch' ? 1.8 : 1
           m.rotation.x = e.state === 'windup' ? -0.25 : e.state === 'charge' ? 0.3 : 0
@@ -390,12 +509,22 @@ function Game({ save, onEnd, onQuit }) {
       const counts = { pea: 0, carrot: 0, celery: 0, bomb: 0 }
       for (const sh of w.shots) { const m = shotPools[sh.kind].get(counts[sh.kind]++); m.position.set(sh.x, sh.y, sh.z); m.rotation.y = Math.atan2(sh.vx, sh.vz); if (sh.kind === 'pea') m.rotation.x = t * 10 }
       for (const k of Object.keys(counts)) shotPools[k].hideFrom(counts[k])
-      let nb = 0, ns = 0
+      let nb = 0, ns = 0, nl = 0, nsd = 0
       for (const sh of w.eshots) {
+        if (sh.kind === 'leaf') { const m = leafPool.get(nl++); m.position.set(sh.x, sh.y, sh.z); m.rotation.y = t * 12; continue }
+        if (sh.kind === 'seed') { const m = seedPool.get(nsd++); m.position.set(sh.x, sh.y, sh.z); continue }
         if (sh.kind === 'bomb') { const m = bombPool.get(nb++); m.position.set(sh.x, sh.y, sh.z); const blink = sh.landed && Math.floor(t * (sh.fuse < 1 ? 14 : 6)) % 2 === 0; m.userData.fuse.visible = !sh.landed || blink; m.scale.setScalar(sh.landed && sh.fuse < 0.8 ? 1 + (0.8 - sh.fuse) * 0.6 : 1); m.rotation.y = t * (sh.landed ? 0 : 6) }
         else { const m = spearPool.get(ns++); m.position.set(sh.x, sh.y, sh.z); m.lookAt(sh.x + sh.vx, sh.y + sh.vy, sh.z + sh.vz) }
       }
-      bombPool.hideFrom(nb); spearPool.hideFrom(ns)
+      bombPool.hideFrom(nb); spearPool.hideFrom(ns); leafPool.hideFrom(nl); seedPool.hideFrom(nsd)
+      w.warns.forEach((r, i) => { const m = warnPool.get(i); m.position.set(r.x, r.y + 0.12, r.z); m.scale.setScalar(r.r * (1.2 - Math.max(0, r.t) * 0.3)); m.material.opacity = r.done ? 0 : 0.3 + Math.sin(t * 20) * 0.15 }); warnPool.hideFrom(w.warns.length)
+      // lightning bolts
+      w.zaps.forEach((z, i) => {
+        const line = boltPool.get(i), arr = line.geometry.attributes.position.array
+        let n = 0
+        for (let k = 0; k < z.pts.length - 1 && n < 38; k++) { const [ax, ay, az] = z.pts[k], [bx, by, bz] = z.pts[k + 1]; for (let j = 0; j <= 6 && n < 40; j++) { const f = j / 6, jit = j && j < 6 ? 0.6 : 0; arr[n * 3] = ax + (bx - ax) * f + (Math.random() - 0.5) * jit; arr[n * 3 + 1] = ay + (by - ay) * f + (Math.random() - 0.5) * jit; arr[n * 3 + 2] = az + (bz - az) * f + (Math.random() - 0.5) * jit; n++ } }
+        line.geometry.setDrawRange(0, n); line.geometry.attributes.position.needsUpdate = true
+      }); boltPool.hideFrom(w.zaps.length)
       w.waves.forEach((r, i) => { const m = wavePool.get(i); m.position.set(r.x, r.y + 0.15, r.z); m.scale.setScalar(r.r) }); wavePool.hideFrom(w.waves.length)
       // particles + rings
       for (const p of parts) { if (p.life <= 0) continue; p.life -= dt; p.v.y -= 14 * dt; p.mesh.position.addScaledVector(p.v, dt); if (p.life <= 0) p.mesh.visible = false }
@@ -414,20 +543,42 @@ function Game({ save, onEnd, onQuit }) {
       dyn.rings.forEach((r, i) => { r.visible = !!w.race && w.race.state === 'go' && i >= w.race.ring; if (r.visible) r.scale.setScalar(i === w.race.ring ? 1 + Math.sin(t * 8) * 0.08 : 0.85) })
 
       // sky + music by area
-      const inCandy = b.z < -50
-      const bossy = (w.boss && w.boss.state !== 'dead') || (w.crunch?.awake && Math.hypot(b.x - w.crunch.x, b.z - w.crunch.z) < 26)
-      scene.background.lerp(bossy ? skyBoss : inCandy ? skyCandy : skySwamp, Math.min(1, dt * 1.5)); scene.fog.color.copy(scene.background)
-      playMusic(bossy ? 'boss' : inCandy ? 'candy' : 'swamp')
+      const inCandy = b.z < -50, inSky = b.y > SKY_Y - 10 || !!w.flight
+      const bossy = (w.boss && w.boss.state !== 'dead') || (w.crunch?.awake && Math.hypot(b.x - w.crunch.x, b.z - w.crunch.z) < 26) || (w.wizard && w.wizard.state !== 'dead') || !!battleRef.current
+      scene.background.lerp(bossy ? skyBoss : inSky ? skyBlue : inCandy ? skyCandy : skySwamp, Math.min(1, dt * 1.5)); scene.fog.color.copy(scene.background)
+      scene.fog.far += ((inSky ? 260 : 150) - scene.fog.far) * Math.min(1, dt * 2); scene.fog.near = inSky ? 80 : 45
+      playMusic(bossy ? 'boss' : inSky ? 'sky' : inCandy ? 'candy' : 'swamp')
 
       // camera
       if (shake > 0) shake -= dt
-      const dist = (w.boss ? 13 : 9.5) * (0.85 + b.size * 0.15)
+      const bt2 = battleRef.current
+      if (bt2) {
+        // the battle: a side-on view of the Colosseum
+        const ax = COLOSSEUM.x, az = COLOSSEUM.z, ay = COLOSSEUM.y
+        const heroX = ax - 4.5, foeX = ax + 4.5
+        const a = bt2.act, k = a ? Math.min(1, a.t / a.impactAt) : 0, back = a && a.t > a.impactAt ? Math.min(1, (a.t - a.impactAt) / 0.4) : 0
+        let hx = heroX, hy = ay, fxp = foeX
+        if (a?.who === 'hero' && a.id !== 'snack' && a.id !== 'burp') hx = heroX + (foeX - heroX - 2.2) * (k - back)
+        if (a?.who === 'foe' && (a.id === 'charge' || a.id === 'stomp')) { fxp = foeX - (foeX - heroX - 2.4) * (k - back); if (a.pressedAt != null && bt2.lastTiming !== 'miss' && a.t > a.pressedAt) hy = ay + Math.max(0, Math.sin(Math.min(1, (a.t - a.pressedAt) / 0.55) * Math.PI)) * 2.6 }
+        bob.position.set(hx, hy, az); bob.rotation.y = Math.PI / 2; bob.visible = true
+        if (a?.who === 'hero' && a.id === 'roll' && a.t < a.impactAt + 0.3) u.rig.rotation.x = a.t * 14
+        u.mouth.scale.y = a?.who === 'hero' && a.id === 'chomp' && Math.abs(a.t - a.impactAt) < 0.25 ? 3 : a?.id === 'burp' ? 2.4 : 1
+        const br = skyNpcs.bruiser; br.position.set(fxp, ay, az); br.rotation.y = -Math.PI / 2
+        if (a?.who === 'foe' && a.id === 'stomp' && a.t < a.impactAt) br.position.y = ay + Math.sin(k * Math.PI) * 2
+        if (a?.who === 'hero' && a.done && a.t - a.impactAt < 0.3) br.rotation.z = Math.sin(t * 40) * 0.1; else br.rotation.z = 0
+        donut.position.set(heroX - 1.6, ay + 2.6 + Math.sin(t * 2) * 0.2, az - 1.5); donut.lookAt(ax, ay + 2.6, az + 9)
+        camera.position.lerp(v3.set(ax, ay + 3.2, az + 9.5), Math.min(1, dt * 4))
+        if (shake > 0) camera.position.add(v3.set((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake, 0))
+        camera.lookAt(ax, ay + 1.6, az)
+      } else {
+      const dist = (w.boss || w.wizard ? 13 : w.race?.mode === 'fly' ? 11 : 9.5) * (0.85 + b.size * 0.15)
       const cx = b.x + Math.sin(camYaw) * Math.cos(camPitch) * dist, cz = b.z + Math.cos(camYaw) * Math.cos(camPitch) * dist
       let cy = b.y + 1.2 + Math.sin(camPitch) * dist
-      cy = Math.max(cy, terrainH(cx, cz) + 1.2)
-      camera.position.lerp(v3.set(cx, cy, cz), Math.min(1, dt * 8))
+      if (b.y < SKY_Y) cy = Math.max(cy, terrainH(cx, cz) + 1.2)
+      camera.position.lerp(v3.set(cx, cy, cz), Math.min(1, dt * (w.flight ? 3 : 8)))
       if (shake > 0) camera.position.add(v3.set((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake, 0))
       camera.lookAt(b.x, b.y + 1.3 * b.size, b.z)
+      }
       renderer.render(scene, camera)
 
       // Bob's speech bubble follows him on screen
@@ -446,12 +597,12 @@ function Game({ save, onEnd, onQuit }) {
         const nbI = blockRef.current ? null : nearby(w)
         const r = w.race
         setUi({
-          hp: b.hp, maxHp: s.maxHp, candy: s.candy, held: b.held, copy: b.copy ? { ...b.copy } : null, size: b.size, spring: s.powers.spring, charge: b.charge,
-          prompt: nbI ? (nbI.kind === 'build' ? `E — Build ${BUILDS[nbI.id].name} (${BUILDS[nbI.id].cost} 🍬)` : nbI.kind === 'shop' ? 'E — Shop at Muffintop\'s' : `E — Talk to ${NPCS[nbI.id].name}`) : null,
+          hp: b.hp, maxHp: s.maxHp, candy: s.candy, held: b.held, copy: b.copy ? { ...b.copy } : null, size: b.size, spring: s.powers.spring, charge: b.charge, glide: s.powers.glide, zap: s.powers.zap,
+          prompt: nbI ? (nbI.kind === 'build' ? `E — Build ${ALL_BUILDS[nbI.id].name} (${ALL_BUILDS[nbI.id].cost} 🍬)` : nbI.kind === 'shop' ? `E — Shop at ${nbI.id === 'muffinbottom' ? 'Muffinbottom' : 'Muffintop'}'s` : nbI.kind === 'battle' ? 'E — Challenge Bruiser!' : `E — Talk to ${(NPCS[nbI.id] || SKY_NPCS[nbI.id]).name}`) : null,
           objective: objective(s),
-          quests: Object.entries(s.quests).filter(([, q]) => q.s === 'active').map(([id, q]) => ({ id, name: QUESTS[id].name, n: id === 'race' ? (q.n ? 'Talk to Gus!' : '') : `${q.n || 0} / ${QUESTS[id].goal}`, ready: questReady(w, id) })),
-          boss: w.boss && w.boss.state !== 'dead' ? { name: 'KING BROCCOLI', hp: w.boss.hp / KING_HP } : w.crunch?.awake && w.crunch.alive && Math.hypot(b.x - w.crunch.x, b.z - w.crunch.z) < 28 ? { name: 'SIR CRUNCHALOT', hp: w.crunch.hp / 12 } : null,
-          race: r ? { state: r.state, count: Math.ceil(r.t), ring: r.ring, total: RACE_RINGS.length, gus: r.gus.seg, time: r.time } : null,
+          quests: Object.entries(s.quests).filter(([, q]) => q.s === 'active').map(([id, q]) => ({ id, name: ALL_QUESTS[id].name, n: id === 'race' || id === 'skyrace' ? (q.n ? `Talk to ${id === 'race' ? 'Gus' : 'Zippy'}!` : '') : `${q.n || 0} / ${ALL_QUESTS[id].goal}`, ready: questReady(w, id) })),
+          boss: w.boss && w.boss.state !== 'dead' ? { name: 'KING BROCCOLI', hp: w.boss.hp / KING_HP } : w.wizard && w.wizard.state !== 'dead' ? { name: `THE KALE WIZARD${w.wizard.shield ? ' 🛡️' : ''}`, hp: w.wizard.hp / WIZARD_HP } : w.crunch?.awake && w.crunch.alive && Math.hypot(b.x - w.crunch.x, b.z - w.crunch.z) < 28 ? { name: 'SIR CRUNCHALOT', hp: w.crunch.hp / 12 } : null,
+          race: r ? { state: r.state, count: Math.ceil(r.t), ring: r.ring, total: r.mode === 'fly' ? 10 : RACE_RINGS.length, gus: r.gus.seg, time: r.time, fly: r.mode === 'fly' } : null,
           factory: s.builds.factory ? Math.floor(s.factoryClock / 8) : null,
         })
       }
@@ -497,6 +648,8 @@ function Game({ save, onEnd, onQuit }) {
         <div className={styles.powers}>
           <span title="Ball Roll (Shift)">⚪ Roll</span>
           {ui.spring && <span title="Spring Jump (hold Space)">🍮 Spring</span>}
+          {ui.glide && <span title="Pancake Glide (hold Space while falling)">🥞 Glide</span>}
+          {ui.zap && <span title="Soda Lightning (L)">⚡ Zap (L)</span>}
           {ui.held && <span className={styles.held}>😮 Holding: {ui.held} — J spit · K swallow</span>}
           {ui.copy && <span className={styles.copy}>{COPY[ui.copy.kind].icon} {COPY[ui.copy.kind].name} {Math.ceil(ui.copy.t)}s</span>}
         </div>
@@ -512,12 +665,23 @@ function Game({ save, onEnd, onQuit }) {
       {ui.boss && <div className={styles.bossBar}><b>{ui.boss.name}</b><div className={styles.bar}><i style={{ width: `${Math.max(0, ui.boss.hp) * 100}%` }} /></div></div>}
       {ui.race && (
         <div className={styles.race}>
-          {ui.race.state === 'count' ? <div className={styles.count}>{ui.race.count}</div> : ui.race.state === 'go' ? <>🏁 Ring {ui.race.ring} / {ui.race.total} &nbsp; 🐛 Gus: {ui.race.gus} / {ui.race.total} &nbsp; ⏱ {ui.race.time.toFixed(1)}s<br /><small>Hold SHIFT to roll — go through the glowing rings!</small></> : ui.race.state === 'won' ? '🏆 YOU WIN!' : '🐛 Gus wins!'}
+          {ui.race.state === 'count' ? <div className={styles.count}>{ui.race.count}</div> : ui.race.state === 'go' ? <>🏁 Ring {ui.race.ring} / {ui.race.total} &nbsp; {ui.race.fly ? '☁️ Zippy' : '🐛 Gus'}: {ui.race.gus} / {ui.race.total} &nbsp; ⏱ {ui.race.time.toFixed(1)}s<br /><small>{ui.race.fly ? '←→ steer · ↑↓ climb / dive — fly through the rings!' : 'Hold SHIFT to roll — go through the glowing rings!'}</small></> : ui.race.state === 'won' ? '🏆 YOU WIN!' : ui.race.fly ? '☁️ Zippy wins!' : '🐛 Gus wins!'}
         </div>
       )}
       {ui.prompt && !dialog && !panel && <div className={styles.prompt}>{ui.prompt}</div>}
       {toast && <div key={toast.k} className={`${styles.toast} ${styles[toast.kind] || ''}`} onAnimationEnd={() => setToast(null)}>{toast.text}</div>}
-      {!dialog && !panel && <div className={styles.controls}>WASD/arrows move · SPACE jump{ui.spring ? ' (hold = BOING)' : ''} · SHIFT roll · J gobble/spit · K swallow · E talk/build · H ask Glazey · I hats & pets · drag/Z/X camera · Esc menu</div>}
+      {!dialog && !panel && !battle && <div className={styles.controls}>WASD/arrows move · SPACE jump{ui.spring ? ' (hold = BOING)' : ''}{ui.glide ? ' (hold in air = glide)' : ''} · SHIFT roll · J gobble/spit · K swallow{ui.zap ? ' · L zap' : ''} · E talk · H ask Glazey · I hats · drag/Z/X camera · Esc menu</div>}
+      {battle && <BattleUI battle={battleRef.current} save={s} onMove={(id) => { if (heroMove(battleRef.current, id, s)) { sfx.talk(); setBattle({ ...battleRef.current }) } }} onDone={(won) => {
+        const bt = battleRef.current
+        setBattle(null)
+        if (won) {
+          s.beaten.bruiser = true; s.powers.zap = true; s.candy += 40
+          if (!s.hats.includes('horns')) s.hats.push('horns')
+          persist()
+          setDialog({ i: 0, lines: [{ who: '🐂 Bruiser', text: 'Ugh… I\'ve been BEET. A champion should lose with honor. Take the FIZZY SODA GAUNTLET!' }, { who: '⚡ SODA GAUNTLET', text: 'Bob learned SODA LIGHTNING! Press L to zap enemies with fizzy lightning! (+40 candy, + Champion Horns hat)' }, { who: '🟢 Bob', text: 'KA-FIZZ! THIS IS THE BEST DRINK I\'VE EVER WORN!' }, { who: '🍩 Glazey', text: 'Now bounce up the mushrooms to Kale Tower and ZAP that hedge. Heh heh.' }] })
+        } else { w.bob.hp = Math.max(1, w.bob.hp); setDialog({ i: 0, lines: [{ who: '🐂 Bruiser', text: 'HAH! Nobody beats a beet! Come back when you\'re tougher, blob!' }, { who: '🍩 Glazey', text: 'Press J just as your hit lands, and SPACE right as he reaches you. You can do it, Bob!' }] }) }
+        void bt
+      }} />}
 
       {dialog && dialog.lines[dialog.i] && (
         <div className={styles.dialog} onClick={() => { const last = dialog.i >= dialog.lines.length - 1; if (!last) setDialog({ ...dialog, i: dialog.i + 1 }); else if (!dialog.options) { dialog.after?.(); setDialog(null) } }}>
@@ -542,6 +706,39 @@ function Game({ save, onEnd, onQuit }) {
           </div>
         </div></div>
       )}
+    </div>
+  )
+}
+
+function BattleUI({ battle: b, save, onMove, onDone }) {
+  const [, force] = useState(0)
+  useEffect(() => { let raf = 0; const f = () => { force(x => x + 1); raf = requestAnimationFrame(f) }; raf = requestAnimationFrame(f); return () => cancelAnimationFrame(raf) }, [])
+  useEffect(() => {
+    const k = (e) => {
+      if (b.phase === 'menu') { const ids = ['chomp', 'roll', 'burp', 'snack']; const n = ['Digit1', 'Digit2', 'Digit3', 'Digit4'].indexOf(e.code); if (n >= 0) onMove(ids[n]) }
+      if ((b.phase === 'win' || b.phase === 'lose') && ['Space', 'Enter', 'KeyE'].includes(e.code)) onDone(b.phase === 'win')
+    }
+    window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k)
+  })
+  const a = b.act
+  // the timing ring closes in on the moment of impact
+  const ringK = a && !a.done && a.id !== 'snack' && a.id !== 'burp' && a.id !== 'snort' && a.id !== 'juice' ? Math.max(0, (a.impactAt - a.t) / 0.7) : null
+  const can = (id) => id === 'burp' ? b.hero.burp >= 3 : id === 'snack' ? b.hero.snacks > 0 && save.candy >= 5 : true
+  return (
+    <div className={styles.battle}>
+      <div className={styles.bHud}>
+        <div><b>🟢 Bob</b><div className={styles.bar}><i style={{ width: `${b.hero.hp / b.hero.max * 100}%`, background: 'linear-gradient(#8aff6a,#2e8a2e)' }} /></div><small>{b.hero.hp} / {b.hero.max} · Burp meter {'💨'.repeat(b.hero.burp)}{'·'.repeat(3 - b.hero.burp)}</small></div>
+        <div><b>🐂 Bruiser</b><div className={styles.bar}><i style={{ width: `${b.foe.hp / b.foe.max * 100}%`, background: 'linear-gradient(#ff8aa8,#a8204a)' }} /></div><small>{b.foe.hp} / {b.foe.max}{b.foe.buff || b.foe.buffNow ? ' · 😤 FURIOUS' : ''}</small></div>
+      </div>
+      {ringK != null && <div className={styles.ringWrap}><div className={styles.ring} style={{ transform: `scale(${1 + ringK * 2.5})`, opacity: ringK > 1.4 ? 0.3 : 1, borderColor: a.who === 'hero' ? '#ffe46a' : '#ff5a5a' }} /><div className={styles.ringCore}>{a.who === 'hero' ? 'J' : 'SPACE'}</div></div>}
+      {b.pops.map((p, i) => <div key={i} className={`${styles.pop} ${styles['pop_' + p.kind] || ''}`} style={{ left: p.who === 'hero' ? '36%' : '62%', top: `${38 - p.t * 12}%`, opacity: 1 - p.t / 1.2 }}>{p.text}</div>)}
+      <div className={styles.bLog}>{b.log.map((l, i) => <div key={i}>{l}</div>)}</div>
+      {b.phase === 'menu' && (
+        <div className={styles.bMenu}>
+          {['chomp', 'roll', 'burp', 'snack'].map((id, i) => <button key={id} disabled={!can(id)} onClick={() => onMove(id)}>{i + 1}. {MOVES[id].icon} {MOVES[id].name}<small>{MOVES[id].desc}{id === 'snack' ? ` (${b.hero.snacks} left)` : ''}</small></button>)}
+        </div>
+      )}
+      {(b.phase === 'win' || b.phase === 'lose') && <div className={styles.bEnd}><h2>{b.phase === 'win' ? '🏆 YOU WIN!' : '😵 Knocked out!'}</h2><button className={styles.bigBtn} autoFocus onClick={() => onDone(b.phase === 'win')}>Continue</button></div>}
     </div>
   )
 }
@@ -609,10 +806,10 @@ export default function BobGame() {
       {screen === 'title' && (
         <div className={styles.title}>
           <div className={styles.logo}>BOB<small>vs. THE</small><span>HEALTH FOOD</span></div>
-          <p className={styles.chapter}>Chapter 1: The Candy Forest</p>
+          <p className={styles.chapter}>{existing?.done ? 'Chapter 2: The Floating Sky Islands' : 'Chapter 1: The Candy Forest'}</p>
           <p className={styles.tagline}>The Vegetable Council stole every snack in the magic land. Bob wants them back. <b>LOUDLY.</b></p>
           <div className={styles.row}>
-            {existing && <button className={styles.bigBtn} onClick={() => start(existing)}>▶ Continue <small>🍬 {existing.candy}{existing.done ? ' · ✓ Chapter 1 done' : ''}</small></button>}
+            {existing && <button className={styles.bigBtn} onClick={() => start(existing)}>▶ Continue <small>🍬 {existing.candy}{existing.done2 ? ' · ✓ Chapter 2 done' : existing.done ? ' · ✓ Chapter 1 done' : ''}</small></button>}
             <button className={existing ? styles.btn : styles.bigBtn} onClick={() => { if (existing && !window.confirm('Start over? Your saved game will be erased.')) return; const s = newSave(); writeSave(s); start(s) }}>✦ New game</button>
           </div>
           <div className={styles.controlsBox}>
@@ -622,8 +819,9 @@ export default function BobGame() {
           <Link to="/" className={styles.back}>← Back to GameHub</Link>
         </div>
       )}
-      {screen === 'game' && save && <Game key={gameKey} save={save} onEnd={() => setScreen('end')} onQuit={() => setScreen('title')} />}
+      {screen === 'game' && save && <Game key={gameKey} save={save} onEnd={(n) => setScreen(n === 2 ? 'end2' : 'end')} onQuit={() => setScreen('title')} />}
       {screen === 'end' && <Ending save={save} onBack={() => setScreen('title')} onContinue={() => start(save)} />}
+      {screen === 'end2' && <Ending2 save={save} onBack={() => setScreen('title')} onContinue={() => start(save)} />}
     </div>
   )
 }
@@ -655,6 +853,45 @@ function Ending({ save, onBack, onContinue }) {
           <p className={styles.tagline}>King Broccoli is defeated! You earned <b>50 GameHub coins</b>.</p>
           <p className={styles.chapter}>Coming soon — Chapter 2: The Floating Sky Islands ☁️</p>
           <p className={styles.small}>Golden chips found: {save.got.chips.length} / {CHIPS.length} · Hats: {save.hats.length}</p>
+          <div className={styles.row}>
+            <button className={styles.bigBtn} onClick={onContinue}>Keep exploring</button>
+            <button className={styles.btn} onClick={onBack}>Title screen</button>
+          </div>
+        </>
+      )}
+    </div>
+  )
+}
+
+function Ending2({ save, onBack, onContinue }) {
+  const [i, setI] = useState(0)
+  useEffect(() => { if (!save.coins2) { save.coins2 = true; earn('bob-vs-health-food', 50); writeSave(save) } sfx.fanfare() }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  const lines = [
+    ['🥬 Kale Wizard', 'My leaves! My beautiful leaves! Defeated by a… a pancake-shaped blob!'],
+    ['🟢 Bob', 'SNACKS. NOW.'],
+    ['🥬 Kale Wizard', 'Fine! FINE! Take them! But Emperor Brussels and Mega Salad still have the rest — down in the Mushroom Caves and beyond!'],
+    ['☁️ Chief Nimbus', 'Puffton is free! Our snacks are back! You are a hero, Bob!'],
+    ['🟢 Bob', 'I KNOW. ALSO THESE ARE MY SNACKS NOW. THAT WAS THE DEAL.'],
+    ['☁️ Chief Nimbus', '…That was not the deal.'],
+    ['🍩 Glazey', 'Two Council members down. Two to go. Everything is going… exactly as planned. Heh. Heh heh heh.'],
+    ['🟢 Bob', 'WHAT PLAN?'],
+    ['🍩 Glazey', 'Oh! Er… the plan to get your snacks, Bob. Obviously. Heh.'],
+  ]
+  const done = i >= lines.length
+  return (
+    <div className={styles.title}>
+      {!done ? (
+        <div className={styles.endDialog} onClick={() => setI(i + 1)}>
+          <div className={styles.who}>{lines[i][0]}</div>
+          <div className={styles.say}>{lines[i][1]}</div>
+          <div className={styles.more}>▶ click</div>
+        </div>
+      ) : (
+        <>
+          <div className={styles.logo}>CHAPTER 2<span>COMPLETE!</span></div>
+          <p className={styles.tagline}>The Kale Wizard is defeated! You earned <b>50 GameHub coins</b>.</p>
+          <p className={styles.chapter}>Coming soon — Chapter 3: The Underground Mushroom Caves 🍄</p>
+          <p className={styles.small}>Sky chips found: {save.got.skychips.length} / {SKY_CHIPS.length} · Hats: {save.hats.length}</p>
           <div className={styles.row}>
             <button className={styles.bigBtn} onClick={onContinue}>Keep exploring</button>
             <button className={styles.btn} onClick={onBack}>Title screen</button>

@@ -72,3 +72,25 @@
 .owned { opacity: 0.55; }
 .chip { font-family: inherit; font-weight: 800; font-size: 14px; padding: 6px 12px; border: 3px solid #2a1a3a; border-radius: 12px; background: #fff; cursor: pointer; }
 .on { background: #6ad84a; }
+
+/* turn-based battle */
+.battle { position: absolute; inset: 0; pointer-events: none; }
+.battle button { pointer-events: auto; }
+.bHud { position: absolute; top: 14px; left: 50%; transform: translateX(-50%); display: flex; gap: 40px; width: min(760px, 92vw); }
+.bHud > div { flex: 1; background: rgba(255,255,255,0.9); border: 3px solid #2a1a3a; border-radius: 14px; padding: 6px 12px; }
+.bHud small { font-size: 12px; font-weight: 700; }
+.ringWrap { position: absolute; left: 50%; top: 42%; width: 90px; height: 90px; transform: translate(-50%, -50%); }
+.ring { position: absolute; inset: 0; border: 6px solid #ffe46a; border-radius: 50%; box-shadow: 0 0 12px rgba(0,0,0,0.4); }
+.ringCore { position: absolute; inset: 22px; border-radius: 50%; background: #fff; border: 3px solid #2a1a3a; display: flex; align-items: center; justify-content: center; font-family: 'Arial Black', sans-serif; font-size: 12px; }
+.pop { position: absolute; transform: translateX(-50%); font-family: 'Arial Black', sans-serif; font-size: 34px; color: #fff; text-shadow: 3px 3px 0 #2a1a3a; pointer-events: none; }
+.pop_perfect { color: #ffe46a; font-size: 40px; }
+.pop_great { color: #8aff6a; }
+.pop_hurt { color: #ff6a6a; }
+.pop_heal { color: #6aff8a; }
+.bLog { position: absolute; left: 50%; bottom: 150px; transform: translateX(-50%); background: rgba(255,255,255,0.92); border: 3px solid #2a1a3a; border-radius: 14px; padding: 6px 16px; font-weight: 800; font-size: 17px; text-align: center; min-width: 320px; }
+.bMenu { position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%); display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; width: min(860px, 96vw); }
+.bMenu button { display: flex; flex-direction: column; gap: 2px; font-family: inherit; font-weight: 900; font-size: 17px; padding: 10px; border: 3px solid #2a1a3a; border-radius: 14px; background: #ffe46a; cursor: pointer; box-shadow: 0 4px 0 #2a1a3a; text-align: left; }
+.bMenu button small { font-size: 11px; font-weight: 700; opacity: 0.8; }
+.bMenu button:disabled { background: #ddd; opacity: 0.6; cursor: default; }
+.bEnd { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); background: #fff; border: 4px solid #2a1a3a; border-radius: 20px; padding: 16px 30px; text-align: center; pointer-events: auto; }
+.bEnd h2 { margin: 0 0 10px; }
