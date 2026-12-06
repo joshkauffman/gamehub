@@ -63,6 +63,11 @@ const READERS = {
     if (!kinds) return null
     return { medal: medal(kinds / 60), stats: [`🍪 ${kinds} different cards`, `🪙 ${s.coins} coins`] }
   },
+  'bob-vs-health-food': () => {
+    const s = json('bob-vs-health-food-v1')
+    if (!s) return null
+    return { medal: s.done ? (s.got?.chips?.length >= 5 ? 'gold' : 'silver') : 'bronze', stats: [`🍬 ${s.candy} candy`, s.done ? '👑 King Broccoli beaten' : `✨ ${s.got?.chips?.length || 0} / 5 golden chips`] }
+  },
   'pixelvale-legends': () => {
     const s = json('pixelvale-legends-v1')
     if (!s) return null

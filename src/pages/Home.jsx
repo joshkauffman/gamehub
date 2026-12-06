@@ -220,6 +220,13 @@ export const CATEGORIES = [
         path: '/avatar',
       },
       {
+        id: 'bob-vs-health-food',
+        title: 'Bob vs. the Health Food',
+        description: "Chapter 1: The Candy Forest. Bob is a grumpy, always-hungry, brave-but-clumsy blob with legs — and the Vegetable Council stole every snack in the land. Explore a 3D open world from Bob's swamp home to the Candy Forest: GOBBLE peas and carrots and SPIT them back, swallow vegetables to copy their powers (gross!), roll into a ball to smash walls, build a bridge and a snack factory, race Gus the gummy worm, beat Sir Crunchalot the celery knight, learn Spring Jump, and take down King Broccoli. With Glazey, a very wise (and not at all suspicious) old donut.",
+        emoji: '🟢',
+        path: '/bob-vs-health-food',
+      },
+      {
         id: 'pixelvale-legends',
         title: 'Pixelvale Legends',
         description: "A 16-bit side-scrolling adventure, like the old-school platformers. Choose your race (Human, Elf, Dwarf, Orc, Goblin or Dragonborn) and your class (Warrior, Wizard, Ranger, Ninja, Paladin, Cleric, Monk, Barbarian, Necromancer or Bard), then run and jump through five lands — stomp monsters, swing your sword or shoot spells and arrows, bonk ? blocks for gold, level up and learn new skills, and beat a giant boss at the end of every land, ending with the Shadow King.",
