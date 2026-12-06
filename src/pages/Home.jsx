@@ -220,6 +220,13 @@ export const CATEGORIES = [
         path: '/avatar',
       },
       {
+        id: 'pixelvale-legends',
+        title: 'Pixelvale Legends',
+        description: "A 16-bit side-scrolling adventure, like the old-school platformers. Choose your race (Human, Elf, Dwarf, Orc, Goblin or Dragonborn) and your class (Warrior, Wizard, Ranger, Ninja, Paladin, Cleric, Monk, Barbarian, Necromancer or Bard), then run and jump through five lands — stomp monsters, swing your sword or shoot spells and arrows, bonk ? blocks for gold, level up and learn new skills, and beat a giant boss at the end of every land, ending with the Shadow King.",
+        emoji: '🗡️',
+        path: '/pixelvale-legends',
+      },
+      {
         id: 'pixel-beasts',
         title: 'Pixel Beasts',
         description: "You got sucked into a video game… and you're a MONSTER. Race on your feet, in monster karts and flying through the sky across Candy World, Lava Castle, Cloud Sky and a Haunted City. Grab item boxes (homing fireballs, slime, ice bolts, glitch bombs), use your monster's power, find secret portals and hidden golden eggs, and hang on when the game GLITCHES: low gravity, pixel storms, missing track! Hatch mystery eggs for 12 monsters and parts to build your own, win all 4 cups, beat the Glitch Boss and escape. Race computer monsters or friends with a room code.",

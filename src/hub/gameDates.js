@@ -36,6 +36,7 @@ export const GAME_DATES = {
   'obvious-sonic-knockoff': { added: '2026-10-17', updated: '2026-12-05' },
   'obvious-zelda-knockoff': { added: '2026-10-17', updated: '2026-12-05' },
   'orbit-maze': { added: '2026-08-30', updated: '2026-11-23' },
+  'pixel-beasts': { added: '2026-12-05', updated: '2026-12-05' },
   'poetry-for-neanderthals': { added: '2026-06-19', updated: '2026-06-20' },
   'retro-arcade': { added: '2026-08-27', updated: '2026-08-27' },
   'satisfying-toybox': { added: '2026-08-30', updated: '2026-11-28' },

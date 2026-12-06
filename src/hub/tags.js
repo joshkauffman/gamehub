@@ -16,7 +16,7 @@ const LISTS = {
   quick: ['flappy-goose', 'snake-clash', 'obvious-crossyroad-knockoff', 'geometry-rush', 'ultimate-ttt', 'hangman', 'ship-captain-crew', 'dice-roller', 'orbit-maze', 'retro-arcade', 'satisfying-toybox', 'guugle', 'x-marks-the-spot', 'obvious-guitar-hero-knockoff', 'obvious-sonic-knockoff', 'obvious-donkeykong-knockoff'],
   '3d': ['pixel-beasts', 'five-nights-at-noahs', 'mr-pidgy-boi', 'mr-hoppypants', 'avatar', 'dino-suit-up', 'dungeon-crawler-free-roam', 'lil-monster-battles', 'loot-and-scoot', 'obvious-minecraft-knockoff', 'orbit-maze', 'satisfying-toybox', 'totally-scary-horror-game', 'wings-of-fire', 'world3d'],
   little: ['soggy-sock', 'mr-pidgy-boi', 'flappy-goose', 'satisfying-toybox', 'x-marks-the-spot', 'hudson-school-practice', 'lil-monster-battles', 'obvious-crossyroad-knockoff', 'snake-clash', 'dino-suit-up', 'capeville', 'shirby-and-the-forgotten-place', 'obvious-mario-knockoff', 'totally-scary-horror-game', 'easy-game', 'dog-man-dash', 'dice-roller'],
-  kids: ['pixel-beasts', 'five-nights-at-noahs', 'twisted-fort', 'soggy-sock', 'mr-pidgy-boi', 'mr-hoppypants', 'lil-monster-battles', 'totally-scary-horror-game'],
+  kids: ['pixelvale-legends', 'pixel-beasts', 'five-nights-at-noahs', 'twisted-fort', 'soggy-sock', 'mr-pidgy-boi', 'mr-hoppypants', 'lil-monster-battles', 'totally-scary-horror-game'],
 }
 
 const BY_GAME = {}

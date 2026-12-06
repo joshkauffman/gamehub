@@ -63,6 +63,12 @@ const READERS = {
     if (!kinds) return null
     return { medal: medal(kinds / 60), stats: [`🍪 ${kinds} different cards`, `🪙 ${s.coins} coins`] }
   },
+  'pixelvale-legends': () => {
+    const s = json('pixelvale-legends-v1')
+    if (!s) return null
+    const bosses = (s.beaten || []).length
+    return { medal: bosses >= 5 ? 'gold' : bosses >= 2 ? 'silver' : 'bronze', stats: [`🗡️ Lv ${s.lvl} ${s.cls}`, `👑 ${bosses} / 5 bosses`] }
+  },
   'pixel-beasts': () => {
     const s = json('pixel-beasts-v1')
     if (!s) return null
