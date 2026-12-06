@@ -18,6 +18,11 @@ import { buildSky, makePuff, makeBull, makeCopter, makeKaleWizard, makeLeaf, mak
 import { makeBob, setBobHat, makeDonut, makeFrog, makeMuffin, makeGus, makePea, makeCarrot, makeCelery, makeKing, makeBomb, makeSpear, makeShot, makePet, makeDecor, makeCandy, buildWorld } from './models.js'
 import { audio, sfx, setMuted, isMuted, playMusic, stopMusic } from './sound.js'
 import { earn } from '../../hub/coins.js'
+import { UNLOCK_ALL } from '../../shared/devUnlock.js'
+
+// on localhost (while building/testing): infinite candy
+const INFINITE_CANDY = UNLOCK_ALL
+const topUp = (s) => { if (INFINITE_CANDY && s.candy < 9999) s.candy = 9999 }
 
 function loadSave() {
   try { const s = JSON.parse(localStorage.getItem(SAVE_KEY)); if (s && s.got) return { ...newSave(), ...s } } catch { /* ignore */ }
@@ -302,6 +307,7 @@ function Game({ save, onEnd, onQuit }) {
       raf = requestAnimationFrame(tick)
       const dt = Math.min(0.05, (now - last) / 1000); last = now; t += dt
       const b = w.bob, s = w.save
+      topUp(s)
       // input → world direction (relative to the camera)
       let ix = 0, iz = 0
       for (const [k, [x, z]] of Object.entries(KEYS_MOVE)) if (keys.has(k)) { ix += x; iz += z }
@@ -773,7 +779,7 @@ function Game({ save, onEnd, onQuit }) {
       {/* top-left: hearts, candy, powers */}
       <div className={styles.hud}>
         <div className={styles.hearts}>{Array.from({ length: ui.maxHp || 5 }, (_, i) => <span key={i} className={i < ui.hp ? '' : styles.heartEmpty}>❤️</span>)}</div>
-        <div className={styles.candy}>🍬 {ui.candy}</div>
+        <div className={styles.candy}>🍬 {INFINITE_CANDY ? '∞' : ui.candy}</div>
         <div className={styles.powers}>
           <span title="Ball Roll (Shift)">⚪ Roll</span>
           {ui.spring && <span title="Spring Jump (hold Space)">🍮 Spring</span>}
@@ -878,6 +884,7 @@ function ShopPanel({ save, bob, who = 'Muffintop', onClose }) {
   const [msg, setMsg] = useState(who === 'Muffintop' ? 'Muffintop: "W-welcome! P-please don\'t eat me."' : who === 'Muffinbottom' ? 'Muffinbottom: "Welcome! Muffintop warned me about you. Please don\'t eat me either."' : 'Muffinmiddle: "Oh no. It\'s the blob my cousins warned me about. W-welcome!"')
   const [, force] = useState(0)
   useEffect(() => { const k = (e) => { if (e.code === 'Escape' || e.code === 'KeyE') onClose() }; window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k) }, [onClose])
+  topUp(save)
   const owned = (it) => (it.kind === 'hat' && save.hats.includes(it.id)) || (it.kind === 'pet' && save.pets.includes(it.id)) || (it.kind === 'upgrade' && save.maxHp > 5)
   const buy = (it) => {
     if (owned(it)) { setMsg('You already have that!'); return }
@@ -889,6 +896,7 @@ function ShopPanel({ save, bob, who = 'Muffintop', onClose }) {
     if (it.kind === 'hat') { save.hats.push(it.id); save.hat = it.id; setMsg(`Bob is now wearing the ${it.name}!`) }
     if (it.kind === 'pet') { save.pets.push(it.id); save.pet = it.id; setMsg(`${it.name} is following you now!`) }
     if (it.kind === 'decor') { save.decor.push(it.id); setMsg(`The ${it.name} is now in your swamp village!`) }
+    topUp(save)
     sfx.coin(); writeSave(save); force(x => x + 1)
   }
   return (
