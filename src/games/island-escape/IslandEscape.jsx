@@ -73,7 +73,7 @@ export default function IslandEscape() {
           <span>1–8 / wheel — pick hotbar item</span><span>C — craft &amp; skills · M — map</span>
           <span>On a boat: W/S sail, A/D steer</span><span>Esc — pause</span>
         </div>
-        {UNLOCK_ALL && <p className={styles.small}>🛠️ Localhost: crafting is free and the ship is ready at the Shipyard.</p>}
+        {UNLOCK_ALL && <p className={styles.small}>🛠️ Localhost: everything is free — 999 of every item (it never runs out), free crafting, and the ship is ready at the Shipyard.</p>}
         <Link className={styles.back} to="/">← Back to GameHub</Link>
       </div>
     </div>

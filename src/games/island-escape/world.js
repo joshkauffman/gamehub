@@ -147,6 +147,11 @@ export function createWorld(save, { dev = false } = {}) {
     boat: null, krakenTents: [], rocks: seaRocks(), waves: [],
     msgCd: 0, weatherT: 120 + Math.random() * 200, spawnT: [],
   }
+  if (dev) {
+    // localhost: a backpack full of everything (and the best gear on the hotbar)
+    stockUp(w)
+    if (save.hotbar.every(h => !h)) save.hotbar = ['ironaxe', 'ironpick', 'ironsword', 'bow', 'rod', 'torch', 'cookedmeat', 'campfire']
+  }
   for (const [i, sp] of SPAWNS.entries()) { const r = rng(77 + i * 13); for (let k = 0; k < sp.n; k++) w.creatures.push(mkCreature(sp.type, placeOn(ISLANDS[sp.island], sp.where, r), { spawn: i })) ; w.spawnT[i] = 0 }
   if (!save.beaten.serpent) w.creatures.push(mkCreature('serpent', { x: ISLANDS.lagoon.x, z: ISLANDS.lagoon.z, y: -2 }, { boss: true, under: true }))
   if (!save.beaten.guardian) w.creatures.push(mkCreature('guardian', { x: MOUNTAIN.x, z: MOUNTAIN.z, y: MOUNTAIN.h }, { boss: true, sleeping: true }))
@@ -159,6 +164,10 @@ function seaRocks() {
 }
 
 // ── helpers ──
+// localhost: every item, 999 of it, topped back up as you use it (ship parts
+// aren't needed — the ship is already built there)
+export const DEV_STOCK = 999
+function stockUp(w) { const inv = w.save.inv; for (const [id, it] of Object.entries(ITEMS)) if (it.kind !== 'part' && !(inv[id] >= DEV_STOCK)) inv[id] = DEV_STOCK }
 const emit = (w, type, d = {}) => w.events.push({ type, ...d })
 export const skillLevel = (s, k) => levelOf(s.xp[k] || 0)
 export function addXp(w, skill, n) {
@@ -220,6 +229,7 @@ export function step(w, input, dt) {
   if (input.yaw != null) p.yaw = input.yaw
   if (input.pitch != null) p.pitch = input.pitch
   if (input.slot != null && input.slot >= 0 && input.slot < 8) s.sel = input.slot
+  if (w.dev) stockUp(w)
   stepWeather(w, dt)
   if (w.mode !== 'walk') stepBoat(w, input, dt)
   else stepWalk(w, input, dt)
