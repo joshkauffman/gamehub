@@ -20,8 +20,12 @@ import {
   OX, ICE_X, ICE_BOUNDS, PEAK, TIER1, SUMMIT, LAKE, RAMPS, FALLS, GONDOLA, ICE_ARRIVE, GONDOLA_BACK, SKI_LIFT, ICE_CHECKPOINTS,
   YETI_ARENA, SNOW_PILES, ICE_NPCS, ICE_BUILDS, SNAIL_RINGS, POND, SPRINKLES, ICE_CHIPS, ICE_QUESTS, SALAD,
 } from './ice.js'
-export const ALL_QUESTS = { ...QUESTS, ...SKY_QUESTS, ...CAVE_QUESTS, ...ICE_QUESTS }
-export const ALL_BUILDS = { ...BUILDS, ...SKY_BUILDS, ...CAVE_BUILDS, ...ICE_BUILDS }
+import {
+  LX, LAVA_X, LAVA_BOUNDS, CONE, VT1, VT2, RIM, CRATER, LAVA_RIVER, OBSIDIAN, LAVA_POOLS, LAVA_LAKE, GEYSERS, GEYSER_PERIOD, GEYSER_ON,
+  CRACK_RING, BALLOON, LAVA_ARRIVE, BALLOON_BACK, LAVA_CHECKPOINTS, KILN, LAVA_NPCS, LAVA_BUILDS, TURTLE_RINGS, FIRE_GEMS, LAVA_CHIPS, LAVA_QUESTS, ONION,
+} from './lava.js'
+export const ALL_QUESTS = { ...QUESTS, ...SKY_QUESTS, ...CAVE_QUESTS, ...ICE_QUESTS, ...LAVA_QUESTS }
+export const ALL_BUILDS = { ...BUILDS, ...SKY_BUILDS, ...CAVE_BUILDS, ...ICE_BUILDS, ...LAVA_BUILDS }
 
 export const GRAV = 24, JUMP_V = 8.6, SPRING_V = 16.2
 const WALK = 7.2, ROLL_MAX = 15.5, BOB_R = 0.75
@@ -71,8 +75,38 @@ export function iceGround(w, x, z, fromY) {
   return h
 }
 export const isSlippery = (w, x, z) => onIce(x) && ((w.save.frozen?.lake && inLake(x, z)) || Math.hypot(x - POND.x, z - POND.z) < POND.r)
+// ── the volcano land (Chapter 5) ──
+const inLavaRiver = (x, z) => x > LAVA_RIVER.x0 && x < LAVA_RIVER.x1 && z > LAVA_RIVER.z0 && z < LAVA_RIVER.z1
+export function lavaPoolAt(x, z) {
+  for (const p of LAVA_POOLS) if (Math.hypot(x - p.x, z - p.z) < p.r) return p
+  if (Math.hypot(x - LAVA_LAKE.x, z - LAVA_LAKE.z) < LAVA_LAKE.r) return { ...LAVA_LAKE, y: 0 }
+  return null
+}
+export function lavaTerrain(x, z) {
+  let h = 0.5 + Math.sin(x * 0.09) * Math.cos(z * 0.07) * 0.4 + Math.sin((x - z) * 0.13) * 0.2
+  const ld = Math.max(LAVA_RIVER.x0 - x, x - LAVA_RIVER.x1, LAVA_RIVER.z0 - z, z - LAVA_RIVER.z1)
+  if (ld < 4) h = h + (0.5 - h) * (1 - smooth(1, 4, ld))
+  if (inLavaRiver(x, z)) h = -4
+  const r = Math.hypot(x - CONE.x, z - CONE.z)
+  if (r < VT1.r + 0.6) h = Math.max(h, h + (VT1.h - h) * (1 - smooth(VT1.r, VT1.r + 0.6, r)))
+  if (r < VT2.r + 0.6) h = Math.max(h, VT1.h + (VT2.h - VT1.h) * (1 - smooth(VT2.r, VT2.r + 0.6, r)))
+  if (r < RIM.r + 0.6) h = Math.max(h, VT2.h + (RIM.h - VT2.h) * (1 - smooth(RIM.r, RIM.r + 0.6, r)))
+  if (r < CRATER.r + 0.6) h = RIM.h + (CRATER.h - RIM.h) * (1 - smooth(CRATER.r, CRATER.r + 0.6, r))
+  const pool = lavaPoolAt(x, z)
+  if (pool) h = Math.min(h, pool.y - 0.3)
+  const out = Math.max(LAVA_BOUNDS.x0 - x, x - LAVA_BOUNDS.x1, LAVA_BOUNDS.z0 - z, z - LAVA_BOUNDS.z1)
+  if (out > -6) h += smooth(-6, 4, out) * 16
+  return h
+}
+export const onLava = (x) => x < LAVA_X
+function lavaGround(w, x, z, fromY) {
+  const h = lavaTerrain(x, z)
+  if (w.save.builds.obsidian && x > OBSIDIAN.x0 && x < OBSIDIAN.x1 && z > OBSIDIAN.z0 && z < OBSIDIAN.z1 && fromY >= OBSIDIAN.y - 0.8) return Math.max(h, OBSIDIAN.y)
+  return h
+}
 export function terrainH(x, z) {
   if (x > ICE_X) return iceTerrain(x, z)
+  if (x < LAVA_X) return lavaTerrain(x, z)
   let h
   if (z > RIVER.z1 - 2) {
     // swamp: low, lumpy, with shallow pools
@@ -107,6 +141,7 @@ export function terrainH(x, z) {
 // which kind of water (if any) is here, and its surface height
 export function waterAt(x, z) {
   if (x > ICE_X) return inLake(x, z) ? { kind: 'lake', y: -0.3 } : null
+  if (x < LAVA_X) { if (inLavaRiver(x, z)) return { kind: 'lavariver', y: -0.3 }; const p = lavaPoolAt(x, z); return p ? { kind: 'lava', y: p.y - 0.1 } : null }
   if (z <= RIVER.z1 + 1 && z >= RIVER.z0 - 1) return { kind: 'river', y: -0.55 }
   if (z < -62 && Math.abs(x - CHOC(z)) < 5) return { kind: 'choc', y: -0.35 }
   if (z > RIVER.z1) for (const [px, pz, pr] of POOLS) if (Math.hypot(x - px, z - pz) < pr + 1) return { kind: 'pool', y: -0.35 }
@@ -161,6 +196,7 @@ export function groundH(w, x, z, fromY = 0) {
   if (fromY > SKY_Y) return skyH(w, x, z, fromY)
   if (fromY < CAVE_Y) return caveH(w, x, z, fromY)
   if (x > ICE_X) return iceGround(w, x, z, fromY)
+  if (x < LAVA_X) return lavaGround(w, x, z, fromY)
   const t = terrainH(x, z)
   if (onBridge(w.save, x, z) && fromY >= BRIDGE.y - 0.6) return Math.max(t, BRIDGE.y)
   return t
@@ -210,6 +246,13 @@ export function scenery() {
   out.push({ kind: 'hut', x: 0, z: 24, r: 4.2, rot: 0 })
   out.push({ kind: 'stall', x: NPCS.muffin.x, z: NPCS.muffin.z + 3, r: 2.4, rot: 0 })
   for (const [k, a] of [[0, 0], [1, 1.3], [2, 2.6], [3, 4], [4, 5.2]]) out.push({ kind: 'tent', x: CARROT_CAMP.x + Math.cos(a) * 9, z: CARROT_CAMP.z + Math.sin(a) * 9, r: 1.8, rot: -a + k })
+  // the ring of rocks around the crack geyser: one gap only Popcorn Bob fits through
+  for (let k = 0; k < 24; k++) {
+    const a = CRACK_RING.gapAngle + (k + 0.5) / 24 * Math.PI * 2
+    let d = a - CRACK_RING.gapAngle; d = Math.atan2(Math.sin(d), Math.cos(d))
+    if (Math.abs(d) < 0.3) continue // the gap
+    out.push({ kind: 'crackrock', x: CRACK_RING.x + Math.sin(a) * CRACK_RING.r, z: CRACK_RING.z + Math.cos(a) * CRACK_RING.r, r: 0.62, rot: a })
+  }
   SCENERY = out
   return out
 }
@@ -249,7 +292,7 @@ export function newSave() {
     checkpoint: 'home', wallSmashed: false, beaten: {}, factoryClock: 0, kills: { pea: 0, camp: 0 }, intro: false, done: false, cookies: 0,
     hedgeBurned: false, done2: false, intro2: false,
     forms: { hot: false, jelly: false }, form: null, rootsBurned: false, escaped: false, done3: false, intro3: false,
-    magic: 'zap', frozen: {}, done4: false, intro4: false,
+    magic: 'zap', frozen: {}, done4: false, intro4: false, done5: false, intro5: false,
   }
 }
 
@@ -283,6 +326,9 @@ const SPEC = {
   snowcauli: { hp: 6, r: 1.0, h: 2.6, drop: 4 },
   tomato: { hp: 1, r: 0.6, h: 1.1, drop: 2 },
   crouton: { hp: 4, r: 0.9, h: 1.6, drop: 3 },
+  radish: { hp: 3, r: 0.8, h: 1.8, drop: 3 },
+  lentil: { hp: 1, r: 0.4, h: 0.7, drop: 1 },
+  eggplant: { hp: 6, r: 1.0, h: 2.2, drop: 5 },
 }
 let EID = 0
 function mkEnemy(type, x, z, extra = {}) {
@@ -326,12 +372,22 @@ const GROUPS = [
   { type: 'snowcauli', x: OX - 45, z: -60, n: 2, respawn: 35, ring: 4, y: 12.5 },
   { type: 'crouton', x: OX + 20, z: -98, n: 2, respawn: 35, ring: 4, y: 12.5 },
   { type: 'tomato', x: OX + 46, z: -70, n: 3, respawn: 25, ring: 3, y: 12.5 },
+  // ── the volcano land ──
+  { type: 'radish', x: LX - 40, z: 20, n: 2, respawn: 40, ring: 8 },
+  { type: 'lentil', x: LX + 40, z: 16, n: 5, respawn: 25, ring: 3 },
+  { type: 'eggplant', x: LX - 75, z: -40, n: 2, respawn: 40, ring: 6 },
+  { type: 'radish', x: LX + 80, z: 60, n: 2, respawn: 40, ring: 8 },
+  { type: 'radish', x: LX - 30, z: -86, n: 2, respawn: 40, ring: 5, y: 10 },
+  { type: 'lentil', x: LX + 48, z: -60, n: 5, respawn: 25, ring: 3, y: 10 },
+  { type: 'eggplant', x: LX + 20, z: -96, n: 1, respawn: 40, ring: 3, y: 10 },
+  { type: 'radish', x: LX - 20, z: -66, n: 2, respawn: 40, ring: 4, y: 20 },
+  { type: 'lentil', x: LX + 25, z: -55, n: 4, respawn: 25, ring: 3, y: 20 },
 ]
 function spawnGroup(w, g, gi) {
   const out = []
   for (let k = 0; k < g.n; k++) {
     const a = (k / g.n) * Math.PI * 2, rr = g.ring || 2.5
-    const e = mkEnemy(g.type, g.x + Math.cos(a) * rr, g.z + Math.sin(a) * rr, { group: gi, camp: !!g.camp, ...(g.y != null && g.x < ICE_X ? { y: g.y + 0.4, [g.y < CAVE_Y ? 'cave' : 'sky']: true, baseY: g.y } : g.y != null ? { y: g.y + 0.4, baseY: g.y, tiered: true } : {}) })
+    const e = mkEnemy(g.type, g.x + Math.cos(a) * rr, g.z + Math.sin(a) * rr, { group: gi, camp: !!g.camp, ...(g.y != null && g.x < ICE_X && g.x > LAVA_X ? { y: g.y + 0.4, [g.y < CAVE_Y ? 'cave' : 'sky']: true, baseY: g.y } : g.y != null ? { y: g.y + 0.4, baseY: g.y, tiered: true } : {}) })
     out.push(e)
   }
   return out
@@ -343,7 +399,7 @@ function upgradeSave(s) {
   s.got.babies ||= []; s.got.skychips ||= []; s.got.crystals ||= []; s.got.cavechips ||= []
   s.forms = { ...Object.fromEntries(Object.keys(FORMS).map(f => [f, false])), ...s.forms }
   s.powers = { roll: true, spring: false, glide: false, zap: false, freeze: false, ...s.powers }
-  s.frozen ||= {}; s.magic ||= 'zap'; s.got.sprinkles ||= []; s.got.icechips ||= []
+  s.frozen ||= {}; s.magic ||= 'zap'; s.got.sprinkles ||= []; s.got.icechips ||= []; s.got.gems ||= []; s.got.lavachips ||= []
   s.beaten ||= {}; s.kills ||= { pea: 0, camp: 0 }
   return s
 }
@@ -365,7 +421,7 @@ export function devUnlockAll(s) {
   return s
 }
 // builds that open up a new area (decorations like houses stay buildable)
-export const AREA_BUILDS = ['bridge', 'rainbow', 'rope', 'rails', 'skilift']
+export const AREA_BUILDS = ['bridge', 'rainbow', 'rope', 'rails', 'skilift', 'obsidian']
 export function createWorld(save, { dev = false } = {}) {
   upgradeSave(save)
   if (dev) devUnlockAll(save)
@@ -378,7 +434,7 @@ export function createWorld(save, { dev = false } = {}) {
     boss: null, crunch: null, race: null, shoutCd: 0, tripCd: 30,
     wizard: null, warns: [], flight: null, zaps: [],
     chase: null, mech: null, emperor: null, fires: [], beams: [], dev,
-    yetiFight: null, salad: null, saladParts: [],
+    yetiFight: null, salad: null, saladParts: [], onion: null,
   }
   GROUPS.forEach((g, gi) => { if (g.camp && (save.quests.carrots?.s === 'done' || save.kills.camp >= 5)) return; w.enemies.push(...spawnGroup(w, g, gi)) })
   w.bob.zapCd = 0
@@ -387,7 +443,7 @@ export function createWorld(save, { dev = false } = {}) {
   return w
 }
 export function respawnBob(w) {
-  const cp = [...CHECKPOINTS, ...SKY_CHECKPOINTS, ...CAVE_CHECKPOINTS, ...ICE_CHECKPOINTS].find(c => c.id === w.save.checkpoint) || CHECKPOINTS[0]
+  const cp = [...CHECKPOINTS, ...SKY_CHECKPOINTS, ...CAVE_CHECKPOINTS, ...ICE_CHECKPOINTS, ...LAVA_CHECKPOINTS].find(c => c.id === w.save.checkpoint) || CHECKPOINTS[0]
   const b = w.bob
   b.x = cp.x; b.z = cp.z; b.y = cp.y != null ? cp.y + 0.3 : groundH(w, b.x, b.z) + 0.01; b.vx = b.vy = b.vz = 0
   b.hp = w.save.maxHp; b.inv = 2; b.held = null; b.rolling = false; b.size = 1; b.safe = { x: b.x, z: b.z, y: b.y, sky: b.y > SKY_Y, cave: b.y < CAVE_Y }
@@ -406,7 +462,7 @@ export function shout(w, list, force = false) {
 function hurtBob(w, fromX, fromZ, dmg = 1) {
   const b = w.bob
   if (b.inv > 0) return
-  if (['celery', 'kale', 'turnip', 'crouton', 'snowcauli'].includes(b.copy?.kind)) { emit(w, 'block'); b.inv = 0.4; return }
+  if (['celery', 'kale', 'turnip', 'crouton', 'snowcauli', 'eggplant', 'lentil'].includes(b.copy?.kind)) { emit(w, 'block'); b.inv = 0.4; return }
   b.hp -= dmg; b.inv = 1.4; b.hurtT = 0.35
   const dx = b.x - fromX, dz = b.z - fromZ, d = Math.hypot(dx, dz) || 1
   b.vx = dx / d * 9; b.vz = dz / d * 9; b.vy = 6; b.onGround = false; b.rolling = false
@@ -417,6 +473,7 @@ function hurtBob(w, fromX, fromZ, dmg = 1) {
     w.save.candy = Math.max(0, w.save.candy - Math.min(10, w.save.candy))
     if (w.boss) { w.boss.state = 'idle'; w.boss.t = 0; w.eshots = []; w.waves = [] }
     if (w.wizard && w.wizard.state !== 'dead') { w.wizard = null; w.eshots = []; w.warns = [] }
+    if (w.onion && w.onion.state !== 'dead') { w.onion = null; w.eshots = []; w.waves = []; w.warns = []; for (const e of w.enemies) if (e.fromBoss) e.alive = false }
     if (w.salad || w.saladParts.length) { w.salad = null; w.saladParts = []; w.eshots = []; w.waves = []; for (const e of w.enemies) if (e.fromBoss) e.alive = false }
     if (w.mech || (w.emperor && w.emperor.state !== 'dead')) { w.mech = null; w.emperor = null; w.eshots = []; w.waves = []; w.beams = [] }
     respawnBob(w)
@@ -445,6 +502,7 @@ function damageEnemy(w, e, dmg, fromX, fromZ, kind = 'hit') {
 function countKill(w, e) {
   const q = w.save.quests
   if (e.type === 'pea') { w.save.kills.pea++; if (q.peas?.s === 'active') { q.peas.n = Math.min(QUESTS.peas.goal, (q.peas.n || 0) + 1); emit(w, 'quest', { id: 'peas' }) } }
+  if (e.type === 'radish' && q.radishes?.s === 'active') { q.radishes.n = Math.min(LAVA_QUESTS.radishes.goal, (q.radishes.n || 0) + 1); emit(w, 'quest', { id: 'radishes' }) }
   if (e.type === 'snowcauli' && e.lastKind === 'fire' && q.melt?.s === 'active') { q.melt.n = Math.min(ICE_QUESTS.melt.goal, (q.melt.n || 0) + 1); emit(w, 'quest', { id: 'melt' }) }
   if (e.type === 'carrotbot' && q.bots?.s === 'active') { q.bots.n = Math.min(CAVE_QUESTS.bots.goal, (q.bots.n || 0) + 1); emit(w, 'quest', { id: 'bots' }) }
   if (e.type === 'copter' && q.copters?.s === 'active') { q.copters.n = Math.min(SKY_QUESTS.copters.goal, (q.copters.n || 0) + 1); emit(w, 'quest', { id: 'copters' }) }
@@ -452,7 +510,7 @@ function countKill(w, e) {
 }
 
 // ── Bob's moves ──
-const GOBBLE_OK = (w, e) => e.frozen > 0 || e.type === 'tomato' || (e.type === 'crouton' && (e.state === 'dizzy' || w.bob.size >= 1.25)) || e.type === 'pea' || e.type === 'carrot' || (e.type === 'carrotbot' && e.stun > 0) || (e.type === 'turnip' && e.up) || ((e.type === 'celery' || e.type === 'bull') && (w.bob.size >= 1.25 || e.stun > 0 || e.state === 'dizzy')) || (e.type === 'copter' && e.stun > 0)
+const GOBBLE_OK = (w, e) => e.type === 'lentil' || (e.type === 'eggplant' && (e.state === 'dizzy' || w.bob.size >= 1.25)) || e.frozen > 0 || e.type === 'tomato' || (e.type === 'crouton' && (e.state === 'dizzy' || w.bob.size >= 1.25)) || e.type === 'pea' || e.type === 'carrot' || (e.type === 'carrotbot' && e.stun > 0) || (e.type === 'turnip' && e.up) || ((e.type === 'celery' || e.type === 'bull') && (w.bob.size >= 1.25 || e.stun > 0 || e.state === 'dizzy')) || (e.type === 'copter' && e.stun > 0)
 function tryGobble(w) {
   const b = w.bob
   const fx = Math.sin(b.yaw), fz = Math.cos(b.yaw)
@@ -481,7 +539,7 @@ function tryGobble(w) {
 function spit(w, kind) {
   const b = w.bob
   const fx = Math.sin(b.yaw), fz = Math.cos(b.yaw)
-  const spec = { pea: { dmg: 1, r: 0.5, sp: 24 }, carrot: { dmg: 2, r: 0.6, sp: 26, pierce: true }, celery: { dmg: 3, r: 1.1, sp: 20, pierce: true }, bomb: { dmg: 3, r: 0.8, sp: 20, boom: true }, bull: { dmg: 3, r: 1.1, sp: 20, pierce: true }, copter: { dmg: 2, r: 0.7, sp: 22, boom: true }, kale: { dmg: 2, r: 0.6, sp: 24, pierce: true }, carrotbot: { dmg: 3, r: 0.8, sp: 24, boom: true }, turnip: { dmg: 2, r: 0.7, sp: 22 }, snowball: { dmg: 1, r: 0.5, sp: 24, snow: true }, icecube: { dmg: 3, r: 0.8, sp: 22, pierce: true }, icebolt: { dmg: 0, r: 0.6, sp: 26, freeze: true }, tomato: { dmg: 3, r: 0.6, sp: 22, boom: true }, crouton: { dmg: 3, r: 0.8, sp: 22, pierce: true }, snowcauli: { dmg: 3, r: 1.1, sp: 20, pierce: true }, laser: { dmg: 2, r: 0.5, sp: 34, pierce: true } }[kind]
+  const spec = { pea: { dmg: 1, r: 0.5, sp: 24 }, carrot: { dmg: 2, r: 0.6, sp: 26, pierce: true }, celery: { dmg: 3, r: 1.1, sp: 20, pierce: true }, bomb: { dmg: 3, r: 0.8, sp: 20, boom: true }, bull: { dmg: 3, r: 1.1, sp: 20, pierce: true }, copter: { dmg: 2, r: 0.7, sp: 22, boom: true }, kale: { dmg: 2, r: 0.6, sp: 24, pierce: true }, carrotbot: { dmg: 3, r: 0.8, sp: 24, boom: true }, turnip: { dmg: 2, r: 0.7, sp: 22 }, snowball: { dmg: 1, r: 0.5, sp: 24, snow: true }, icecube: { dmg: 3, r: 0.8, sp: 22, pierce: true }, radish: { dmg: 3, r: 0.8, sp: 22, boom: true }, lentil: { dmg: 1, r: 0.4, sp: 26 }, eggplant: { dmg: 3, r: 1.0, sp: 20, pierce: true }, fireball: { dmg: 2, r: 0.6, sp: 24, boom: true }, icebolt: { dmg: 0, r: 0.6, sp: 26, freeze: true }, tomato: { dmg: 3, r: 0.6, sp: 22, boom: true }, crouton: { dmg: 3, r: 0.8, sp: 22, pierce: true }, snowcauli: { dmg: 3, r: 1.1, sp: 20, pierce: true }, laser: { dmg: 2, r: 0.5, sp: 34, pierce: true } }[kind]
   w.shots.push({ kind, x: b.x + fx * 1.2 * b.size, y: b.y + 0.9 * b.size, z: b.z + fz * 1.2 * b.size, vx: fx * spec.sp, vy: 2.5, vz: fz * spec.sp, life: 1.3, ...spec, hit: new Set() })
   b.spitT = 0.25
   emit(w, 'spit', { kind })
@@ -506,6 +564,7 @@ function swallow(w) {
 }
 function growBob(w, amt) {
   const b = w.bob
+  if (w.save.form === 'popcorn') return
   b.size = Math.min(1.5, b.size + amt)
   if (b.size >= 1.5) { b.size = 1; megaBurp(w) }
 }
@@ -535,7 +594,8 @@ export function step(w, input, dt) {
   if (w.flight) { stepFlight(w, dt); return }
   if (w.race && w.race.mode === 'fly' && (w.race.state === 'count' || w.race.state === 'go')) { stepFlying(w, input, dt); stepRace(w, dt); return }
   if (w.race && w.race.mode === 'cart' && (w.race.state === 'count' || w.race.state === 'go')) { stepCart(w, input, dt); return }
-  if (w.race && w.race.mode === 'snail' && (w.race.state === 'count' || w.race.state === 'go')) { stepSnail(w, input, dt); stepRace(w, dt); return }
+  if (s.form === 'popcorn') b.size = 0.55; else if (b.size < 1) b.size = 1
+  if (w.race && (w.race.mode === 'snail' || w.race.mode === 'turtle') && (w.race.state === 'count' || w.race.state === 'go')) { stepSnail(w, input, dt); stepRace(w, dt); return }
   const frozen = w.race && w.race.state === 'count'
   // ── movement ──
   let mx = frozen || b.trip > 0 ? 0 : input.mx || 0, mz = frozen || b.trip > 0 ? 0 : input.mz || 0
@@ -585,7 +645,7 @@ export function step(w, input, dt) {
   if (!input.jump && b.chargeT < 0) b.chargeT = 0
   // gravity + motion, in small sub-steps so fast rolling can't tunnel through things
   b.vy -= GRAV * dt
-  if (!input.jump && b.vy > 3 && !s.powers.spring) b.vy -= GRAV * dt * 0.8 // let go early = shorter hop
+  if (!input.jump && b.vy > 3 && !s.powers.spring && !b.launched) b.vy -= GRAV * dt * 0.8 // let go early = shorter hop (not for geyser/mushroom launches)
   // Pancake Glide: hold SPACE while falling to flatten out and float
   const wasGliding = b.gliding
   b.gliding = s.powers.glide && !b.onGround && input.jump && b.vy < 0 && !b.rolling
@@ -606,11 +666,11 @@ export function step(w, input, dt) {
   if (b.y <= g) {
     const landV = b.vy
     if (!b.onGround && b.vy < -6) { b.squash = 0.2; emit(w, 'land', { hard: b.vy < -14 }) }
-    b.y = g; b.vy = 0; b.onGround = true
+    b.y = g; b.vy = 0; b.onGround = true; b.launched = false
     if (b.slamming) { b.slamming = false; jellySlamHit(w) }
     else if (s.form === 'jelly' && landV < -10 && !input.jump) { b.vy = -landV * 0.5; b.onGround = false; b.squash = 0.3; emit(w, 'wobble') }
     // bouncy mushrooms
-    if (b.y > SKY_Y) for (const m of MUSHROOMS) if (Math.hypot(m.x - b.x, m.z - b.z) < 1.7) { b.vy = m.power; b.onGround = false; b.squash = 0.25; emit(w, 'boing'); break }
+    if (b.y > SKY_Y) for (const m of MUSHROOMS) if (Math.hypot(m.x - b.x, m.z - b.z) < 1.7) { b.vy = m.power; b.onGround = false; b.squash = 0.25; b.launched = true; emit(w, 'boing'); break }
   } else if (b.y > g + 0.05) b.onGround = false
   if (b.onGround) { b.airT = 0; const wa = b.y > SKY_Y ? null : waterAt(b.x, b.z); if (!wa || wa.kind !== 'river') b.safe = { x: b.x, z: b.z, y: b.y, sky: b.y > SKY_Y, cave: b.y < CAVE_Y } } else b.airT += dt
   // fell into the chasm: a friendly mole catches you
@@ -623,6 +683,14 @@ export function step(w, input, dt) {
   if (b.safe?.sky && b.y < SKY_Y - 6 && !w.flight) { goDown(w); return }
   // blobs can't swim
   const wNow = b.y > CAVE_Y ? waterAt(b.x, b.z) : null
+  // LAVA! The deep river: back to safety. Pools: OW, bounce (Hot Sauce Bob doesn't care)
+  if (wNow?.kind === 'lavariver' && b.y < -1.0 && !(s.builds.obsidian && b.x > OBSIDIAN.x0 && b.x < OBSIDIAN.x1)) {
+    emit(w, 'burn', { x: b.x, y: b.y, z: b.z }); shout(w, 'HOT HOT HOT HOT HOT!!', true)
+    const sp = b.safe || { x: LAVA_ARRIVE.x, z: LAVA_ARRIVE.z }
+    b.x = sp.x; b.z = sp.z + (sp.z > 42 ? 1.5 : -1.5); b.y = groundH(w, b.x, b.z) + 0.5; b.vx = b.vy = b.vz = 0
+    if (s.form !== 'hot') hurtBob(w, b.x, b.z); b.inv = Math.max(b.inv, 1)
+  }
+  if (wNow?.kind === 'lava' && b.y < wNow.y + 0.35 && s.form !== 'hot' && b.inv <= 0) { hurtBob(w, b.x - Math.sin(b.yaw), b.z - Math.cos(b.yaw)); b.vy = 10; emit(w, 'burn', { x: b.x, y: b.y, z: b.z }); if (Math.random() < 0.5) shout(w, 'OW OW OW! HOT FLOOR!') }
   if (((wNow?.kind === 'river' && !onBridge(s, b.x, b.z)) || (wNow?.kind === 'lake' && !s.frozen.lake)) && b.y < -1.4) {
     emit(w, 'splash', { x: b.x, z: b.z })
     shout(w, SHOUTS.river, true)
@@ -635,10 +703,12 @@ export function step(w, input, dt) {
   if (b.fireCd > 0) b.fireCd -= dt
   if (!frozen && b.trip <= 0) {
     if (input.gobble && !b.rolling && s.form === 'hot' && !b.held) fireBreath(w)
+    else if (input.gobble && s.form === 'popcorn' && !b.held) popBurst(w)
     else if (input.gobble && !b.rolling && s.form === 'jelly' && !b.onGround && !b.held && !b.slamming) { b.slamming = true; b.vy = -24; emit(w, 'slamStart') }
     else if (input.gobble && !b.rolling) {
       if (b.held) { const k = b.held; b.held = null; spit(w, k) }
       else if (b.copy?.kind === 'carrotbot') { if (b.shootCd <= 0) { spit(w, 'laser'); b.shootCd = 0.3 } }
+      else if (b.copy?.kind === 'radish') { if (b.shootCd <= 0) { spit(w, 'fireball'); b.shootCd = 0.4 } }
       else if (b.copy?.kind === 'tomato') { if (b.shootCd <= 0) { spit(w, 'tomato'); b.shootCd = 0.5 } }
       else if (b.copy && (b.copy.kind === 'pea' || b.copy.kind === 'carrot')) { if (b.shootCd <= 0) { spit(w, b.copy.kind); b.shootCd = b.copy.kind === 'pea' ? 0.22 : 0.4 } }
       else if (b.gobbleT <= 0) tryGobble(w)
@@ -670,6 +740,7 @@ export function step(w, input, dt) {
   stepSkyPickups(w)
   stepCavePickups(w)
   stepIcePickups(w)
+  stepLavaPickups(w)
   if (s.builds.factory && s.factoryClock >= 8 && Math.hypot(BUILDS.factory.x - b.x, BUILDS.factory.z - b.z) < 5) { const n = Math.floor(s.factoryClock / 8); s.factoryClock -= n * 8; s.candy += n; emit(w, 'factory', { n }) }
 
   stepEnemies(w, dt)
@@ -680,6 +751,7 @@ export function step(w, input, dt) {
   stepEmperor(w, dt)
   stepYeti(w, dt)
   stepSalad(w, dt)
+  stepOnion(w, dt)
   for (const f of w.fires) f.t += dt
   w.fires = w.fires.filter(f => f.t < 0.5)
   stepRace(w, dt)
@@ -729,7 +801,7 @@ function moveBob(w, dt) {
       if (b.rolling && sp > 10.5) bonk(w, sp)
     }
   }
-  const BB = x > ICE_X ? ICE_BOUNDS : BOUNDS
+  const BB = x > ICE_X ? ICE_BOUNDS : x < LAVA_X ? LAVA_BOUNDS : BOUNDS
   b.x = Math.max(BB.x0, Math.min(BB.x1, x)); b.z = Math.max(BB.z0, Math.min(BB.z1, z))
 }
 function bonk(w, sp) {
@@ -775,7 +847,7 @@ function stepEnemies(w, dt) {
     const onG = e.y <= gy + 0.02
     let wantX = 0, wantZ = 0, speed = 0
     if (e.stun > 0) { e.stun -= dt }
-    else if (e.type === 'pea') {
+    else if (e.type === 'pea' || e.type === 'lentil') {
       // bouncy little peas: hop toward Bob in a bunch
       if (onG && e.t > 0.55) {
         e.t = 0
@@ -786,7 +858,7 @@ function stepEnemies(w, dt) {
         e.vx = Math.sin(ang) * (chase ? 5.5 : 2.5); e.vz = Math.cos(ang) * (chase ? 5.5 : 2.5); e.vy = chase ? 6.5 : 4.5
         e.yaw = ang
       }
-    } else if (e.type === 'carrot' || e.type === 'carrotbot' || e.type === 'snowcauli') {
+    } else if (e.type === 'carrot' || e.type === 'carrotbot' || e.type === 'snowcauli' || e.type === 'radish') {
       // carrot soldiers: march around, then keep their distance and throw spears
       if (dist < 17) {
         e.yaw = Math.atan2(dx, dz)
@@ -797,7 +869,8 @@ function stepEnemies(w, dt) {
           e.cd = 2.4 + Math.random()
           const T = Math.max(0.6, dist / 14)
           const ty = b.y + 0.6
-          if (e.type === 'snowcauli') { const T2 = Math.max(0.7, dist / 13); w.eshots.push({ kind: 'snowball', x: e.x, y: e.y + 2.2, z: e.z, vx: dx / T2, vz: dz / T2, vy: (b.y + 0.6 - (e.y + 2.2)) / T2 + 0.5 * GRAV * 0.5 * T2, g: GRAV * 0.5, life: 3 }) }
+          if (e.type === 'radish') { const T2 = Math.max(0.8, dist / 12); w.eshots.push({ kind: 'fireball', x: e.x, y: e.y + 1.8, z: e.z, vx: dx / T2, vz: dz / T2, vy: (b.y + 0.6 - (e.y + 1.8)) / T2 + 0.5 * GRAV * 0.5 * T2, g: GRAV * 0.5, life: 3 }) }
+          else if (e.type === 'snowcauli') { const T2 = Math.max(0.7, dist / 13); w.eshots.push({ kind: 'snowball', x: e.x, y: e.y + 2.2, z: e.z, vx: dx / T2, vz: dz / T2, vy: (b.y + 0.6 - (e.y + 2.2)) / T2 + 0.5 * GRAV * 0.5 * T2, g: GRAV * 0.5, life: 3 }) }
           else if (e.type === 'carrotbot') { const L = Math.hypot(dx, dz, ty - (e.y + 1.4)) || 1; w.eshots.push({ kind: 'laser', x: e.x, y: e.y + 1.4, z: e.z, vx: dx / L * 20, vz: dz / L * 20, vy: (ty - (e.y + 1.4)) / L * 20, g: 0, life: 2 }) }
           else w.eshots.push({ kind: 'spear', x: e.x, y: e.y + 1.5, z: e.z, vx: dx / T, vz: dz / T, vy: (ty - (e.y + 1.5)) / T + 0.5 * GRAV * 0.5 * T, g: GRAV * 0.5, life: 3 })
           emit(w, 'throw', { x: e.x, z: e.z })
@@ -807,8 +880,8 @@ function stepEnemies(w, dt) {
         const tx = e.hx + Math.cos(a) * 4, tz = e.hz + Math.sin(a) * 4
         e.yaw = Math.atan2(tx - e.x, tz - e.z); wantX = Math.sin(e.yaw); wantZ = Math.cos(e.yaw); speed = 1.6
       }
-    } else if (e.type === 'celery' || e.type === 'crunch' || e.type === 'bull' || e.type === 'crouton') {
-      const big = e.type === 'crunch', bull = e.type === 'bull' || e.type === 'crouton'
+    } else if (e.type === 'celery' || e.type === 'crunch' || e.type === 'bull' || e.type === 'crouton' || e.type === 'eggplant') {
+      const big = e.type === 'crunch', bull = e.type === 'bull' || e.type === 'crouton' || e.type === 'eggplant'
       const home = big && Math.hypot(b.x - CRUNCH_ARENA.x, b.z - CRUNCH_ARENA.z) < 24
       if (big) {
         const _home = Math.hypot(b.x - CRUNCH_ARENA.x, b.z - CRUNCH_ARENA.z) < 24
@@ -926,6 +999,11 @@ function stepShots(w, dt) {
     s.x += s.vx * dt; s.y += s.vy * dt; s.z += s.vz * dt
     const gh = surfaceUnder(w, s.x, s.z, s.y + 0.5)
     if (s.kind === 'seed' && s.y < gh + 0.2) { s.life = 0; emit(w, 'pop', { x: s.x, y: gh, z: s.z }); if (Math.hypot(b.x - s.x, b.z - s.z) < 1.8 && Math.abs(b.y - gh) < 1.5) hurtBob(w, s.x, s.z); continue }
+    if (s.kind === 'fireball' && s.life > 0) {
+      if (Math.hypot(b.x - s.x, b.z - s.z) < 0.9 * b.size + 0.3 && s.y > b.y - 0.2 && s.y < b.y + 1.7 * b.size) { s.life = 0; emit(w, 'boom', { x: s.x, y: s.y, z: s.z }); if (w.save.form !== 'hot') hurtBob(w, s.x, s.z); continue }
+      if (s.y < gh) { s.life = 0; emit(w, 'fizzle', { x: s.x, y: gh, z: s.z }) }
+      continue
+    }
     if (s.kind === 'snowball' && s.life > 0) {
       if (Math.hypot(b.x - s.x, b.z - s.z) < 0.9 * b.size + 0.3 && s.y > b.y - 0.2 && s.y < b.y + 1.7 * b.size) { s.life = 0; emit(w, 'snowSplat', { x: s.x, y: s.y, z: s.z }); if (s.yeti && w.yetiFight) { w.yetiFight.bobHits++; b.vx += s.vx * 0.3; b.vz += s.vz * 0.3; emit(w, 'yetiHitBob', { n: w.yetiFight.bobHits }) } else hurtBob(w, s.x, s.z); continue }
       if (s.y < gh) { s.life = 0; emit(w, 'snowSplat', { x: s.x, y: gh, z: s.z }) }
@@ -1030,6 +1108,7 @@ function stepBoss(w, dt) {
 export const RACES = {
   gus: { rings: RACE_RINGS.map(([x, z]) => [x, z, null]), speed: 11.2, mode: 'roll', quest: 'race', hat: 'helmet', limit: 90, start: [RACE_RINGS[0][0] + 3, RACE_RINGS[0][1] + 6], rival: [RACE_RINGS[0][0] - 3, RACE_RINGS[0][1] + 6] },
   zippy: { rings: SKY_RINGS, speed: 15.4, mode: 'fly', quest: 'skyrace', hat: 'goggles', limit: 120, start: [9, -54, 73], rival: [4, -52, 73] },
+  torchy: { rings: [...TURTLE_RINGS, ...TURTLE_RINGS, TURTLE_RINGS[0]].map(([x, z]) => [x, z, null]), speed: 12.6, mode: 'turtle', quest: 'turtlerace', hat: 'flamehat', limit: 120, start: [TURTLE_RINGS[5][0] + 2, TURTLE_RINGS[5][1] - 3], rival: [TURTLE_RINGS[5][0] - 2, TURTLE_RINGS[5][1] - 5] },
   slick: { rings: [...SNAIL_RINGS, ...SNAIL_RINGS, SNAIL_RINGS[0]].map(([x, z]) => [x, z, null]), speed: 12.4, mode: 'snail', quest: 'snailrace', hat: 'beanie', limit: 120, start: [SNAIL_RINGS[5][0] + 2, SNAIL_RINGS[5][1] - 3], rival: [SNAIL_RINGS[5][0] - 2, SNAIL_RINGS[5][1] - 5] },
   dusty: { rings: [[0, 0, 0]], speed: 13.2, mode: 'cart', quest: 'cartrace', hat: 'miner', limit: 120, start: [RAILS[0][0], RAILS[0][1], -40], rival: [RAILS[0][0], RAILS[0][1], -40] },
 }
@@ -1079,6 +1158,11 @@ export function nearby(w) {
   const b = w.bob, s = w.save
   const near = (x, z, r = 3.6) => Math.hypot(x - b.x, z - b.z) < r
   if (w.race || w.flight) return null
+  if (onLava(b.x)) {
+    for (const [id, bd] of Object.entries(LAVA_BUILDS)) if (!s.builds[id] && near(bd.x, bd.z, 4.5)) return { kind: 'build', id }
+    for (const [id, n] of Object.entries(LAVA_NPCS)) if (near(n.x, n.z, 3.4)) return { kind: id === 'muffincrisp' ? 'shop' : 'npc', id }
+    return null
+  }
   if (onIce(b.x)) {
     for (const [id, bd] of Object.entries(ICE_BUILDS)) if (!s.builds[id] && near(bd.x, bd.z, 4.5)) return { kind: 'build', id }
     for (const [id, n] of Object.entries(ICE_NPCS)) if (near(n.x, n.z, id === 'yeti' ? 5 : 3.4) && !(id === 'yeti' && w.yetiFight)) return { kind: id === 'muffinfrost' ? 'shop' : id === 'yeti' && !s.beaten.yeti ? 'yeti' : 'npc', id }
@@ -1099,7 +1183,7 @@ export function nearby(w) {
   return null
 }
 export function questState(w, id) { return w.save.quests[id] || null }
-export function acceptQuest(w, id) { if (!w.save.quests[id]) w.save.quests[id] = { s: 'active', n: id === 'lollipops' ? w.save.got.lollipops.length : id === 'babies' ? w.save.got.babies.length : id === 'crystals' ? w.save.got.crystals.length : id === 'sprinkles' ? w.save.got.sprinkles.length : 0 }; emit(w, 'questStart', { id }) }
+export function acceptQuest(w, id) { if (!w.save.quests[id]) w.save.quests[id] = { s: 'active', n: id === 'lollipops' ? w.save.got.lollipops.length : id === 'babies' ? w.save.got.babies.length : id === 'crystals' ? w.save.got.crystals.length : id === 'sprinkles' ? w.save.got.sprinkles.length : id === 'gems' ? w.save.got.gems.length : 0 }; emit(w, 'questStart', { id }) }
 export function questReady(w, id) { const q = w.save.quests[id]; return q && q.s === 'active' && (q.n || 0) >= ALL_QUESTS[id].goal }
 export function completeQuest(w, id) {
   const q = w.save.quests[id]
@@ -1218,7 +1302,7 @@ function startFlight(w, to, dur, arc, kind) {
   const b = w.bob
   w.flight = { fx: b.x, fy: b.y, fz: b.z, tx: to.x, ty: to.y, tz: to.z, t: 0, dur, arc, kind }
   b.vx = b.vy = b.vz = 0; b.rolling = false; b.held = null
-  emit(w, kind === 'gondola' ? 'gondola' : kind === 'skilift' ? 'skilift' : kind === 'up' ? 'launch' : kind === 'cavein' ? 'holeDown' : kind === 'caveout' ? 'elevator' : 'cloudDown')
+  emit(w, kind === 'balloon' ? 'balloon' : kind === 'gondola' ? 'gondola' : kind === 'skilift' ? 'skilift' : kind === 'up' ? 'launch' : kind === 'cavein' ? 'holeDown' : kind === 'caveout' ? 'elevator' : 'cloudDown')
 }
 function stepFlight(w, dt) {
   const f = w.flight, b = w.bob
@@ -1232,6 +1316,7 @@ function stepFlight(w, dt) {
     w.flight = null
     b.y = f.ty + 0.3
     if (f.kind === 'up') { w.save.checkpoint = 'sky'; b.safe = { x: b.x, z: b.z, y: f.ty, sky: true }; emit(w, 'skyArrive') }
+    else if (f.kind === 'balloon') { const lava = f.tx < LAVA_X; if (lava) w.save.checkpoint = 'sizzle'; b.safe = { x: b.x, z: b.z, y: b.y }; w.noGondolaT = 3; emit(w, lava ? 'lavaArrive' : 'groundArrive') }
     else if (f.kind === 'gondola') { const ice = f.tx > ICE_X; if (ice) w.save.checkpoint = 'brrr'; b.safe = { x: b.x, z: b.z, y: b.y }; w.noGondolaT = 3; emit(w, ice ? 'iceArrive' : 'groundArrive') }
     else if (f.kind === 'skilift') { w.save.checkpoint = 'tier1'; b.safe = { x: b.x, z: b.z, y: b.y }; w.noGondolaT = 3; emit(w, 'liftArrive') }
     else if (f.kind === 'cavein') { w.save.checkpoint = 'dig'; b.safe = { x: b.x, z: b.z, y: f.ty, cave: true }; emit(w, 'caveArrive') }
@@ -1675,12 +1760,13 @@ function stepTomato(w, e, dt, dx, dz, dist) {
 // riding a turbo snail on ice: steer, it slides a lot!
 function stepSnail(w, input, dt) {
   const b = w.bob, r = w.race
-  b.riding = 'snail'
+  b.riding = r.mode
   if (r.state === 'go') {
     b.yaw -= (input.ix || 0) * 2.3 * dt
     r.v = Math.min(16, Math.max(0, (r.v || 0) + ((input.iz || 0) > 0.2 ? 9 : (input.iz || 0) < -0.2 ? -12 : -2) * dt))
     const hx = Math.sin(b.yaw) * r.v, hz = Math.cos(b.yaw) * r.v
-    b.vx += (hx - b.vx) * Math.min(1, dt * 2.2); b.vz += (hz - b.vz) * Math.min(1, dt * 2.2) // sliding on ice
+    const grip = r.mode === 'turtle' ? 5 : 2.2 // the snail slides on ice; the turtle grips the rock
+    b.vx += (hx - b.vx) * Math.min(1, dt * grip); b.vz += (hz - b.vz) * Math.min(1, dt * grip)
     const steps = Math.max(1, Math.ceil(Math.hypot(b.vx, b.vz) * dt / 0.2))
     for (let i = 0; i < steps; i++) moveBob(w, dt / steps)
   }
@@ -1741,8 +1827,9 @@ function stepYeti(w, dt) {
 // Phase 2: it splits into three: the Lettuce Lord (only fire hurts him),
 // the Tomato Titan (freeze him, then smash him) and the Cucumber Captain (only lightning).
 export const BOWL_HP = 18, PART_HP = 5
-export function saladBits(w) { const out = []; if (w.salad && w.salad.hp > 0 && w.salad.state !== 'intro') out.push(w.salad); for (const p of w.saladParts) if (p.hp > 0) out.push(p); return out }
+export function saladBits(w) { const out = []; if (w.onion && w.onion.hp > 0 && w.onion.state !== 'intro') out.push(w.onion); if (w.salad && w.salad.hp > 0 && w.salad.state !== 'intro') out.push(w.salad); for (const p of w.saladParts) if (p.hp > 0) out.push(p); return out }
 function freezeBit(w, bit) {
+  if (bit.kind === 'onion') { bit.frozen = 4; emit(w, 'freezeHit', { x: bit.x, y: bit.y, z: bit.z }); return }
   if (bit.kind === 'lettuce' || bit.kind === 'cucumber') { emit(w, 'immune', { kind: bit.kind }); return }
   bit.frozen = bit.kind === 'bowl' ? 4 : 4.5
   emit(w, 'freezeHit', { x: bit.x, y: bit.y, z: bit.z })
@@ -1750,6 +1837,16 @@ function freezeBit(w, bit) {
 function hitBit(w, bit, kind, dmg) {
   if (bit.hp <= 0 || bit.hitCd > 0) return
   let real = 0
+  if (bit.kind === 'onion') {
+    const need = ONION_LAYERS[bit.layer].need
+    real = need === 'any' ? Math.max(1, Math.min(3, dmg)) : need === 'frozen' ? (bit.frozen > 0 && (kind === 'phys' || kind === 'bomb') ? 2 : 0) : kind === need ? 2 : 0
+    if (!real) { emit(w, 'immune', { kind: 'onion' + bit.layer }); bit.hitCd = 0.3; return }
+    bit.hp = Math.max(0, bit.hp - real); bit.hitCd = 0.45; bit.flash = 0.2
+    if (bit.frozen > 0 && need === 'frozen') { bit.frozen = 0; emit(w, 'shatter', { x: bit.x, y: bit.y + 1, z: bit.z }) }
+    emit(w, 'bossHit', { dmg: real })
+    if (bit.hp <= 0) peelOnion(w)
+    return
+  }
   if (bit.kind === 'bowl') real = kind === 'bomb' ? 2 : bit.frozen > 0 ? dmg : 0
   else if (bit.kind === 'lettuce') real = kind === 'fire' ? 2 : 0
   else if (bit.kind === 'cucumber') real = kind === 'zap' ? 2 : 0
@@ -1845,4 +1942,87 @@ function stepSalad(w, dt) {
     w.saladEndT = 3
   }
   if (w.saladDone && w.saladEndT > 0) { w.saladEndT -= dt; if (w.saladEndT <= 0) { s.beaten.salad = true; s.done4 = true; w.saladParts = []; emit(w, 'chapter4Clear') } }
+}
+
+// ═══════════════════ Chapter 5: the Lava Volcano ═══════════════════
+// Popcorn Bob: tiny, fits through cracks, and J goes POP!
+function popBurst(w) {
+  const b = w.bob
+  if (b.fireCd > 0) return
+  b.fireCd = 1.1
+  emit(w, 'popBurst', { x: b.x, y: b.y, z: b.z })
+  for (const e of w.enemies) if (e.alive && Math.hypot(e.x - b.x, e.z - b.z) < 5 + SPEC[e.type].r && Math.abs(e.y - b.y) < 2.5) damageEnemy(w, e, 2, b.x, b.z, 'pop')
+  for (const bit of saladBits(w)) if (Math.hypot(bit.x - b.x, bit.z - b.z) < 5 + bit.r) hitBit(w, bit, 'pop', 2)
+  b.vy = Math.max(b.vy, 6); b.onGround = false
+}
+export const geyserOn = (w, g) => ((w.t + g.phase) % GEYSER_PERIOD) < GEYSER_ON
+function stepLavaPickups(w) {
+  const b = w.bob, s = w.save
+  const near = (x, z, r) => Math.hypot(x - b.x, z - b.z) < r && b.onGround
+  // the hot-air balloon (after Mega Salad)
+  if ((s.beaten.salad || w.dev) && !(w.noGondolaT > 0) && layerOf(b.y) === 'ground' && !onLava(b.x) && !onIce(b.x) && near(BALLOON.x, BALLOON.z, 2)) startFlight(w, { x: LAVA_ARRIVE.x, y: terrainH(LAVA_ARRIVE.x, LAVA_ARRIVE.z), z: LAVA_ARRIVE.z }, 5, 40, 'balloon')
+  if (!onLava(b.x)) return
+  if (!(w.noGondolaT > 0) && near(BALLOON_BACK.x, BALLOON_BACK.z, 2)) startFlight(w, { x: BALLOON.x + 4, y: terrainH(BALLOON.x + 4, BALLOON.z + 4), z: BALLOON.z + 4 }, 5, 40, 'balloon')
+  // geysers
+  for (const g of GEYSERS) if (geyserOn(w, g) && Math.hypot(g.x - b.x, g.z - b.z) < 1.7 && Math.abs(b.y - g.y) < 1.6 && b.vy < g.power - 1) { b.vy = g.power; b.onGround = false; b.squash = 0.25; b.launched = true; emit(w, 'geyser', { x: g.x, z: g.z }) }
+  if (!s.forms.popcorn && near(KILN.x, KILN.z, 3)) { s.forms.popcorn = true; s.form = 'popcorn'; emit(w, 'power', { id: 'popcorn' }) }
+  FIRE_GEMS.forEach(([x, z, y], i) => { if (!s.got.gems.includes(i) && Math.hypot(x - b.x, z - b.z) < 1.8 && Math.abs((y ?? terrainH(x, z)) - b.y) < 2.5) { s.got.gems.push(i); emit(w, 'gem', { n: s.got.gems.length }); if (s.quests.gems?.s === 'active') s.quests.gems.n = s.got.gems.length } })
+  LAVA_CHIPS.forEach(([x, z, y], i) => { if (!s.got.lavachips.includes(i) && Math.hypot(x - b.x, z - b.z) < 1.7 && Math.abs(groundH(w, x, z, b.y + 0.5) - b.y) < 2.5 && Math.abs((y ?? 0) - b.y) < 3) { s.got.lavachips.push(i); s.candy += 10; emit(w, 'chip', { n: s.got.lavachips.length, lava: true }); if (s.got.lavachips.length === LAVA_CHIPS.length && !s.hats.includes('obsidiancrown')) { s.hats.push('obsidiancrown'); emit(w, 'hat', { id: 'obsidiancrown' }) } } })
+  for (const cp of LAVA_CHECKPOINTS) if (s.checkpoint !== cp.id && Math.hypot(cp.x - b.x, cp.z - b.z) < 3 && Math.abs(groundH(w, cp.x, cp.z, b.y + 0.5) - b.y) < 2) { s.checkpoint = cp.id; b.hp = s.maxHp; emit(w, 'checkpoint', { name: cp.name }) }
+}
+
+// ── SIR ONION, the Weeping Knight: four layers, each peeled a different way ──
+export const ONION_LAYERS = [
+  { need: 'frozen', hp: 5, color: '#c8a0d8', name: 'Ice-Proof Skin' },   // freeze him, then smash
+  { need: 'fire', hp: 5, color: '#f0d8f0', name: 'Flame-Proof Layer' },  // fire (Hot Sauce Bob)
+  { need: 'pop', hp: 5, color: '#f8f0f8', name: 'Pop-Proof Layer' },     // Popcorn Bob's POP
+  { need: 'any', hp: 8, color: '#fffbe8', name: 'The Core' },            // anything!
+]
+function peelOnion(w) {
+  const k = w.onion
+  emit(w, 'peel', { layer: k.layer, x: k.x, y: k.y, z: k.z })
+  if (k.layer >= ONION_LAYERS.length - 1) { k.state = 'dead'; k.st = 3; w.eshots = []; w.warns = []; w.waves = []; for (const e of w.enemies) if (e.fromBoss) e.alive = false; emit(w, 'onionDefeated'); return }
+  k.layer++; k.hp = ONION_LAYERS[k.layer].hp; k.frozen = 0; k.r = Math.max(1.4, k.r - 0.35); k.h -= 0.5
+}
+function stepOnion(w, dt) {
+  const b = w.bob, s = w.save
+  const inCrater = b.y > CRATER.h - 0.6 && b.y < RIM.h - 0.5 && Math.hypot(b.x - ONION.x, b.z - ONION.z) < CRATER.r - 0.5
+  if (!w.onion && !s.beaten.onion && inCrater) {
+    w.onion = { kind: 'onion', x: ONION.x, z: ONION.z - 5, y: ONION.y, layer: 0, hp: ONION_LAYERS[0].hp, state: 'intro', st: 3, t: 0, frozen: 0, r: 2.6, h: 4.5, flash: 0, hitCd: 0, moves: 0, yaw: 0 }
+    emit(w, 'onionStart')
+  }
+  const k = w.onion
+  if (!k) return
+  k.t += dt
+  if (k.flash > 0) k.flash -= dt
+  if (k.hitCd > 0) k.hitCd -= dt
+  if (k.state === 'dead') { k.st -= dt; if (k.st <= 0 && !k.done) { k.done = true; s.beaten.onion = true; s.done5 = true; emit(w, 'chapter5Clear') } return }
+  const dx = b.x - k.x, dz = b.z - k.z, dist = Math.hypot(dx, dz) || 1
+  // bumping into him
+  if (dist < k.r + 0.7 && Math.abs(b.y - k.y) < k.h && k.state !== 'intro') {
+    if (b.vy < -2 && b.y > k.y + k.h - 1) { hitBit(w, k, 'phys', 2); b.vy = 11; emit(w, 'stomp') }
+    else if (b.rolling && b.speed > 5) { hitBit(w, k, 'phys', 2); b.vx = dx / dist * 9; b.vz = dz / dist * 9 }
+    else if (k.frozen > 0) { b.vx = dx / dist * 4; b.vz = dz / dist * 4 }
+    else hurtBob(w, k.x, k.z)
+  }
+  if (k.frozen > 0) { k.frozen -= dt; return }
+  k.yaw = Math.atan2(dx, dz)
+  if (!inCrater && k.state !== 'intro') { k.st = 1; return }
+  const fast = 1 + k.layer * 0.15
+  k.st -= dt * fast
+  if (k.state === 'charge' && k.st > 0) { k.x += Math.sin(k.cy) * 9 * dt; k.z += Math.cos(k.cy) * 9 * dt; const rr = Math.hypot(k.x - ONION.x, k.z - ONION.z); if (rr > CRATER.r - k.r) { k.x = ONION.x + (k.x - ONION.x) / rr * (CRATER.r - k.r); k.z = ONION.z + (k.z - ONION.z) / rr * (CRATER.r - k.r); k.st = 0 } }
+  if (k.st > 0) return
+  if (k.state === 'intro') { k.state = 'idle'; k.st = 1; return }
+  k.moves++
+  const roll = Math.random()
+  const pick = k.moves % 4 === 0 ? 'summon' : roll < 0.35 ? 'tears' : roll < 0.65 ? 'rings' : 'charge'
+  k.state = pick
+  if (pick === 'tears') {
+    // he cries, and tears rain down (warning circles first)
+    const n = 5 + k.layer
+    for (let i = 0; i < n; i++) { const a = Math.random() * Math.PI * 2, r = i === 0 ? 0 : 2 + Math.random() * 4; const x = b.x + Math.cos(a) * r, z = b.z + Math.sin(a) * r; if (Math.hypot(x - ONION.x, z - ONION.z) < CRATER.r - 0.5) w.warns.push({ x, z, y: CRATER.h, r: 1.6, t: 1.1 + i * 0.07, tear: true }) }
+    k.st = 2; emit(w, 'onionCry')
+  } else if (pick === 'rings') { w.waves.push({ x: k.x, z: k.z, y: CRATER.h, r: k.r, sp: 8 + k.layer, max: CRATER.r + 1 }); if (k.layer >= 2) setTimeout(() => {}, 0); k.st = 1.6; emit(w, 'onionRings') }
+  else if (pick === 'charge') { k.cy = Math.atan2(dx, dz); k.st = 1.3; emit(w, 'charge', { x: k.x, z: k.z }) }
+  else { if (w.enemies.filter(e => e.alive && e.fromBoss).length < 4) for (let i = 0; i < 3; i++) { const e = mkEnemy('lentil', k.x + Math.cos(i * 2) * 3, k.z + Math.sin(i * 2) * 3, { y: CRATER.h + 0.3, baseY: CRATER.h, tiered: true, fromBoss: true }); w.enemies.push(e) } k.st = 1.4; emit(w, 'bossSummon') }
 }

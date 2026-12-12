@@ -82,4 +82,5 @@ export const CAVE_QUESTS = {
 export const FORMS = {
   hot: { name: 'Hot Sauce Bob', icon: '🌶️', desc: 'Super fast! J breathes FIRE (burns roots and robots).' },
   jelly: { name: 'Jelly Bob', icon: '🍮', desc: 'Super bouncy! Jump way higher. J in the air = JELLY SLAM.' },
+  popcorn: { name: 'Popcorn Bob', icon: '🍿', desc: 'Tiny! Fits through cracks in the rock. J goes POP!' },
 }

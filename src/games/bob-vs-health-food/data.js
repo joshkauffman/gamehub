@@ -48,7 +48,7 @@ export const SHOP = [
   { id: 'snail', kind: 'pet', name: 'Pet Snail "Zoom"', icon: '🐌', price: 25, desc: 'Follows you. Very slowly. Somehow keeps up.' },
   { id: 'bear', kind: 'pet', name: 'Pet Gummy Bear', icon: '🧸', price: 40, desc: 'A loyal gummy bear. Bob tries not to eat it.' },
 ]
-export const HATS = { crown: { name: 'Golden Crown', icon: '👑' }, helmet: { name: 'Racing Helmet', icon: '⛑️' }, goggles: { name: 'Pilot Goggles', icon: '🥽' }, horns: { name: 'Champion Horns', icon: '🐂' }, halo: { name: 'Cloud Halo', icon: '😇' }, miner: { name: 'Miner Helmet', icon: '⛏️' }, gemcrown: { name: 'Gem Crown', icon: '💎' }, earmuffs: { name: 'Fluffy Earmuffs', icon: '🎧' }, beanie: { name: 'Snail Racer Beanie', icon: '🧶' }, frostcrown: { name: 'Frost Crown', icon: '❄️' }, chef: SHOP[2], cowboy: SHOP[3], tophat: SHOP[4], propeller: SHOP[5] }
+export const HATS = { crown: { name: 'Golden Crown', icon: '👑' }, helmet: { name: 'Racing Helmet', icon: '⛑️' }, goggles: { name: 'Pilot Goggles', icon: '🥽' }, horns: { name: 'Champion Horns', icon: '🐂' }, halo: { name: 'Cloud Halo', icon: '😇' }, miner: { name: 'Miner Helmet', icon: '⛏️' }, gemcrown: { name: 'Gem Crown', icon: '💎' }, earmuffs: { name: 'Fluffy Earmuffs', icon: '🎧' }, beanie: { name: 'Snail Racer Beanie', icon: '🧶' }, flamehat: { name: 'Flame Hat', icon: '🔥' }, obsidiancrown: { name: 'Obsidian Crown', icon: '🌋' }, frostcrown: { name: 'Frost Crown', icon: '❄️' }, chef: SHOP[2], cowboy: SHOP[3], tophat: SHOP[4], propeller: SHOP[5] }
 
 // ── Bob's copied powers (swallow health food to copy it) ──
 export const COPY = {
@@ -64,6 +64,9 @@ export const COPY = {
   tomato: { name: 'Tomato Boom', icon: '🍅', time: 14, desc: 'J spits exploding tomatoes!' },
   crouton: { name: 'Crunchy Armor', icon: '🍞', time: 12, desc: 'Nothing can hurt you!' },
   snowcauli: { name: 'Snow Armor', icon: '⛄', time: 12, desc: 'Nothing can hurt you!' },
+  radish: { name: 'Fire Spit', icon: '🔥', time: 14, desc: 'J spits fireballs!' },
+  lentil: { name: 'Lentil Armor', icon: '🟤', time: 10, desc: 'Nothing can hurt you!' },
+  eggplant: { name: 'Eggplant Armor', icon: '🍆', time: 12, desc: 'Nothing can hurt you!' },
   snowball: { name: 'BRAIN FREEZE', icon: '🧊', time: 0.1, desc: 'Ow ow ow! Too cold!' },
   icecube: { name: 'BRAIN FREEZE', icon: '🧊', time: 0.1, desc: 'Ow ow ow! Too cold!' },
 }

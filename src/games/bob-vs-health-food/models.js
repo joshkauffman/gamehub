@@ -78,6 +78,8 @@ export function makeHat(id) {
   else if (id === 'earmuffs') { const band = new THREE.Mesh(new THREE.TorusGeometry(0.62, 0.05, 6, 20, Math.PI), T('#c8c8d8')); band.position.y = -0.2; g.add(band); for (const s of [-1, 1]) g.add(at(sph(0.24, T('#ff9ac8'), 12, 10), s * 0.66, -0.25, 0)) }
   else if (id === 'beanie') { const h = sph(0.46, T('#3a8ad8'), 18, 10); h.scale.y = 0.75; h.position.y = -0.1; g.add(h); g.add(at(cyl(0.47, 0.47, 0.16, T('#ffffff'), 18), 0, -0.22, 0)); g.add(at(sph(0.14, T('#ffffff'), 10, 8), 0, 0.28, 0)) }
   else if (id === 'frostcrown') { g.add(at(cyl(0.32, 0.3, 0.2, T('#bff0ff'), 8), 0, 0.1, 0)); for (let k = 0; k < 6; k++) { const c = new THREE.Mesh(new THREE.OctahedronGeometry(0.11), new THREE.MeshBasicMaterial({ color: 0xe8fbff })); c.scale.y = 2.2; c.position.set(Math.cos(k * 1.05) * 0.3, 0.38, Math.sin(k * 1.05) * 0.3); g.add(c) } }
+  else if (id === 'flamehat') { for (let k = 0; k < 5; k++) { const f = cone(0.14, 0.5 + (k % 2) * 0.2, new THREE.MeshBasicMaterial({ color: k % 2 ? 0xffd23a : 0xff5a1a }), 6); f.position.set(Math.cos(k * 1.26) * 0.25, 0.2, Math.sin(k * 1.26) * 0.25); g.add(f) } }
+  else if (id === 'obsidiancrown') { g.add(at(cyl(0.32, 0.3, 0.2, T('#2a2238'), 8), 0, 0.1, 0)); for (let k = 0; k < 6; k++) { const c = new THREE.Mesh(new THREE.OctahedronGeometry(0.1), new THREE.MeshBasicMaterial({ color: 0xff5a1a })); c.scale.y = 2; c.position.set(Math.cos(k * 1.05) * 0.3, 0.36, Math.sin(k * 1.05) * 0.3); g.add(c) } }
   else if (id === 'helmet') { const h = sph(0.48, T('#d83a3a'), 18, 10); h.scale.y = 0.75; h.position.y = -0.18; g.add(h); g.add(at(box(0.08, 0.36, 0.9, T('#ffffff')), 0, 0, 0)) }
   addInkOutline(g, { width: 0.005 })
   return g

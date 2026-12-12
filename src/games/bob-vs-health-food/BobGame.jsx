@@ -9,7 +9,9 @@ import { Link } from 'react-router-dom'
 import * as THREE from 'three'
 import styles from './BobGame.module.css'
 import { SAVE_KEY, BUILDS, SHOP, HATS, COPY, QUESTS, NPCS, RACE_RINGS, CHECKPOINTS, CHIPS, LOLLIPOPS, DECOR_SPOTS, SHOUTS, pick } from './data.js'
-import { goDown, newSave, createWorld, step, nearby, acceptQuest, completeQuest, questReady, build, startRace, terrainH, groundH, caveFloor, KING_HP, WIZARD_HP, MECH_VENT_HP, EMPEROR_HP, ALL_QUESTS, ALL_BUILDS, startYeti, BOWL_HP, PART_HP } from './world.js'
+import { goDown, newSave, createWorld, step, nearby, acceptQuest, completeQuest, questReady, build, startRace, terrainH, groundH, caveFloor, KING_HP, WIZARD_HP, MECH_VENT_HP, EMPEROR_HP, ALL_QUESTS, ALL_BUILDS, startYeti, BOWL_HP, PART_HP, ONION_LAYERS, geyserOn } from './world.js'
+import { LX, LAVA_X, LAVA_NPCS, LAVA_CHIPS, GEYSERS, ONION, CONE, CRATER } from './lava.js'
+import { buildLava, makeSalamander, makeTurtle, makeRadish, makeLentil, makeEggplant, makeFireball, makeOnion, lavaMat } from './models5.js'
 import { OX, ICE_X, ICE_NPCS, ICE_CHIPS, MAGIC, SALAD } from './ice.js'
 import { buildIce, makeSnowCone, makeYeti, makeRideSnail, makeSnowCauli, makeTomato, makeCrouton, makeIceBlock, makeIceBolt, makeSnowball, makeIceCube, makeCucumberDisc, makeMegaSalad, makeLettuceLord, makeCucumberCaptain } from './models4.js'
 import { SKY_Y, SKY_NPCS, SKY_QUESTS, SKY_CHIPS, BABY_CLOUDS, TOWER, COLOSSEUM } from './sky.js'
@@ -33,7 +35,20 @@ function loadSave() {
 function writeSave(s) { try { localStorage.setItem(SAVE_KEY, JSON.stringify(s)) } catch { /* ignore */ } }
 
 // ── what Glazey (the wise old donut) suggests doing next ──
-function objective(s) {
+// Once a chapter's boss is beaten, every step of that chapter counts as done
+// (so the objective never gets stuck on an old step you skipped).
+function progressView(s0) {
+  const s = { ...s0, builds: { ...s0.builds }, powers: { ...s0.powers }, forms: { ...s0.forms }, frozen: { ...s0.frozen }, beaten: { ...s0.beaten } }
+  const b = s.beaten
+  if (b.king) { s.builds.bridge = true; s.wallSmashed = true; b.crunch = true; s.powers.spring = true }
+  if (b.wizard) { s.intro2 = true; s.powers.glide = true; b.bruiser = true; s.hedgeBurned = true }
+  if (b.emperor) { s.intro3 = true; s.builds.rope = true; s.forms.hot = true; s.forms.jelly = true; s.escaped = true }
+  if (b.salad) { s.intro4 = true; b.yeti = true; s.frozen.lake = true; s.frozen.falls = true; s.done3 = true }
+  if (b.onion) { s.intro5 = true; s.builds.obsidian = true; s.forms.popcorn = true; s.done4 = true }
+  return s
+}
+function objective(s0) {
+  const s = progressView(s0)
   if (!s.builds.bridge) return s.candy < BUILDS.bridge.cost ? `Collect candy for the bridge (${s.candy} / ${BUILDS.bridge.cost} 🍬)` : 'Build the bridge! Go to the sign by the river and press E'
   if (!s.wallSmashed) return 'Cross the Candy Forest and ROLL (Shift) through the rock-candy wall to the north'
   if (!s.beaten.crunch) return 'Defeat Sir Crunchalot in the west of the Deep Candy Woods'
@@ -55,9 +70,14 @@ function objective(s) {
   if (!s.frozen.lake) return 'FREEZE Mint Lake (Q picks ❄️, L casts) and cross it'
   if (!s.frozen.falls) return 'Climb the snowy ramp on the mountain\'s east side, then FREEZE the pink syrup waterfall'
   if (!s.beaten.salad) return 'Climb the frozen waterfall and defeat MEGA SALAD!'
-  return 'Chapter 4 complete! Find any secrets you missed.'
+  if (!s.intro5) return 'Take the hot-air balloon from the WEST side of the swamp to the Lava Volcano'
+  if (!s.builds.obsidian) return 'Build the Obsidian Bridge across the lava river (sign by the river)'
+  if (!s.forms.popcorn) return 'Ride a lava geyser up the volcano and find the Kernel Kiln'
+  if (!s.beaten.onion) return 'As Popcorn Bob, squeeze through the crack to the next geyser — then defeat Sir Onion in the crater!'
+  return 'Chapter 5 complete! Find any secrets you missed.'
 }
-function hint(s) {
+function hint(s0) {
+  const s = progressView(s0)
   const sneaky = Math.random() < 0.3 ? pick(['…heh heh heh.', '(Glazey is definitely not up to anything.)', 'Trust me, Bob. I\'m a donut. What could go wrong?', 'I am VERY wise. And VERY sprinkled.']) : null
   let lines
   if (!s.builds.bridge) lines = s.candy < BUILDS.bridge.cost ? ['We need 30 candy to build a bridge over the river.', 'Candy is everywhere in the swamp. And peas drop candy when you squash them!', 'Press J to GOBBLE a pea, then J again to SPIT it at another one.'] : ['You have enough candy! Go to the bridge sign by the river and press E.']
@@ -82,6 +102,11 @@ function hint(s) {
   else if (!s.frozen.falls) lines = ['The snowy ramp up the mountain is on the EAST side.', 'Up on the ledge, a pink syrup waterfall pours down. FREEZE it (L) and climb it!']
   else if (!s.beaten.salad) lines = ['Mega Salad hides in a giant bowl. FREEZE him, then roll into him or jump on him!', 'If he splits up: the Lettuce Lord only hates FIRE (Hot Sauce Bob, J). The Tomato Titan: freeze him, then smash. The Cucumber Captain: only LIGHTNING (⚡ zap)!', 'Gobble his tomatoes and spit them back too!']
   else if (!s.done3) lines = ['Three Council members down. Only Mega Salad is left, Bob.']
+  else if (s.done4 && !s.intro5) lines = ['The boss took all the snacks past the Lava Volcano, Bob.', 'There\'s a hot-air balloon on the WEST side of your swamp. Hop in!']
+  else if (s.done4 && !s.builds.obsidian) lines = ['A river of LAVA blocks the way to the volcano.', 'Build the Obsidian Bridge at the sign by the river!', 'Careful: lava pools burn! Unless you\'re Hot Sauce Bob (F) — he LOVES lava.']
+  else if (s.done4 && !s.forms.popcorn) lines = ['Lava geysers erupt every few seconds. Stand on one and WHOOSH up the volcano!', 'Up on the first ledge, the Kernel Kiln is SO hot it\'ll pop you into Popcorn Bob!']
+  else if (s.done4 && !s.beaten.onion) lines = ['Popcorn Bob is tiny! Squeeze through the gap in the rock ring to reach the next geyser.', 'Popcorn Bob\'s J goes POP and hits everything around him.', 'Sir Onion has 4 layers: FREEZE then smash, then FIRE, then POPCORN POP, then anything!']
+  else if (s.done4 && s.done5) lines = ['Sir Onion is peeled, Bob. Heh heh.', 'There are 5 golden chips in the volcano — some are IN the lava. Hot Sauce Bob can grab those!']
   else lines = ['ALL FOUR Council members are beaten, Bob. Heh. Heh heh.', 'There are 5 golden chips on the mountain. Find them all for a Frost Crown!']
   if (sneaky) lines = [...lines, sneaky]
   return lines
@@ -168,6 +193,25 @@ function npcDialog(w, id) {
     if (st?.s === 'active') return { lines: [L('Shelly', 'WHAT A RACE! You and that snail were MADE for each other! Here\'s your prize!')], after: () => completeQuest(w, 'snailrace') }
     return { lines: [L('Shelly', st?.s === 'done' ? 'Another lap, champ?' : 'Welcome to the TURBO SNAIL DERBY! Ride a snail around the frozen pond — 2 laps through the rings!'), ...(st ? [] : [L('Bob', 'SNAILS ARE SLOW.'), L('Shelly', 'Not TURBO snails! UP to speed up, LEFT/RIGHT to steer. It\'s icy, so it slides! Beat Slick and win 35 candy and a beanie!')])], options: [{ label: '🐌 Race!', act: () => startRace(w, 'slick') }, { label: 'Maybe later', act: () => {} }] }
   }
+  if (id === 'ember') {
+    const st = q.gems
+    if (!st) return { lines: [L('Chief Ember', 'Ahhh, a visitor! Welcome to Sizzleton, little blob. I am Chief Ember. I am very old and very warm.'), L('Bob', 'HAVE YOU SEEN A MOUNTAIN OF SNACKS GO BY?'), L('Chief Ember', 'A strange cart full of snacks rolled past, yes… And it knocked our 3 fire gems out of their shrine! Find them and I\'ll pay 35 candy.')], options: [{ label: 'Find the fire gems', act: () => acceptQuest(w, 'gems') }, { label: 'Not now', act: () => {} }] }
+    if (st.s === 'active' && questReady(w, 'gems')) return { lines: [L('Chief Ember', 'Our fire gems! Sizzleton glows again. Thank you, Bob.'), L('Bob', pick(SHOUTS.thanks))], after: () => completeQuest(w, 'gems') }
+    if (st.s === 'active') return { lines: [L('Chief Ember', `${s.got.gems.length} of 3 gems. One is far west, one is far east past the river, and one is up on the volcano ledge.`)] }
+    return { lines: [L('Chief Ember', 'Stay warm, little blob. Stay warm.')] }
+  }
+  if (id === 'sparky') {
+    const st = q.radishes
+    if (!st) return { lines: [L('Sparky', 'AAAH! Radish cannons! They shoot FIREBALLS! And I\'m a salamander and even I think that\'s too hot!'), L('Bob', 'RADISHES. THE SPICY VEGETABLE. SO CLOSE TO BEING A SNACK.'), L('Sparky', 'Freeze \'em first, then smash \'em! Get 6 and I\'ll give you 35 candy!')], options: [{ label: 'Defeat 6 radish cannons', act: () => acceptQuest(w, 'radishes') }, { label: 'Not now', act: () => {} }] }
+    if (st.s === 'active' && questReady(w, 'radishes')) return { lines: [L('Sparky', 'WOO! No more fireballs! You\'re the best!')], after: () => completeQuest(w, 'radishes') }
+    if (st.s === 'active') return { lines: [L('Sparky', `${st.n || 0} of 6 radishes! Freeze, then smash!`)] }
+    return { lines: [L('Sparky', 'Thanks again! I can finally take my afternoon lava nap!')] }
+  }
+  if (id === 'torchy') {
+    const st = q.turtlerace
+    if (st?.s === 'active') return { lines: [L('Torchy', 'You beat me AND my turtle! Respect. Here\'s your prize!')], after: () => completeQuest(w, 'turtlerace') }
+    return { lines: [L('Torchy', st?.s === 'done' ? 'Another lava run?' : 'Yo! Lava Turtle Run! Ride a lava turtle across the lava lake — turtles don\'t mind the heat! 2 laps through the rings!'), ...(st ? [] : [L('Bob', 'TURTLES ARE EVEN SLOWER THAN SNAILS.'), L('Torchy', 'LAVA turtles! UP to go, LEFT/RIGHT to steer. Win 40 candy and a Flame Hat!')])], options: [{ label: '🐢 Race!', act: () => startRace(w, 'torchy') }, { label: 'Maybe later', act: () => {} }] }
+  }
   if (id === 'yeti') return { lines: [L('Big Scoop', 'HOO HOO! Snowball buddy! You\'re the coolest blob I know. Get it? COOL?'), L('Bob', 'I GET IT. IT\'S NOT FUNNY.'), L('Big Scoop', 'HOO HOO HOO!')] }
   if (id === 'bruiser') return { lines: [L('Bruiser', 'Heh. You beat me fair and square, little blob. You\'re a real champion.'), L('Bob', 'I KNOW. WHERE\'S THE KALE WIZARD?'), L('Bruiser', 'Up the mushrooms, on Kale Tower. Zap that hedge!')] }
   return { lines: [L('?', '…')] }
@@ -240,6 +284,15 @@ function Game({ save, onEnd, onQuit }) {
     const cave = buildCave(scene)
     const ice = buildIce(scene)
     const iceSky = new THREE.Color('#d8ecff')
+    const lava = buildLava(scene)
+    const lavaSky = new THREE.Color('#5a2a2a')
+    const lavaNpcs = { ember: makeSalamander('#ff8a3a', { beard: true }), sparky: makeSalamander('#ffd23a'), torchy: makeSalamander('#e8433a', { goggles: true }), muffincrisp: makeMuffin() }
+    for (const [id, m] of Object.entries(lavaNpcs)) { const n = LAVA_NPCS[id]; m.position.set(n.x, terrainH(n.x, n.z), n.z); lava.group.add(m) }
+    const torchyTurtle = makeTurtle(); torchyTurtle.position.set(LAVA_NPCS.torchy.x + 3, terrainH(LAVA_NPCS.torchy.x + 3, LAVA_NPCS.torchy.z), LAVA_NPCS.torchy.z); lava.group.add(torchyTurtle)
+    const bobTurtle = makeTurtle('#3a2a4a'); bobTurtle.visible = false; scene.add(bobTurtle)
+    const rivalTurtle = makeTurtle('#4a2222'); rivalTurtle.visible = false; scene.add(rivalTurtle)
+    const onionModel = makeOnion(); onionModel.visible = false; scene.add(onionModel)
+    const onionIce = makeIceBlock(); onionIce.visible = false; scene.add(onionIce)
     const iceNpcs = { sundae: makeSnowCone('#ff9ac8', { hat: 'top' }), slush: makeSnowCone('#8ad8ff'), shelly: makeSnowCone('#8affc8', { whistle: true }), muffinfrost: makeMuffin(), yeti: makeYeti() }
     for (const [id, m] of Object.entries(iceNpcs)) { const n = ICE_NPCS[id]; m.position.set(n.x, terrainH(n.x, n.z), n.z); ice.group.add(m) }
     const shellySnail = makeRideSnail('#8affc8'); shellySnail.position.set(ICE_NPCS.shelly.x + 2.5, terrainH(ICE_NPCS.shelly.x + 2.5, ICE_NPCS.shelly.z), ICE_NPCS.shelly.z); ice.group.add(shellySnail)
@@ -280,13 +333,14 @@ function Game({ save, onEnd, onQuit }) {
     const candyMeshes = new Map()
     w.candies.forEach((c, i) => { const m = makeCandy(i, c.big); m.position.set(c.x, terrainH(c.x, c.z), c.z); scene.add(m); candyMeshes.set(c, m) })
     const enemyModels = new Map()
-    const mkEnemyModel = (e) => e.type === 'pea' ? makePea(e.fromBoss) : e.type === 'carrot' ? makeCarrot() : e.type === 'bull' ? makeBull() : e.type === 'copter' ? makeCopter() : e.type === 'carrotbot' ? makeCarrotBot() : e.type === 'turnip' ? makeTurnip() : e.type === 'snowcauli' ? makeSnowCauli() : e.type === 'tomato' ? makeTomato() : e.type === 'crouton' ? makeCrouton() : makeCelery(e.type === 'crunch')
+    const mkEnemyModel = (e) => e.type === 'pea' ? makePea(e.fromBoss) : e.type === 'carrot' ? makeCarrot() : e.type === 'bull' ? makeBull() : e.type === 'copter' ? makeCopter() : e.type === 'carrotbot' ? makeCarrotBot() : e.type === 'turnip' ? makeTurnip() : e.type === 'snowcauli' ? makeSnowCauli() : e.type === 'radish' ? makeRadish() : e.type === 'lentil' ? makeLentil() : e.type === 'eggplant' ? makeEggplant() : e.type === 'tomato' ? makeTomato() : e.type === 'crouton' ? makeCrouton() : makeCelery(e.type === 'crunch')
     let kingModel = null
     // pools
     const pool = (maker) => { const list = []; return { get(i) { while (list.length <= i) { const m = maker(); scene.add(m); list.push(m) } list[i].visible = true; return list[i] }, hideFrom(i) { for (let k = i; k < list.length; k++) list[k].visible = false } } }
     const shotPools = { pea: pool(() => makeShot('pea')), carrot: pool(() => makeShot('carrot')), celery: pool(() => makeShot('celery')), bomb: pool(() => makeShot('bomb')) }
     const bombPool = pool(makeBomb), spearPool = pool(makeSpear), leafPool = pool(makeLeaf), seedPool = pool(makeSeed), missilePool = pool(makeMissile), laserPool = pool(makeLaserShot)
-    const shotPoolsExtra = { bull: pool(() => makeShot('celery')), copter: pool(() => makeCopter()), kale: pool(makeLeaf), carrotbot: pool(makeCarrotBot), turnip: pool(makeTurnip), laser: pool(makeLaserShot), icebolt: pool(makeIceBolt), snowball: pool(makeSnowball), icecube: pool(makeIceCube), tomato: pool(() => makeTomato()), crouton: pool(makeCrouton), snowcauli: pool(makeSnowCauli) }
+    const shotPoolsExtra = { bull: pool(() => makeShot('celery')), copter: pool(() => makeCopter()), kale: pool(makeLeaf), carrotbot: pool(makeCarrotBot), turnip: pool(makeTurnip), laser: pool(makeLaserShot), icebolt: pool(makeIceBolt), snowball: pool(makeSnowball), icecube: pool(makeIceCube), tomato: pool(() => makeTomato()), crouton: pool(makeCrouton), snowcauli: pool(makeSnowCauli), radish: pool(makeRadish), lentil: pool(makeLentil), eggplant: pool(makeEggplant), fireball: pool(makeFireball) }
+    const fireballPool = pool(makeFireball)
     const snowballPool = pool(makeSnowball), tomatoBombPool = pool(() => makeTomato()), discPool = pool(makeCucumberDisc)
     const warnPool = pool(() => { const m = new THREE.Mesh(new THREE.CircleGeometry(1, 24), new THREE.MeshBasicMaterial({ color: 0xff3a3a, transparent: true, opacity: 0.45, depthWrite: false })); m.rotation.x = -Math.PI / 2; return m })
     const boltPool = pool(() => new THREE.Line(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(3 * 40), 3)), new THREE.LineBasicMaterial({ color: 0xfff26a })))
@@ -390,7 +444,7 @@ function Game({ save, onEnd, onQuit }) {
       tapped.clear(); released.clear()
       // the camera drifts behind Bob while he moves forward (and while rolling)
       const moving = Math.hypot(mx, mz) > 0.1
-      if (w.race?.mode === 'fly' || w.race?.mode === 'cart' || w.race?.mode === 'snail' || w.chase) { let d = (b.yaw + Math.PI) - camYaw; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2; camYaw += d * Math.min(1, dt * 5) }
+      if (w.race?.mode === 'fly' || w.race?.mode === 'cart' || w.race?.mode === 'snail' || w.race?.mode === 'turtle' || w.chase) { let d = (b.yaw + Math.PI) - camYaw; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2; camYaw += d * Math.min(1, dt * 5) }
       else if (moving && iz >= 0 && !dragging && !keys.has('KeyZ') && !keys.has('KeyX')) {
         let d = (b.yaw + Math.PI) - camYaw; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2
         camYaw += d * Math.min(1, dt * (b.rolling ? 2.2 : 0.9) * (Math.abs(ix) > 0 && iz === 0 ? 0.6 : 1))
@@ -423,9 +477,10 @@ function Game({ save, onEnd, onQuit }) {
           case 'stomp': sfx.squish(); break
           case 'checkpoint': sfx.coin(); showToast(`📍 ${ev.name} — checkpoint! Hearts refilled.`); persist(); break
           case 'lollipop': sfx.bigCandy(); showToast(`🍭 Golden lollipop! (${ev.n} / 3)`, 'good'); persist(); break
-          case 'chip': sfx.power(); showToast(`✨ Secret GOLDEN CHIP! +10 candy (${ev.n} / ${ev.ice ? ICE_CHIPS.length : ev.sky ? SKY_CHIPS.length : ev.cave ? CAVE_CHIPS.length : CHIPS.length})`, 'good'); persist(); break
+          case 'chip': sfx.power(); showToast(`✨ Secret GOLDEN CHIP! +10 candy (${ev.n} / ${ev.ice ? ICE_CHIPS.length : ev.lava ? LAVA_CHIPS.length : ev.sky ? SKY_CHIPS.length : ev.cave ? CAVE_CHIPS.length : CHIPS.length})`, 'good'); persist(); break
           case 'hat': sfx.power(); showToast(`🎩 New hat: ${HATS[ev.id].icon} ${HATS[ev.id].name}! (Press I to wear it)`, 'good'); persist(); break
-          case 'power': sfx.power(); if (ev.id === 'hot') { setDialog({ i: 0, lines: [{ who: '🌶️ GIANT CHILI', text: 'Bob became HOT SAUCE BOB!' }, { who: '🟢 Bob', text: 'HOT HOT HOT HOT HOT!! I LOVE IT! I HATE IT! I LOVE IT!' }, { who: '🍩 Glazey', text: 'Hot Sauce Bob runs super fast and breathes FIRE with J! Press F to switch back to normal Bob.' }, { who: '🍩 Glazey', text: 'Now go burn those roots east of Diggington!' }] }); persist(); break }
+          case 'power': sfx.power(); if (ev.id === 'popcorn') { setDialog({ i: 0, lines: [{ who: '🍿 THE KERNEL KILN', text: 'POP! POP-POP-POP! Bob became POPCORN BOB!' }, { who: '🟢 Bob', text: 'I\'M POPCORN! I\'M A SNACK! I\'M MY OWN FAVORITE SNACK!' }, { who: '🍩 Glazey', text: 'Popcorn Bob is tiny — he fits through cracks in the rock! And J goes POP, hitting everything around you.' }, { who: '🍩 Glazey', text: 'Find the ring of rocks with a tiny gap. Squeeze in and ride that geyser up! Press F to change forms.' }] }); persist(); break }
+            if (ev.id === 'hot') { setDialog({ i: 0, lines: [{ who: '🌶️ GIANT CHILI', text: 'Bob became HOT SAUCE BOB!' }, { who: '🟢 Bob', text: 'HOT HOT HOT HOT HOT!! I LOVE IT! I HATE IT! I LOVE IT!' }, { who: '🍩 Glazey', text: 'Hot Sauce Bob runs super fast and breathes FIRE with J! Press F to switch back to normal Bob.' }, { who: '🍩 Glazey', text: 'Now go burn those roots east of Diggington!' }] }); persist(); break }
             if (ev.id === 'jelly') { setDialog({ i: 0, lines: [{ who: '🍮 MAGIC JELLY', text: 'Bob became JELLY BOB!' }, { who: '🟢 Bob', text: 'I\'M SO WOBBLY! THIS IS THE BEST DAY OF MY LIFE!' }, { who: '🍩 Glazey', text: 'Jelly Bob jumps WAY higher! Hold SPACE and let go to BOING. In the air, press J to JELLY SLAM!' }, { who: '🍩 Glazey', text: 'Use it to jump up the High Ledge past the chasm. Press F to switch forms.' }] }); persist(); break }
             if (ev.id === 'glide') { setDialog({ i: 0, lines: [{ who: '🥞 MAGIC PANCAKES', text: 'Bob learned PANCAKE GLIDE!' }, { who: '🍩 Glazey', text: 'Hold SPACE while you\'re falling and you\'ll flatten into a pancake and float!' }, { who: '🟢 Bob', text: 'I\'M A PANCAKE! THE BEST KIND OF FOOD! WAIT—' }, { who: '🍩 Glazey', text: 'Now glide down to Beetroot Ranch — the big island below Pancake Peak.' }] }); persist(); break } setDialog({ i: 0, lines: [{ who: '🍮 SPRING PUDDING', text: 'Bob learned SPRING JUMP!' }, { who: '🍩 Glazey', text: 'Hold SPACE to squish down… then LET GO to BOING way up high!' }, { who: '🟢 Bob', text: 'BOING! …THAT PUDDING WAS DELICIOUS, BY THE WAY.' }, { who: '🍩 Glazey', text: 'Now BOING up onto King Broccoli\'s cliff, far to the north!' }] }); persist(); break
           case 'factory': sfx.coin(); showToast(`🏭 The snack factory made ${ev.n} candy!`); break
@@ -436,8 +491,8 @@ function Game({ save, onEnd, onQuit }) {
           case 'raceStart': sfx.beep(); break
           case 'raceGo': sfx.go(); break
           case 'ring': sfx.ring(); break
-          case 'raceWin': sfx.fanfare(); showToast(`🏁 YOU WIN! Talk to ${{ zippy: 'Zippy', dusty: 'Dusty', slick: 'Shelly' }[ev.id] || 'Gus'} for your prize!`, 'good'); persist(); break
-          case 'raceLose': sfx.hurt(); showToast(`${{ zippy: '☁️ Zippy', dusty: '🦔 Dusty', slick: '🐌 Slick' }[ev.id] || '🐛 Gus'} won this time. Talk to them for a rematch!`, 'bad'); break
+          case 'raceWin': sfx.fanfare(); showToast(`🏁 YOU WIN! Talk to ${{ zippy: 'Zippy', dusty: 'Dusty', slick: 'Shelly', torchy: 'Torchy' }[ev.id] || 'Gus'} for your prize!`, 'good'); persist(); break
+          case 'raceLose': sfx.hurt(); showToast(`${{ zippy: '☁️ Zippy', dusty: '🦔 Dusty', slick: '🐌 Slick', torchy: '🦎 Torchy' }[ev.id] || '🐛 Gus'} won this time. Talk to them for a rematch!`, 'bad'); break
           case 'crunchWake': sfx.bossRoar(); showToast('🥬 SIR CRUNCHALOT, the giant celery knight!', 'boss'); break
           case 'thud': sfx.bonk(); shake = 0.25; break
           case 'crunchDefeated': sfx.fanfare(); showToast('🥬 Sir Crunchalot is defeated! The Spring Pudding appeared at the shrine!', 'good'); persist(); break
@@ -520,11 +575,24 @@ function Game({ save, onEnd, onQuit }) {
           case 'sprinkles': sfx.bigCandy(); showToast(`✨ Found a jar of magic sprinkles! (${ev.n} / 3)`, 'good'); persist(); break
           case 'saladStart': sfx.bossRoar(); setDialog({ i: 0, lines: [{ who: '🥗 MEGA SALAD', text: 'SO. You beat my friends. Broccoli. Kale. Brussels. Now face the BIGGEST, LEAFIEST, HEALTHIEST of us all!' }, { who: '🟢 Bob', text: 'YOU\'RE A BOWL OF LETTUCE.' }, { who: '🥗 MEGA SALAD', text: 'I AM SO MUCH MORE THAN LETTUCE! I have TOMATOES! CUCUMBERS! CROUTONS! And a LIGHT VINAIGRETTE!' }, { who: '🍩 Glazey', text: 'FREEZE him (Q, then L), then roll into him or jump on him! Jump over his dressing waves!' }] }); break
           case 'dressing': sfx.whoosh(); break
-          case 'immune': { const now = performance.now(); if (now - (window.__lastImmune || 0) > 2500) { window.__lastImmune = now; showToast(ev.kind === 'lettuce' ? '🥬 Only FIRE hurts the Lettuce Lord! (Hot Sauce Bob: F, then J)' : ev.kind === 'cucumber' ? '🥒 Only LIGHTNING hurts the Cucumber Captain! (Q for ⚡, then L)' : ev.kind === 'tomato' ? '🍅 FREEZE the Tomato Titan first (❄️ L), then smash him!' : '🥗 FREEZE Mega Salad first (❄️ L), then hit him!', 'boss') } sfx.shield() } break
+          case 'immune': { const now = performance.now(); if (now - (window.__lastImmune || 0) > 2500) { window.__lastImmune = now; showToast(ev.kind === 'onion0' ? '🧅 FREEZE Sir Onion first (❄️ L), then smash him!' : ev.kind === 'onion1' ? '🧅 This layer needs FIRE! (Hot Sauce Bob: F, then J)' : ev.kind === 'onion2' ? '🧅 This layer needs a POPCORN POP! (Popcorn Bob: F, then J)' : ev.kind === 'lettuce' ? '🥬 Only FIRE hurts the Lettuce Lord! (Hot Sauce Bob: F, then J)' : ev.kind === 'cucumber' ? '🥒 Only LIGHTNING hurts the Cucumber Captain! (Q for ⚡, then L)' : ev.kind === 'tomato' ? '🍅 FREEZE the Tomato Titan first (❄️ L), then smash him!' : '🥗 FREEZE Mega Salad first (❄️ L), then hit him!', 'boss') } sfx.shield() } break
           case 'saladSplit': sfx.boom(); shake = 0.6; burst(ev.x, ev.y + 3, ev.z, '#7ad84a', 30, 9, 1.6); setDialog({ i: 0, lines: [{ who: '🥗 MEGA SALAD', text: 'NOOOO! My bowl! Fine… TOSS THE SALAD! RISE, MY INGREDIENTS!' }, { who: '🟢 Bob', text: 'HE SPLIT INTO THREE?! THAT\'S CHEATING!' }, { who: '🍩 Glazey', text: 'Lettuce Lord: FIRE. Tomato Titan: FREEZE then smash. Cucumber Captain: LIGHTNING. Use everything you\'ve learned, Bob!' }] }); break
           case 'partDown': sfx.poof(); shake = 0.3; burst(ev.x, ev.y + 1, ev.z, ev.kind === 'lettuce' ? '#7ad84a' : ev.kind === 'tomato' ? '#e8203a' : '#d8f0a8', 24, 7, 1.4); showToast(ev.kind === 'lettuce' ? '🥬 The Lettuce Lord is toast!' : ev.kind === 'tomato' ? '🍅 The Tomato Titan is squashed!' : '🥒 The Cucumber Captain is pickled!', 'good'); break
           case 'saladDefeated': sfx.fanfare(); shake = 0.6; break
           case 'chapter4Clear': persist(); onEnd(4); break
+          case 'balloon': sfx.whoosh(); break
+          case 'lavaArrive': sfx.land(); persist(); if (!w.save.intro5) { w.save.intro5 = true; persist(); setDialog({ i: 0, lines: [{ who: '🟢 Bob', text: 'HOT! HOT HOT HOT! WHY IS EVERYTHING ON FIRE?!' }, { who: '🦎 Chief Ember', text: 'Welcome to Sizzleton, little blob! Mind the lava. It\'s… quite hot.' }, { who: '🍩 Glazey', text: 'The snacks went past this volcano, Bob. And the volcano is guarded by SIR ONION, the Weeping Knight.' }, { who: '🦎 Chief Ember', text: 'You\'ll need a bridge over the lava river. And the volcano\'s geysers will carry you up — if you time it right!' }, { who: '🍩 Glazey', text: 'The balloon takes you home any time. Heh. Heh heh.' }] }) } else showToast('🎈 Sizzleton — welcome back!'); break
+          case 'burn': sfx.sizzle(); burst(ev.x, ev.y + 0.5, ev.z, '#ff7a1a', 14, 5); break
+          case 'fizzle': sfx.sizzle(); burst(ev.x, ev.y + 0.3, ev.z, '#ff8a2a', 6, 2); break
+          case 'geyser': sfx.geyser(); shake = 0.25; burst(ev.x, b.y, ev.z, '#ff8a2a', 20, 6, 1.4); break
+          case 'popBurst': sfx.pop(); ringFX(ev.x, ev.y, ev.z, 5, '#fff2a8'); burst(ev.x, ev.y + 0.6, ev.z, '#fff8e0', 22, 7, 1.2); break
+          case 'gem': sfx.bigCandy(); showToast(`💎 Found a fire gem! (${ev.n} / 3)`, 'good'); persist(); break
+          case 'onionStart': sfx.bossRoar(); setDialog({ i: 0, lines: [{ who: '🧅 Sir Onion', text: '*sniff* Halt, blob! I am SIR ONION, the Weeping Knight! None shall pass to the fortress! *sniff*' }, { who: '🟢 Bob', text: 'WHY ARE YOU CRYING?' }, { who: '🧅 Sir Onion', text: 'I\'M AN ONION! I ALWAYS CRY! And soon YOU will too! I have FOUR LAYERS of armor!' }, { who: '🍩 Glazey', text: 'Peel him one layer at a time, Bob! First FREEZE him and smash him. Then FIRE. Then POPCORN POP. Then anything!' }] }); break
+          case 'onionCry': sfx.sob(); break
+          case 'onionRings': sfx.whoosh(); break
+          case 'peel': sfx.shatter(); shake = 0.45; burst(ev.x, ev.y + 3, ev.z, ['#b878c8', '#e8b8e8', '#f8e8f8', '#fffbe8'][ev.layer], 30, 8, 1.6); showToast(ev.layer < 3 ? `🧅 PEELED! Next: ${['', '🔥 FIRE (Hot Sauce Bob)', '🍿 POPCORN POP', '💥 ANYTHING!'][ev.layer + 1]}` : '🧅 Sir Onion is down to nothing!', 'good'); break
+          case 'onionDefeated': sfx.fanfare(); shake = 0.6; break
+          case 'chapter5Clear': persist(); onEnd(5); break
           default: break
         }
       }
@@ -541,6 +609,10 @@ function Game({ save, onEnd, onQuit }) {
       if (!b.onGround && b.vy > 4) { sy = 1.15; sxz = 0.9 }
       if (b.gliding) { sy = 0.35; sxz = 1.6 }
       rideCloud.visible = b.riding === true || (w.race?.mode === 'fly')
+      bobTurtle.visible = w.race?.mode === 'turtle'
+      if (bobTurtle.visible) { bobTurtle.position.set(b.x, b.y - 0.9, b.z); bobTurtle.rotation.y = b.yaw }
+      rivalTurtle.visible = w.race?.mode === 'turtle'
+      if (rivalTurtle.visible) { const g2 = w.race.gus; rivalTurtle.position.set(g2.x, terrainH(g2.x, g2.z), g2.z); rivalTurtle.rotation.y = g2.yaw || 0; lavaNpcs.torchy.position.set(g2.x, terrainH(g2.x, g2.z) + 0.9, g2.z); lavaNpcs.torchy.rotation.y = g2.yaw || 0 } else lavaNpcs.torchy.position.set(LAVA_NPCS.torchy.x, terrainH(LAVA_NPCS.torchy.x, LAVA_NPCS.torchy.z), LAVA_NPCS.torchy.z)
       bobSnail.visible = w.race?.mode === 'snail'
       if (bobSnail.visible) { bobSnail.position.set(b.x, b.y, b.z); bobSnail.rotation.y = b.yaw }
       slick.visible = w.race?.mode === 'snail'
@@ -565,7 +637,8 @@ function Game({ save, onEnd, onQuit }) {
       u.bodyMat.transparent = form === 'jelly'; u.bodyMat.opacity = form === 'jelly' ? 0.72 : 1
       if (form === 'jelly' && b.onGround) { const wob = Math.sin(t * 14) * 0.05; bob.scale.x *= 1 + wob; bob.scale.y *= 1 - wob }
       if (form === 'hot' && Math.random() < dt * 14) burst(b.x + (Math.random() - 0.5) * 0.8, b.y + 1.5 * b.size, b.z + (Math.random() - 0.5) * 0.8, Math.random() < 0.5 ? '#ff5a1a' : '#ffd23a', 1, 2, 0.8)
-      const tint = form === 'hot' ? new THREE.Color('#ff3a1a') : form === 'jelly' ? new THREE.Color('#ff7ab8') : b.gross > 0 ? new THREE.Color('#b8d84a') : b.copy ? new THREE.Color({ pea: '#5ad84a', carrot: '#ffaa4a', celery: '#c8ffaa', bomb: '#6ad84a' }[b.copy.kind]) : u.base
+      if (form === 'popcorn' && Math.random() < dt * 4) burst(b.x + (Math.random() - 0.5) * 0.6, b.y + 0.7, b.z + (Math.random() - 0.5) * 0.6, '#fff8e0', 1, 2, 1.2)
+      const tint = form === 'popcorn' ? new THREE.Color('#fff2b8') : form === 'hot' ? new THREE.Color('#ff3a1a') : form === 'jelly' ? new THREE.Color('#ff7ab8') : b.gross > 0 ? new THREE.Color('#b8d84a') : b.copy ? new THREE.Color({ pea: '#5ad84a', carrot: '#ffaa4a', celery: '#c8ffaa', bomb: '#6ad84a' }[b.copy.kind]) : u.base
       u.bodyMat.color.lerp(tint, Math.min(1, dt * 8))
       bob.visible = !(b.inv > 0 && Math.floor(t * 14) % 2 === 0)
       const sh = groundH(w, b.x, b.z, b.y + 0.3)
@@ -647,9 +720,39 @@ function Game({ save, onEnd, onQuit }) {
         if (Math.hypot(b.x - n.x, b.z - n.z) < 14) m.rotation.y = Math.atan2(b.x - n.x, b.z - n.z)
       }
       const fl = w.flight
-      fade.style.opacity = fl?.kind === 'gondola' ? String(Math.max(0, Math.sin(Math.min(1, fl.t / fl.dur) * Math.PI) * 1.6 - 0.3)) : '0'
+      fade.style.background = fl?.kind === 'balloon' ? '#ffb070' : '#fff'
+      fade.style.opacity = fl?.kind === 'gondola' || fl?.kind === 'balloon' ? String(Math.max(0, Math.sin(Math.min(1, fl.t / fl.dur) * Math.PI) * 1.6 - 0.3)) : '0'
       snow.visible = inIce
       if (inIce) { snow.position.set(camera.position.x, camera.position.y - 10, camera.position.z); const sp = snowGeo.attributes.position.array; for (let i = 0; i < snowN; i++) { sp[i * 3 + 1] -= dt * 3; sp[i * 3] += Math.sin(t + i) * dt * 0.5; if (sp[i * 3 + 1] < 0) sp[i * 3 + 1] = 30 } snowGeo.attributes.position.needsUpdate = true }
+      // the volcano land
+      const inLava = b.x < LAVA_X || (w.flight?.kind === 'balloon' && w.flight.tx < LAVA_X)
+      lava.group.visible = b.x < LAVA_X + 300
+      lava.swampBalloon.visible = !!s.beaten.salad || UNLOCK_ALL
+      lava.swampBalloon.userData.bal.position.y = 6 + Math.sin(t * 1.5) * 0.3; lava.balloonBack.userData.bal.position.y = 6 + Math.sin(t * 1.5 + 1) * 0.3
+      lavaMat.color.setHSL(0.05 + Math.sin(t * 2) * 0.015, 1, 0.52 + Math.sin(t * 3) * 0.04)
+      lava.obsidian.visible = !!s.builds.obsidian; lava.plots.obsidian.visible = !s.builds.obsidian
+      lava.spa.visible = !!s.builds.spa; lava.plots.spa.visible = !s.builds.spa
+      lava.geysers.forEach((gg, i) => { const on = geyserOn(w, GEYSERS[i]); gg.col.visible = on; if (on) gg.col.scale.set(1 + Math.sin(t * 30) * 0.1, 1, 1 + Math.sin(t * 30) * 0.1); else if (((w.t + GEYSERS[i].phase) % 3.2) > 2.6 && Math.random() < dt * 20 && inLava) burst(GEYSERS[i].x, GEYSERS[i].y + 0.4, GEYSERS[i].z, '#ff8a2a', 1, 3) })
+      lava.smoke.forEach((p, i) => { const k = ((t * 0.12 + i / lava.smoke.length) % 1); p.position.set(CONE.x + Math.sin(i * 2.3) * 4 + k * 6, CRATER.h + 4 + k * 26, CONE.z + Math.cos(i * 1.7) * 4); p.scale.setScalar(0.6 + k * 1.6); p.material.opacity = 0.45 * (1 - k) })
+      lava.turtleRings.forEach((r2, i) => { r2.visible = w.race?.mode === 'turtle' && w.race.state === 'go' && (w.race.ring % 6) === i })
+      lava.gems.forEach((m, i) => { m.visible = !s.got.gems.includes(i); m.rotation.y = t * 2 })
+      lava.chips.forEach((m, i) => { m.visible = !s.got.lavachips.includes(i); m.rotation.y = t * 2 })
+      lava.kiln.children.forEach((c, i) => { if (c.geometry?.type === 'SphereGeometry' && i > 3) c.position.y = 4.3 + Math.abs(Math.sin(t * 6 + i)) * 0.8 })
+      for (const [id, m] of Object.entries(lavaNpcs)) { if (id === 'torchy' && w.race?.mode === 'turtle') continue; const n = LAVA_NPCS[id]; if (Math.hypot(b.x - n.x, b.z - n.z) < 14) m.rotation.y = Math.atan2(b.x - n.x, b.z - n.z) }
+      // Sir Onion
+      const on = w.onion
+      onionModel.visible = !!on && on.state !== 'gone' && !(on.flash > 0 && Math.floor(t * 30) % 2 === 0)
+      if (on) {
+        const u2 = onionModel.userData
+        onionModel.position.set(on.x, on.y - (on.state === 'dead' ? (3 - on.st) * 1.2 : 0), on.z); onionModel.rotation.y = on.yaw || 0
+        u2.layers.forEach((l, i) => { l.visible = i >= on.layer })
+        const rTop = u2.rad[on.layer]
+        u2.face.position.z = rTop * 0.95; u2.face.position.y = (rTop - 2.5) * 1.2
+        u2.helm.position.y = rTop * 2 - 0.1; u2.sword.rotation.x = on.state === 'charge' ? -1.2 : Math.sin(t * 2) * 0.2
+        u2.face.children.forEach(c => { if (c.material?.color?.getHex?.() === 0x8ad8ff) c.position.y = 2.6 - ((t * 1.5) % 1) * 1.2 })
+        onionIce.visible = on.frozen > 0; if (onionIce.visible) { onionIce.position.set(on.x, on.y, on.z); onionIce.scale.set(rTop * 2.4, rTop * 2.6, rTop * 2.4) }
+        if (on.state === 'tears' && Math.random() < dt * 25) burst(on.x + (Math.random() - 0.5) * 2, on.y + rTop * 1.6, on.z + 1.5, '#8ad8ff', 1, 3)
+      } else onionIce.visible = false
       // Mega Salad
       const sk = w.salad
       saladModel.visible = !!sk && sk.hp > 0 && !(sk.flash > 0 && Math.floor(t * 30) % 2 === 0)
@@ -752,8 +855,9 @@ function Game({ save, onEnd, onQuit }) {
       for (const sh of w.shots) { const P = shotPools[sh.kind] || shotPoolsExtra[sh.kind]; const m = P.get(sh.kind in counts ? counts[sh.kind]++ : (cx2[sh.kind] = (cx2[sh.kind] || 0) + 1) - 1); if (sh.kind in shotPoolsExtra) m.scale.setScalar(sh.kind === 'laser' ? 1 : 0.6); m.position.set(sh.x, sh.y, sh.z); m.rotation.y = Math.atan2(sh.vx, sh.vz); if (sh.kind === 'pea') m.rotation.x = t * 10 }
       for (const k of Object.keys(counts)) shotPools[k].hideFrom(counts[k])
       for (const k of Object.keys(shotPoolsExtra)) shotPoolsExtra[k].hideFrom(cx2[k] || 0)
-      let nb = 0, ns = 0, nl = 0, nsd = 0, nm = 0, nla = 0, nsb = 0, ntb = 0, ndc = 0
+      let nb = 0, ns = 0, nl = 0, nsd = 0, nm = 0, nla = 0, nsb = 0, ntb = 0, ndc = 0, nfb = 0
       for (const sh of w.eshots) {
+        if (sh.kind === 'fireball') { const m = fireballPool.get(nfb++); m.position.set(sh.x, sh.y, sh.z); continue }
         if (sh.kind === 'snowball') { const m = snowballPool.get(nsb++); m.position.set(sh.x, sh.y, sh.z); continue }
         if (sh.tomato) { const m = tomatoBombPool.get(ntb++); m.position.set(sh.x, sh.y - 0.5, sh.z); m.scale.setScalar(sh.landed && sh.fuse < 0.8 ? 1 + (0.8 - sh.fuse) * 0.6 : 1); continue }
         if (sh.disc) { const m = discPool.get(ndc++); m.position.set(sh.x, sh.y, sh.z); m.rotation.y = t * 15; continue }
@@ -764,8 +868,8 @@ function Game({ save, onEnd, onQuit }) {
         if (sh.kind === 'bomb') { const m = bombPool.get(nb++); m.position.set(sh.x, sh.y, sh.z); const blink = sh.landed && Math.floor(t * (sh.fuse < 1 ? 14 : 6)) % 2 === 0; m.userData.fuse.visible = !sh.landed || blink; m.scale.setScalar(sh.landed && sh.fuse < 0.8 ? 1 + (0.8 - sh.fuse) * 0.6 : 1); m.rotation.y = t * (sh.landed ? 0 : 6) }
         else { const m = spearPool.get(ns++); m.position.set(sh.x, sh.y, sh.z); m.lookAt(sh.x + sh.vx, sh.y + sh.vy, sh.z + sh.vz) }
       }
-      bombPool.hideFrom(nb); spearPool.hideFrom(ns); leafPool.hideFrom(nl); seedPool.hideFrom(nsd); missilePool.hideFrom(nm); laserPool.hideFrom(nla); snowballPool.hideFrom(nsb); tomatoBombPool.hideFrom(ntb); discPool.hideFrom(ndc)
-      w.warns.forEach((r, i) => { const m = warnPool.get(i); m.position.set(r.x, r.y + 0.12, r.z); m.scale.setScalar(r.r * (1.2 - Math.max(0, r.t) * 0.3)); m.material.opacity = r.done ? 0 : 0.3 + Math.sin(t * 20) * 0.15 }); warnPool.hideFrom(w.warns.length)
+      bombPool.hideFrom(nb); spearPool.hideFrom(ns); leafPool.hideFrom(nl); seedPool.hideFrom(nsd); missilePool.hideFrom(nm); laserPool.hideFrom(nla); snowballPool.hideFrom(nsb); tomatoBombPool.hideFrom(ntb); discPool.hideFrom(ndc); fireballPool.hideFrom(nfb)
+      w.warns.forEach((r, i) => { const m = warnPool.get(i); m.position.set(r.x, r.y + 0.12, r.z); m.scale.setScalar(r.r * (1.2 - Math.max(0, r.t) * 0.3)); m.material.opacity = r.done ? 0 : 0.3 + Math.sin(t * 20) * 0.15; m.material.color.set(r.tear ? '#3a8aff' : '#ff3a3a') }); warnPool.hideFrom(w.warns.length)
       // lightning bolts
       w.zaps.forEach((z, i) => {
         const line = boltPool.get(i), arr = line.geometry.attributes.position.array
@@ -793,14 +897,14 @@ function Game({ save, onEnd, onQuit }) {
       // sky + music by area
       const inCave = b.y < CAVE_Y + 2 && !(w.flight && w.flight.kind !== 'cavein' && b.y > CAVE_Y - 4)
       const inCandy = b.z < -50, inSky = (b.y > SKY_Y - 10 || !!w.flight) && !inCave
-      const bossy = !!w.yetiFight || (!!w.salad && w.salad.hp > 0) || w.saladParts.some(p => p.hp > 0) || !!w.mech || (w.emperor && w.emperor.state !== 'dead') || !!w.chase || (w.boss && w.boss.state !== 'dead') || (w.crunch?.awake && Math.hypot(b.x - w.crunch.x, b.z - w.crunch.z) < 26) || (w.wizard && w.wizard.state !== 'dead') || !!battleRef.current
-      scene.background.lerp(inCave ? caveDark : inIce ? iceSky : bossy ? skyBoss : inSky ? skyBlue : inCandy ? skyCandy : skySwamp, Math.min(1, dt * (inCave ? 4 : 1.5))); scene.fog.color.copy(scene.background)
+      const bossy = (!!w.onion && w.onion.state !== 'dead') || !!w.yetiFight || (!!w.salad && w.salad.hp > 0) || w.saladParts.some(p => p.hp > 0) || !!w.mech || (w.emperor && w.emperor.state !== 'dead') || !!w.chase || (w.boss && w.boss.state !== 'dead') || (w.crunch?.awake && Math.hypot(b.x - w.crunch.x, b.z - w.crunch.z) < 26) || (w.wizard && w.wizard.state !== 'dead') || !!battleRef.current
+      scene.background.lerp(inCave ? caveDark : inLava ? lavaSky : inIce ? iceSky : bossy ? skyBoss : inSky ? skyBlue : inCandy ? skyCandy : skySwamp, Math.min(1, dt * (inCave ? 4 : 1.5))); scene.fog.color.copy(scene.background)
       scene.fog.far += ((inCave ? 75 : inSky ? 260 : 150) - scene.fog.far) * Math.min(1, dt * 2); scene.fog.near = inCave ? 12 : inSky ? 80 : 45
       if (hemi) hemi.intensity += ((inCave ? 0.75 : 1.5) - hemi.intensity) * Math.min(1, dt * 3)
       sun.intensity += ((inCave ? 0.2 : 1.5) - sun.intensity) * Math.min(1, dt * 3)
       bobLight.intensity = inCave ? 2.2 : 0; bobLight.position.set(b.x, b.y + 3, b.z)
       cave.group.visible = inCave || b.y < -5
-      playMusic(bossy ? 'boss' : inIce ? 'ice' : inCave ? 'cave' : inSky ? 'sky' : inCandy ? 'candy' : 'swamp')
+      playMusic(bossy ? 'boss' : inLava ? 'lava' : inIce ? 'ice' : inCave ? 'cave' : inSky ? 'sky' : inCandy ? 'candy' : 'swamp')
 
       // camera
       if (shake > 0) shake -= dt
@@ -861,8 +965,8 @@ function Game({ save, onEnd, onQuit }) {
           prompt: nbI ? (nbI.kind === 'build' ? `E — Build ${ALL_BUILDS[nbI.id].name} (${UNLOCK_ALL ? 'FREE' : ALL_BUILDS[nbI.id].cost + ' 🍬'})` : nbI.kind === 'shop' ? `E — Shop at ${nbI.id === 'muffinbottom' ? 'Muffinbottom' : 'Muffintop'}'s` : nbI.kind === 'battle' ? 'E — Challenge Bruiser!' : `E — Talk to ${(NPCS[nbI.id] || SKY_NPCS[nbI.id]).name}`) : null,
           objective: objective(s),
           quests: Object.entries(s.quests).filter(([, q]) => q.s === 'active').map(([id, q]) => ({ id, name: ALL_QUESTS[id].name, n: id === 'race' || id === 'skyrace' ? (q.n ? `Talk to ${id === 'race' ? 'Gus' : 'Zippy'}!` : '') : `${q.n || 0} / ${ALL_QUESTS[id].goal}`, ready: questReady(w, id) })),
-          boss: w.salad && w.salad.hp > 0 && w.salad.state !== 'intro' ? { name: `MEGA SALAD${w.salad.frozen > 0 ? ' ❄️ FROZEN — HIT HIM!' : ''}`, hp: w.salad.hp / BOWL_HP } : w.saladParts.some(p => p.hp > 0) ? { name: w.saladParts.filter(p => p.hp > 0).map(p => ({ lettuce: '🥬🔥', tomato: '🍅❄️', cucumber: '🥒⚡' })[p.kind]).join('  ·  '), hp: w.saladParts.reduce((a2, p) => a2 + p.hp, 0) / (PART_HP * 3) } : w.mech ? { name: `THE CARROT-TRON 3000${w.mech.open > 0 || w.mech.stun > 0 ? ' 🔥 VENTS OPEN!' : ''}`, hp: w.mech.vents.reduce((a2, v) => a2 + Math.max(0, v.hp), 0) / (MECH_VENT_HP * 3) } : w.emperor && w.emperor.state !== 'dead' ? { name: 'EMPEROR BRUSSELS', hp: w.emperor.hp / EMPEROR_HP } : w.boss && w.boss.state !== 'dead' ? { name: 'KING BROCCOLI', hp: w.boss.hp / KING_HP } : w.wizard && w.wizard.state !== 'dead' ? { name: `THE KALE WIZARD${w.wizard.shield ? ' 🛡️' : ''}`, hp: w.wizard.hp / WIZARD_HP } : w.crunch?.awake && w.crunch.alive && Math.hypot(b.x - w.crunch.x, b.z - w.crunch.z) < 28 ? { name: 'SIR CRUNCHALOT', hp: w.crunch.hp / 12 } : null,
-          race: r ? { state: r.state, count: Math.ceil(r.t), ring: r.ring, total: r.mode === 'fly' ? 10 : RACE_RINGS.length, gus: r.gus.seg, time: r.time, fly: r.mode === 'fly', snail: r.mode === 'snail', cart: r.mode === 'cart' ? { lap: Math.min(CART_LAPS, (r.lap || 0) + 1), dlap: Math.min(CART_LAPS, (r.gus.lap || 0) + 1), v: r.cart.v, crash: r.cart.crashT > 0, ahead: r.cart.s > r.gus.s } : null } : null,
+          boss: w.onion && w.onion.state !== 'dead' && w.onion.state !== 'intro' ? { name: `SIR ONION — layer ${w.onion.layer + 1}/4: ${['❄️ freeze, then smash', '🔥 fire', '🍿 popcorn POP', '💥 anything!'][w.onion.layer]}${w.onion.frozen > 0 ? ' (FROZEN!)' : ''}`, hp: w.onion.hp / ONION_LAYERS[w.onion.layer].hp } : w.salad && w.salad.hp > 0 && w.salad.state !== 'intro' ? { name: `MEGA SALAD${w.salad.frozen > 0 ? ' ❄️ FROZEN — HIT HIM!' : ''}`, hp: w.salad.hp / BOWL_HP } : w.saladParts.some(p => p.hp > 0) ? { name: w.saladParts.filter(p => p.hp > 0).map(p => ({ lettuce: '🥬🔥', tomato: '🍅❄️', cucumber: '🥒⚡' })[p.kind]).join('  ·  '), hp: w.saladParts.reduce((a2, p) => a2 + p.hp, 0) / (PART_HP * 3) } : w.mech ? { name: `THE CARROT-TRON 3000${w.mech.open > 0 || w.mech.stun > 0 ? ' 🔥 VENTS OPEN!' : ''}`, hp: w.mech.vents.reduce((a2, v) => a2 + Math.max(0, v.hp), 0) / (MECH_VENT_HP * 3) } : w.emperor && w.emperor.state !== 'dead' ? { name: 'EMPEROR BRUSSELS', hp: w.emperor.hp / EMPEROR_HP } : w.boss && w.boss.state !== 'dead' ? { name: 'KING BROCCOLI', hp: w.boss.hp / KING_HP } : w.wizard && w.wizard.state !== 'dead' ? { name: `THE KALE WIZARD${w.wizard.shield ? ' 🛡️' : ''}`, hp: w.wizard.hp / WIZARD_HP } : w.crunch?.awake && w.crunch.alive && Math.hypot(b.x - w.crunch.x, b.z - w.crunch.z) < 28 ? { name: 'SIR CRUNCHALOT', hp: w.crunch.hp / 12 } : null,
+          race: r ? { state: r.state, count: Math.ceil(r.t), ring: r.ring, total: r.mode === 'fly' ? 10 : RACE_RINGS.length, gus: r.gus.seg, time: r.time, fly: r.mode === 'fly', snail: r.mode === 'snail' || r.mode === 'turtle', turtle: r.mode === 'turtle', cart: r.mode === 'cart' ? { lap: Math.min(CART_LAPS, (r.lap || 0) + 1), dlap: Math.min(CART_LAPS, (r.gus.lap || 0) + 1), v: r.cart.v, crash: r.cart.crashT > 0, ahead: r.cart.s > r.gus.s } : null } : null,
           factory: s.builds.factory ? Math.floor(s.factoryClock / 8) : null,
         })
       }
@@ -927,7 +1031,7 @@ function Game({ save, onEnd, onQuit }) {
       {ui.boss && <div className={styles.bossBar}><b>{ui.boss.name}</b><div className={styles.bar}><i style={{ width: `${Math.max(0, ui.boss.hp) * 100}%` }} /></div></div>}
       {ui.race && (
         <div className={styles.race}>
-          {ui.race.state === 'count' ? <div className={styles.count}>{ui.race.count}</div> : ui.race.state === 'go' && ui.race.cart ? <>🛒 Lap {ui.race.cart.lap} / {CART_LAPS} &nbsp; {ui.race.cart.ahead ? '🥇 You\'re ahead!' : '🦔 Dusty is ahead!'} &nbsp; ⚡ {Math.round(ui.race.cart.v * 3.6)} km/h {ui.race.cart.crash ? '💥' : ''}<br /><small>↑ faster · ↓ brake for corners · SPACE jump the broken rails</small></> : ui.race.state === 'go' ? <>🏁 Ring {ui.race.ring} / {ui.race.total} &nbsp; {ui.race.fly ? '☁️ Zippy' : ui.race.snail ? '🐌 Slick' : '🐛 Gus'}: {ui.race.gus} / {ui.race.total} &nbsp; ⏱ {ui.race.time.toFixed(1)}s<br /><small>{ui.race.fly ? '←→ steer · ↑↓ climb / dive — fly through the rings!' : ui.race.snail ? '↑ go · ←→ steer · it\'s icy, so it slides!' : 'Hold SHIFT to roll — go through the glowing rings!'}</small></> : ui.race.state === 'won' ? '🏆 YOU WIN!' : ui.race.fly ? '☁️ Zippy wins!' : ui.race.snail ? '🐌 Slick wins!' : ui.race.cart ? '🦔 Dusty wins!' : '🐛 Gus wins!'}
+          {ui.race.state === 'count' ? <div className={styles.count}>{ui.race.count}</div> : ui.race.state === 'go' && ui.race.cart ? <>🛒 Lap {ui.race.cart.lap} / {CART_LAPS} &nbsp; {ui.race.cart.ahead ? '🥇 You\'re ahead!' : '🦔 Dusty is ahead!'} &nbsp; ⚡ {Math.round(ui.race.cart.v * 3.6)} km/h {ui.race.cart.crash ? '💥' : ''}<br /><small>↑ faster · ↓ brake for corners · SPACE jump the broken rails</small></> : ui.race.state === 'go' ? <>🏁 Ring {ui.race.ring} / {ui.race.total} &nbsp; {ui.race.fly ? '☁️ Zippy' : ui.race.turtle ? '🦎 Torchy' : ui.race.snail ? '🐌 Slick' : '🐛 Gus'}: {ui.race.gus} / {ui.race.total} &nbsp; ⏱ {ui.race.time.toFixed(1)}s<br /><small>{ui.race.fly ? '←→ steer · ↑↓ climb / dive — fly through the rings!' : ui.race.turtle ? '↑ go · ←→ steer · lava turtles don\'t mind the heat!' : ui.race.snail ? '↑ go · ←→ steer · it\'s icy, so it slides!' : 'Hold SHIFT to roll — go through the glowing rings!'}</small></> : ui.race.state === 'won' ? '🏆 YOU WIN!' : ui.race.fly ? '☁️ Zippy wins!' : ui.race.turtle ? '🦎 Torchy wins!' : ui.race.snail ? '🐌 Slick wins!' : ui.race.cart ? '🦔 Dusty wins!' : '🐛 Gus wins!'}
         </div>
       )}
       {ui.yeti && <div className={styles.race}>❄️ SNOWBALL FIGHT &nbsp; ⛄ Big Scoop: {ui.yeti.a} / 5 &nbsp; 🟢 You: {ui.yeti.b} / 5<br /><small>Gobble snow from the piles (J) · spit it at him (J) · keep moving!</small></div>}
@@ -955,7 +1059,7 @@ function Game({ save, onEnd, onQuit }) {
           ) : <div className={styles.more}>▶ SPACE</div>}
         </div>
       )}
-      {panel === 'shop' && <ShopPanel save={s} bob={w.bob} who={w.bob.x > ICE_X ? 'Muffinfrost' : w.bob.y < CAVE_Y ? 'Muffinmiddle' : w.bob.y > SKY_Y ? 'Muffinbottom' : 'Muffintop'} onClose={() => { setPanel(null); writeSave(s) }} />}
+      {panel === 'shop' && <ShopPanel save={s} bob={w.bob} who={w.bob.x < LAVA_X ? 'Muffincrisp' : w.bob.x > ICE_X ? 'Muffinfrost' : w.bob.y < CAVE_Y ? 'Muffinmiddle' : w.bob.y > SKY_Y ? 'Muffinbottom' : 'Muffintop'} onClose={() => { setPanel(null); writeSave(s) }} />}
       {panel === 'inv' && <InvPanel save={s} onClose={() => { setPanel(null); writeSave(s) }} />}
       {panel === 'pause' && (
         <div className={styles.overlay}><div className={styles.panel}>
@@ -1008,7 +1112,7 @@ function BattleUI({ battle: b, save, onMove, onDone }) {
 }
 
 function ShopPanel({ save, bob, who = 'Muffintop', onClose }) {
-  const [msg, setMsg] = useState(who === 'Muffintop' ? 'Muffintop: "W-welcome! P-please don\'t eat me."' : who === 'Muffinbottom' ? 'Muffinbottom: "Welcome! Muffintop warned me about you. Please don\'t eat me either."' : who === 'Muffinfrost' ? 'Muffinfrost: "Brrr! W-welcome! I\'m frozen solid, so I\'d taste terrible anyway."' : 'Muffinmiddle: "Oh no. It\'s the blob my cousins warned me about. W-welcome!"')
+  const [msg, setMsg] = useState(who === 'Muffintop' ? 'Muffintop: "W-welcome! P-please don\'t eat me."' : who === 'Muffinbottom' ? 'Muffinbottom: "Welcome! Muffintop warned me about you. Please don\'t eat me either."' : who === 'Muffinfrost' ? 'Muffinfrost: "Brrr! W-welcome! I\'m frozen solid, so I\'d taste terrible anyway."' : who === 'Muffincrisp' ? 'Muffincrisp: "Welcome! I\'m a little burnt from the lava. Crispy, even. Please DON\'T eat me."' : 'Muffinmiddle: "Oh no. It\'s the blob my cousins warned me about. W-welcome!"')
   const [, force] = useState(0)
   useEffect(() => { const k = (e) => { if (e.code === 'Escape' || e.code === 'KeyE') onClose() }; window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k) }, [onClose])
   topUp(save)
@@ -1073,10 +1177,10 @@ export default function BobGame() {
       {screen === 'title' && (
         <div className={styles.title}>
           <div className={styles.logo}>BOB<small>vs. THE</small><span>HEALTH FOOD</span></div>
-          <p className={styles.chapter}>{existing?.done3 ? 'Chapter 4: Frozen Ice-Cream Mountain' : existing?.done2 ? 'Chapter 3: The Underground Mushroom Caves' : existing?.done ? 'Chapter 2: The Floating Sky Islands' : 'Chapter 1: The Candy Forest'}</p>
+          <p className={styles.chapter}>{existing?.done4 ? 'Chapter 5: The Lava Volcano' : existing?.done3 ? 'Chapter 4: Frozen Ice-Cream Mountain' : existing?.done2 ? 'Chapter 3: The Underground Mushroom Caves' : existing?.done ? 'Chapter 2: The Floating Sky Islands' : 'Chapter 1: The Candy Forest'}</p>
           <p className={styles.tagline}>The Vegetable Council stole every snack in the magic land. Bob wants them back. <b>LOUDLY.</b></p>
           <div className={styles.row}>
-            {existing && <button className={styles.bigBtn} onClick={() => start(existing)}>▶ Continue <small>🍬 {existing.candy}{existing.done4 ? ' · ✓ Chapter 4 done' : existing.done3 ? ' · ✓ Chapter 3 done' : existing.done2 ? ' · ✓ Chapter 2 done' : existing.done ? ' · ✓ Chapter 1 done' : ''}</small></button>}
+            {existing && <button className={styles.bigBtn} onClick={() => start(existing)}>▶ Continue <small>🍬 {existing.candy}{existing.done5 ? ' · ✓ Chapter 5 done' : existing.done4 ? ' · ✓ Chapter 4 done' : existing.done3 ? ' · ✓ Chapter 3 done' : existing.done2 ? ' · ✓ Chapter 2 done' : existing.done ? ' · ✓ Chapter 1 done' : ''}</small></button>}
             <button className={existing ? styles.btn : styles.bigBtn} onClick={() => { if (existing && !window.confirm('Start over? Your saved game will be erased.')) return; const s = newSave(); writeSave(s); start(s) }}>✦ New game</button>
           </div>
           <div className={styles.controlsBox}>
@@ -1086,8 +1190,9 @@ export default function BobGame() {
           <Link to="/" className={styles.back}>← Back to GameHub</Link>
         </div>
       )}
-      {screen === 'game' && save && <Game key={gameKey} save={save} onEnd={(n) => setScreen(n === 4 ? 'end4' : n === 3 ? 'end3' : n === 2 ? 'end2' : 'end')} onQuit={() => setScreen('title')} />}
+      {screen === 'game' && save && <Game key={gameKey} save={save} onEnd={(n) => setScreen(n === 5 ? 'end5' : n === 4 ? 'end4' : n === 3 ? 'end3' : n === 2 ? 'end2' : 'end')} onQuit={() => setScreen('title')} />}
       {screen === 'end' && <Ending save={save} onBack={() => setScreen('title')} onContinue={() => start(save)} />}
+      {screen === 'end5' && <Ending5 save={save} onBack={() => setScreen('title')} onContinue={() => start(save)} />}
       {screen === 'end4' && <Ending4 save={save} onBack={() => setScreen('title')} onContinue={() => start(save)} />}
       {screen === 'end3' && <Ending3 save={save} onBack={() => setScreen('title')} onContinue={() => start(save)} />}
       {screen === 'end2' && <Ending2 save={save} onBack={() => setScreen('title')} onContinue={() => start(save)} />}
@@ -1237,6 +1342,45 @@ function Ending4({ save, onBack, onContinue }) {
           <p className={styles.tagline}>Mega Salad is tossed — the whole Vegetable Council is beaten! You earned <b>50 GameHub coins</b>.</p>
           <p className={styles.chapter}>Coming soon — Chapter 5: The Lava Volcano 🌋</p>
           <p className={styles.small}>Mountain chips found: {save.got.icechips.length} / {ICE_CHIPS.length} · Hats: {save.hats.length}</p>
+          <div className={styles.row}>
+            <button className={styles.bigBtn} onClick={onContinue}>Keep exploring</button>
+            <button className={styles.btn} onClick={onBack}>Title screen</button>
+          </div>
+        </>
+      )}
+    </div>
+  )
+}
+
+function Ending5({ save, onBack, onContinue }) {
+  const [i, setI] = useState(0)
+  useEffect(() => { if (!save.coins5) { save.coins5 = true; earn('bob-vs-health-food', 50); writeSave(save) } sfx.fanfare() }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  const lines = [
+    ['🧅 Sir Onion', '*sniff* You peeled me… all four layers… I\'m just a little onion now… *sob*'],
+    ['🟢 Bob', 'DON\'T CRY. OKAY, CRY A LITTLE. YOU\'RE AN ONION. NOW: WHO HAS MY SNACKS?'],
+    ['🧅 Sir Onion', 'The master of the whole Vegetable Council… He waits in the HAUNTED CASTLE, then the Vegetable Fortress beyond…'],
+    ['🧅 Sir Onion', 'His name is… the DONUT WIZARD.'],
+    ['🟢 Bob', 'THE DONUT… WIZARD?'],
+    ['🟢 Bob', '…GLAZEY. YOU\'RE A DONUT.'],
+    ['🍩 Glazey', 'Pfff! Lots of donuts are wizards, Bob! It\'s a very common job for a donut!'],
+    ['🍩 Glazey', 'I\'m just a plain old donut. With sprinkles. Who is wise. And says heh heh. Heh. Heh heh.'],
+    ['🟢 Bob', 'HMMMMMMMMMMM.'],
+  ]
+  const done = i >= lines.length
+  return (
+    <div className={styles.title}>
+      {!done ? (
+        <div className={styles.endDialog} onClick={() => setI(i + 1)}>
+          <div className={styles.who}>{lines[i][0]}</div>
+          <div className={styles.say}>{lines[i][1]}</div>
+          <div className={styles.more}>▶ click</div>
+        </div>
+      ) : (
+        <>
+          <div className={styles.logo}>CHAPTER 5<span>COMPLETE!</span></div>
+          <p className={styles.tagline}>Sir Onion is peeled! You earned <b>50 GameHub coins</b>.</p>
+          <p className={styles.chapter}>Coming soon — Chapter 6: The Haunted Castle 👻</p>
+          <p className={styles.small}>Volcano chips found: {save.got.lavachips.length} / {LAVA_CHIPS.length} · Hats: {save.hats.length}</p>
           <div className={styles.row}>
             <button className={styles.bigBtn} onClick={onContinue}>Keep exploring</button>
             <button className={styles.btn} onClick={onBack}>Title screen</button>
