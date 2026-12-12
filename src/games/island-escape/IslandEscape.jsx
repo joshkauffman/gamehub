@@ -12,7 +12,9 @@ import { SAVE_KEY, ITEMS, SKILLS, XP_FOR, MAX_LEVEL, RECIPES, SHIP_PARTS, SHIP_S
 import { newSave, createWorld, step, terrainH, interactTarget, target, recipeState, craft, skillLevel, daylight, isNight, count, held, eat, EYE, NODE, islandAt } from './world.js'
 import { buildTerrain, buildSea, buildNodes, makeStructure, makeRaft, makeShip, makeShipyard, makeHomeIsland, makeSeaRock, makeTentacle, makeBag, makeCreature, animateCreature, makeHeld } from './models.js'
 import { audio, sfx, setMuted, isMuted, ambience } from './sound.js'
-import { earn } from '../../hub/coins.js'
+import { earn, ownedPacks, shopItem } from '../../hub/coins.js'
+import PackLine from '../../hub/PackLine.jsx'
+import { ISLE, ISLAND_DEFS, ISLAND_IDS } from './islands.js'
 import { UNLOCK_ALL } from '../../shared/devUnlock.js'
 
 function loadSave() {
@@ -29,7 +31,8 @@ function objective(s, w) {
   if (w?.mode === 'ship') return 'Steer EAST — follow the red compass arrow home. Dodge the rocks and the Kraken\'s red rings!'
   if (w?.mode === 'raft') return 'Paddle to another island. Every trip levels up your Sailing'
   if (!has(s, 'stoneaxe') && !s.xp.woodcutting) return 'Pick up sticks, pebbles and grass (click them), then craft a Stone Axe (C)'
-  if (!built(s, 'campfire')) return 'Chop trees for wood. Build a Campfire before night — nights are COLD'
+  if (!built(s, 'campfire') && ISLE.id === 'jungle') return 'Chop trees for wood. Build a Campfire before night — giant spiders come out in the dark!'
+  if (!built(s, 'campfire')) return ISLE.id === 'ember' ? 'Chop trees for wood and build a Campfire to cook food. Drink lots — it\'s HOT here' : 'Chop trees for wood. Build a Campfire before night — nights are COLD'
   if (!built(s, 'workbench')) return 'Craft rope from fiber, then build a Workbench (Crafting Lv 2)'
   if (!built(s, 'shelter')) return 'Build a Shelter: sleep through the night & respawn there'
   if (!has(s, 'stonepick') && !s.xp.mining) return 'Craft a Stone Pickaxe and mine rocks for stone & flint'
@@ -37,34 +40,46 @@ function objective(s, w) {
   if (!has(s, 'raft') && !built(s, 'raft') && !has(s, 'feather')) return 'Build a Raft and practise Sailing — you\'ll need it to reach the other islands'
   if (count(s, 'feather') < 6 && !s.shipParts.includes('sail')) return 'Sail NORTH-EAST to Griffin Peak — griffins & nests drop feathers for the sail'
   if (!s.beaten.serpent) return 'Sail NORTH-WEST to Serpent Lagoon. Shoot the Sea Serpent when it surfaces (bow!)'
-  if (!s.beaten.guardian) return 'Climb the mountain. Beat the Stone Guardian — hit its glowing core when it KNEELS'
+  if (!s.beaten[ISLE.boss]) return BOSS_TIP[ISLE.boss]
   if (s.shipParts.length < SHIP_PARTS.length) return `Craft the ship parts and install them at the Shipyard (${s.shipParts.length} / ${SHIP_PARTS.length})`
   if (skillLevel(s, 'sailing') < SHIP_SAILING) return `Reach Sailing Lv ${SHIP_SAILING} on your raft to captain the ship`
   return 'Go to the Shipyard and SET SAIL! Steer EAST through the storm to the lighthouse'
 }
-const DEATH = { thirst: 'You died of thirst.', hunger: 'You starved.', cold: 'You froze in the cold night.', drown: 'You drowned — swimming out to sea is exhausting!', poison: 'The snake venom got you.', fall: 'That was a long fall.', boulder: 'Squashed by a boulder!', slam: 'The Stone Guardian SMASHED you.', guardian: 'The Stone Guardian got you.', serpent: 'The Sea Serpent got you.', spit: 'Serpent venom!', crab: 'Pinched by a crab…', boar: 'A wild boar ran you down.', wolf: 'The night wolves got you.', griffin: 'A griffin swooped down on you.', snake: 'A snake bit you.', hit: 'You died.' }
-const PROMPT = { pickup: 'pick up', pond: 'drink fresh water', sea: 'drink sea water (yuck!)', campfire: 'add wood / cook raw food', shelter: 'sleep (& set respawn)', raincatcher: 'drink rain water', workbench: 'use workbench', furnace: 'use furnace', raft: 'get on the raft', shipyard: 'use the shipyard', bag: 'get your backpack back', disembark: 'step ashore' }
+const BOSS_TIP = {
+  guardian: 'Climb the mountain. Beat the Stone Guardian — hit its glowing core when it KNEELS',
+  frostwyrm: 'Climb the glacier. Beat the Frost Wyrm — dodge its dive, then hit it while it rests (get round the side, away from its icy breath!)',
+  phoenix: 'Climb into the volcano. Beat the Phoenix — dodge its dive, hit it when it lands… and watch out, it comes back once!',
+  minotaur: 'Climb to the temple. Make the Minotaur CHARGE into a pillar, then hit it while it\'s dizzy',
+}
+const BOSS_ICON = { guardian: '🗿', frostwyrm: '🐉', phoenix: '🔥', minotaur: '🐂' }
+const NIGHT_MSG = { wolf: '🐺 A howl in the dark… wolves! Stay by a fire.', ashbat: '🦇 Ash bats are flying out of the volcano! Stay by a fire.', spider: '🕷️ Giant spiders creep out at night! Stay by a fire.' }
+const DEATH = {
+  lava: 'You stepped in the lava. OUCH.', frost: 'Frozen solid by icy breath!', fire: 'Burned to a crisp!', spores: 'The poison spores got you.',
+  frostwyrm: 'The Frost Wyrm got you.', phoenix: 'The Phoenix got you.', minotaur: 'The Minotaur flattened you.', polarbear: 'A polar bear got you.', salamander: 'A fire salamander got you.', ashbat: 'The ash bats got you.', spider: 'A giant spider got you.', thirst: 'You died of thirst.', hunger: 'You starved.', cold: 'You froze in the cold night.', drown: 'You drowned — swimming out to sea is exhausting!', poison: 'The snake venom got you.', fall: 'That was a long fall.', boulder: 'Squashed by a boulder!', slam: 'The Stone Guardian SMASHED you.', guardian: 'The Stone Guardian got you.', serpent: 'The Sea Serpent got you.', spit: 'Serpent venom!', crab: 'Pinched by a crab…', boar: 'A wild boar ran you down.', wolf: 'The night wolves got you.', griffin: 'A griffin swooped down on you.', snake: 'A snake bit you.', hit: 'You died.' }
+const PROMPT = { pickup: 'pick up', pond: 'drink fresh water', ice: 'break the ice & drink', spring: 'drink from the hot spring', sea: 'drink sea water (yuck!)', campfire: 'add wood / cook raw food', shelter: 'sleep (& set respawn)', raincatcher: 'drink rain water', workbench: 'use workbench', furnace: 'use furnace', raft: 'get on the raft', shipyard: 'use the shipyard', bag: 'get your backpack back', disembark: 'step ashore' }
 
 export default function IslandEscape() {
-  const [screen, setScreen] = useState('title') // title | play | dead | home
+  const [screen, setScreen] = useState('title') // title | pick | play | dead | home
   const [save, setSave] = useState(() => loadSave())
   const [deathWhy, setDeathWhy] = useState('')
-  const startGame = (fresh) => {
+  const startGame = (fresh, island) => {
     audio()
     const s = fresh || !save ? newSave() : save
+    if (fresh) s.island = island || 'driftwood'
     if (fresh) writeSave(s)
     setSave(s); setScreen('play')
   }
   if (screen === 'play' || screen === 'dead') return <Game save={save} dead={screen === 'dead' ? deathWhy : null} onDie={(why) => { setDeathWhy(why); setScreen('dead') }} onRevive={() => setScreen('play')} onHome={() => setScreen('home')} onQuit={() => setScreen('title')} />
   if (screen === 'home') return <HomeScreen save={save} onTitle={() => setScreen('title')} />
+  if (screen === 'pick') return <IslandPicker onPick={(id) => startGame(true, id)} onBack={() => setScreen('title')} />
   return (
     <div className={styles.page}>
       <div className={styles.title}>
         <div className={styles.logo}>ISLAND<span>ESCAPE</span></div>
         <p className={styles.tagline}>Shipwrecked with nothing. Gather, craft and level up your skills. Survive the cold nights, the wild animals and the storms. Brave the islands of mythical beasts… then build a ship and <b>steer it home</b>.</p>
         <div className={styles.row}>
-          {save && !save.escaped && <button className={styles.bigBtn} onClick={() => startGame(false)}>Continue<small>Day {save.day}</small></button>}
-          <button className={styles.bigBtn} onClick={() => { if (!save || save.escaped || window.confirm('Start over? Your island progress will be lost.')) startGame(true) }}>{save && !save.escaped ? 'New Game' : 'Wash Ashore'}</button>
+          {save && !save.escaped && <button className={styles.bigBtn} onClick={() => startGame(false)}>Continue<small>{(ISLAND_DEFS[save.island] || ISLAND_DEFS.driftwood).icon} {(ISLAND_DEFS[save.island] || ISLAND_DEFS.driftwood).name} · Day {save.day}</small></button>}
+          <button className={styles.bigBtn} onClick={() => { if (!save || save.escaped || window.confirm('Start over? Your island progress will be lost.')) setScreen('pick') }}>{save && !save.escaped ? 'New Game' : 'Wash Ashore'}</button>
         </div>
         <div className={styles.controlsBox}>
           <b>Controls</b>
@@ -73,8 +88,37 @@ export default function IslandEscape() {
           <span>1–8 / wheel — pick hotbar item</span><span>C — craft &amp; skills · M — map</span>
           <span>On a boat: W/S sail, A/D steer</span><span>Esc — pause</span>
         </div>
+        <PackLine game="island-escape" className={styles.packs} />
         {UNLOCK_ALL && <p className={styles.small}>🛠️ Localhost: everything is free — 999 of every item (it never runs out), free crafting, and the ship is ready at the Shipyard.</p>}
         <Link className={styles.back} to="/">← Back to GameHub</Link>
+      </div>
+    </div>
+  )
+}
+
+function IslandPicker({ onPick, onBack }) {
+  const owned = new Set(ownedPacks('island-escape'))
+  return (
+    <div className={styles.page}>
+      <div className={styles.title}>
+        <h1 className={styles.pickTitle}>Where do you wash up?</h1>
+        <p className={styles.tagline}>Every island has its own weather, animals, dangers and boss. Griffin Peak, Serpent Lagoon and the long voyage home are the same from all of them.</p>
+        <div className={styles.islands}>
+          {ISLAND_IDS.map(id => {
+            const d = ISLAND_DEFS[id], locked = d.pack && !owned.has(d.pack), item = d.pack && shopItem('pack:isle-' + id)
+            return (
+              <button key={id} className={`${styles.isleCard} ${styles['isle_' + id]} ${locked ? styles.isleLocked : ''}`} disabled={locked} onClick={() => onPick(id)}>
+                <span className={styles.isleIcon}>{d.icon}</span>
+                <b>{d.name}</b>
+                <small className={styles.isleDiff}>{d.difficulty}</small>
+                <span className={styles.isleDesc}>{d.desc}</span>
+                <span className={styles.isleBoss}>Boss: {BOSS_ICON[d.boss]} {CREATURES[d.boss].name}</span>
+                {locked && <span className={styles.isleLock}>🔒 {item ? `🪙 ${item.price} in the GameHub Shop` : 'Expansion pack'}</span>}
+              </button>
+            )
+          })}
+        </div>
+        <button className={styles.btn} onClick={onBack}>← Back</button>
       </div>
     </div>
   )
@@ -94,7 +138,8 @@ function HomeScreen({ save, onTitle }) {
           <span>💀 Times you died</span><span>{save.deaths}</span>
           <span>⭐ Total skill levels</span><span>{levels} / {Object.keys(SKILLS).length * MAX_LEVEL}</span>
           <span>🐉 Sea Serpent</span><span>{save.beaten.serpent ? 'beaten' : '—'}</span>
-          <span>🗿 Stone Guardian</span><span>{save.beaten.guardian ? 'beaten' : '—'}</span>
+          <span>{(ISLAND_DEFS[save.island] || ISLAND_DEFS.driftwood).icon} Shipwrecked on</span><span>{(ISLAND_DEFS[save.island] || ISLAND_DEFS.driftwood).name}</span>
+          <span>{BOSS_ICON[(ISLAND_DEFS[save.island] || ISLAND_DEFS.driftwood).boss]} {CREATURES[(ISLAND_DEFS[save.island] || ISLAND_DEFS.driftwood).boss].name}</span><span>{save.beaten[(ISLAND_DEFS[save.island] || ISLAND_DEFS.driftwood).boss] ? 'beaten' : '—'}</span>
         </div>
         <p className={styles.small}>+100 GameHub coins!</p>
         <div className={styles.row}><button className={styles.bigBtn} onClick={onTitle}>Back to title</button><Link className={styles.btn} to="/">GameHub</Link></div>
@@ -142,7 +187,8 @@ function Game({ save, dead, onDie, onRevive, onHome, onQuit }) {
     const rainN = 1800, rainGeo = new THREE.BufferGeometry(), rp = new Float32Array(rainN * 3)
     for (let i = 0; i < rainN; i++) { rp[i * 3] = (Math.random() - 0.5) * 60; rp[i * 3 + 1] = Math.random() * 30; rp[i * 3 + 2] = (Math.random() - 0.5) * 60 }
     rainGeo.setAttribute('position', new THREE.BufferAttribute(rp, 3))
-    const rain = new THREE.Points(rainGeo, new THREE.PointsMaterial({ color: 0xbfd8ff, size: 0.12, transparent: true, opacity: 0.7 })); scene.add(rain)
+    const wx = ISLE.weather, rain = new THREE.Points(rainGeo, new THREE.PointsMaterial({ color: wx === 'snow' ? 0xffffff : wx === 'ash' ? 0x6a6060 : 0xbfd8ff, size: wx === 'rain' ? 0.12 : 0.22, transparent: true, opacity: wx === 'ash' ? 0.8 : 0.7 })); scene.add(rain)
+    const fallSpeed = wx === 'rain' ? 28 : wx === 'snow' ? 4 : 3
 
     scene.add(buildTerrain())
     const sea = buildSea(); scene.add(sea)
@@ -155,7 +201,7 @@ function Game({ save, dead, onDie, onRevive, onHome, onQuit }) {
     // a flag where you washed up (the wreck of your old boat)
     { const wreck = new THREE.Group(); const hull = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.8, 5), new THREE.MeshLambertMaterial({ color: 0x6b4a2a })); hull.rotation.set(0.2, 0.8, 0.4); wreck.add(hull); const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 4), new THREE.MeshLambertMaterial({ color: 0x5a3a1e })); mast.rotation.z = 1.1; mast.position.set(1, 0.8, 0); wreck.add(mast); wreck.position.set(START.x + 9, terrainH(START.x + 9, START.z + 8) + 0.2, START.z + 8); scene.add(wreck) }
 
-    const structMeshes = new Map(), creatureMeshes = new Map(), shotMeshes = new Map(), tentMeshes = new Map()
+    const structMeshes = new Map(), creatureMeshes = new Map(), shotMeshes = new Map(), tentMeshes = new Map(), puffMeshes = new Map()
     let raftMesh = null
     let heldId = undefined, heldMesh = null
     const hand = new THREE.Group(); camera.add(hand); hand.position.set(0.3, -0.28, -0.6); hand.scale.setScalar(0.55)
@@ -222,7 +268,21 @@ function Game({ save, dead, onDie, onRevive, onHome, onQuit }) {
           case 'hitCreature': sfx.hit(); break
           case 'killed': sfx.kill(); break
           case 'bossDown': sfx.fanfare(); toast(`🏆 You defeated the ${CREATURES[ev.type].name}!`, 'level'); break
-          case 'howl': sfx.howl(); toast('🐺 A howl in the dark… wolves! Stay by a fire.', 'msg'); break
+          case 'howl': sfx.howl(); toast(NIGHT_MSG[ev.type] || NIGHT_MSG.wolf, 'msg'); break
+          case 'bossWake': sfx.roar(); toast(`${BOSS_ICON[ev.type]} ${CREATURES[ev.type].name.toUpperCase()} AWAKENS!`, 'msg'); break
+          case 'bossDive': sfx.roar(); break
+          case 'bossTired': sfx.boom(); toast(ev.type === 'minotaur' ? '💫 It crashed into a pillar! HIT IT NOW!' : 'It landed, tired — HIT IT NOW!', 'msg'); w.camShake = 0.3; break
+          case 'frostbolt': case 'fireball': sfx.shoot(); break
+          case 'breath': sfx.splash(); break
+          case 'phoenixAsh': sfx.kill(); toast('🔥 The Phoenix turned to ash… wait… it\'s glowing…', 'msg'); break
+          case 'phoenixReborn': sfx.roar(); sfx.fanfare(); toast('🔥🔥 THE PHOENIX IS REBORN! Finish it for good!', 'msg'); break
+          case 'paw': sfx.clank(); break
+          case 'charge': sfx.roar(); break
+          case 'crash': sfx.boom(); w.camShake = 0.5; break
+          case 'swingAxe': sfx.swing(); break
+          case 'stolen': sfx.bleh(); break
+          case 'puff': sfx.splash(); break
+          case 'sporeWarn': break
           case 'serpentUp': sfx.splash(); sfx.roar(); break
           case 'serpentDown': sfx.splash(); break
           case 'spit': sfx.shoot(); break
@@ -301,7 +361,7 @@ function Game({ save, dead, onDie, onRevive, onHome, onQuit }) {
       sea.userData.update(t, p.x, p.z, storm)
       // rain
       rain.visible = s.rain > 0 || storm
-      if (rain.visible) { const a = rainGeo.attributes.position.array; for (let i = 0; i < rainN; i++) { a[i * 3 + 1] -= dt * 28; if (a[i * 3 + 1] < -2) a[i * 3 + 1] = 28 } rainGeo.attributes.position.needsUpdate = true; rain.position.set(p.x, p.y, p.z) }
+      if (rain.visible) { const a = rainGeo.attributes.position.array; const sp = storm ? 28 : fallSpeed; for (let i = 0; i < rainN; i++) { a[i * 3 + 1] -= dt * sp; if (sp < 10) a[i * 3] += Math.sin(t + i) * dt * 0.6; if (a[i * 3 + 1] < -2) a[i * 3 + 1] = 28 } rainGeo.attributes.position.needsUpdate = true; rain.position.set(p.x, p.y, p.z) }
       if (storm) { thunderT -= dt; if (thunderT <= 0) { thunderT = 5 + Math.random() * 8; sfx.thunder(); w.lightning = 0.25 } }
       if (w.lightning > 0) { w.lightning -= dt; scene.background = new THREE.Color(0xdde8ff); hemi.intensity = 2 }
       ambience(Math.min(1, Math.max(0.2, 1 - Math.abs(terrainH(p.x, p.z)) / 8)) * (storm ? 2 : 1), s.rain > 0 || storm)
@@ -333,13 +393,13 @@ function Game({ save, dead, onDie, onRevive, onHome, onQuit }) {
       // creatures
       const live = new Set()
       for (const c of w.creatures) {
-        if (!c.alive || (c.type !== 'serpent' && c.type !== 'guardian' && Math.hypot(c.x - p.x, c.z - p.z) > 160)) continue
+        if (!c.alive || (!CREATURES[c.type].boss && Math.hypot(c.x - p.x, c.z - p.z) > 160)) continue
         live.add(c.id)
         let m = creatureMeshes.get(c.id)
         if (!m) { m = makeCreature(c.type); creatureMeshes.set(c.id, m); scene.add(m) }
         m.visible = !(c.type === 'serpent' && c.under && c.y < -2.5)
         m.position.set(c.x, c.type === 'serpent' ? c.y - 2 : c.y, c.z); m.rotation.y = c.yaw
-        if (m.userData.shadow) m.userData.shadow.visible = c.type !== 'serpent' && c.type !== 'griffin'
+        if (m.userData.shadow) m.userData.shadow.visible = c.type !== 'serpent' && !CREATURES[c.type].flies
         animateCreature(m, c, t, dt)
       }
       for (const [id, m] of creatureMeshes) if (!live.has(id)) { scene.remove(m); creatureMeshes.delete(id) }
@@ -350,14 +410,28 @@ function Game({ save, dead, onDie, onRevive, onHome, onQuit }) {
         let m = shotMeshes.get(sh)
         if (!m) {
           if (sh.boulder) m = new THREE.Mesh(new THREE.DodecahedronGeometry(1, 0), new THREE.MeshLambertMaterial({ color: 0x7d776e }))
+          else if (sh.fire) m = new THREE.Mesh(new THREE.SphereGeometry(sh.big ? 0.8 : 0.35, 8, 6), new THREE.MeshBasicMaterial({ color: 0xff7a1a }))
+          else if (sh.frost) m = new THREE.Mesh(new THREE.OctahedronGeometry(0.7), new THREE.MeshBasicMaterial({ color: 0xbfeaff }))
           else if (sh.spit) m = new THREE.Mesh(new THREE.SphereGeometry(0.45, 8, 6), new THREE.MeshBasicMaterial({ color: 0x8aff6a }))
           else m = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.8, 4).rotateX(Math.PI / 2), new THREE.MeshLambertMaterial({ color: 0x7a5232 }))
           shotMeshes.set(sh, m); scene.add(m)
         }
         m.position.set(sh.x, sh.y, sh.z)
-        if (!sh.boulder && !sh.spit) m.lookAt(sh.x + sh.vx, sh.y + sh.vy, sh.z + sh.vz); else m.rotation.x += dt * 5
+        if (!sh.boulder && !sh.spit && !sh.fire && !sh.frost) m.lookAt(sh.x + sh.vx, sh.y + sh.vy, sh.z + sh.vz); else m.rotation.x += dt * 5
       }
       for (const [sh, m] of shotMeshes) if (!liveShots.has(sh)) { scene.remove(m); shotMeshes.delete(sh) }
+      // spore puffs: a green ring warns you, then POOF
+      const liveP = new Set()
+      for (const f of w.puffs) {
+        liveP.add(f)
+        let m = puffMeshes.get(f)
+        if (!m) { m = new THREE.Group(); const ring = new THREE.Mesh(new THREE.RingGeometry(2.6, 3.2, 24), new THREE.MeshBasicMaterial({ color: 0x8aff3a, transparent: true, opacity: 0.6, side: THREE.DoubleSide })); ring.rotation.x = -Math.PI / 2; ring.name = 'ring'; m.add(ring); const cloud = new THREE.Mesh(new THREE.SphereGeometry(3.2, 12, 8), new THREE.MeshBasicMaterial({ color: 0x9ad83a, transparent: true, opacity: 0.45, depthWrite: false })); cloud.name = 'cloud'; m.add(cloud); puffMeshes.set(f, m); scene.add(m) }
+        m.position.set(f.x, terrainH(f.x, f.z) + 0.1, f.z)
+        const burst = f.t > f.warn
+        m.getObjectByName('ring').visible = !burst; m.getObjectByName('ring').material.opacity = 0.35 + Math.sin(f.t * 18) * 0.25
+        const cl = m.getObjectByName('cloud'); cl.visible = burst; if (burst) { const k = (f.t - f.warn) / (f.life - f.warn); cl.scale.setScalar(0.4 + k * 0.8); cl.material.opacity = 0.5 * (1 - k) }
+      }
+      for (const [f, m] of puffMeshes) if (!liveP.has(f)) { scene.remove(m); puffMeshes.delete(f) }
       // kraken tentacles
       const liveT = new Set()
       for (const k of w.krakenTents) {
@@ -448,11 +522,11 @@ function Hud({ w, locked }) {
   const it = interactTarget(w)
   const tg = w.mode === 'walk' ? target(w, 3.3) : null
   let tgLabel = null
-  if (tg?.kind === 'node') { const n = tg.obj, def = NODE[n.kind]; tgLabel = { name: n.kind === 'copper' ? 'Copper Ore' : n.kind === 'iron' ? 'Iron Ore' : n.kind === 'palm' ? 'Palm Tree' : n.kind[0].toUpperCase() + n.kind.slice(1), hp: def.hp ? n.hp / def.hp : null, need: def.tool === 'pick' ? (def.tier === 2 ? 'Copper Pickaxe+' : def.tier === 1 ? 'Stone Pickaxe+' : 'Pickaxe') : def.tool === 'axe' ? 'Axe' : null } }
+  if (tg?.kind === 'node') { const n = tg.obj, def = NODE[n.kind]; tgLabel = { name: n.kind === 'copper' ? 'Copper Ore' : n.kind === 'iron' ? 'Iron Ore' : n.kind === 'palm' ? 'Palm Tree' : n.kind[0].toUpperCase() + n.kind.slice(1), hp: def.hp ? n.hp / def.hp : null, need: (() => { const h = held(w) && ITEMS[held(w)]; return h && h.tool === def.tool && (h.tier || 0) >= Math.max(def.tier || 0, 1) })() ? null : def.tool === 'pick' ? (def.tier === 2 ? 'Copper Pickaxe+' : def.tier === 1 ? 'Stone Pickaxe+' : 'Pickaxe') : def.tool === 'axe' ? 'Axe' : null } }
   if (tg?.kind === 'creature') { const c = tg.obj; tgLabel = { name: CREATURES[c.type].name, hp: c.hp / CREATURES[c.type].hp } }
   const night = isNight(s)
   const hour = Math.floor(((s.time * 24) + 0) % 24), clock = `${((hour + 11) % 12) + 1}${hour < 12 ? 'am' : 'pm'}`
-  const boss = w.creatures.find(c => c.alive && ((c.type === 'guardian' && !c.sleeping && Math.hypot(p.x - MOUNTAIN.x, p.z - MOUNTAIN.z) < 30) || (c.type === 'serpent' && Math.hypot(p.x - ISLANDS.lagoon.x, p.z - ISLANDS.lagoon.z) < ISLANDS.lagoon.r + 10)))
+  const boss = w.creatures.find(c => c.alive && ((c.type === ISLE.boss && !c.sleeping && Math.hypot(p.x - MOUNTAIN.x, p.z - MOUNTAIN.z) < 30) || (c.type === 'serpent' && Math.hypot(p.x - ISLANDS.lagoon.x, p.z - ISLANDS.lagoon.z) < ISLANDS.lagoon.r + 10)))
   const where = w.mode === 'ship' ? (w.boat.x > STORM.x0 && w.boat.x < STORM.x1 ? 'The Stormy Sea' : 'The Open Sea') : islandAt(p.x, p.z) ? ISLANDS[islandAt(p.x, p.z)].name : 'The Sea'
   const homeAng = w.boat ? Math.atan2(HOME.x - w.boat.x, HOME.z - w.boat.z) - w.boat.yaw : 0
   return (
@@ -490,7 +564,7 @@ function Hud({ w, locked }) {
           {tgLabel.need && <small>needs {tgLabel.need}</small>}
         </div>
       )}
-      {it && <div className={styles.prompt}><kbd>E</kbd> {PROMPT[it.kind]}</div>}
+      {it && <div className={styles.prompt}><kbd>E</kbd> {PROMPT[it.kind === 'pond' && ISLE.water.kind !== 'pond' ? ISLE.water.kind : it.kind]}</div>}
       {p.fishing && <div className={styles.prompt} style={{ bottom: 150 }}>{p.fishing.bite > 0 ? '🐟 BITE! CLICK!' : 'Waiting for a bite…'}</div>}
       {w.mode === 'walk' && (
         <div className={styles.hotbar}>
@@ -587,21 +661,24 @@ function CraftPanel({ w, onClose }) {
   )
 }
 
-let mapCache = null
+let mapCache = null, mapCacheId = null
 function MapPanel({ w, onClose }) {
   const ref = useRef(null)
   useEffect(() => {
     const cv = ref.current, ctx = cv.getContext('2d')
     const X0 = -460, X1 = 1240, Z0 = -440, Z1 = 300, W = cv.width, H = cv.height
     const toX = (x) => (x - X0) / (X1 - X0) * W, toY = (z) => (z - Z0) / (Z1 - Z0) * H
-    if (!mapCache) {
+    if (!mapCache || mapCacheId !== ISLE.id) {
+      mapCacheId = ISLE.id
       mapCache = document.createElement('canvas'); mapCache.width = W; mapCache.height = H
       const c = mapCache.getContext('2d'), img = c.createImageData(W, H)
       for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
         const x = X0 + i / W * (X1 - X0), z = Z0 + j / H * (Z1 - Z0), h = terrainH(x, z)
         const storm = x > STORM.x0 && x < STORM.x1
         let col = h < -3 ? (storm ? [40, 70, 100] : [40, 120, 180]) : h < 0 ? [80, 170, 210] : h < 1.6 ? [232, 212, 154] : h < 8 ? [95, 174, 74] : h < 24 ? [138, 131, 120] : [240, 240, 245]
-        if (Math.hypot(x - POND.x, z - POND.z) < POND.r) col = [94, 199, 230]
+        if (Math.hypot(x - POND.x, z - POND.z) < POND.r) col = ISLE.water.kind === 'ice' ? [200, 235, 255] : [94, 199, 230]
+        if (ISLE.id === 'frost' && h >= 1.6 && Math.hypot(x, z) < 200 && col[1] === 174) col = [235, 240, 245]
+        if (ISLE.id === 'ember' && h >= 1.6 && Math.hypot(x, z) < 200 && col[1] === 174) col = [90, 100, 60]
         if (Math.hypot(x - SWAMP.x, z - SWAMP.z) < SWAMP.r * 0.9 && h > 0.5 && h < 3) col = [79, 94, 50]
         const k = (j * W + i) * 4; img.data[k] = col[0]; img.data[k + 1] = col[1]; img.data[k + 2] = col[2]; img.data[k + 3] = 255
       }
@@ -614,7 +691,7 @@ function MapPanel({ w, onClose }) {
     const label = (t, x, z) => { ctx.strokeText(t, toX(x), toY(z)); ctx.fillText(t, toX(x), toY(z)) }
     label('🏠 HOME', HOME.x + 20, HOME.z - 30); label('⛈️ Storm', (STORM.x0 + STORM.x1) / 2, -150); label('🐙', 640, 40)
     for (const isl of Object.values(ISLANDS)) label(isl.name, isl.x, isl.z - isl.r - 10)
-    label('🗿', MOUNTAIN.x, MOUNTAIN.z); label('⚓', SHIPYARD.x, SHIPYARD.z)
+    label(BOSS_ICON[ISLE.boss], MOUNTAIN.x, MOUNTAIN.z); label('⚓', SHIPYARD.x, SHIPYARD.z)
     for (const o of w.save.structures) label(ITEMS[o.kind].icon, o.x, o.z)
     if (w.save.bag) label('🎒', w.save.bag.x, w.save.bag.z)
     // you

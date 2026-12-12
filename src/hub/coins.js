@@ -170,6 +170,24 @@ export const SHOP = [
     desc: 'A whole new floor: the hotel pool, with two (not very) scary new monsters and a gift shop.',
     contents: ['🏊 Floor 5: 30 doors of pool deck and changing rooms (pick it in the lobby elevator)', '🦭 Wanda the walrus lifeguard: NO RUNNING!', '🦆 Sir Quacksalot, the giant rubber duck: CANNONBALL!', '🛍️ The Pool Gift Shop'],
   },  {
+    id: 'pack:isle-frost', kind: 'pack', game: 'island-escape', gameName: 'Island Escape', path: '/island-escape',
+    flag: 'packFrost', name: 'Frostbite Isle', icon: '❄️', price: 120,
+    desc: 'A new island to shipwreck on: a snowy island where it is cold even in the daytime.',
+    contents: ['❄️ Snowy pines, a frozen lake you can walk on, and icebergs', '🐧 Penguins, 🐻‍❄️ polar bears and lots of wolves', '🌨️ Snowstorms (bring a fur coat!)', '🐉 Boss: the Frost Wyrm on the glacier'],
+  },
+  {
+    id: 'pack:isle-ember', kind: 'pack', game: 'island-escape', gameName: 'Island Escape', path: '/island-escape',
+    flag: 'packEmber', name: 'Ember Isle', icon: '🌋', price: 120,
+    desc: 'A new island to shipwreck on: a volcano island of black sand, ash and lava.',
+    contents: ['🌋 A smoking volcano, lava pools that burn, and a hot spring', '🦎 Fire-spitting salamanders and 🦇 ash bats at night', '💧 It is HOT: you get thirsty fast', '🔥 Boss: the Phoenix, who comes back to life once!'],
+  },
+  {
+    id: 'pack:isle-jungle', kind: 'pack', game: 'island-escape', gameName: 'Island Escape', path: '/island-escape',
+    flag: 'packJungle', name: 'Jungle Ruins', icon: '🌿', price: 120,
+    desc: 'A new island to shipwreck on: a steamy jungle with an old temple in the middle.',
+    contents: ['🏛️ Temple ruins with pillars and arches', '🐒 Cheeky monkeys that steal your stuff (catch them!)', '🍄 Spore mushrooms that puff poison clouds, and 🕷️ giant spiders at night', '🐂 Boss: the Minotaur (make it charge into a pillar!)'],
+  },
+  {
     id: 'pack:noah-percy', kind: 'pack', game: 'five-nights-at-noahs', gameName: "5 Nights at Noah's", path: '/five-nights-at-noahs',
     flag: 'packPercy', name: 'Percy Jackson Night', icon: '🔱', price: 90,
     desc: 'A bonus night at a camp for Greek heroes, with marble temples and a glowing sea.',

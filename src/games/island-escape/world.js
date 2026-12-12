@@ -3,6 +3,8 @@ import {
   ITEMS, SKILLS, XP_FOR, levelOf, RECIPES, SHIP_PARTS, SHIP_SAILING, CREATURES, SEA, WORLD, ISLANDS, MOUNTAIN, POND, SWAMP,
   SHIPYARD, START, HOME, STORM, KRAKEN_X, DAY_LEN, NIGHT_FROM, NIGHT_TO,
 } from './data.js'
+import { ISLE, setIsland, lavaPools, pillars } from './islands.js'
+export { ISLE, setIsland }
 
 export const GRAV = 22, WALK = 5.2, SPRINT = 8.6, SWIM = 3.0, JUMP_V = 7.2, EYE = 1.62, PLAYER_R = 0.45
 
@@ -34,7 +36,8 @@ export function terrainH(x, z) {
         const md = Math.hypot(x - MOUNTAIN.x, z - MOUNTAIN.z)
         if (md < MOUNTAIN.r) h = Math.max(h, MOUNTAIN.h * (md < MOUNTAIN.summit ? 1 : smooth(MOUNTAIN.r, MOUNTAIN.summit, md)) + (md > MOUNTAIN.summit ? noise(x * 1.3, z * 1.3) * 1.2 : 0))
         const pd = Math.hypot(x - POND.x, z - POND.z)
-        if (pd < POND.r + 3) h = Math.min(h, POND.y - 1.6 + smooth(POND.r - 2, POND.r + 3, pd) * 2.4)
+        if (ISLE.water.kind === 'ice') { if (pd < POND.r + 3) h = Math.min(h, POND.y + smooth(POND.r, POND.r + 3, pd) * 1.2) }
+        else if (pd < POND.r + 3) h = Math.min(h, POND.y - 1.6 + smooth(POND.r - 2, POND.r + 3, pd) * 2.4)
         const sd = Math.hypot(x - SWAMP.x, z - SWAMP.z)
         if (sd < SWAMP.r) h = h + (0.7 - h) * smooth(SWAMP.r, SWAMP.r * 0.5, sd)
       }
@@ -65,13 +68,13 @@ const NODE = {
   nest: { pickup: true, skill: 'foraging', yields: { feather: 2 }, respawn: 240, xp: 10 },
 }
 export { NODE }
-let NODES = null
+const NODES = {}
 export function makeNodes() {
-  if (NODES) return NODES.map(n => ({ ...n }))
+  if (NODES[ISLE.id]) return NODES[ISLE.id].map(n => ({ ...n }))
   const r = rng(2024), out = []
   let id = 0
   const add = (kind, x, z) => { const y = terrainH(x, z); out.push({ id: id++, kind, x, z, y, hp: NODE[kind].hp || 1, alive: true, t: 0 }) }
-  const scatter = (isl, n, kind, ok) => {
+  let scatter = (isl, n, kind, ok) => {
     for (let k = 0, tries = 0; k < n && tries < n * 40; tries++) {
       const a = r() * Math.PI * 2, d = Math.sqrt(r()) * isl.r * 1.15
       const x = isl.x + Math.cos(a) * d, z = isl.z + Math.sin(a) * d, h = terrainH(x, z)
@@ -82,6 +85,10 @@ export function makeNodes() {
     }
   }
   const M = ISLANDS.main, mtn = (x, z) => Math.hypot(x - MOUNTAIN.x, z - MOUNTAIN.z)
+  const pools = lavaPools(), inLava = (x, z) => pools.some(l => Math.hypot(l.x - x, l.z - z) < l.r + 1.5)
+  const mul = { driftwood: { palm: 1, tree: 1, rock: 1, bush: 1 }, frost: { palm: 0.4, tree: 1.1, rock: 1.2, bush: 0.7 }, ember: { palm: 0.6, tree: 0.6, rock: 1.6, bush: 0.6 }, jungle: { palm: 1.2, tree: 1.5, rock: 0.8, bush: 1.5 } }[ISLE.id]
+  const _scatter = scatter
+  scatter = (isl, n, kind, ok) => _scatter(isl, isl === M ? Math.round(n * (mul[kind] || 1)) : n, kind, isl === M ? (x, z, h, k) => !inLava(x, z) && !inPond(x, z) && ok(x, z, h, k) : ok)
   scatter(M, 46, 'palm', (x, z, h, k) => k > 0.7 && h < 3.5)
   scatter(M, 90, 'tree', (x, z, h, k) => k < 0.75 && mtn(x, z) > MOUNTAIN.r * 0.7 && !inPond(x, z))
   scatter(M, 40, 'rock', (x, z, h, k) => k < 0.85)
@@ -98,15 +105,19 @@ export function makeNodes() {
   scatter(G, 7, 'nest', (x, z, h) => h > 20); scatter(G, 10, 'pebble', () => true); scatter(G, 6, 'grass', () => true)
   const L = ISLANDS.lagoon
   scatter(L, 22, 'palm', () => true); scatter(L, 14, 'shell', () => true); scatter(L, 10, 'bush', () => true); scatter(L, 6, 'copper', () => true); scatter(L, 8, 'driftwood', () => true)
-  NODES = out
+  NODES[ISLE.id] = out
   return out.map(n => ({ ...n }))
 }
 
 // ── creatures ──
-const SPAWNS = [
-  { type: 'crab', island: 'main', n: 7, where: (k) => k > 0.82, respawn: 60 },
-  { type: 'boar', island: 'main', n: 6, where: (k, x, z) => k < 0.7 && Math.hypot(x - MOUNTAIN.x, z - MOUNTAIN.z) > MOUNTAIN.r, respawn: 120 },
-  { type: 'snake', island: 'main', n: 5, where: (k, x, z) => Math.hypot(x - SWAMP.x, z - SWAMP.z) < SWAMP.r, respawn: 90 },
+const WHERE = {
+  beach: (k) => k > 0.82,
+  inland: (k, x, z) => k < 0.7 && Math.hypot(x - MOUNTAIN.x, z - MOUNTAIN.z) > MOUNTAIN.r,
+  zone: (k, x, z) => Math.hypot(x - SWAMP.x, z - SWAMP.z) < SWAMP.r,
+}
+// the animals on your island, plus the shared mythical islands
+const spawnList = () => [
+  ...ISLE.spawns.map(sp => ({ ...sp, island: 'main', where: WHERE[sp.where] })),
   { type: 'crab', island: 'lagoon', n: 5, where: () => true, respawn: 60 },
   { type: 'griffin', island: 'griffin', n: 3, where: () => true, respawn: 180 },
   { type: 'boar', island: 'griffin', n: 2, where: (k, x, z, h) => h < 10, respawn: 150 },
@@ -133,11 +144,12 @@ export function newSave() {
     stats: { hp: 100, food: 80, water: 80, warmth: 100, stamina: 100 },
     pos: { ...START }, spawn: null, day: 1, time: 0.27,
     structures: [], shipParts: [], shipDamaged: false, raft: null,
-    beaten: {}, bag: null, escaped: false, intro: false, deaths: 0, rain: 0,
+    beaten: {}, bag: null, escaped: false, intro: false, deaths: 0, rain: 0, island: 'driftwood',
   }
 }
 
 export function createWorld(save, { dev = false } = {}) {
+  setIsland(save.island || 'driftwood')
   save.inv ||= {}; save.xp = { ...Object.fromEntries(Object.keys(SKILLS).map(k => [k, 0])), ...save.xp }; save.beaten ||= {}; save.structures ||= []; save.shipParts ||= []
   const w = {
     save, dev, t: 0, events: [],
@@ -145,16 +157,17 @@ export function createWorld(save, { dev = false } = {}) {
     nodes: makeNodes(), creatures: [], shots: [], fx: [], cooking: [],
     mode: 'walk', // walk | raft | ship
     boat: null, krakenTents: [], rocks: seaRocks(), waves: [],
-    msgCd: 0, weatherT: 120 + Math.random() * 200, spawnT: [],
+    msgCd: 0, weatherT: (120 + Math.random() * 200) * ISLE.climate.rainEvery, spawnT: [],
+    spawns: spawnList(), pools: lavaPools(), pillars: pillars(), puffs: [],
   }
   if (dev) {
     // localhost: a backpack full of everything (and the best gear on the hotbar)
     stockUp(w)
     if (save.hotbar.every(h => !h)) save.hotbar = ['ironaxe', 'ironpick', 'ironsword', 'bow', 'rod', 'torch', 'cookedmeat', 'campfire']
   }
-  for (const [i, sp] of SPAWNS.entries()) { const r = rng(77 + i * 13); for (let k = 0; k < sp.n; k++) w.creatures.push(mkCreature(sp.type, placeOn(ISLANDS[sp.island], sp.where, r), { spawn: i })) ; w.spawnT[i] = 0 }
+  for (const [i, sp] of w.spawns.entries()) { const r = rng(77 + i * 13); for (let k = 0; k < sp.n; k++) w.creatures.push(mkCreature(sp.type, placeOn(ISLANDS[sp.island], sp.where, r), { spawn: i })) ; w.spawnT[i] = 0 }
   if (!save.beaten.serpent) w.creatures.push(mkCreature('serpent', { x: ISLANDS.lagoon.x, z: ISLANDS.lagoon.z, y: -2 }, { boss: true, under: true }))
-  if (!save.beaten.guardian) w.creatures.push(mkCreature('guardian', { x: MOUNTAIN.x, z: MOUNTAIN.z, y: MOUNTAIN.h }, { boss: true, sleeping: true }))
+  if (!save.beaten[ISLE.boss]) w.creatures.push(mkCreature(ISLE.boss, { x: MOUNTAIN.x, z: MOUNTAIN.z, y: MOUNTAIN.h }, { boss: true, sleeping: true }))
   return w
 }
 function seaRocks() {
@@ -234,6 +247,7 @@ export function step(w, input, dt) {
   if (w.mode !== 'walk') stepBoat(w, input, dt)
   else stepWalk(w, input, dt)
   stepSurvival(w, dt)
+  stepHazards(w, dt)
   stepCreatures(w, dt)
   stepShots(w, dt)
   stepStructures(w, dt)
@@ -268,6 +282,7 @@ function stepWalk(w, input, dt) {
     let x = nx, z = nz
     if (!canStand(w, x, z, p.y, p.onGround || p.swimming, Math.hypot(nx - p.x, nz - p.z))) { if (canStand(w, nx, p.z, p.y, p.onGround, Math.abs(nx - p.x))) z = p.z; else if (canStand(w, p.x, nz, p.y, p.onGround, Math.abs(nz - p.z))) x = p.x; else { x = p.x; z = p.z } }
     for (const n of w.nodes) { if (!n.alive || NODE[n.kind].pickup || n.kind === 'grass' || n.kind === 'bush') continue; const rr = n.kind === 'rock' || n.kind === 'copper' || n.kind === 'iron' ? 1.0 : 0.55; const dx = x - n.x, dz = z - n.z, d = Math.hypot(dx, dz); if (d < rr + PLAYER_R && d > 0.001) { x = n.x + dx / d * (rr + PLAYER_R); z = n.z + dz / d * (rr + PLAYER_R) } }
+    for (const o of w.pillars) { const dx = x - o.x, dz = z - o.z, d = Math.hypot(dx, dz); if (d < o.r + PLAYER_R && d > 0.001) { x = o.x + dx / d * (o.r + PLAYER_R); z = o.z + dz / d * (o.r + PLAYER_R) } }
     for (const o of s.structures) { if (o.kind === 'raft') continue; const rr = o.kind === 'shelter' ? 1.6 : o.kind === 'campfire' ? 0.6 : 1.0; const dx = x - o.x, dz = z - o.z, d = Math.hypot(dx, dz); if (d < rr + PLAYER_R && d > 0.001) { x = o.x + dx / d * (rr + PLAYER_R); z = o.z + dz / d * (rr + PLAYER_R) } }
     p.x = Math.max(-WORLD, Math.min(WORLD, x)); p.z = Math.max(-WORLD, Math.min(WORLD, z))
   }
@@ -356,7 +371,8 @@ function harvest(w, n, byHand) {
   n.alive = false; n.t = def.respawn
   if (byHand && (n.kind === 'tree' || n.kind === 'palm')) { give(w, 'stick', 2); if (n.kind === 'palm' && Math.random() < 0.5) give(w, 'coconut', 1); msg(w, 'Without an axe you only get sticks. Craft a Stone Axe!'); addXp(w, def.skill, def.xp * 0.3); emit(w, 'harvest', { kind: n.kind, x: n.x, z: n.z }); return }
   for (const [id, k] of Object.entries(def.yields)) give(w, id, k + (Math.random() < (lvl - 1) * 0.08 ? 1 : 0))
-  for (const [id, ch] of Object.entries(def.extra || {})) if (Math.random() < ch + (lvl - 1) * 0.03) give(w, id, 1)
+  const extra = ISLE.id === 'frost' && n.kind === 'palm' ? { stick: 0.6 } : def.extra
+  for (const [id, ch] of Object.entries(extra || {})) if (Math.random() < ch + (lvl - 1) * 0.03) give(w, id, 1)
   addXp(w, def.skill, def.xp)
   emit(w, 'harvest', { kind: n.kind, x: n.x, z: n.z })
 }
@@ -430,7 +446,7 @@ function sleep(w, o) {
   if (st.food < 15 || st.water < 15) { msg(w, 'You\'re too hungry or thirsty to sleep!'); return }
   s.time = 0.2; s.day++
   st.food = Math.max(0, st.food - 20); st.water = Math.max(0, st.water - 25); st.hp = Math.min(100, st.hp + 40); st.warmth = 100; st.stamina = 100
-  for (const c of w.creatures) if (c.type === 'wolf') c.alive = false
+  for (const c of w.creatures) if (c.nightSpawn) c.alive = false
   emit(w, 'slept', { day: s.day })
 }
 
@@ -512,9 +528,17 @@ function stepShots(w, dt) {
     sh.x += sh.vx * dt; sh.y += sh.vy * dt; sh.z += sh.vz * dt
     if (sh.y < terrainH(sh.x, sh.z)) { sh.life = 0; if (sh.boulder) { emit(w, 'thud', { x: sh.x, z: sh.z }); if (Math.hypot(p.x - sh.x, p.z - sh.z) < 3) hurt(w, sh.dmg, null, 'boulder') } continue }
     if (sh.mine) { for (const c of w.creatures) if (c.alive && !c.under && Math.hypot(c.x - sh.x, c.z - sh.z) < CREATURES[c.type].r + 0.4 && sh.y > c.y - 0.5 && sh.y < c.y + CREATURES[c.type].h + 0.6) { damageCreature(w, c, sh.dmg); sh.life = 0; break } }
-    else if (Math.hypot(p.x - sh.x, p.z - sh.z) < 0.8 && sh.y > p.y && sh.y < p.y + 2) { hurt(w, sh.dmg, sh, 'spit'); sh.life = 0 }
+    else if (Math.hypot(p.x - sh.x, p.z - sh.z) < (sh.big ? 1.4 : 0.8) && sh.y > p.y - 0.3 && sh.y < p.y + 2.2) { hurt(w, sh.dmg, sh, sh.why || 'spit'); if (sh.frost) w.save.stats.warmth = Math.max(0, w.save.stats.warmth - 15); sh.life = 0 }
   }
   w.shots = w.shots.filter(s => s.life > 0)
+}
+function steal(w, c) {
+  const s = w.save
+  const loot = Object.keys(s.inv).filter(id => ITEMS[id].kind === 'res' || ITEMS[id].kind === 'food')
+  if (!loot.length) { c.stolen = { berries: 0 }; return }
+  const id = loot[Math.floor(Math.random() * loot.length)], n = Math.min(3, count(s, id))
+  take(w, id, n); c.stolen = { [id]: n }; c.stealT = 0
+  emit(w, 'stolen', { id, n }); msg(w, `🐒 A monkey stole ${n} ${ITEMS[id].name}! Catch it to get it back!`)
 }
 
 // ── survival ──
@@ -545,11 +569,13 @@ function stepSurvival(w, dt) {
   const s = w.save, st = s.stats, p = w.p
   if (p.hurtT > 0) p.hurtT -= dt
   st.food = Math.max(0, st.food - dt * 0.2)
-  st.water = Math.max(0, st.water - dt * (s.rain > 0 ? 0.18 : 0.3))
+  st.water = Math.max(0, st.water - dt * ISLE.climate.thirst * (s.rain > 0 && ISLE.weather === 'rain' ? 0.6 : 1))
   // warmth: cold at night and in the rain; fires, torches, shelters and fur keep you warm
   const night = isNight(s)
-  let target = night ? 18 : 100
-  if (s.rain > 0) target -= 35
+  const onMain = islandAt(p.x, p.z) === 'main'
+  let target = onMain ? (night ? ISLE.climate.night : ISLE.climate.day) : (night ? 18 : 100)
+  if (s.rain > 0 && ISLE.weather !== 'ash') target -= 35
+  if (ISLE.water.kind === 'spring' && Math.hypot(p.x - POND.x, p.z - POND.z) < POND.r + 1) target = 100
   if (p.swimming) target -= 30
   if (w.mode === 'ship' && w.boat?.storm) target -= 25
   const warmSrc = burningFire(w, p.x, p.z, 7) || (held(w) === 'torch') || s.structures.some(o => o.kind === 'shelter' && Math.hypot(o.x - p.x, o.z - p.z) < 2.8)
@@ -569,27 +595,51 @@ function stepSurvival(w, dt) {
   if (drain) { st.hp -= drain * dt; if (st.hp <= 0) die(w, st.water <= 0 ? 'thirst' : st.food <= 0 ? 'hunger' : 'cold') }
   else if (st.food > 40 && st.water > 40 && st.warmth > 40 && st.hp < 100) { st.hp = Math.min(100, st.hp + dt * 0.5); st.food -= dt * 0.05 }
 }
+function stepHazards(w, dt) {
+  const p = w.p, s = w.save
+  if (w.mode !== 'walk') return
+  // lava pools burn!
+  for (const l of w.pools) if (Math.hypot(l.x - p.x, l.z - p.z) < l.r && p.y < terrainH(p.x, p.z) + 0.4) { s.stats.warmth = 100; hurt(w, 12, null, 'lava'); if (!w.lavaMsg) { w.lavaMsg = true; msg(w, '🔥 HOT HOT HOT! Get out of the lava!') } }
+  // the spore grove puffs out poison clouds
+  if (ISLE.zone.hazard === 'spores' && Math.hypot(p.x - SWAMP.x, p.z - SWAMP.z) < SWAMP.r) {
+    w.puffT = (w.puffT || 0) - dt
+    if (w.puffT <= 0) { w.puffT = 1.7; const a = Math.random() * Math.PI * 2, d = Math.random() * 5; w.puffs.push({ x: p.x + Math.cos(a) * d, z: p.z + Math.sin(a) * d, t: 0, warn: 1.3, life: 3.2, hit: false }); emit(w, 'sporeWarn') }
+  }
+  for (const f of w.puffs) {
+    f.t += dt
+    if (f.t > f.warn && !f.hit) { f.hit = true; emit(w, 'puff', { x: f.x, z: f.z }); if (Math.hypot(f.x - p.x, f.z - p.z) < 3.2) { p.poison = Math.max(p.poison, 5); hurt(w, 4, null, 'spores'); msg(w, '🍄 *cough cough* Poison spores! Dodge the green rings!') } }
+  }
+  w.puffs = w.puffs.filter(f => f.t < f.life)
+}
 function stepWeather(w, dt) {
   const s = w.save
   if (w.mode === 'ship' && w.boat && w.boat.x > STORM.x0 && w.boat.x < STORM.x1) { s.rain = Math.max(s.rain, 1); w.boat.storm = true; return }
   if (w.boat) w.boat.storm = false
   if (s.rain > 0) { s.rain -= dt; if (s.rain <= 0) { s.rain = 0; emit(w, 'rainStop') } }
-  else { w.weatherT -= dt; if (w.weatherT <= 0) { w.weatherT = 200 + Math.random() * 260; s.rain = 50 + Math.random() * 70; emit(w, 'rainStart') } }
+  else { w.weatherT -= dt; if (w.weatherT <= 0) { w.weatherT = (200 + Math.random() * 260) * ISLE.climate.rainEvery; s.rain = 50 + Math.random() * 70; emit(w, 'rainStart') } }
 }
 
 // ── creatures ──
 function damageCreature(w, c, dmg) {
   if (!c.alive) return
   const def = CREATURES[c.type]
-  if (c.type === 'guardian') dmg *= c.kneel ? 1.8 : 0.3 // its stone shell: hit it when it kneels!
+  if (c.state === 'ash') return // the Phoenix is reborn — can't hurt it while it's a pile of ash
+  if (c.type === 'guardian' || c.type === 'frostwyrm' || c.type === 'phoenix' || c.type === 'minotaur') dmg *= c.kneel ? 1.8 : 0.3 // hit it when it's down!
   c.hp -= dmg; c.flash = 0.15
   if (c.sleeping) c.sleeping = false
   if (!def.boss) { const dx = c.x - w.p.x, dz = c.z - w.p.z, d = Math.hypot(dx, dz) || 1; c.vx += dx / d * 5; c.vz += dz / d * 5 }
   if (!def.boss) c.state = 'chase'
   emit(w, 'hitCreature', { type: c.type, x: c.x, y: c.y, z: c.z })
   addXp(w, 'hunting', 2)
+  if (c.hp <= 0 && c.type === 'phoenix' && !c.reborn) {
+    // the Phoenix bursts into flames… and comes back!
+    c.reborn = true; c.hp = def.hp * 0.5; c.state = 'ash'; c.st = 3.5; c.kneel = false; c.y = terrainH(c.x, c.z)
+    emit(w, 'phoenixAsh')
+    return
+  }
   if (c.hp <= 0) {
     c.alive = false
+    if (c.stolen) for (const [id, n] of Object.entries(c.stolen)) if (n) give(w, id, n)
     for (const [id, n] of Object.entries(def.drops)) give(w, id, n)
     addXp(w, 'hunting', def.xp)
     emit(w, 'killed', { type: c.type, x: c.x, y: c.y, z: c.z })
@@ -602,13 +652,13 @@ function stepCreatures(w, dt) {
   const night = isNight(s)
   // night wolves come out of the jungle
   if (night && w.mode === 'walk' && islandAt(p.x, p.z) === 'main') {
-    const wolves = w.creatures.filter(c => c.type === 'wolf' && c.alive).length
+    const n = w.creatures.filter(c => c.nightSpawn && c.alive).length
     w.wolfT = (w.wolfT || 0) - dt
-    if (wolves < 3 && w.wolfT <= 0) { w.wolfT = 25; const a = Math.random() * Math.PI * 2, d = 30; const x = p.x + Math.cos(a) * d, z = p.z + Math.sin(a) * d; if (terrainH(x, z) > 0.5) { w.creatures.push(mkCreature('wolf', { x, z, y: terrainH(x, z) })); emit(w, 'howl') } }
+    if (n < (ISLE.nightMax || 3) && w.wolfT <= 0) { w.wolfT = 25; const a = Math.random() * Math.PI * 2, d = 30; const x = p.x + Math.cos(a) * d, z = p.z + Math.sin(a) * d; if (terrainH(x, z) > 0.5) { w.creatures.push(mkCreature(ISLE.night, { x, z, y: terrainH(x, z) }, { nightSpawn: true })); emit(w, 'howl', { type: ISLE.night }) } }
   }
-  if (!night) for (const c of w.creatures) if (c.type === 'wolf' && c.alive && Math.hypot(c.x - p.x, c.z - p.z) > 20) c.alive = false
+  if (!night) for (const c of w.creatures) if (c.nightSpawn && c.alive && Math.hypot(c.x - p.x, c.z - p.z) > 20) c.alive = false
   // respawn ordinary animals
-  SPAWNS.forEach((sp, i) => {
+  w.spawns.forEach((sp, i) => {
     const alive = w.creatures.filter(c => c.spawn === i && c.alive).length
     if (alive < sp.n) { w.spawnT[i] += dt; if (w.spawnT[i] > sp.respawn) { w.spawnT[i] = 0; const pos = placeOn(ISLANDS[sp.island], sp.where, Math.random); if (Math.hypot(pos.x - p.x, pos.z - p.z) > 40) w.creatures.push(mkCreature(sp.type, pos, { spawn: i })) } }
   })
@@ -622,11 +672,24 @@ function stepCreatures(w, dt) {
     if (c.flash > 0) c.flash -= dt
     if (c.type === 'serpent') { stepSerpent(w, c, dt, dx, dz, dist); continue }
     if (c.type === 'guardian') { stepGuardian(w, c, dt, dx, dz, dist); continue }
+    if (c.type === 'frostwyrm' || c.type === 'phoenix') { stepFlyerBoss(w, c, dt, dx, dz, dist); continue }
+    if (c.type === 'minotaur') { stepMinotaur(w, c, dt, dx, dz, dist); continue }
     const playerOnLand = w.mode === 'walk' && !p.swimming
-    const fearFire = c.type === 'wolf' && burningFire(w, p.x, p.z, 7)
-    const aggressive = c.type !== 'crab' || dist < 3
+    const fearFire = def.night && burningFire(w, p.x, p.z, 7)
+    const aggressive = !def.passive && (!def.thief || !c.stolen) && (c.type !== 'crab' || dist < 3)
     let want = 0, wa = c.yaw
     if (fearFire && dist < 12) { want = 1; wa = Math.atan2(-dx, -dz) }
+    else if ((def.passive || (def.thief && c.stolen)) && dist < def.sight && playerOnLand) { want = 1; wa = Math.atan2(-dx, -dz) } // run away!
+    else if (def.thief && aggressive && dist < def.sight && playerOnLand) {
+      wa = Math.atan2(dx, dz); want = 1
+      if (dist < def.r + 1.1) steal(w, c)
+    }
+    else if (def.spits && dist < def.sight && dist > 4 && playerOnLand) {
+      // keep a little distance and spit fire
+      wa = Math.atan2(dx, dz); want = dist > 9 ? 0.6 : 0
+      c.cd -= dt
+      if (c.cd <= 0) { c.cd = 2.6; const T = Math.max(0.5, dist / 16); w.shots.push({ x: c.x, y: c.y + 0.6, z: c.z, vx: dx / T, vz: dz / T, vy: (p.y + 1 - c.y - 0.6) / T + 0.5 * GRAV * 0.5 * T, life: 3, dmg: def.dmg, fire: true, why: c.type }); emit(w, 'spit', { fire: true }) }
+    }
     else if (aggressive && dist < def.sight && (playerOnLand || def.flies)) {
       wa = Math.atan2(dx, dz); want = 1
       c.cd -= dt
@@ -805,4 +868,78 @@ function stepKraken(w, dt) {
     if (k.t > k.warn && !k.hit && Math.hypot(k.x - b.x, k.z - b.z) < 5) { k.hit = true; damageBoat(w, 15); emit(w, 'tentacleHit') }
   }
   w.krakenTents = w.krakenTents.filter(k => k.t < k.life)
+}
+
+// ── expansion bosses ──
+const onSummit = (w) => { const p = w.p; return w.mode === 'walk' && Math.hypot(p.x - MOUNTAIN.x, p.z - MOUNTAIN.z) < MOUNTAIN.summit + 6 && p.y > MOUNTAIN.h - 6 }
+function keepOnSummit(c, r = MOUNTAIN.summit) { const d = Math.hypot(c.x - MOUNTAIN.x, c.z - MOUNTAIN.z); if (d > r) { c.x = MOUNTAIN.x + (c.x - MOUNTAIN.x) / d * r; c.z = MOUNTAIN.z + (c.z - MOUNTAIN.z) / d * r } }
+const turn = (from, to, max) => { let d = to - from; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2; return from + Math.max(-max, Math.min(max, d)) }
+// The Frost Wyrm and the Phoenix: circle overhead throwing frost bolts /
+// fireballs, DIVE at you, then land, tired. Hit them hard while they're down.
+function stepFlyerBoss(w, c, dt, dx, dz, dist) {
+  const p = w.p, M = MOUNTAIN, wyrm = c.type === 'frostwyrm', def = CREATURES[c.type]
+  const ground = terrainH(c.x, c.z)
+  if (c.sleeping) { c.y = ground; if (onSummit(w)) { c.sleeping = false; c.state = 'circle'; c.st = 4; emit(w, 'bossWake', { type: c.type }) } return }
+  if (!onSummit(w) && c.state !== 'ash') { c.state = 'circle'; c.kneel = false; c.st = 3 }
+  c.st -= dt; c.ang = (c.ang || 0) + dt * 0.7
+  const dy = p.y + 1 - c.y, d3 = Math.hypot(dx, dy, dz)
+  if (c.state === 'circle') {
+    c.x += (M.x + Math.cos(c.ang) * 14 - c.x) * Math.min(1, dt * 2); c.z += (M.z + Math.sin(c.ang) * 14 - c.z) * Math.min(1, dt * 2)
+    c.y += (M.h + 11 - c.y) * Math.min(1, dt * 2)
+    c.yaw = Math.atan2(-Math.sin(c.ang), Math.cos(c.ang))
+    c.cd -= dt
+    if (c.cd <= 0 && onSummit(w)) {
+      c.cd = wyrm ? 1.7 : 1.5
+      const T = Math.max(0.7, dist / 15)
+      w.shots.push({ x: c.x, y: c.y, z: c.z, vx: dx / T, vz: dz / T, vy: (p.y + 1 - c.y) / T + 0.5 * GRAV * 0.5 * T, life: 4, dmg: 13, frost: wyrm, fire: !wyrm, big: true, why: wyrm ? 'frost' : 'fire' })
+      emit(w, wyrm ? 'frostbolt' : 'fireball')
+    }
+    if (c.st <= 0 && onSummit(w)) { c.state = 'dive'; c.st = 1.4; const k = 17 / (d3 || 1); c.dv = { x: dx * k, y: dy * k, z: dz * k }; c.hitP = false; emit(w, 'bossDive', { type: c.type }) }
+  } else if (c.state === 'dive') {
+    c.x += c.dv.x * dt; c.y = Math.max(ground + 0.5, c.y + c.dv.y * dt); c.z += c.dv.z * dt; keepOnSummit(c, M.summit + 3)
+    c.yaw = Math.atan2(c.dv.x, c.dv.z)
+    if (d3 < c.r + 2.2 + 1 && !c.hitP) { c.hitP = true; hurt(w, def.dmg, c, c.type) }
+    if (c.st <= 0) { c.state = 'land'; c.kneel = true; c.st = wyrm ? 4.2 : 3.6; c.cd = 1.4; keepOnSummit(c); emit(w, 'bossTired', { type: c.type }) }
+  } else if (c.state === 'land') {
+    c.y = terrainH(c.x, c.z)
+    c.yaw = turn(c.yaw, Math.atan2(dx, dz), dt * 1.1) // turns slowly: get round the side!
+    c.cd -= dt
+    if (c.cd <= 0) {
+      c.cd = 1.5
+      let rel = Math.atan2(dx, dz) - c.yaw; while (rel > Math.PI) rel -= Math.PI * 2; while (rel < -Math.PI) rel += Math.PI * 2
+      if (dist < 8.5 && Math.abs(rel) < 0.55) { hurt(w, 12, c, wyrm ? 'frost' : 'fire'); if (wyrm) w.save.stats.warmth = Math.max(0, w.save.stats.warmth - 20) }
+      emit(w, 'breath', { type: c.type })
+    }
+    if (c.st <= 0) { c.state = 'circle'; c.kneel = false; c.st = 5 + Math.random() * 2 }
+  } else if (c.state === 'ash') {
+    c.y = terrainH(c.x, c.z)
+    if (c.st <= 0) { c.state = 'circle'; c.st = 4; emit(w, 'phoenixReborn') }
+  } else { c.state = 'circle'; c.st = 3 }
+}
+// The Minotaur: paws the ground, then CHARGES in a straight line. Step aside
+// so it crashes into a pillar — then it's dizzy and you can hit it.
+function stepMinotaur(w, c, dt, dx, dz, dist) {
+  const p = w.p, M = MOUNTAIN, def = CREATURES.minotaur
+  if (c.sleeping) { c.y = terrainH(c.x, c.z); if (onSummit(w)) { c.sleeping = false; c.state = 'idle'; c.st = 1.5; emit(w, 'bossWake', { type: c.type }) } return }
+  if (!onSummit(w)) { c.state = 'idle'; c.kneel = false; c.st = 1; return }
+  c.st -= dt
+  const face = Math.atan2(dx, dz)
+  if (c.state === 'walk') { c.yaw = turn(c.yaw, face, dt * 4); c.x += Math.sin(c.yaw) * def.speed * dt; c.z += Math.cos(c.yaw) * def.speed * dt; keepOnSummit(c, M.summit - 1) }
+  else if (c.state === 'aim') c.yaw = turn(c.yaw, face, dt * 5)
+  else if (c.state === 'swing') { if (c.st < 0.45 && !c.swung) { c.swung = true; emit(w, 'swingAxe'); if (dist < 4.4) hurt(w, 22, c, 'minotaur') } }
+  else if (c.state === 'charge') {
+    const sp = 17
+    c.x += Math.sin(c.yaw) * sp * dt; c.z += Math.cos(c.yaw) * sp * dt
+    if (dist < 2.6 && !c.hitP) { c.hitP = true; hurt(w, 28, c, 'minotaur'); p.vx += Math.sin(c.yaw) * 10; p.vz += Math.cos(c.yaw) * 10 }
+    const pil = w.pillars.find(o => Math.hypot(o.x - c.x, o.z - c.z) < o.r + 1.6)
+    if (pil) { c.state = 'stunned'; c.kneel = true; c.st = 3.8; const d = Math.hypot(c.x - pil.x, c.z - pil.z) || 1; c.x = pil.x + (c.x - pil.x) / d * (pil.r + 1.7); c.z = pil.z + (c.z - pil.z) / d * (pil.r + 1.7); emit(w, 'crash'); emit(w, 'bossTired', { type: c.type }); return }
+    if (Math.hypot(c.x - M.x, c.z - M.z) > M.summit - 1) { keepOnSummit(c, M.summit - 1); c.st = 0 }
+  }
+  c.y = terrainH(c.x, c.z)
+  if (c.st > 0) return
+  c.kneel = false; c.swung = false
+  if (c.state === 'aim') { c.state = 'charge'; c.st = 2.4; c.hitP = false; emit(w, 'charge'); return }
+  if (dist < 4.5) { c.state = 'swing'; c.st = 1.0 }
+  else if (Math.random() < 0.65) { c.state = 'aim'; c.st = 1.0; emit(w, 'paw') }
+  else { c.state = 'walk'; c.st = 1.5 }
 }

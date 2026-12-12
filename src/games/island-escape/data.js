@@ -122,9 +122,19 @@ export const CREATURES = {
   crab: { name: 'Crab', hp: 12, dmg: 6, speed: 3.2, r: 0.6, h: 0.6, xp: 8, drops: { rawmeat: 1, shell: 1 }, sight: 8 },
   boar: { name: 'Wild Boar', hp: 40, dmg: 12, speed: 6.5, r: 0.9, h: 1.1, xp: 20, drops: { rawmeat: 2, hide: 2 }, sight: 16, charge: true },
   snake: { name: 'Snake', hp: 18, dmg: 9, speed: 4, r: 0.5, h: 0.4, xp: 14, drops: { rawmeat: 1, hide: 1 }, sight: 9, poison: true },
-  wolf: { name: 'Night Wolf', hp: 34, dmg: 11, speed: 7.5, r: 0.8, h: 1.1, xp: 24, drops: { fur: 2, rawmeat: 1 }, sight: 28, night: true },
+  wolf: { name: 'Wolf', hp: 34, dmg: 11, speed: 7.5, r: 0.8, h: 1.1, xp: 24, drops: { fur: 2, rawmeat: 1 }, sight: 28, night: true },
   griffin: { name: 'Griffin', hp: 70, dmg: 16, speed: 9, r: 1.4, h: 2.2, xp: 60, drops: { feather: 3, rawmeat: 2 }, sight: 34, flies: true },
   serpent: { name: 'Sea Serpent', hp: 450, dmg: 20, speed: 0, r: 2.2, h: 8, xp: 250, drops: { scale: 10 }, sight: 40, boss: true },
+  // ── expansion islands ──
+  penguin: { name: 'Penguin', hp: 10, dmg: 0, speed: 3.4, r: 0.5, h: 0.8, xp: 6, drops: { rawfish: 1 }, sight: 7, passive: true },
+  polarbear: { name: 'Polar Bear', hp: 75, dmg: 18, speed: 6.8, r: 1.2, h: 1.6, xp: 40, drops: { rawmeat: 3, fur: 2, hide: 1 }, sight: 18, charge: true },
+  salamander: { name: 'Fire Salamander', hp: 30, dmg: 10, speed: 4.2, r: 0.7, h: 0.6, xp: 26, drops: { rawmeat: 1, hide: 2 }, sight: 14, spits: true },
+  ashbat: { name: 'Ash Bat', hp: 16, dmg: 7, speed: 8, r: 0.6, h: 0.6, xp: 14, drops: { hide: 1 }, sight: 26, flies: true, night: true },
+  monkey: { name: 'Cheeky Monkey', hp: 16, dmg: 0, speed: 7.2, r: 0.5, h: 0.9, xp: 12, drops: { berries: 2 }, sight: 14, thief: true },
+  spider: { name: 'Giant Spider', hp: 30, dmg: 10, speed: 7, r: 0.9, h: 0.8, xp: 22, drops: { fiber: 4, rope: 1 }, sight: 26, poison: true, night: true },
+  frostwyrm: { name: 'Frost Wyrm', hp: 800, dmg: 20, speed: 9, r: 2.6, h: 4, xp: 420, drops: { heartstone: 1, fur: 6, scale: 2 }, sight: 40, boss: true, flies: true },
+  phoenix: { name: 'The Phoenix', hp: 520, dmg: 20, speed: 10, r: 2.2, h: 3, xp: 420, drops: { heartstone: 1, feather: 4, ironbar: 2 }, sight: 40, boss: true, flies: true },
+  minotaur: { name: 'The Minotaur', hp: 850, dmg: 24, speed: 4, r: 1.8, h: 4.5, xp: 420, drops: { heartstone: 1, hide: 8, ironbar: 4 }, sight: 36, boss: true },
   guardian: { name: 'Stone Guardian', hp: 900, dmg: 25, speed: 3.2, r: 2.4, h: 6, xp: 400, drops: { heartstone: 1, stone: 30 }, sight: 30, boss: true },
 }
 

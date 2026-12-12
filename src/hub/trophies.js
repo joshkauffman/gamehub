@@ -67,7 +67,7 @@ const READERS = {
     const s = json('island-escape-v1')
     if (!s || !s.xp) return null
     const bosses = Object.keys(s.beaten || {}).length
-    return { medal: s.escaped ? 'gold' : bosses ? 'silver' : 'bronze', stats: [s.escaped ? '🏠 Escaped the island!' : `📅 Day ${s.day}`, `🏆 ${bosses} / 2 guardians`] }
+    return { medal: s.escaped ? 'gold' : bosses ? 'silver' : 'bronze', stats: [s.escaped ? '🏠 Escaped the island!' : `📅 Day ${s.day}`, `${{ frost: '❄️ Frostbite Isle', ember: '🌋 Ember Isle', jungle: '🌿 Jungle Ruins' }[s.island] || '🏝️ Driftwood Isle'} · 🏆 ${bosses} / 2 bosses`] }
   },
   'bob-vs-health-food': () => {
     const s = json('bob-vs-health-food-v1')
