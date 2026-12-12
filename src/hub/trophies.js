@@ -63,6 +63,12 @@ const READERS = {
     if (!kinds) return null
     return { medal: medal(kinds / 60), stats: [`🍪 ${kinds} different cards`, `🪙 ${s.coins} coins`] }
   },
+  'island-escape': () => {
+    const s = json('island-escape-v1')
+    if (!s || !s.xp) return null
+    const bosses = Object.keys(s.beaten || {}).length
+    return { medal: s.escaped ? 'gold' : bosses ? 'silver' : 'bronze', stats: [s.escaped ? '🏠 Escaped the island!' : `📅 Day ${s.day}`, `🏆 ${bosses} / 2 guardians`] }
+  },
   'bob-vs-health-food': () => {
     const s = json('bob-vs-health-food-v1')
     if (!s) return null

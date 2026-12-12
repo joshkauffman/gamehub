@@ -220,6 +220,13 @@ export const CATEGORIES = [
         path: '/avatar',
       },
       {
+        id: 'island-escape',
+        title: 'Island Escape',
+        description: "A 3D survival game. You wash up on Driftwood Isle with NOTHING. Chop trees, mine rock, forage, fish and hunt, and craft your way from a stone axe to iron tools. Keep yourself fed, watered and warm. Nights are freezing and the wolves come out, storms roll in, and boars, crabs and snakes guard the jungle. Every skill levels up as you use it. Sail your raft to Griffin Peak and Serpent Lagoon, beat the Stone Guardian on the mountain, build a ship… then STEER it home through the storm, the rocks and the Kraken.",
+        emoji: '🏝️',
+        path: '/island-escape',
+      },
+      {
         id: 'bob-vs-health-food',
         title: 'Bob vs. the Health Food',
         description: "Chapter 1: The Candy Forest. Bob is a grumpy, always-hungry, brave-but-clumsy blob with legs — and the Vegetable Council stole every snack in the land. Explore a 3D open world from Bob's swamp home to the Candy Forest: GOBBLE peas and carrots and SPIT them back, swallow vegetables to copy their powers (gross!), roll into a ball to smash walls, build a bridge and a snack factory, race Gus the gummy worm, beat Sir Crunchalot the celery knight, learn Spring Jump, and take down King Broccoli. With Glazey, a very wise (and not at all suspicious) old donut.",

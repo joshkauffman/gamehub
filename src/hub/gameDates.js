@@ -2,7 +2,7 @@
 // Keyed by each game's route (its first path segment).
 export const GAME_DATES = {
   'avatar': { added: '2026-08-27', updated: '2026-11-28' },
-  'bob-vs-health-food': { added: '2026-12-06', updated: '2026-12-06' },
+  'bob-vs-health-food': { added: '2026-12-06', updated: '2026-12-12' },
   'capeville': { added: '2026-10-17', updated: '2026-10-17' },
   'chat-lounge': { added: '2026-08-26', updated: '2026-08-26' },
   'dice-roller': { added: '2026-06-19', updated: '2026-06-19' },
@@ -19,6 +19,7 @@ export const GAME_DATES = {
   'hogwarts-spellbound': { added: '2026-09-12', updated: '2026-11-28' },
   'hudson-school-practice': { added: '2026-09-23', updated: '2026-09-23' },
   'intergalactic-poker': { added: '2026-08-30', updated: '2026-12-06' },
+  'island-escape': { added: '2026-12-12', updated: '2026-12-12' },
   'kaboom-corral': { added: '2026-08-26', updated: '2026-11-28' },
   'lil-monster-battles': { added: '2026-08-26', updated: '2026-11-28' },
   'loot-and-scoot': { added: '2026-08-27', updated: '2026-12-06' },
