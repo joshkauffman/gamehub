@@ -654,7 +654,7 @@ function stepCreatures(w, dt) {
   if (night && w.mode === 'walk' && islandAt(p.x, p.z) === 'main') {
     const n = w.creatures.filter(c => c.nightSpawn && c.alive).length
     w.wolfT = (w.wolfT || 0) - dt
-    if (n < (ISLE.nightMax || 3) && w.wolfT <= 0) { w.wolfT = 25; const a = Math.random() * Math.PI * 2, d = 30; const x = p.x + Math.cos(a) * d, z = p.z + Math.sin(a) * d; if (terrainH(x, z) > 0.5) { w.creatures.push(mkCreature(ISLE.night, { x, z, y: terrainH(x, z) }, { nightSpawn: true })); emit(w, 'howl', { type: ISLE.night }) } }
+    if (n < (ISLE.nightMax || 3) && w.wolfT <= 0) { w.wolfT = 25; const a0 = Math.random() * Math.PI * 2; for (let k = 0; k < 12; k++) { const a = a0 + k * 0.52, d = 30; const x = p.x + Math.cos(a) * d, z = p.z + Math.sin(a) * d; if (terrainH(x, z) > 0.5) { w.creatures.push(mkCreature(ISLE.night, { x, z, y: terrainH(x, z) }, { nightSpawn: true })); emit(w, 'howl', { type: ISLE.night }); break } } } // try all the way round until we find land
   }
   if (!night) for (const c of w.creatures) if (c.nightSpawn && c.alive && Math.hypot(c.x - p.x, c.z - p.z) > 20) c.alive = false
   // respawn ordinary animals
