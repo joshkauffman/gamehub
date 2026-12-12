@@ -74,6 +74,9 @@ export const sfx = {
   laser: () => tone(1400, 0.12, { type: 'square', slide: -900, vol: 0.05 }),
   crash: () => { noise(0.6, { vol: 0.35, freq: 500 }); tone(120, 0.3, { type: 'square', slide: -60, vol: 0.12 }) },
   form: () => [300, 450, 600, 900].forEach((f, i) => tone(f, 0.1, { type: 'triangle', vol: 0.1, delay: i * 0.05 })),
+  freeze: () => { tone(1800, 0.25, { type: 'triangle', slide: -1200, vol: 0.08 }); noise(0.3, { vol: 0.15, freq: 4000, q: 0.6 }) },
+  shatter: () => { noise(0.45, { vol: 0.35, freq: 3500, q: 0.4 }); [1600, 2200, 1300].forEach((f, i) => tone(f, 0.08, { type: 'triangle', vol: 0.06, delay: i * 0.04 })) },
+  snow: () => noise(0.18, { vol: 0.2, freq: 1400 }),
   bossRoar: () => { tone(80, 1, { type: 'sawtooth', slide: 40, vol: 0.2 }); noise(1, { vol: 0.2, freq: 250 }) },
   stomp: () => { noise(0.5, { vol: 0.4, freq: 120 }); tone(55, 0.5, { type: 'sine', vol: 0.3 }) },
 }
@@ -84,6 +87,7 @@ const SONGS = {
   candy: { bpm: 126, notes: [72, 76, 79, 76, 74, 77, 81, 77, 72, 76, 79, 84, 83, 79, 76, 74], bass: [48, 48, 53, 53, 55, 55, 48, 48], wave: 'square' },
   sky: { bpm: 112, notes: [76, 0, 79, 81, 83, 0, 81, 79, 76, 0, 74, 76, 79, 0, 0, 0], bass: [52, 52, 57, 57, 55, 55, 50, 50], wave: 'triangle' },
   cave: { bpm: 96, notes: [57, 0, 60, 0, 64, 0, 62, 60, 57, 0, 55, 0, 57, 0, 0, 0], bass: [45, 45, 41, 41, 43, 43, 40, 40], wave: 'triangle' },
+  ice: { bpm: 100, notes: [76, 79, 83, 0, 81, 79, 76, 0, 74, 76, 79, 0, 76, 0, 0, 0], bass: [52, 52, 47, 47, 45, 45, 48, 48], wave: 'sine' },
   boss: { bpm: 150, notes: [57, 57, 60, 57, 63, 62, 60, 57, 57, 57, 60, 57, 64, 63, 62, 60], bass: [45, 45, 45, 45, 48, 48, 44, 44], wave: 'sawtooth' },
 }
 const midi = (n) => 440 * Math.pow(2, (n - 69) / 12)
