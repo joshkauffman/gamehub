@@ -909,7 +909,7 @@ function Game({ save, onEnd, onQuit }) {
           <span title="Ball Roll (Shift)">⚪ Roll</span>
           {ui.spring && <span title="Spring Jump (hold Space)">🍮 Spring</span>}
           {ui.glide && <span title="Pancake Glide (hold Space while falling)">🥞 Glide</span>}
-          {ui.zap && <span title="Soda Lightning (L)">⚡ Zap (L)</span>}
+          {ui.zap && ui.magics < 2 && <span title="Soda Lightning (L)">⚡ Zap (L)</span>}
           {ui.magics > 1 && <span title="Snack magic (Q switches, L casts)">{MAGIC[ui.magic].icon} {MAGIC[ui.magic].name} (Q)</span>}
           {ui.forms > 0 && <span className={ui.form ? styles.copy : ''} title="Food forms (F)">{ui.form ? `${FORMS[ui.form].icon} ${FORMS[ui.form].name}` : '🟢 Normal'} (F)</span>}
           {ui.held && <span className={styles.held}>😮 Holding: {ui.held} — J spit · K swallow</span>}

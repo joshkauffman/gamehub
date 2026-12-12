@@ -357,8 +357,15 @@ export function devUnlockAll(s) {
   for (const k of Object.keys(s.forms)) s.forms[k] = true
   for (const id of Object.keys(HATS)) if (!s.hats.includes(id)) s.hats.push(id)
   for (const it of SHOP) if (it.kind === 'pet' && !s.pets.includes(it.id)) s.pets.push(it.id)
+  // every AREA is open: anything that blocks the way is already built / smashed / burned / frozen.
+  // ➜ When a new chapter adds a gate (a bridge to build, a wall, a lake to freeze…), add it here too.
+  for (const [id, b] of Object.entries(ALL_BUILDS)) if (AREA_BUILDS.includes(id)) s.builds[id] = true
+  s.wallSmashed = true; s.hedgeBurned = true; s.rootsBurned = true
+  s.frozen = { ...s.frozen, lake: true, falls: true }
   return s
 }
+// builds that open up a new area (decorations like houses stay buildable)
+export const AREA_BUILDS = ['bridge', 'rainbow', 'rope', 'rails', 'skilift']
 export function createWorld(save, { dev = false } = {}) {
   upgradeSave(save)
   if (dev) devUnlockAll(save)
@@ -1546,7 +1553,7 @@ function hitEmperor(w, dmg) {
 function stepEmperor(w, dt) {
   const b = w.bob, s = w.save
   const inRoom = b.y < -40 && Math.hypot(b.x - THRONE.x, b.z - THRONE.z) < THRONE.r - 1.5
-  if (!w.mech && !w.emperor && !s.beaten.emperor && s.escaped && inRoom) {
+  if (!w.mech && !w.emperor && !s.beaten.emperor && (s.escaped || w.dev) && inRoom) {
     w.mech = { x: THRONE.x, z: THRONE.z - 6, y: THRONE.y, yaw: 0, state: 'intro', st: 3, t: 0, open: 0, stun: 0, vents: [0, 1, 2].map(() => ({ hp: MECH_VENT_HP, cd: 0 })), moves: 0 }
     emit(w, 'emperorStart')
   }
