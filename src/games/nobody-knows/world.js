@@ -472,7 +472,8 @@ function stepNpcs(w, dt) {
       } else if (n.mood === 'scared' || (monster && !friendly && dist < 8 && !w.devCalm)) {
         if (n.mood !== 'scared') { n.mood = 'scared'; n.moodT = 3; emit(w, 'scream', { name: n.name, x: n.x, z: n.z }) }
         want = 1; wa = Math.atan2(-dx, -dz); speed = 5
-      } else if (!friendly && dist < 3.5) { want = 0.8; wa = Math.atan2(-dx, -dz) } // keeps a little distance
+      } else if (!friendly && dist < 1.8) { want = 0.5; wa = Math.atan2(-dx, -dz) } // a little personal space (but close enough to talk)
+      else if (!monster && dist < 5) { want = 0; wa = Math.atan2(dx, dz) } // stops and looks at you, a bit warily
       else if (friendly && dist < 7) { want = 0; wa = Math.atan2(dx, dz); n.wave = 1 }
     } else if (n.kind === 'glitch') {
       const g = GLITCHES[n.gtype]
