@@ -774,7 +774,7 @@ function boardRaft(w, o) {
 }
 export function nearLand(w) {
   const b = w.boat
-  for (let a = 0; a < Math.PI * 2; a += Math.PI / 8) for (const d of [2, 3.5, 5, 7, 9]) { const x = b.x + Math.cos(a) * d, z = b.z + Math.sin(a) * d; if (terrainH(x, z) > 0.3) return { x, z } }
+  for (let a = 0; a < Math.PI * 2; a += Math.PI / 8) for (const d of [2, 3.5, 5, 7, 9, 11, 13]) { const x = b.x + Math.cos(a) * d, z = b.z + Math.sin(a) * d; if (terrainH(x, z) > 0.3) return { x, z } }
   return null
 }
 function disembark(w) {
@@ -810,14 +810,14 @@ function stepBoat(w, input, dt) {
   if (b.hitCd > 0) b.hitCd -= dt
   const sailLvl = skillLevel(s, 'sailing')
   const maxV = (ship ? 11 : 6.5) * (1 + (sailLvl - 1) * 0.04)
-  const wantV = (input.fwd || 0) > 0.1 ? maxV : (input.fwd || 0) < -0.1 ? -maxV * 0.3 : b.v * 0.98
+  const wantV = (input.fwd || 0) > 0.1 ? maxV : (input.fwd || 0) < -0.1 ? -maxV * 0.3 : 0 // no paddling: the water slows you down
   b.v += (wantV - b.v) * Math.min(1, dt * (ship ? 0.5 : 0.9))
   b.yaw -= (input.side || 0) * (ship ? 0.7 : 1.1) * dt * Math.min(1, Math.abs(b.v) / 2 + 0.3)
   let vx = Math.sin(b.yaw) * b.v, vz = Math.cos(b.yaw) * b.v
   // storm waves push you around
   if (b.storm) { const push = Math.sin(w.t * 0.7) * 2.2 + Math.sin(w.t * 1.9) * 1.0; vz += push; b.yaw += Math.sin(w.t * 1.3) * 0.08 * dt }
   const nx = b.x + vx * dt, nz = b.z + vz * dt
-  if (terrainH(nx, nz) > SEA - (ship ? 1.6 : 0.9)) { b.v *= -0.3; if (Math.abs(b.v) > 2) damageBoat(w, ship ? 6 : 4) }
+  if (terrainH(nx, nz) > SEA - (ship ? 1.6 : 0.45)) { const hard = Math.abs(b.v) > (ship ? 6 : 5.5); b.v = ship ? b.v * -0.3 : 0; if (hard) damageBoat(w, ship ? 6 : 4) } // the raft just runs aground (no bouncing back out to sea)
   else { b.x = nx; b.z = nz }
   b.x = Math.max(-WORLD, Math.min(WORLD, b.x)); b.z = Math.max(-WORLD, Math.min(WORLD, b.z))
   // rocks in the stormy sea
