@@ -63,6 +63,12 @@ const READERS = {
     if (!kinds) return null
     return { medal: medal(kinds / 60), stats: [`🍪 ${kinds} different cards`, `🪙 ${s.coins} coins`] }
   },
+  'nobody-knows': () => {
+    const s = json('nobody-knows-v1')
+    if (!s || !s.built) return null
+    const secrets = Object.keys(s.secrets || {}).length, endings = Object.keys(s.endings || {}).length
+    return { medal: endings >= 3 || secrets >= 12 ? 'gold' : endings || secrets >= 6 ? 'silver' : 'bronze', stats: [`🔍 ${secrets} / 12 secrets`, `🌀 ${endings} / 6 endings`] }
+  },
   'island-escape': () => {
     const s = json('island-escape-v1')
     if (!s || !s.xp) return null

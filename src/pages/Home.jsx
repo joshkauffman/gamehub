@@ -220,6 +220,13 @@ export const CATEGORIES = [
         path: '/avatar',
       },
       {
+        id: 'nobody-knows',
+        title: 'Nobody Knows',
+        description: "You are a glitching THING. Nobody knows what you are, and nobody knows where this is. The world builds itself out of a white void as you walk around doing whatever you want. Every so often you GLITCH into a monstrosity: a Giant Spiky Beast that smashes, a Many-Eyed Bat Thing that flies and sees hidden things, a Pixel Swarm that buzzes through hedges, a Tentacle Blob that climbs, or a Mega-Mouth whose tongue has its own head. Help the villagers or scare them, smash and eat stuff, find 12 weird secrets, make glitch friends, and meet the mysterious stranger. Things only fight back if you start it.",
+        emoji: '🌀',
+        path: '/nobody-knows',
+      },
+      {
         id: 'island-escape',
         title: 'Island Escape',
         description: "A 3D survival game. You wash up on Driftwood Isle with NOTHING. Chop trees, mine rock, forage, fish and hunt, and craft your way from a stone axe to iron tools. Keep yourself fed, watered and warm. Nights are freezing and the wolves come out, storms roll in, and boars, crabs and snakes guard the jungle. Every skill levels up as you use it. Sail your raft to Griffin Peak and Serpent Lagoon, beat the Stone Guardian on the mountain, build a ship… then STEER it home through the storm, the rocks and the Kraken.",
