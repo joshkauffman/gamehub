@@ -26,6 +26,11 @@ import { loadIdeas, saveIdea, deleteIdea, toggleLike, loadMiniGames, saveMiniGam
 import { Floaters, SeasonBanner, Ghost, CoinChip, ShopDialog, BadgeBook, PlayerCard, ThemeStudio, PetWidget, PetDialog } from '../hub/Extras.jsx'
 import { PhotoStrip, PhotoViewer, MapDialog, IdeaBox, IdeaCard, MakerDialog, MiniGameCard, NEW_MINI } from '../hub/Creations.jsx'
 import { UNLOCK_ALL } from '../shared/devUnlock.js'
+import GlitchText from '../hub/GlitchText.jsx'
+
+// Some games' names and descriptions won't hold still (glitch: true)
+const nameOf = (g) => (g.glitch ? <GlitchText text={g.title} /> : g.title)
+const descOf = (g) => (g.glitch ? <GlitchText text={g.description} speed={140} /> : g.description)
 
 // Hidden until "123secret" is typed anywhere on this page (see
 // useSecretUnlock.js) — not part of CATEGORIES so it never renders, isn't
@@ -225,6 +230,7 @@ export const CATEGORIES = [
         description: "You are a glitching THING. Nobody knows what you are, and nobody knows where this is. The world builds itself out of a white void as you walk around doing whatever you want. Every so often you GLITCH into a monstrosity: a Giant Spiky Beast that smashes, a Many-Eyed Bat Thing that flies and sees hidden things, a Pixel Swarm that buzzes through hedges, a Tentacle Blob that climbs, or a Mega-Mouth whose tongue has its own head. Help the villagers or scare them, smash and eat stuff, find 12 weird secrets, make glitch friends, and meet the mysterious stranger. Things only fight back if you start it.",
         emoji: '🌀',
         path: '/nobody-knows',
+        glitch: true, // nobody knows what it's called, either
       },
       {
         id: 'island-escape',
@@ -1003,8 +1009,8 @@ function HomeForPlayer({ profiles, refreshProfiles }) {
                   <span className={styles.featuredBadge}>🏅 Game of the Week{gotw.votes ? ` · ${gotw.votes} vote${gotw.votes > 1 ? 's' : ''}` : ''}</span>
                   <span className={styles.gotwEmoji}>{gotw.game.emoji}</span>
                   <span className={styles.featuredBody}>
-                    <span className={styles.featuredTitle}>{gotw.game.title}</span>
-                    <span className={styles.featuredDesc}>{gotw.game.description}</span>
+                    <span className={styles.featuredTitle}>{nameOf(gotw.game)}</span>
+                    <span className={styles.featuredDesc}>{descOf(gotw.game)}</span>
                   </span>
                   <span className={styles.featuredPlay}>▶ Play</span>
                 </Link>
@@ -1054,7 +1060,7 @@ function HomeForPlayer({ profiles, refreshProfiles }) {
                         <span className={styles.recentEmoji}>{game.emoji}</span>
                         <span className={styles.pickStars}>{'★'.repeat(Math.round(avg))}<span>{'★'.repeat(5 - Math.round(avg))}</span></span>
                       </span>
-                      <span className={styles.recentTitle}>{game.title}</span>
+                      <span className={styles.recentTitle}>{nameOf(game)}</span>
                       <span className={styles.pickWho}>{raters.map(r => profilesById[r]?.avatar).join(' ')} · {avg.toFixed(1)} from {n}</span>
                       {latest && <span className={styles.pickQuote}>“{latest[1].note}” — {profilesById[latest[0]]?.name}</span>}
                     </Link>
@@ -1079,7 +1085,7 @@ function HomeForPlayer({ profiles, refreshProfiles }) {
                   <StatTile icon="⏱️" value={fmtDuration(stats.seconds)} label="time played" />
                   <StatTile icon="🔥" value={stats.current} label={`day streak · best ${stats.best}`} />
                   {stats.favorite && catalog[stats.favorite.id] && (
-                    <StatTile icon={catalog[stats.favorite.id].emoji} value={<span className={styles.statFav}>{catalog[stats.favorite.id].title}</span>} label={`most played · ${fmtDuration(stats.favorite.seconds)}`} />
+                    <StatTile icon={catalog[stats.favorite.id].emoji} value={<span className={styles.statFav}>{nameOf(catalog[stats.favorite.id])}</span>} label={`most played · ${fmtDuration(stats.favorite.seconds)}`} />
                   )}
                 </div>
               </section>
@@ -1100,7 +1106,7 @@ function HomeForPlayer({ profiles, refreshProfiles }) {
                             <span className={styles.trophyEmoji}>{t.game.emoji}</span>
                             <span className={styles.trophyMedal}>{{ gold: '🥇', silver: '🥈', bronze: '🥉' }[t.medal]}</span>
                           </span>
-                          <span className={styles.trophyName}>{t.game.title}</span>
+                          <span className={styles.trophyName}>{nameOf(t.game)}</span>
                           {t.stats.map(st => <span key={st} className={styles.trophyStat}>{st}</span>)}
                         </Link>
                       ))}
@@ -1305,7 +1311,7 @@ function MiniTile({ game, onPlay }) {
   return (
     <Link to={game.path} className={styles.recent} style={{ '--h': hueFor(game, game.category) }} onClick={() => onPlay(game)} onMouseEnter={() => sfx('hover')} data-fall>
       <span className={styles.recentEmoji}>{game.emoji}</span>
-      <span className={styles.recentTitle}>{game.title}</span>
+      <span className={styles.recentTitle}>{nameOf(game)}</span>
     </Link>
   )
 }
@@ -1371,8 +1377,8 @@ function GameCard({ game, onPlay, fav, onFav, rating, onRate, fresh, frame }) {
         >{fav ? '❤️' : '🤍'}</button>
       </span>
       <span className={styles.cardBody}>
-        <h3 className={styles.cardTitle}>{game.title}</h3>
-        <p className={styles.cardDesc}>{game.description}</p>
+        <h3 className={styles.cardTitle}>{nameOf(game)}</h3>
+        <p className={styles.cardDesc}>{descOf(game)}</p>
       </span>
       <span className={styles.cardFoot}>
         <span className={styles.tag}>{CATEGORY_STYLE[game.category]?.icon} {game.category}</span>

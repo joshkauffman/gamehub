@@ -15,6 +15,7 @@ import { makeGroundTile, makePond, makeStairs, makeObject, makeSecretProp, makeP
 import { audio, sfx, setMuted, isMuted, voidHum } from './sound.js'
 import { earn } from '../../hub/coins.js'
 import { UNLOCK_ALL } from '../../shared/devUnlock.js'
+import GlitchText from '../../hub/GlitchText.jsx'
 
 function loadSave() { try { const s = JSON.parse(localStorage.getItem(SAVE_KEY)); if (s && s.built) return { ...newSave(), ...s } } catch { /* ignore */ } return null }
 function writeSave(s) { try { localStorage.setItem(SAVE_KEY, JSON.stringify(s)) } catch { /* ignore */ } }
@@ -40,7 +41,7 @@ export default function NobodyKnows() {
   return (
     <div className={styles.page}>
       <div className={styles.title}>
-        <div className={styles.logo} data-text="NOBODY KNOWS">NOBODY KNOWS</div>
+        <div className={styles.logo}><GlitchText text="NOBODY KNOWS" speed={90} /></div>
         <p className={styles.tagline}>You are a glitching thing. Nobody knows what you are. Nobody knows where this is. Every so often you <b>glitch</b> into a monstrosity.</p>
         <div className={styles.row}>
           {save && <button className={styles.bigBtn} onClick={() => start(false)}>Continue<small>{Math.round((save.built?.length || 0))} squares built · {Object.keys(save.secrets || {}).length}/12 secrets</small></button>}
