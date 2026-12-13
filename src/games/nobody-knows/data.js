@@ -19,8 +19,16 @@ export const FORMS = {
   swarm: { name: 'Pixel Swarm', icon: '👾', speed: 11, jump: 7, desc: 'Super fast. Buzz right through fences and hedges. CLICK to zoom.' },
   tentacle: { name: 'Tentacle Blob', icon: '🐙', speed: 5.4, jump: 7, desc: 'Walk into walls and trees to CLIMB them. CLICK to grab, CLICK again to throw.' },
   mouth: { name: 'Mega-Mouth', icon: '👄', speed: 6.4, jump: 7.5, desc: 'CLICK to CHOMP and eat things. RIGHT-CLICK (or F): the tongue-head BITES.' },
+  worm: { name: 'Giant Worm', icon: '🪱', speed: 6, jump: 6, desc: 'CLICK to burrow underground (zoom under everything). CLICK again to POP UP!' },
+  longlegs: { name: 'Stretchy Long-Legs', icon: '🦒', speed: 7.5, jump: 0, desc: 'So tall you step right over houses and reach high things. CLICK to STOMP.' },
+  ghost: { name: 'Ghost Blob', icon: '👻', speed: 6, jump: 0, desc: 'Float straight through walls. CLICK to make things float up into the air.' },
+  twohead: { name: 'Two-Headed Thing', icon: '🐲', speed: 5.6, jump: 7, desc: 'The heads argue. CLICK: the left head breathes FIRE. RIGHT-CLICK / F: the right head breathes ICE.' },
+  tvhead: { name: 'The TV-Head', icon: '📺', speed: 5, jump: 0, desc: 'Very tall. No face. Static. Everything near you FREEZES. CLICK for a static SCREAM.' },
 }
-export const MONSTER_FORMS = ['spiky', 'bat', 'swarm', 'tentacle', 'mouth']
+// short names for glitch combos (two forms mashed together)
+export const SHORT = { spiky: 'Spiky', bat: 'Bat', swarm: 'Pixel', tentacle: 'Tentacle', mouth: 'Mouth', worm: 'Worm', longlegs: 'Long-Legs', ghost: 'Ghost', twohead: 'Two-Head', tvhead: 'TV' }
+export const MONSTER_FORMS = ['spiky', 'bat', 'swarm', 'tentacle', 'mouth', 'worm', 'longlegs', 'ghost', 'twohead', 'tvhead']
+export const COMBO_CHANCE = 0.22 // sometimes you glitch into TWO monsters mashed together
 export const GLITCH_EVERY = [16, 32]   // seconds as ??? before you glitch
 export const MONSTER_FOR = [20, 30]    // seconds you stay a monstrosity
 
@@ -140,7 +148,21 @@ export const GLITCHES = {
   doubledog: { name: 'Double Dog', hp: 34, dmg: 1, speed: 6.5, r: 0.8 },
   polybird: { name: 'Polygon Bird', hp: 16, dmg: 1, speed: 8, r: 0.6, flies: true },
   errorcube: { name: 'Error Cube', hp: 40, dmg: 2, speed: 4.5, r: 0.9 },
+  // night-only creatures
+  shadowpuff: { name: 'Shadow Puff', hp: 14, dmg: 1, speed: 5, r: 0.5, night: true },
+  moonjelly: { name: 'Moon Jelly', hp: 18, dmg: 1, speed: 3, r: 0.7, flies: true, night: true },
 }
+// ── day & night ──
+export const DAY_LEN = 300                 // seconds for a whole day
+export const NIGHT_FROM = 0.68, NIGHT_TO = 0.96
+// ── your hideout: a secret cave under the village well ──
+export const HIDEOUT = { x: 1200, z: 1200, r: 11, ladder: [1200, 1209] }
+// ── the glitch collection book ──
+export const CREATURE_BOOK = [
+  ['villager', '🧑', 'Villagers'], ['sheep', '🐑', 'Sheep'], ['cow', '🐄', 'Cows'], ['chicken', '🐔', 'Chickens'], ['cat', '🐈', 'Whisk the cat'],
+  ['staticbunny', '🐰', 'Static Bunny'], ['doubledog', '🐕', 'Double Dog'], ['polybird', '🐦', 'Polygon Bird'], ['errorcube', '❗', 'Error Cube'],
+  ['shadowpuff', '⚫', 'Shadow Puff'], ['moonjelly', '🪼', 'Moon Jelly'], ['stranger', '👤', 'The Stranger'],
+]
 
 // ── secrets (12) ── how: what it takes to find it
 export const SECRETS = [

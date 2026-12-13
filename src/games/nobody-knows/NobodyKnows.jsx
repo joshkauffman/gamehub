@@ -9,9 +9,10 @@ import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import * as THREE from 'three'
 import styles from './NobodyKnows.module.css'
-import { SAVE_KEY, FORMS, OBJ, SECRETS, ALL_FOLK, REGIONS, PIXELS, GLITCHES, TELEPORTERS, STRANGER_LINES, STRANGER_MEETS, WELL, BARN, WINDMILL, HEDGE, STAIRS, POND, CHUNK } from './data.js'
-import { newSave, createWorld, step, interactTarget, builtPct, rep, choose, groundH, region, MAX_HP, HAT_SPOT, jobDone, gcubeOn, LANTERN, PIXEL_SPOTS, canTeleport, teleportTo } from './world.js'
-import { makeGroundTile, makePond, makeStairs, makeObject, makeSecretProp, makePlayer, animatePlayer, makeNpc, animateNpc, staticTex2 } from './models.js'
+import { SAVE_KEY, FORMS, OBJ, SECRETS, ALL_FOLK, REGIONS, PIXELS, GLITCHES, TELEPORTERS, HIDEOUT, STRANGER_LINES, STRANGER_MEETS, WELL, BARN, WINDMILL, HEDGE, STAIRS, POND, CHUNK } from './data.js'
+import { newSave, createWorld, step, interactTarget, builtPct, rep, choose, groundH, region, MAX_HP, HAT_SPOT, jobDone, gcubeOn, LANTERN, PIXEL_SPOTS, canTeleport, teleportTo, formInfo, isNight, daylight, bookPages, ALL_COMBOS } from './world.js'
+import { makeGroundTile, makePond, makeStairs, makeObject, makeSecretProp, makePlayer, animatePlayer, makeNpc, animateNpc, staticTex2, makeCombo, makeHideout, emojiSprite } from './models.js'
+import { toonMat } from '../shared/charKit.js'
 import { audio, sfx, setMuted, isMuted, voidHum } from './sound.js'
 import { earn } from '../../hub/coins.js'
 import { UNLOCK_ALL } from '../../shared/devUnlock.js'
@@ -30,7 +31,10 @@ const ENDINGS = {
 }
 const JOB_ICON = { cat: '🐈', kite: '🪁', weeds: '🌿', boulder: '🪨', hat: '🎩', sheep: '🐑', lantern: '🏮', cars: '🚗', pixels: '🟦' }
 const JOB_SHORT = { cat: 'Bring Whisk the cat home to Pell', kite: 'Get Odda\'s kite from the tree by the pond', weeds: 'Eat the weeds in Bramwick\'s garden', boulder: 'Clear the boulder off the east road for Tuss', hat: 'Find Jinny\'s hat out in the white nothing', sheep: 'Bring Old Orrin\'s 3 lost sheep to his pen', lantern: 'Get Wisp\'s lantern from the highest floating rock', cars: 'Get rid of the 4 melted cars on Main Street', pixels: `Find Pixl\'s ${PIXELS} lost pixels in the glitch zone` }
-const DEV_KEYS = ['mystery', 'spiky', 'bat', 'swarm', 'tentacle', 'mouth']
+const DEV_KEYS = { 1: 'mystery', 2: 'spiky', 3: 'bat', 4: 'swarm', 5: 'tentacle', 6: 'mouth', 7: 'worm', 8: 'longlegs', 9: 'ghost', 0: 'twohead', '-': 'tvhead', '=': 'combo' }
+const SECRET_ICON = { door: '🚪', stairs: '🪜', well: '🐟', tv: '📺', prints: '👣', garden: '🌸', pumpkin: '🎃', vane: '🐓', boulder: '📝', scarecrow: '🌾', haystack: '😴', chair: '🪑', toprock: '🪨', swing: '🎠', upfall: '💧', clock: '🕰️', puddle: '🌌', elevator: '🛗', error: '⚠️', reflection: '🪞', missing: '🟪' }
+const CAM_DIST = { mystery: 5.5, spiky: 9, bat: 6.5, swarm: 6, tentacle: 7.5, mouth: 7.5, worm: 6.5, longlegs: 16, ghost: 6.5, twohead: 8.5, tvhead: 12 }
+const LOOK_Y = { longlegs: 7, tvhead: 4.5 }
 
 export default function NobodyKnows() {
   const [screen, setScreen] = useState('title')
@@ -49,10 +53,10 @@ export default function NobodyKnows() {
         </div>
         <div className={styles.controls}>
           <b><GlitchText text="Controls" /></b>
-          {['WASD — move · Mouse — look', 'Space — jump (Bat: hold to fly)', 'Click — use your monster power', 'Right-click / F — Mega-Mouth tongue-head', 'E — talk, help, hang out', 'Q — BOO! · Shift — Spiky Beast charge'].map(c => <span key={c}><GlitchText text={c} speed={150} /></span>)}
+          {['WASD — move · Mouse — look', 'Space — jump (Bat: hold to fly)', 'Click — use your monster power', 'Right-click / F — second power (tongue-head, ice…)', 'E — talk, help, hang out', 'B — your glitch collection book', 'Q — BOO! · Shift — Spiky Beast charge'].map(c => <span key={c}><GlitchText text={c} speed={150} /></span>)}
         </div>
         {endings.length > 0 && <p className={styles.small}>Endings found: {endings.map(e => ENDINGS[e].icon + ' ' + ENDINGS[e].title).join(' · ')}</p>}
-        {UNLOCK_ALL && <p className={styles.small}>🛠️ Localhost: press 1–6 to pick your form whenever you want (1 = ???).</p>}
+        {UNLOCK_ALL && <p className={styles.small}>🛠️ Localhost: 1–9, 0, − pick a form · = a random combo · N day/night.</p>}
         <Link className={styles.back} to="/">← Back to GameHub</Link>
       </div>
     </div>
@@ -69,12 +73,15 @@ function Game({ save, onQuit }) {
   const [ending, setEnding] = useState(null)
   const [paused, setPaused] = useState(false)
   const [teleMenu, setTeleMenu] = useState(null)
+  const [book, setBook] = useState(false)
+  const [scream, setScream] = useState(0)
   const [flash, setFlash] = useState(0)
   const [locked, setLocked] = useState(false)
-  const modalRef = useRef(false); modalRef.current = !!(secret || choice || ending || paused || teleMenu)
+  const modalRef = useRef(false); modalRef.current = !!(secret || choice || ending || paused || teleMenu || book)
   const toast = (text, kind = '') => { const id = Math.random(); setToasts(t => [...t.slice(-3), { id, text, kind }]); setTimeout(() => setToasts(t => t.filter(x => x.id !== id)), 3400) }
   const sayRef = useRef(0)
   const teleMenuRef = useRef(null); teleMenuRef.current = teleMenu
+  const bookRef = useRef(false); bookRef.current = book
   const showSay = (name, text) => { setSay({ name, text }); clearTimeout(sayRef.current); sayRef.current = setTimeout(() => setSay(null), Math.max(3500, text.length * 55)) }
 
   useEffect(() => {
@@ -88,8 +95,20 @@ function Game({ save, onQuit }) {
     const WHITE = new THREE.Color(0xffffff)
     scene.background = WHITE.clone(); scene.fog = new THREE.Fog(0xffffff, 18, 62)
     const camera = new THREE.PerspectiveCamera(65, mount.clientWidth / mount.clientHeight, 0.1, 400)
-    scene.add(new THREE.HemisphereLight(0xffffff, 0xd8d8e0, 1.1))
+    const hemi = new THREE.HemisphereLight(0xffffff, 0xd8d8e0, 1.1); scene.add(hemi)
     const sun = new THREE.DirectionalLight(0xffffff, 1.1); sun.position.set(30, 60, 20); scene.add(sun)
+    // night sky: stars and a moon
+    const starGeo = new THREE.BufferGeometry(), sp0 = []
+    for (let i = 0; i < 700; i++) { const a = Math.random() * 6.28, e = 0.15 + Math.random() * 1.3; sp0.push(Math.cos(a) * Math.cos(e) * 300, Math.sin(e) * 300, Math.sin(a) * Math.cos(e) * 300) }
+    starGeo.setAttribute('position', new THREE.Float32BufferAttribute(sp0, 3))
+    const starMat = new THREE.PointsMaterial({ color: 0xffffff, size: 2, sizeAttenuation: false, transparent: true, opacity: 0, fog: false }); const stars = new THREE.Points(starGeo, starMat); scene.add(stars)
+    const moon = new THREE.Mesh(new THREE.SphereGeometry(12, 16, 12), new THREE.MeshBasicMaterial({ color: 0xf0f4ff, fog: false })); scene.add(moon)
+    const windowMat = toonMat(0x9ad8ff) // house windows light up at night
+    const NIGHT_VOID = new THREE.Color(0x0e0b1c), tmpC = new THREE.Color()
+    // your hideout under the well
+    const hideout = makeHideout(HIDEOUT, SECRETS); scene.add(hideout)
+    const refreshHideout = () => hideout.userData.peds.forEach(pd => { const got = w.save.secrets[pd.userData.id], ic = pd.getObjectByName('icon'); const ns = emojiSprite(got ? SECRET_ICON[pd.userData.id] || '✨' : '❔', got ? 1.2 : 0.8); ns.position.copy(ic.position); ns.name = 'icon'; pd.remove(ic); pd.add(ns) })
+    refreshHideout()
     // the void: an endless white floor
     const voidFloor = new THREE.Mesh(new THREE.PlaneGeometry(800, 800), new THREE.MeshBasicMaterial({ color: 0xffffff })); voidFloor.rotation.x = -Math.PI / 2; voidFloor.position.y = -3; scene.add(voidFloor) // well below the land (hills dip below 0)
     // faint grid lines in the void, so you can tell you're moving
@@ -124,13 +143,16 @@ function Game({ save, onQuit }) {
     window.addEventListener('resize', onResize)
     const kd = (e) => {
       const k = e.key.toLowerCase()
-      if (k === 'escape') { if (teleMenuRef.current) { setTeleMenu(null); return } setPaused(p => !p); return }
+      if (k === 'escape') { if (bookRef.current) { setBook(false); return } if (teleMenuRef.current) { setTeleMenu(null); return } setPaused(p => !p); return }
+      if (k === 'b' && bookRef.current) { setBook(false); return }
       if (modalRef.current) return
       if (k === ' ') { e.preventDefault(); keys.current.jumpPressed = true }
       if (k === 'e') keys.current.ePressed = true
       if (k === 'q') keys.current.qPressed = true
       if (k === 'f') mouse.current.alt = true
-      if (UNLOCK_ALL && /^[1-6]$/.test(k)) keys.current.pick = DEV_KEYS[+k - 1]
+      if (UNLOCK_ALL && DEV_KEYS[k] !== undefined) keys.current.pick = DEV_KEYS[k]
+      if (UNLOCK_ALL && k === 'n') keys.current.night = true
+      if (k === 'b') { setBook(b => !b); document.exitPointerLock?.() }
       keys.current[k] = true
     }
     const ku = (e) => { keys.current[e.key.toLowerCase()] = false }
@@ -160,7 +182,7 @@ function Game({ save, onQuit }) {
       const p = w.p
       for (const ev of w.events) {
         switch (ev.type) {
-          case 'glitch': sfx.glitch(); setFlash(f => f + 1); if (ev.to !== 'mystery') toast(`⚡ GLITCH! You're a ${FORMS[ev.to].name.toUpperCase()}!`, 'glitch'); else toast('⚡ …you glitched back into ??? again.', 'glitch'); puff(p.x, p.y + 1, p.z, 0xff3a8a, 14, 8, 0.3); break
+          case 'glitch': sfx.glitch(); setFlash(f => f + 1); if (ev.combo) toast(`⚡⚡ GLITCH COMBO! You're a ${formInfo(w).name.toUpperCase()}!`, 'glitch'); else if (ev.to !== 'mystery') toast(`⚡ GLITCH! You're ${/^the /i.test(FORMS[ev.to].name) ? '' : 'a '}${FORMS[ev.to].name.toUpperCase()}!`, 'glitch'); else toast('⚡ …you glitched back into ??? again.', 'glitch'); puff(p.x, p.y + 1, p.z, 0xff3a8a, 14, 8, 0.3); break
           case 'built': if (Math.random() < 0.3) sfx.build(); break
           case 'smash': sfx.smash(); ring(ev.x, p.y, ev.z, 0x8a5ab8, 6); w.shake = 0.25; break
           case 'charge': sfx.smash(); break
@@ -189,6 +211,21 @@ function Game({ save, onQuit }) {
           case 'bonk': sfx.bonk(); break
           case 'pop': sfx.pop(); puff(ev.x, ev.y + 0.6, ev.z, 0x3ad8ff, 18, 8, 0.25); toast(`💥 The ${GLITCHES[ev.gtype].name} popped into pixels! (It'll come back.)`, ''); break
           case 'say': sfx.talk(); showSay(ev.name, ev.text); break
+          case 'say2': setTimeout(() => { sfx.talk(); showSay(ev.name, ev.text) }, 1800); break
+          case 'newEntry': sfx.friend(); toast(`📖 New in your collection book: ${ev.what}! (B)`, 'good'); break
+          case 'burrow': sfx.burrow(); puff(p.x, p.y + 0.5, p.z, 0x8a6a4a, 12, 5, 0.3); break
+          case 'popUp': sfx.popUp(); puff(ev.x, p.y + 0.5, ev.z, 0x8a6a4a, 20, 9, 0.35); w.shake = 0.3; break
+          case 'stomp': sfx.smash(); ring(ev.x, p.y, ev.z, 0xd8c84a, 8); w.shake = 0.5; break
+          case 'floatUp': sfx.floaty(); ring(p.x, p.y, p.z, 0xe8f0ff, 10); break
+          case 'breath': { sfx[ev.kind === 'fire' ? 'fire' : 'ice'](); const fx2 = -Math.sin(p.yaw), fz2 = -Math.cos(p.yaw); for (let i = 0; i < 18; i++) { const d2 = 1 + Math.random() * 6; puff(p.x + fx2 * d2, p.y + 2.2, p.z + fz2 * d2, ev.kind === 'fire' ? [0xff6a1a, 0xffd040, 0xff3a1a][i % 3] : [0xbfeaff, 0xffffff, 0x8ad8ff][i % 3], 1, 2, 0.35) } break }
+          case 'burn': puff(ev.x, ev.y + 0.6, ev.z, 0x333333, 6, 3, 0.25); break
+          case 'tvScream': sfx.tvScream(); setScream(x => x + 1); w.shake = 0.6; break
+          case 'nightfall': sfx.night(); toast('🌙 Night is falling. The villagers are going to bed…', ''); break
+          case 'sunrise': sfx.morning(); toast('☀️ Morning!', ''); break
+          case 'nightCreature': break
+          case 'openBook': setBook(true); document.exitPointerLock?.(); break
+          case 'enterHideout': sfx.climb(); refreshHideout(); toast('🕳️ You climbed down the well into your secret hideout!', 'good'); setFlash(f => f + 1); break
+          case 'leaveHideout': sfx.climb(); setFlash(f => f + 1); break
           case 'friend': sfx.friend(); toast(`💛 ${GLITCHES[ev.gtype].name} is your friend now! It'll follow you around.`, 'good'); break
           case 'follow': sfx.friend(); break
           case 'sheepHome': sfx.baa(); toast('🐑 A sheep is home!', 'good'); break
@@ -200,7 +237,7 @@ function Game({ save, onQuit }) {
           case 'found': if (TELEPORTERS[ev.region]) { sfx.secret(); toast(`📍 You found ${REGIONS[ev.region].name.toLowerCase()}! The teleporters can bring you here now.`, 'good') } break
           case 'teleport': sfx.glitch(); setFlash(f => f + 1); toast('📺 ZZZT! The static teleported you!', 'glitch'); break
           case 'msg': toast(ev.text, ''); break
-          case 'secret': sfx.secret(); setSecret(ev); document.exitPointerLock?.(); if (ev.n >= SECRETS.length && !save.coinsSecrets) { save.coinsSecrets = true; earn('nobody-knows-secrets', 50) } break
+          case 'secret': sfx.secret(); setSecret(ev); refreshHideout(); document.exitPointerLock?.(); if (ev.n >= SECRETS.length && !save.coinsSecrets) { save.coinsSecrets = true; earn('nobody-knows-secrets', 50) } break
           case 'strangerHere': sfx.stranger(); toast('👤 Someone is standing over there… watching you.', 'stranger'); break
           case 'stranger': sfx.stranger(); showSay('???', STRANGER_LINES[ev.line]); break
           case 'choice': setTimeout(() => { setChoice(true); document.exitPointerLock?.() }, 2500); break
@@ -223,11 +260,11 @@ function Game({ save, onQuit }) {
           fwd: (K.w || K.arrowup ? 1 : 0) - (K.s || K.arrowdown ? 1 : 0), side: (K.d || K.arrowright ? 1 : 0) - (K.a || K.arrowleft ? 1 : 0),
           jump: !!K.jumpPressed, jumpHeld: !!K[' '], sprint: !!K.shift,
           use: mouse.current.pressed, alt: mouse.current.alt, boo: !!K.qPressed, interact: !!K.ePressed,
-          yaw: cam.current.yaw, pickForm: K.pick,
+          yaw: cam.current.yaw, pickForm: K.pick, toggleNight: K.night,
         }
-        K.jumpPressed = false; K.ePressed = false; K.qPressed = false; K.pick = null; mouse.current.pressed = false; mouse.current.alt = false
+        K.jumpPressed = false; K.ePressed = false; K.qPressed = false; K.pick = null; K.night = false; mouse.current.pressed = false; mouse.current.alt = false
         let left = dt
-        while (left > 0) { const h = Math.min(left, 1 / 60); step(w, input, h); input.use = input.alt = input.boo = input.interact = input.jump = false; input.pickForm = null; left -= h }
+        while (left > 0) { const h = Math.min(left, 1 / 60); step(w, input, h); input.use = input.alt = input.boo = input.interact = input.jump = false; input.pickForm = null; input.toggleNight = false; left -= h }
         handle()
         saveT += dt; if (saveT > 4) { saveT = 0; writeSave(w.save) }
       }
@@ -258,7 +295,8 @@ function Game({ save, onQuit }) {
         if (rubble) rubble.visible = !live.alive && OBJ[o.kind].hp > 0 && OBJ[o.kind].r > 1
         if (!live.alive && !rubble) s = 0.001
         m.scale.setScalar(Math.max(0.001, s * (o.kind === 'tree' ? 0.85 + ((o.id * 7) % 10) / 20 : 1)))
-        m.rotation.z = live.shake > 0 ? Math.sin(t * 60) * 0.05 : 0
+        m.rotation.z = live.shake > 0 ? Math.sin(t * 60) * 0.05 : (w.worldGlitch && Math.hypot(o.x - w.worldGlitch.x, o.z - w.worldGlitch.z) < 22 && Math.random() < 0.3 ? (Math.random() - 0.5) * 0.3 : 0)
+        m.position.y = o.y + (live.floatT > 0 ? Math.min(3, (5 - live.floatT) * 2) + Math.sin(t * 3 + o.id) * 0.3 : 0)
         if (o.kind === 'windmill') { const b = m.getObjectByName('blades'); if (b) b.rotation.z += dt * 0.8 }
         if (o.kind === 'teleporter') { const c = m.getObjectByName('tpCube'); if (c) { c.rotation.set(t, t * 1.3, 0); c.position.y = 2.4 + Math.sin(t * 2) * 0.2 } const rg = m.getObjectByName('tpRing'); if (rg) rg.material.color.setHSL((t * 0.2) % 1, 0.9, 0.6); const bm = m.getObjectByName('tpBeam'); if (bm) bm.material.opacity = 0.12 + Math.sin(t * 4) * 0.06 }
         if (o.kind === 'gcube') { const on = gcubeOn(o, w.t), soon = !gcubeOn(o, w.t + 0.6); m.visible = on && !(soon && Math.sin(t * 50) > 0) }
@@ -288,7 +326,8 @@ function Game({ save, onQuit }) {
       reflection.visible = isBuilt(w, G.x - 30, G.z + 22); reflection.rotation.y = -p.yaw; animatePlayer(reflection, w, t + (Math.sin(t * 0.3) > 0.97 ? 0.8 : 0), dt)
       staticTex2().offset.set(Math.random(), Math.random())
       // ── you ──
-      if (playerForm !== w.form) { if (playerMesh) scene.remove(playerMesh); playerMesh = makePlayer(w.form); scene.add(playerMesh); playerForm = w.form; playerMesh.userData.pop = 0.35 }
+      const formKey = w.combo ? w.combo.join('+') : w.form
+      if (playerForm !== formKey) { if (playerMesh) scene.remove(playerMesh); playerMesh = w.combo ? makeCombo(w.combo) : makePlayer(w.form); scene.add(playerMesh); playerForm = formKey; playerMesh.userData.pop = 0.35 }
       playerMesh.position.set(p.x, p.y, p.z); playerMesh.rotation.y = p.yaw + Math.PI
       if (playerMesh.userData.pop > 0) { playerMesh.userData.pop -= dt; playerMesh.scale.setScalar(1 + Math.sin(playerMesh.userData.pop * 30) * 0.15) } else playerMesh.scale.setScalar(1)
       animatePlayer(playerMesh, w, t, dt)
@@ -302,6 +341,8 @@ function Game({ save, onQuit }) {
         if (!m) { m = makeNpc(n); npcMeshes.set(n.id, m); scene.add(m) }
         m.position.set(n.x, n.y, n.z); m.rotation.y = n.yaw
         animateNpc(m, n, t)
+        const halo = m.getObjectByName('halo'); if (halo) halo.visible = isNight(w)
+        m.visible = !n.inside
         if (n.slimy > 0) m.userData.body.children.forEach(c => { if (c.material?.color && !c.userData.slimeSet) { c.userData.slimeSet = true } })
       }
       for (const [id, m] of npcMeshes) if (!live.has(id)) { scene.remove(m); npcMeshes.delete(id) }
@@ -324,16 +365,27 @@ function Game({ save, onQuit }) {
       scene.fog.near = reg === 'void' ? 8 : 18; scene.fog.far = reg === 'void' ? 40 : 62
       const tint = WHITE.clone()
       for (const [k, R] of Object.entries(REGIONS)) { const rd = Math.hypot(p.x - R.x, p.z - R.z), k2 = Math.max(0, Math.min(1, (R.r + 20 - rd) / 30)); if (k2 > 0) tint.lerp(new THREE.Color(k === 'forest' ? 0xd8ecd8 : k === 'city' ? 0xffe0c4 : Math.random() < 0.03 ? 0xd0f8ff : 0xf0d8ff), k2) }
+      // day & night: the void goes dark at night
+      const dl = daylight(w), night = isNight(w)
+      tint.lerp(NIGHT_VOID, 1 - dl)
+      hemi.intensity = 0.35 + 0.75 * dl; sun.intensity = 1.1 * dl
+      starMat.opacity = Math.max(0, 1 - dl * 1.4); stars.position.set(p.x, 0, p.z)
+      moon.visible = dl < 0.6; moon.position.set(p.x - 120, 140, p.z - 160)
+      windowMat.emissive.setHex(night ? 0xffc860 : 0x000000)
+      // when you glitch, the world glitches too: colors swap for a moment
+      if (w.worldGlitch) { hemi.color.setHSL((t * 3) % 1, 0.9, 0.6); hemi.groundColor.setHSL((t * 3 + 0.5) % 1, 0.9, 0.5); if (Math.random() < 0.08) tint.setHSL(Math.random(), 0.8, 0.85) } else { hemi.color.setHex(0xffffff); hemi.groundColor.setHex(0xd8d8e0) }
+      if (w.inHideout) { tint.setHex(0x1a120c); scene.fog.near = 6; scene.fog.far = 30; hemi.intensity = 0.5 }
+      hideout.visible = !!w.inHideout
       scene.background.copy(tint); scene.fog.color.copy(tint)
       voidFloor.position.set(p.x, -3, p.z); grid.position.set(Math.round(p.x / 4) * 4, -2.97, Math.round(p.z / 4) * 4)
       voidHum(Math.max(0, Math.min(1, (d - 130) / 80)))
       // ── camera: behind and above you ──
-      const dist = { mystery: 5.5, spiky: 9, bat: 6.5, swarm: 6, tentacle: 7.5, mouth: 7.5 }[w.form], cy = cam.current.yaw, cp = cam.current.pitch
-      tmpV.set(p.x + Math.sin(cy) * Math.cos(cp) * dist, p.y + 1.4 + Math.sin(cp) * dist, p.z + Math.cos(cy) * Math.cos(cp) * dist)
-      tmpV.y = Math.max(tmpV.y, groundH(tmpV.x, tmpV.z) + 0.5)
+      const fs = w.combo || [w.form], dist = Math.max(...fs.map(f => CAM_DIST[f])) * (w.inHideout ? 0.75 : 1), lookY = Math.max(1.4, ...fs.map(f => LOOK_Y[f] || 0)) * (w.combo ? 0.8 : 1), cy = cam.current.yaw, cp = cam.current.pitch
+      tmpV.set(p.x + Math.sin(cy) * Math.cos(cp) * dist, p.y + lookY + Math.sin(cp) * dist, p.z + Math.cos(cy) * Math.cos(cp) * dist)
+      tmpV.y = Math.max(tmpV.y, (w.inHideout ? 0 : groundH(tmpV.x, tmpV.z)) + 0.5); if (w.inHideout) tmpV.y = Math.min(tmpV.y, 8.5)
       camera.position.lerp(tmpV, Math.min(1, dt * 12))
       if (w.shake > 0) { w.shake -= dt; camera.position.x += (Math.random() - 0.5) * w.shake; camera.position.y += (Math.random() - 0.5) * w.shake }
-      camera.lookAt(p.x, p.y + 1.4, p.z)
+      camera.lookAt(p.x, p.y + lookY, p.z)
       if (w.hurtFlash > 0) w.hurtFlash -= dt
       renderer.render(scene, camera)
       hudT -= dt; if (hudT <= 0) { hudT = 0.1; setTick(x => x + 1) }
@@ -358,6 +410,9 @@ function Game({ save, onQuit }) {
       <div className={styles.mount} ref={mountRef} />
       {w && <Hud w={w} locked={locked} />}
       {flash > 0 && <div key={flash} className={styles.glitchFlash} />}
+      {scream > 0 && <div key={'s' + scream} className={styles.screamFx} />}
+      {w && (w.form === 'tvhead' || w.combo?.includes('tvhead')) && <div className={styles.tvGrain} />}
+      {book && w && <Book w={w} onClose={() => setBook(false)} />}
       {w?.hurtFlash > 0 && <div className={styles.hurt} style={{ opacity: w.hurtFlash * 2 }} />}
       <div className={styles.toasts}>{toasts.map(t => <div key={t.id} className={`${styles.toast} ${styles[t.kind] || ''}`}>{t.text}</div>)}</div>
       {say && <div className={styles.say}><b>{say.name}</b><span>{say.text}</span></div>}
@@ -425,15 +480,16 @@ function Game({ save, onQuit }) {
 const isBuilt = (w, x, z) => w.built.has(`${Math.floor(x / CHUNK)},${Math.floor(z / CHUNK)}`)
 const isNear = (w, x, z, r) => Math.hypot(w.p.x - x, w.p.z - z) < r
 
-const PROMPTS = { teleporter: '🌀 use the teleporter', stranger: '👤 talk to the stranger', well: '🐙 reach down the well', scarecrow: 'talk to the scarecrow', hat: '🎩 pick up the hat', lead: 'lead it home', hangout: '💛 hang out', talk: 'talk' }
+const PROMPTS = { hideout: '🕳️ climb down the well', climbOut: '🪜 climb back up', book: '📖 read your collection book', teleporter: '🌀 use the teleporter', stranger: '👤 talk to the stranger', well: '🐙 reach down the well', scarecrow: 'talk to the scarecrow', hat: '🎩 pick up the hat', lead: 'lead it home', hangout: '💛 hang out', talk: 'talk' }
 function Hud({ w, locked }) {
-  const s = w.save, p = w.p, F = FORMS[w.form]
+  const s = w.save, p = w.p, F = formInfo(w)
   const it = interactTarget(w)
   const r0 = rep(s), repPct = Math.max(0, Math.min(100, 50 + r0 * 2))
   const jobs = Object.entries(s.jobs).filter(([, v]) => v === 'asked')
   const monster = w.form !== 'mystery'
   return (
     <>
+      <div className={styles.leftCol}>
       <div className={`${styles.formBox} ${monster ? styles.formMonster : ''}`}>
         <div className={styles.formIcon}>{F.icon}</div>
         <div className={styles.formText}>
@@ -441,25 +497,53 @@ function Hud({ w, locked }) {
           <small>{F.desc}</small>
           {monster && !w.devHold && <div className={styles.formBar}><i style={{ width: `${Math.max(0, w.formT / 30 * 100)}%` }} /></div>}
           {!monster && !w.devHold && <small className={styles.fizz}>{w.glitchT < 5 ? '⚡ something is about to happen…' : 'You could glitch any second…'}</small>}
-          {w.devHold && <small>🛠️ Localhost: 1–6 picks a form.</small>}
+          {w.devHold && <small>🛠️ Localhost: 1–9, 0, − pick a form · = combo · N night.</small>}
         </div>
       </div>
       <div className={styles.hearts}>{Array.from({ length: MAX_HP }, (_, i) => <span key={i} className={i < p.hp ? '' : styles.heartGone}>💜</span>)}</div>
+      </div>
       <div className={styles.topRight}>
         <div className={styles.repBox}>
           <span>😈 Scary</span>
           <div className={styles.repBar}><i style={{ left: `${repPct}%` }} /></div>
           <span>Kind 💛</span>
         </div>
+        <div className={styles.stat}>{isNight(w) ? '🌙 Night' : '☀️ Day'} · 📖 B: your book</div>
         <div className={styles.stat}>🧱 World built: {Math.round(builtPct(w) * 100)}%</div>
         <div className={styles.stat}>🔍 Secrets: {Object.keys(s.secrets).length} / {SECRETS.length}</div>
         <div className={styles.stat}>👤 Stranger: {s.meets} / {STRANGER_MEETS}</div>
-        <div className={styles.stat}>📍 {{ void: 'The white nothing', village: 'A village', fields: 'Some fields' }[region(p.x, p.z)] || REGIONS[region(p.x, p.z)].name} <small>(where? nobody knows)</small></div>
+        <div className={styles.stat}>📍 {w.inHideout ? 'Your hideout' : { void: 'The white nothing', village: 'A village', fields: 'Some fields' }[region(p.x, p.z)] || REGIONS[region(p.x, p.z)].name} <small>(where? nobody knows)</small></div>
         {jobs.length > 0 && <div className={styles.jobs}><b>Helping:</b>{jobs.map(([j]) => <span key={j} className={jobDone(w, j) ? styles.jobReady : ''}>{JOB_ICON[j]} {JOB_SHORT[j]}{jobDone(w, j) ? ' ✓' : ''}</span>)}</div>}
       </div>
       {it && <div className={styles.prompt}><kbd>E</kbd> {it.kind === 'talk' ? `talk to ${it.n.name}` : PROMPTS[it.kind]}</div>}
       {p.held && <div className={styles.prompt}>🐙 Holding something! CLICK to throw it</div>}
       {!locked && <div className={styles.clickHint}>Click to look around</div>}
     </>
+  )
+}
+
+function Book({ w, onClose }) {
+  const pg = bookPages(w)
+  const sections = [
+    ['Monstrosities', pg.forms, pg.forms.length], ['Glitch combos', pg.combos, ALL_COMBOS], ['Creatures', pg.creatures, pg.creatures.length], ['Secrets', pg.secrets.map(x => ({ ...x, icon: x.got ? SECRET_ICON[x.id] || '✨' : '❔' })), pg.secrets.length], ['Places', pg.places, pg.places.length],
+  ]
+  const got = sections.reduce((a, [, list]) => a + list.filter(x => x.got).length, 0), total = sections.reduce((a, [, , n]) => a + n, 0)
+  return (
+    <div className={styles.overlay} onMouseDown={(e) => { if (e.target === e.currentTarget) onClose() }}>
+      <div className={styles.book}>
+        <div className={styles.bookHead}><h2>📖 Glitch Collection</h2><span>{got} / {total} found</span><button className={styles.btn} onClick={onClose}>✕</button></div>
+        <div className={styles.bookBody}>
+          {sections.map(([title, list, n]) => (
+            <section key={title}>
+              <h3>{title} <small>{list.filter(x => x.got).length} / {n}</small></h3>
+              <div className={styles.bookGrid}>
+                {list.map(x => <div key={x.id} className={`${styles.bookItem} ${x.got ? '' : styles.bookMissing}`}><span>{x.got ? x.icon : '❔'}</span><small>{x.got ? x.name : '???'}</small></div>)}
+                {title === 'Glitch combos' && list.length < n && <div className={`${styles.bookItem} ${styles.bookMissing}`}><span>⚡</span><small>{n - list.length} more combos to glitch into…</small></div>}
+              </div>
+            </section>
+          ))}
+        </div>
+      </div>
+    </div>
   )
 }

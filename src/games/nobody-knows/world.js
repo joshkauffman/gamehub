@@ -1,7 +1,7 @@
 // ── Nobody Knows — the simulation (pure, no graphics) ─────────────────
 import {
   CHUNK, BUILD_R, WORLD_R, VILLAGE_R, FORMS, MONSTER_FORMS, GLITCH_EVERY, MONSTER_FOR, OBJ, REBUILD,
-  WELL, POND, BARN, WINDMILL, HEDGE, STAIRS, DOOR, SCARECROW, SUS_BOULDER, VOID_CHAIR, VILLAGERS, JOBS, GLITCHES, SECRETS, STRANGER_MEETS, VILLAGER_LINES as VILLAGER_LINES_REF, REGIONS, REGION_FOLK, ALL_FOLK, PIXELS, TELEPORTERS,
+  WELL, POND, BARN, WINDMILL, HEDGE, STAIRS, DOOR, SCARECROW, SUS_BOULDER, VOID_CHAIR, VILLAGERS, JOBS, GLITCHES, SECRETS, STRANGER_MEETS, VILLAGER_LINES as VILLAGER_LINES_REF, REGIONS, REGION_FOLK, ALL_FOLK, PIXELS, TELEPORTERS, SHORT, COMBO_CHANCE, DAY_LEN, NIGHT_FROM, NIGHT_TO, HIDEOUT, CREATURE_BOOK,
 } from './data.js'
 
 export const GRAV = 24, MAX_HP = 6, BAT_CEIL = 16
@@ -136,7 +136,8 @@ function makeNpcs(objs, save) {
   const out = []
   for (const v of VILLAGERS) {
     const h = objs.find(o => o.kind === 'house' && o.owner === v.id) || { x: 0, z: 0 }
-    out.push(mkNpc('villager', h.x * 0.8, h.z * 0.8, { vid: v.id, color: v.color, hat: v.hat, kid: !!v.kid, name: v.name, hx: h.x * 0.75, hz: h.z * 0.75 }))
+    const door = { x: h.x - Math.cos(Math.atan2(h.z, h.x)) * 3.4, z: h.z - Math.sin(Math.atan2(h.z, h.x)) * 3.4 }
+    out.push(mkNpc('villager', h.x * 0.8, h.z * 0.8, { vid: v.id, color: v.color, hat: v.hat, kid: !!v.kid, name: v.name, hx: h.x * 0.75, hz: h.z * 0.75, home: h.kind === 'house' ? door : null, house: h.kind === 'house' ? h.id : null }))
   }
   const r = rng(99)
   for (let k = 0; k < 8; k++) { const a = r() * 6.28, d = 70 + r() * 60; out.push(mkNpc(k < 5 ? 'sheep' : 'cow', Math.cos(a) * d, Math.sin(a) * d)) }
@@ -156,10 +157,10 @@ function makeNpcs(objs, save) {
 
 // ── new game / save ──
 export function newSave() {
-  return { pos: { x: 0, z: 8 }, built: [], secrets: {}, jobs: {}, kind: 0, scary: 0, eaten: 0, smashed: 0, scares: 0, meets: 0, endings: {}, carry: null, hat: false, kite: false, lantern: false, pixels: [], visited: { village: true }, intro: false, choiceReady: false }
+  return { pos: { x: 0, z: 8 }, built: [], secrets: {}, jobs: {}, kind: 0, scary: 0, eaten: 0, smashed: 0, scares: 0, meets: 0, endings: {}, carry: null, hat: false, kite: false, lantern: false, pixels: [], visited: { village: true }, time: 0.3, seen: { forms: {}, combos: {}, creatures: {} }, intro: false, choiceReady: false }
 }
 export function createWorld(save, { dev = false } = {}) {
-  save.built ||= []; save.secrets ||= {}; save.jobs ||= {}; save.endings ||= {}; save.pixels ||= []; save.visited ||= { village: true }
+  save.built ||= []; save.secrets ||= {}; save.jobs ||= {}; save.endings ||= {}; save.pixels ||= []; save.visited ||= { village: true }; save.time ??= 0.3; save.seen ||= { forms: {}, combos: {}, creatures: {} }
   const objs = makeObjects()
   const w = {
     save, dev, t: 0, events: [],
@@ -221,18 +222,42 @@ export function surfaceAt(w, x, z, y) {
 }
 
 // ── forms ──
-export function setForm(w, form, sec) {
-  const from = w.form
-  w.form = form
-  if (form === 'mystery') { w.formT = 0; w.glitchT = rand(...GLITCH_EVERY) } else w.formT = sec ?? rand(...MONSTER_FOR)
-  w.p.climbing = false
-  if (w.p.held && form !== 'tentacle') dropHeld(w)
-  emit(w, 'glitch', { from, to: form })
+// You can be one form, or (sometimes) a COMBO of two forms mashed together.
+export const formsOf = (w) => w.combo || [w.form]
+export const is = (w, f) => w.form === f || (!!w.combo && w.combo.includes(f))
+export const monsterNow = (w) => w.form !== 'mystery'
+export function formInfo(w) {
+  if (!w.combo) return { ...FORMS[w.form], id: w.form }
+  const [a, b] = w.combo, A = FORMS[a], Bf = FORMS[b]
+  return { id: 'combo', name: `${SHORT[a]}-${SHORT[b]} Thing`, icon: A.icon + Bf.icon, speed: Math.max(A.speed, Bf.speed), jump: Math.max(A.jump, Bf.jump), desc: `GLITCH COMBO! CLICK: ${A.name}. RIGHT-CLICK / F: ${Bf.name}.` }
+}
+export function setForm(w, form, sec, combo) {
+  const from = w.form, p = w.p
+  if (p.burrow > 0) popUp(w)
+  w.form = combo ? 'combo' : form; w.combo = combo || null
+  if (w.form === 'mystery') { w.formT = 0; w.glitchT = rand(...GLITCH_EVERY) } else w.formT = sec ?? rand(...MONSTER_FOR)
+  p.climbing = false
+  if (p.held && !is(w, 'tentacle')) dropHeld(w)
+  // the glitch collection book
+  const seen = w.save.seen
+  if (combo) { const k = combo.join('+'); if (!seen.combos[k]) { seen.combos[k] = true; emit(w, 'newEntry', { what: formInfo(w).name }) } }
+  else if (form !== 'mystery' && !seen.forms[form]) { seen.forms[form] = true; emit(w, 'newEntry', { what: FORMS[form].name }) }
+  // when you glitch, the world around you glitches too
+  if (w.form !== 'mystery' || from !== 'mystery') {
+    w.worldGlitch = { x: p.x, z: p.z, t: 5 }
+    for (const n of w.npcs) if (!n.hidden && Math.hypot(n.x - p.x, n.z - p.z) < 18 && Math.random() < 0.7) n.sideways = 3 + Math.random() * 3
+  }
+  emit(w, 'glitch', { from, to: w.form, combo: w.combo })
+}
+function randomMonster(w, not) {
+  const pool = MONSTER_FORMS.filter(f => f !== not)
+  if (Math.random() < COMBO_CHANCE) { const a = pick(pool), b = pick(pool.filter(f => f !== a)); return [null, [a, b]] }
+  return [pick(pool), null]
 }
 function stepForm(w, dt) {
   if (w.devHold) return
-  if (w.form === 'mystery') { w.glitchT -= dt; if (w.glitchT <= 0) setForm(w, pick(MONSTER_FORMS)) }
-  else { w.formT -= dt; if (w.formT <= 0) { if (Math.random() < 0.3) setForm(w, pick(MONSTER_FORMS.filter(f => f !== w.form))); else setForm(w, 'mystery') } }
+  if (w.form === 'mystery') { w.glitchT -= dt; if (w.glitchT <= 0) { const [f, c] = randomMonster(w); setForm(w, f, null, c) } }
+  else { w.formT -= dt; if (w.formT <= 0) { if (Math.random() < 0.3) { const [f, c] = randomMonster(w, w.form); setForm(w, f, null, c) } else setForm(w, 'mystery') } }
 }
 
 // ── the main step ──
@@ -242,14 +267,21 @@ export function step(w, input, dt) {
   w.t += dt
   if (w.msgCd > 0) w.msgCd -= dt
   if (input.yaw != null) w.p.yaw = input.yaw
-  if (input.pickForm && (w.dev)) { if (input.pickForm === 'mystery') { w.devHold = false; setForm(w, 'mystery') } else { w.devHold = true; setForm(w, input.pickForm, 9999) } }
+  if (input.pickForm && (w.dev)) { if (input.pickForm === 'mystery') { w.devHold = false; setForm(w, 'mystery') } else if (input.pickForm === 'combo') { w.devHold = true; const [, c] = [0, (() => { const a = pick(MONSTER_FORMS), b = pick(MONSTER_FORMS.filter(f => f !== a)); return [a, b] })()]; setForm(w, null, 9999, c) } else if (Array.isArray(input.pickForm)) { w.devHold = true; setForm(w, null, 9999, input.pickForm) } else { w.devHold = true; setForm(w, input.pickForm, 9999) } }
+  if (input.toggleNight && w.dev) { w.save.time = isNight(w) ? 0.3 : NIGHT_FROM + 0.01 }
   stepForm(w, dt)
+  // day & night
+  const wasNight = isNight(w)
+  w.save.time = (w.save.time + dt / DAY_LEN) % 1
+  if (isNight(w) !== wasNight) emit(w, isNight(w) ? 'nightfall' : 'sunrise')
+  if (w.worldGlitch) { w.worldGlitch.t -= dt; if (w.worldGlitch.t <= 0) w.worldGlitch = null }
   stepPlayer(w, input, dt)
-  buildAround(w)
+  if (!w.inHideout) buildAround(w)
   stepNpcs(w, dt)
   stepShots(w, dt)
   stepObjects(w, dt)
-  stepStranger(w, dt)
+  if (!w.inHideout) stepStranger(w, dt)
+  stepNight(w, dt)
   checkSecrets(w, input)
   for (const b of w.builtNow) b.t += dt
   w.builtNow = w.builtNow.filter(b => b.t < 2)
@@ -261,10 +293,13 @@ export function step(w, input, dt) {
 function blockers(w, x, z, py) {
   // the solid things you bump into here
   const out = []
+  if (is(w, 'ghost') || w.p.burrow > 0 || w.inHideout) return out
+  const legs = is(w, 'longlegs')
   for (const o of w.objs) {
     const def = OBJ[o.kind]
     if (!o.alive || !def.solid || !w.built.has(o.chunk)) continue
-    if (w.form === 'swarm' && def.small) continue
+    if (is(w, 'swarm') && def.small) continue
+    if (legs && (o.top ?? def.top) < 8) continue // step right over it
     if (def.flicker && !gcubeOn(o, w.t)) continue
     if (py >= o.y + (o.top ?? def.top) - 0.5) continue
     if (def.float && py + 1.6 < o.y) continue // it's floating above you
@@ -274,25 +309,26 @@ function blockers(w, x, z, py) {
   return out
 }
 function stepPlayer(w, input, dt) {
-  const p = w.p, F = FORMS[w.form]
+  const p = w.p, F = formInfo(w)
   if (p.hurtT > 0) p.hurtT -= dt
   if (p.actCd > 0) p.actCd -= dt
   if (p.altCd > 0) p.altCd -= dt
   if (p.booCd > 0) p.booCd -= dt
   if (p.chargeCd > 0) p.chargeCd -= dt
   // spiky beast charge (shift)
-  if (w.form === 'spiky' && input.sprint && p.chargeCd <= 0 && p.chargeT <= 0) { p.chargeT = 1.2; p.chargeCd = 3; emit(w, 'charge') }
-  const here = regionAt(p.x, p.z)
+  if (is(w, 'spiky') && input.sprint && p.chargeCd <= 0 && p.chargeT <= 0) { p.chargeT = 1.2; p.chargeCd = 3; emit(w, 'charge') }
+  const here = w.inHideout ? null : regionAt(p.x, p.z)
   const grav = here === 'forest' ? GRAV * 0.45 : GRAV
   let speed = F.speed
   if (here === 'city' && p.onGround && w.objs.some(o => o.kind === 'goo' && Math.hypot(o.x - p.x, o.z - p.z) < OBJ.goo.r * (o.scale || 1))) { speed *= 0.5; if (!w.gooMsg) { w.gooMsg = true; msg(w, '🫠 Sticky goo! It slows you down.') } }
   if (p.chargeT > 0) { p.chargeT -= dt; speed = 15 }
   if (p.dashT > 0) { p.dashT -= dt; speed = 22 }
+  if (p.burrow > 0) { p.burrow -= dt; speed = 10; if (!(p.burrow > 0)) popUp(w) }
   const fx = -Math.sin(p.yaw), fz = -Math.cos(p.yaw), rx = Math.cos(p.yaw), rz = -Math.sin(p.yaw)
   let mx = fx * (input.fwd || 0) + rx * (input.side || 0), mz = fz * (input.fwd || 0) + rz * (input.side || 0)
   if (p.chargeT > 0 || p.dashT > 0) { mx = fx; mz = fz }
   const ml = Math.hypot(mx, mz); if (ml > 1) { mx /= ml; mz /= ml }
-  const k = p.onGround || w.form === 'bat' ? 12 : 4
+  const k = p.onGround || is(w, 'bat') || is(w, 'ghost') ? 12 : 4
   p.vx += (mx * speed - p.vx) * Math.min(1, dt * k); p.vz += (mz * speed - p.vz) * Math.min(1, dt * k)
   // move, bumping into things (or climbing them, as the Tentacle Blob)
   const steps = Math.max(1, Math.ceil(Math.hypot(p.vx, p.vz) * dt / 0.3))
@@ -302,15 +338,20 @@ function stepPlayer(w, input, dt) {
     for (const { o, d } of blockers(w, x, z, p.y)) {
       const def = OBJ[o.kind]
       if (p.chargeT > 0 && def.hp > 0) { damageObj(w, o, 30); continue }
-      if (w.form === 'tentacle' && (o.top ?? def.top) > 1 && ml > 0.1 && o.kind !== 'hedge') { p.climbing = true; p.y = Math.min(o.y + (o.top ?? def.top) + 0.05, p.y + 6 * dt / steps); if (!w.climbMsg) { w.climbMsg = true; emit(w, 'climb') } }
+      if (is(w, 'tentacle') && (o.top ?? def.top) > 1 && ml > 0.1 && o.kind !== 'hedge') { p.climbing = true; p.y = Math.min(o.y + (o.top ?? def.top) + 0.05, p.y + 6 * dt / steps); if (!w.climbMsg) { w.climbMsg = true; emit(w, 'climb') } }
       const dx = x - o.x, dz = z - o.z, dd = d || 0.01
       const rr = def.r * (o.scale || 1) + 0.45; x = o.x + dx / dd * rr; z = o.z + dz / dd * rr
     }
     p.x = x; p.z = z
   }
   // vertical
-  const surf = surfaceAt(w, p.x, p.z, p.y)
-  if (w.form === 'bat') {
+  const surf = w.inHideout ? 0 : surfaceAt(w, p.x, p.z, p.y)
+  if (p.burrow > 0) { p.y = groundH(p.x, p.z) - 1.2; p.vy = 0; p.onGround = true }
+  else if (is(w, 'ghost') && !is(w, 'bat')) {
+    // ghosts float a little off the ground (Space floats higher)
+    const target = surf + 0.7 + (input.jumpHeld ? 3 : 0) + Math.sin(w.t * 2) * 0.2
+    p.y += (target - p.y) * Math.min(1, dt * 3); p.vy = 0; p.onGround = true
+  } else if (is(w, 'bat')) {
     if (input.jumpHeld) p.vy = Math.min(6, p.vy + 30 * dt); else p.vy = Math.max(-3.2, p.vy - 9 * dt)
     p.y += p.vy * dt
     const ceil = Math.max(groundH(p.x, p.z) + BAT_CEIL, surf + 2) // the bat can only fly so high
@@ -322,7 +363,12 @@ function stepPlayer(w, input, dt) {
     p.vy -= grav * dt; p.y += p.vy * dt
     if (p.y <= surf) { if (p.vy < -18) emit(w, 'thud'); p.y = surf; p.vy = 0; p.onGround = true } else p.onGround = p.y < surf + 0.05
   }
-  p.x = Math.max(-400, Math.min(400, p.x)); p.z = Math.max(-400, Math.min(400, p.z))
+  if (w.inHideout) { const dx = p.x - HIDEOUT.x, dz = p.z - HIDEOUT.z, d = Math.hypot(dx, dz); if (d > HIDEOUT.r) { p.x = HIDEOUT.x + dx / d * HIDEOUT.r; p.z = HIDEOUT.z + dz / d * HIDEOUT.r } p.y = Math.min(p.y, 7) }
+  else { p.x = Math.max(-400, Math.min(400, p.x)); p.z = Math.max(-400, Math.min(400, p.z)) }
+  // the TV-Head: everything near you freezes
+  if (is(w, 'tvhead')) for (const n of w.npcs) if (!n.hidden && n.kind !== 'stranger' && Math.hypot(n.x - p.x, n.z - p.z) < 14) { n.tvFrozen = 0.3; if (n.kind === 'villager') n.sawTv = true }
+  // the two heads argue
+  if (is(w, 'twohead')) { w.argueT = (w.argueT ?? 4) - dt; if (w.argueT <= 0) { w.argueT = 7 + Math.random() * 6; const [a, b] = pick(ARGUE); emit(w, 'say', { name: '🔥 Left head', text: a }); w.events.push({ type: 'say2', name: '❄️ Right head', text: b }) } }
   if (p.chargeT > 0) for (const n of w.npcs) if (!n.hidden && Math.hypot(n.x - p.x, n.z - p.z) < 2.2 && Math.abs(n.y - p.y) < 2.5) bonk(w, n, 18, 9)
   // static patches teleport you somewhere else in the glitch zone
   if (here === 'glitch' && p.onGround) {
@@ -352,31 +398,36 @@ function nearestInFront(w, list, reach, cone, pred = () => true) {
   return best
 }
 const liveObjs = (w) => w.objs.filter(o => o.alive && w.built.has(o.chunk))
-const liveNpcs = (w) => w.npcs.filter(n => !n.hidden && n !== w.p.held?.npc)
+const liveNpcs = (w) => w.npcs.filter(n => !n.hidden && !n.inside && n !== w.p.held?.npc)
 
 function useAction(w) {
+  if (w.p.actCd > 0 || w.form === 'mystery') return
+  doAction(w, w.combo ? w.combo[0] : w.form, 'actCd')
+}
+function altAction(w) {
   const p = w.p
-  if (p.actCd > 0) return
-  switch (w.form) {
-    case 'mystery': return
+  if (p.altCd > 0) return
+  if (w.combo) return doAction(w, w.combo[1], 'altCd')
+  if (w.form === 'mouth') return tongue(w)
+  if (w.form === 'twohead') return breath(w, 'ice', 'altCd')
+}
+function doAction(w, form, cd) {
+  const p = w.p
+  switch (form) {
     case 'spiky': {
-      p.actCd = 0.7; emit(w, 'smash', { x: p.x - Math.sin(p.yaw) * 2, z: p.z - Math.cos(p.yaw) * 2 })
+      p[cd] = 0.7; emit(w, 'smash', { x: p.x - Math.sin(p.yaw) * 2, z: p.z - Math.cos(p.yaw) * 2 })
       for (const o of liveObjs(w)) if (OBJ[o.kind].hp > 0 && Math.abs(o.y - p.y) < 6 && inFront(w, o.x, o.z, 3.4 + OBJ[o.kind].r, 0.2)) damageObj(w, o, 40)
       for (const n of liveNpcs(w)) if (Math.abs(n.y - p.y) < 3 && inFront(w, n.x, n.z, 4, 0.2)) bonk(w, n, 25, 8)
       return
     }
     case 'bat': {
-      p.actCd = 1.2; emit(w, 'screech')
-      for (const n of liveNpcs(w)) {
-        if (!inFront(w, n.x, n.z, 11, 0.3)) continue
-        if (n.kind === 'glitch') { n.stun = 3; continue }
-        scareNpc(w, n, true)
-      }
+      p[cd] = 1.2; emit(w, 'screech')
+      for (const n of liveNpcs(w)) { if (!inFront(w, n.x, n.z, 11, 0.3)) continue; if (n.kind === 'glitch') { n.stun = 3; continue } scareNpc(w, n, true) }
       return
     }
-    case 'swarm': { p.actCd = 1.1; p.dashT = 0.35; emit(w, 'zoom'); return }
+    case 'swarm': { p[cd] = 1.1; p.dashT = 0.35; emit(w, 'zoom'); return }
     case 'tentacle': {
-      p.actCd = 0.5
+      p[cd] = 0.5
       if (p.held) { throwHeld(w); return }
       const n = nearestInFront(w, liveNpcs(w), 8, 0.5, n => n.kind !== 'stranger')
       const o = nearestInFront(w, liveObjs(w), 8, 0.5, o => OBJ[o.kind].small && OBJ[o.kind].hp > 0)
@@ -387,7 +438,7 @@ function useAction(w) {
       return
     }
     case 'mouth': {
-      p.actCd = 0.55
+      p[cd] = 0.55
       const n = nearestInFront(w, liveNpcs(w), 3.4, 0.4, n => n.kind !== 'stranger' && Math.abs(n.y - p.y) < 3)
       if (n) { chompNpc(w, n); return }
       const o = nearestInFront(w, liveObjs(w), 3.2 + 1.2, 0.4, o => OBJ[o.kind].eat && Math.abs(o.y - p.y) < 3)
@@ -395,18 +446,56 @@ function useAction(w) {
       else emit(w, 'chompMiss')
       return
     }
+    case 'worm': { p[cd] = 0.6; if (p.burrow > 0) popUp(w); else { p.burrow = 6; p.climbing = false; if (p.held) dropHeld(w); emit(w, 'burrow') } return }
+    case 'longlegs': {
+      // STOMP
+      p[cd] = 0.9; emit(w, 'stomp', { x: p.x, z: p.z })
+      for (const o of liveObjs(w)) if (OBJ[o.kind].hp > 0 && OBJ[o.kind].small && Math.hypot(o.x - p.x, o.z - p.z) < 4) damageObj(w, o, 30)
+      for (const n of liveNpcs(w)) if (Math.hypot(n.x - p.x, n.z - p.z) < 4) bonk(w, n, 14, 6); else if (Math.hypot(n.x - p.x, n.z - p.z) < 10 && n.kind !== 'glitch') scareNpc(w, n)
+      return
+    }
+    case 'ghost': {
+      // everything nearby floats up into the air for a bit
+      p[cd] = 1.4; emit(w, 'floatUp')
+      for (const o of liveObjs(w)) if (OBJ[o.kind].small && Math.hypot(o.x - p.x, o.z - p.z) < 8) o.floatT = 5
+      for (const n of liveNpcs(w)) if (n.kind !== 'stranger' && Math.hypot(n.x - p.x, n.z - p.z) < 8) { n.floatT = 4; if (n.kind === 'villager') scareNpc(w, n) }
+      return
+    }
+    case 'twohead': return breath(w, 'fire', cd)
+    case 'tvhead': {
+      // a static SCREAM
+      p[cd] = 1.6; emit(w, 'tvScream')
+      for (const n of liveNpcs(w)) { if (Math.hypot(n.x - p.x, n.z - p.z) > 16 || n.kind === 'stranger') continue; if (n.kind === 'glitch') n.stun = 3; else scareNpc(w, n, true) }
+      return
+    }
   }
 }
-function altAction(w) {
+// the Two-Headed Thing: fire from one head, ice from the other
+function breath(w, kind, cd) {
   const p = w.p
-  if (w.form !== 'mouth' || p.altCd > 0) return
+  p[cd] = 0.8; emit(w, 'breath', { kind })
+  for (const n of liveNpcs(w)) {
+    if (n.kind === 'stranger' || !inFront(w, n.x, n.z, 7, 0.5) || Math.abs(n.y - p.y) > 3) continue
+    if (kind === 'ice') { n.frozen = 4; if (n.kind === 'glitch') { n.hostile = Math.max(n.hostile || 0, 1); hurtGlitch(w, n, 4) } else if (n.kind === 'villager') provoke(w, n, 'freeze') }
+    else { n.flash = 0.3; if (n.kind === 'glitch') hurtGlitch(w, n, 12); else if (n.kind === 'villager') provoke(w, n, 'burn'); else scareNpc(w, n) }
+  }
+  if (kind === 'fire') for (const o of liveObjs(w)) if (OBJ[o.kind].hp > 0 && OBJ[o.kind].hp <= 20 && inFront(w, o.x, o.z, 7, 0.5)) { damageObj(w, o, 99); emit(w, 'burn', { x: o.x, y: o.y, z: o.z }) }
+}
+function popUp(w) {
+  const p = w.p
+  p.burrow = 0; p.y = groundH(p.x, p.z); p.vy = 9; p.onGround = false
+  emit(w, 'popUp', { x: p.x, z: p.z })
+  for (const n of liveNpcs(w)) if (Math.hypot(n.x - p.x, n.z - p.z) < 3.5) bonk(w, n, 12, 7)
+  for (const o of liveObjs(w)) if (OBJ[o.kind].small && OBJ[o.kind].hp > 0 && Math.hypot(o.x - p.x, o.z - p.z) < 3) damageObj(w, o, 20)
+}
+function tongue(w) {
+  const p = w.p
   // the tongue-head shoots out and BITES
   p.altCd = 0.9
   const fx = -Math.sin(p.yaw), fz = -Math.cos(p.yaw)
-  let hit = null
-  for (let d = 1; d <= 8 && !hit; d += 0.5) {
+  for (let d = 1; d <= 8; d += 0.5) {
     const x = p.x + fx * d, z = p.z + fz * d
-    hit = liveNpcs(w).find(n => n.kind !== 'stranger' && Math.hypot(n.x - x, n.z - z) < 1.1 && Math.abs(n.y - p.y) < 3)
+    const hit = liveNpcs(w).find(n => n.kind !== 'stranger' && Math.hypot(n.x - x, n.z - z) < 1.1 && Math.abs(n.y - p.y) < 3)
     if (hit) { bonk(w, hit, 12, 3); emit(w, 'tongue', { d, hit: true }); return }
     const o = liveObjs(w).find(o => OBJ[o.kind].small && OBJ[o.kind].hp > 0 && Math.hypot(o.x - x, o.z - z) < OBJ[o.kind].r + 0.5)
     if (o) { damageObj(w, o, 10); emit(w, 'tongue', { d, hit: true }); return }
@@ -445,6 +534,7 @@ function jobObjGone(w, o) { if (o.job && w.save.jobs[o.job] === 'asked' && jobDo
 function stepObjects(w, dt) {
   for (const o of w.objs) {
     if (o.shake > 0) o.shake -= dt
+    if (o.floatT > 0) o.floatT -= dt
     if (!o.alive && o.t > 0 && !o.job && !o.secret) { o.t -= dt; if (o.t <= 0 && Math.hypot(o.x - w.p.x, o.z - w.p.z) > 6) { o.alive = true; o.hp = OBJ[o.kind].hp; emit(w, 'rebuilt', { kind: o.kind, x: o.x, z: o.z }) } }
   }
 }
@@ -507,11 +597,19 @@ export function hurtPlayer(w, n, from, why) {
 function stepNpcs(w, dt) {
   const p = w.p, s = w.save, r0 = rep(s)
   const monster = w.form !== 'mystery'
+  const night = isNight(w), seen = s.seen.creatures
   for (const n of w.npcs) {
     if (n.respawn > 0) { n.respawn -= dt; if (n.respawn <= 0) { n.hidden = false; n.hp = GLITCHES[n.gtype].hp; n.hostile = 0; n.x = n.hx; n.z = n.hz; n.y = groundH(n.x, n.z) } continue }
     if (n.hidden || n.held) continue
-    if (n.kind === 'stranger') continue
     const dx = p.x - n.x, dz = p.z - n.z, dist = Math.hypot(dx, dz)
+    const key = n.kind === 'glitch' ? n.gtype : n.kind
+    if (dist < 14 && !seen[key] && !n.inside && !w.inHideout) { seen[key] = true; emit(w, 'newEntry', { what: (CREATURE_BOOK.find(c => c[0] === key) || [0, 0, key])[2] }) }
+    if (n.kind === 'stranger') continue
+    if (n.sideways > 0) n.sideways -= dt
+    if (n.inside) { if (!night || n.wakeT > 0) { n.wakeT = (n.wakeT || 0) - dt } continue }
+    if (n.tvFrozen > 0) { n.tvFrozen -= dt; n.vx = n.vz = 0; if (n.tvFrozen <= 0 && n.sawTv) { n.sawTv = false; scareNpc(w, n) } continue }
+    if (n.frozen > 0) { n.frozen -= dt; n.vx = n.vz = 0; continue }
+    if (n.floatT > 0) { n.floatT -= dt; n.y = groundH(n.x, n.z) + Math.min(3, (4 - n.floatT) * 2) + Math.sin(w.t * 3 + n.id) * 0.3; n.yaw += dt; if (n.floatT <= 0) { n.flying = true; n.vy = 0; n.vx = n.vz = 0 } continue }
     if (dist > 90 && !n.follow) continue
     n.t += dt
     if (n.flash > 0) n.flash -= dt
@@ -530,12 +628,19 @@ function stepNpcs(w, dt) {
     if (n.dizzy > 0) { n.dizzy -= dt; n.vx *= 0.9; n.vz *= 0.9; continue }
     let want = 0, wa = n.yaw, speed = 2.2
     // ── what does it want to do? ──
-    if (n.kind === 'villager') {
+    if (n.kind === 'villager' && night && n.home && n.mood !== 'angry' && n.mood !== 'scared') {
+      // bedtime: walk home and go inside
+      const hd = Math.hypot(n.home.x - n.x, n.home.z - n.z)
+      if (hd < 1.5) { n.inside = true; n.vx = n.vz = 0; continue }
+      wa = Math.atan2(n.home.x - n.x, n.home.z - n.z); want = 1; speed = 3.5
+    } else if (n.kind === 'villager' && night && !n.home && n.mood === 'calm') { n.asleep = true; n.vx = n.vz = 0; continue }
+    else if (n.kind === 'villager') {
+      n.asleep = false
       speed = n.kid ? 3.5 : 3
       const friendly = r0 >= 12
       if (n.mood === 'angry') {
         if (dist < 22) { wa = Math.atan2(dx, dz); want = dist > 9 ? 1 : 0; speed = 4.2; n.throwCd = (n.throwCd || 1) - dt; if (n.throwCd <= 0 && dist < 18) { n.throwCd = 1.8 + Math.random(); const T = Math.max(0.5, dist / 14); w.shots.push({ x: n.x, y: n.y + 1.6, z: n.z, vx: dx / T, vz: dz / T, vy: (p.y + 1 - n.y - 1.6) / T + 0.5 * GRAV * T, life: 3, tomato: true }); emit(w, 'tomato') } }
-      } else if (n.mood === 'scared' || (monster && !friendly && dist < 8 && !w.devCalm)) {
+      } else if (n.mood === 'scared' || (monster && !friendly && dist < (is(w, 'longlegs') || is(w, 'tvhead') ? 14 : 8) && !w.devCalm && !(p.burrow > 0))) {
         if (n.mood !== 'scared') { n.mood = 'scared'; n.moodT = 3; emit(w, 'scream', { name: n.name, x: n.x, z: n.z }) }
         want = 1; wa = Math.atan2(-dx, -dz); speed = 5
       } else if (!friendly && dist < 1.8) { want = 0.5; wa = Math.atan2(-dx, -dz) } // a little personal space (but close enough to talk)
@@ -553,13 +658,14 @@ function stepNpcs(w, dt) {
         if (dist > 4) { wa = Math.atan2(dx, dz); want = 1; speed = Math.max(g.speed, dist > 12 ? 10 : 6) }
         if (dist > 60) { n.x = p.x + 3; n.z = p.z + 3 }
       }
-    } else if (n.lost && n.follow) {
+    } else if (n.kind === 'glitch' && GLITCHES[n.gtype].night && !night && !n.friend) { n.hidden = true; continue }
+    else if (n.lost && n.follow) {
       if (dist > 3) { wa = Math.atan2(dx, dz); want = 1; speed = Math.min(7, dist) }
       const home = n.kind === 'cat' ? null : PEN
       if (home && Math.hypot(n.x - home.x, n.z - home.z) < 4.5) { n.lost = false; n.follow = false; n.hx = home.x; n.hz = home.z; emit(w, 'sheepHome'); if (!w.npcs.some(m => m.lost && m.kind === 'sheep') && s.jobs.sheep === 'asked') emit(w, 'jobReady', { job: 'sheep' }) }
     } else {
       // animals: scared of monsters close up
-      if (n.mood === 'scared' || (monster && dist < 6)) { want = 1; wa = Math.atan2(-dx, -dz); speed = n.kind === 'chicken' ? 5 : 4.5 }
+      if (n.mood === 'scared' || (monster && dist < 6 && !(p.burrow > 0))) { want = 1; wa = Math.atan2(-dx, -dz); speed = n.kind === 'chicken' ? 5 : 4.5 }
     }
     if (!want && !n.follow && n.mood !== 'angry' && !(n.kind === 'glitch' && (n.hostile > 0 || n.friend))) {
       if (n.t > n.st) { n.t = 0; n.st = 2 + Math.random() * 4; n.wy = Math.random() < 0.45 ? null : Math.random() * Math.PI * 2 }
@@ -601,7 +707,12 @@ function boo(w) {
   p.booCd = 1.2
   emit(w, 'boo', { form: w.form })
   const R = w.form === 'mystery' ? 7 : 10
-  for (const n of liveNpcs(w)) if (Math.hypot(n.x - p.x, n.z - p.z) < R && n.kind !== 'glitch') scareNpc(w, n, true)
+  for (const n of w.npcs) {
+    if (n.kind === 'glitch' || n.hidden || n.kind === 'stranger') continue
+    if (n.inside && n.home && Math.hypot(n.home.x - p.x, n.home.z - p.z) < 9) { n.inside = false; n.wakeT = 6; n.x = n.home.x; n.z = n.home.z; scareNpc(w, n, true); w.save.scary += 1; emit(w, 'say', { name: n.name, text: pick(['AAAH! It\'s the MIDDLE OF THE NIGHT!', 'WHO\'S THERE?! …oh no. It\'s YOU.', 'Mmf… wha… AAAAAH!', 'I was having such a nice dream!']) }); continue }
+    if (n.asleep && Math.hypot(n.x - p.x, n.z - p.z) < R) { n.asleep = false; scareNpc(w, n, true); w.save.scary += 1; continue }
+    if (Math.hypot(n.x - p.x, n.z - p.z) < R) scareNpc(w, n, true)
+  }
 }
 export function interactTarget(w) {
   const p = w.p, s = w.save
@@ -610,12 +721,19 @@ export function interactTarget(w) {
   const str = w.npcs.find(n => n.kind === 'stranger' && !n.hidden)
   if (str && near(str.x, str.z, 3.2)) return { kind: 'stranger', n: str }
   for (const [k, T] of Object.entries(TELEPORTERS)) if (near(T.x, T.z, 2.4) && w.built.has(chunkKey(T.x, T.z))) return { kind: 'teleporter', at: k }
-  if (w.form === 'tentacle' && near(WELL.x, WELL.z, 3) && !s.secrets.well) return { kind: 'well' }
+  if (w.inHideout) {
+    if (near(HIDEOUT.ladder[0], HIDEOUT.ladder[1], 2.6)) return { kind: 'climbOut' }
+    if (near(HIDEOUT.x, HIDEOUT.z - 4, 2.4)) return { kind: 'book' }
+    return null
+  }
+  if (is(w, 'tentacle') && near(WELL.x, WELL.z, 3) && !s.secrets.well) return { kind: 'well' }
+  if (near(WELL.x, WELL.z, 3) && !(p.burrow > 0)) return { kind: 'hideout' }
   if (near(SCARECROW.x, SCARECROW.z, 3) && !s.secrets.scarecrow) return { kind: 'scarecrow' }
   let best = null, bd = 3.4
   for (const n of liveNpcs(w)) {
     const d = Math.hypot(n.x - p.x, n.z - p.z)
     if (d > bd || n.flying || Math.abs(n.y - p.y) > 3) continue
+    if (n.inside) continue
     if (n.kind === 'villager' || (n.kind === 'glitch' && !n.friend && !(n.hostile > 0)) || (n.lost && !n.follow)) { best = n; bd = d }
   }
   if (best) return { kind: best.kind === 'villager' ? 'talk' : best.kind === 'glitch' ? 'hangout' : 'lead', n: best }
@@ -628,6 +746,9 @@ function interact(w) {
   if (it.kind === 'stranger') return meetStranger(w, it.n)
   if (it.kind === 'teleporter') { emit(w, 'teleMenu', { at: it.at }); return }
   if (it.kind === 'well') return findSecret(w, 'well')
+  if (it.kind === 'hideout') return enterHideout(w)
+  if (it.kind === 'climbOut') return leaveHideout(w)
+  if (it.kind === 'book') { emit(w, 'openBook'); return }
   if (it.kind === 'scarecrow') return findSecret(w, 'scarecrow')
   if (it.kind === 'hat') { s.hat = true; emit(w, 'gotItem', { item: 'hat' }); msg(w, '🎩 You found Jinny\'s hat! Take it back to her.', true); return }
   if (it.kind === 'lead') { it.n.follow = true; emit(w, 'follow', { kind: it.n.kind }); msg(w, it.n.kind === 'cat' ? '🐈 Whisk is following you! Take her back to Pell.' : '🐑 The lost sheep is following you. Lead it to Old Orrin\'s pen!', true); return }
@@ -645,6 +766,7 @@ function talk(w, n) {
   const s = w.save, v = ALL_FOLK().find(v => v.id === n.vid), job = v.job && JOBS[v.job]
   if (n.mood === 'angry') { emit(w, 'say', { name: n.name, text: pick(['Hmph! Go away!', 'I\'m NOT talking to you.', 'You know what you did.']) }); return }
   if (n.mood === 'scared') { emit(w, 'say', { name: n.name, text: pick(['AAAAH!', 'Eek!', 'P-please don\'t…']) }); return }
+  if (n.asleep) { emit(w, 'say', { name: n.name, text: pick(['Zzzz…', 'Zzz… five more minutes… zzz', 'Mmm… soup… zzz']) }); return }
   if (w.form !== 'mystery' && rep(s) < 12) { scareNpc(w, n); emit(w, 'say', { name: n.name, text: 'A MONSTER!!' }); return }
   n.yaw = Math.atan2(w.p.x - n.x, w.p.z - n.z)
   if (job && s.jobs[v.job] !== 'done') {
@@ -678,8 +800,71 @@ export function jobDone(w, job) {
   return false
 }
 
+// ── day & night ──
+export const isNight = (w) => w.save.time > NIGHT_FROM && w.save.time < NIGHT_TO
+export function daylight(w) {
+  // 1 = full day, 0.15 = darkest night; smooth dusk and dawn
+  const t = w.save.time, sm = (a, b, x) => { const k = Math.max(0, Math.min(1, (x - a) / (b - a))); return k * k * (3 - 2 * k) }
+  if (t >= NIGHT_FROM - 0.06 && t < NIGHT_TO) return 1 - 0.85 * sm(NIGHT_FROM - 0.06, NIGHT_FROM + 0.02, t)
+  if (t >= NIGHT_TO || t < 0.06) return 0.15 + 0.85 * sm(0, 0.1, t >= NIGHT_TO ? t - NIGHT_TO : t + (1 - NIGHT_TO))
+  return 1
+}
+function stepNight(w, dt) {
+  const p = w.p, night = isNight(w)
+  if (!night) {
+    for (const n of w.npcs) { if (n.inside) { n.inside = false; n.wakeT = 0; n.x = n.home.x; n.z = n.home.z; n.y = groundH(n.x, n.z) } if (n.kind === 'glitch' && GLITCHES[n.gtype].night && !n.friend && !n.hidden) n.hidden = true } // morning: everyone up, night creatures gone
+    return
+  }
+  for (const n of w.npcs) if (n.wakeT > 0 && n.mood !== 'scared') { n.wakeT -= dt; if (n.wakeT <= 0 && n.home) { n.inside = true } }
+  if (w.inHideout) return
+  // night-only creatures come out
+  w.nightT = (w.nightT || 2) - dt
+  if (w.nightT > 0) return
+  w.nightT = 6
+  if (w.npcs.filter(n => n.kind === 'glitch' && GLITCHES[n.gtype].night && !n.hidden).length >= 6) return
+  for (let k = 0; k < 10; k++) {
+    const a = Math.random() * 6.28, d = 14 + Math.random() * 16, x = p.x + Math.cos(a) * d, z = p.z + Math.sin(a) * d
+    if (!w.built.has(chunkKey(x, z)) || region(x, z) === 'void') continue
+    const gt = Math.random() < 0.55 ? 'shadowpuff' : 'moonjelly'
+    const old = w.npcs.find(n => n.kind === 'glitch' && n.gtype === gt && n.hidden && !n.respawn && !n.friend)
+    if (old) { old.hidden = false; old.x = x; old.z = z; old.hx = x; old.hz = z; old.hp = GLITCHES[gt].hp; old.hostile = 0 }
+    else w.npcs.push(mkNpc('glitch', x, z, { gtype: gt, hp: GLITCHES[gt].hp, hostile: 0 }))
+    emit(w, 'nightCreature', { gtype: gt })
+    return
+  }
+}
+// ── your hideout under the well ──
+function enterHideout(w) {
+  const p = w.p
+  if (p.held) dropHeld(w)
+  w.inHideout = true; w.hideoutFrom = { x: p.x, z: p.z }
+  p.x = HIDEOUT.ladder[0]; p.z = HIDEOUT.ladder[1] - 2; p.y = 0; p.vx = p.vz = p.vy = 0
+  for (const n of w.npcs) if (n.friend && !n.hidden) { n.x = HIDEOUT.x + (Math.random() - 0.5) * 8; n.z = HIDEOUT.z + (Math.random() - 0.5) * 8; n.y = 0 }
+  if (!w.save.hideout) { w.save.hideout = true; emit(w, 'newEntry', { what: 'Your hideout' }) }
+  emit(w, 'enterHideout')
+}
+function leaveHideout(w) {
+  const p = w.p
+  w.inHideout = false
+  p.x = WELL.x + 2.5; p.z = WELL.z + 2.5; p.y = groundH(p.x, p.z) + 0.3; p.vx = p.vz = p.vy = 0
+  for (const n of w.npcs) if (n.friend && !n.hidden) { n.x = p.x + (Math.random() - 0.5) * 4; n.z = p.z + (Math.random() - 0.5) * 4; n.y = groundH(n.x, n.z) }
+  emit(w, 'leaveHideout')
+}
+// ── the glitch collection book ──
+export function bookPages(w) {
+  const s = w.save
+  return {
+    forms: MONSTER_FORMS.map(f => ({ id: f, icon: FORMS[f].icon, name: FORMS[f].name, got: !!s.seen.forms[f] })),
+    combos: Object.keys(s.seen.combos).map(k => { const [a, b] = k.split('+'); return { id: k, icon: FORMS[a].icon + FORMS[b].icon, name: `${SHORT[a]}-${SHORT[b]} Thing`, got: true } }),
+    creatures: CREATURE_BOOK.map(([id, icon, name]) => ({ id, icon, name, got: !!s.seen.creatures[id] })),
+    secrets: SECRETS.map(sec => ({ id: sec.id, icon: '🔍', name: sec.name, got: !!s.secrets[sec.id] })),
+    places: [['village', '🏡', 'The village'], ['forest', '🌲', REGIONS.forest.name], ['city', '🏙️', REGIONS.city.name], ['glitch', '📺', REGIONS.glitch.name], ['hideout', '🕳️', 'Your hideout']].map(([id, icon, name]) => ({ id, icon, name, got: id === 'hideout' ? !!s.hideout : !!s.visited[id] })),
+  }
+}
+export const ALL_COMBOS = MONSTER_FORMS.length * (MONSTER_FORMS.length - 1) / 2
+
 // ── teleporting ──
-export const canTeleport = (w, to) => w.dev || to === 'village' || !!w.save.visited[to]
+export const canTeleport = (w, to) => !w.inHideout && ( w.dev || to === 'village' || !!w.save.visited[to])
 export function teleportTo(w, to) {
   const T = TELEPORTERS[to], p = w.p
   if (!T || !canTeleport(w, to)) return false
@@ -695,7 +880,7 @@ export function teleportTo(w, to) {
 
 // ── secrets ──
 export function secretVisible(w, sec) {
-  if (sec.how === 'bat') return w.form === 'bat'
+  if (sec.how === 'bat') return is(w, 'bat')
   return true
 }
 function findSecret(w, id) {
@@ -705,19 +890,22 @@ function findSecret(w, id) {
   const sec = SECRETS.find(x => x.id === id)
   emit(w, 'secret', { id, name: sec.name, text: sec.text, n: Object.keys(s.secrets).length })
 }
+// how high you can reach (Long-Legs and the TV-Head are very tall)
+export const reachY = (w) => w.p.y + (is(w, 'longlegs') ? 8.5 : is(w, 'tvhead') ? 5.5 : 0)
 function checkSecrets(w) {
+  if (w.inHideout) return
   const p = w.p, s = w.save
   // the kite at the top of the tree by the pond
-  if (!s.kite && s.jobs.kite === 'asked' && Math.hypot(p.x - KITE_TREE.x, p.z - KITE_TREE.z) < 2.6 && p.y > groundH(KITE_TREE.x, KITE_TREE.z) + 5.5) { s.kite = true; w.objs.find(o => o.kiteTree).kiteGone = true; emit(w, 'gotItem', { item: 'kite' }); msg(w, '🪁 Got the kite! Take it back to Odda.', true) }
-  if (!s.lantern && s.jobs.lantern === 'asked' && Math.hypot(p.x - LANTERN.x, p.z - LANTERN.z) < 2.6 && p.y > LANTERN.y - 1) { s.lantern = true; emit(w, 'gotItem', { item: 'lantern' }); msg(w, '🏮 Got Wisp\'s lantern! Take it back to Wisp.', true) }
+  if (!s.kite && s.jobs.kite === 'asked' && Math.hypot(p.x - KITE_TREE.x, p.z - KITE_TREE.z) < 2.6 && reachY(w) > groundH(KITE_TREE.x, KITE_TREE.z) + 5.5) { s.kite = true; w.objs.find(o => o.kiteTree).kiteGone = true; emit(w, 'gotItem', { item: 'kite' }); msg(w, '🪁 Got the kite! Take it back to Odda.', true) }
+  if (!s.lantern && s.jobs.lantern === 'asked' && Math.hypot(p.x - LANTERN.x, p.z - LANTERN.z) < 2.6 && reachY(w) > LANTERN.y - 1) { s.lantern = true; emit(w, 'gotItem', { item: 'lantern' }); msg(w, '🏮 Got Wisp\'s lantern! Take it back to Wisp.', true) }
   PIXEL_SPOTS.forEach(([x, z, y], i) => { if (!s.pixels.includes(i) && Math.hypot(p.x - x, p.z - z) < 1.8 && Math.abs(p.y - y) < 2.2) { s.pixels.push(i); emit(w, 'gotItem', { item: 'pixel' }); msg(w, `🟦 Found a lost pixel! (${s.pixels.length} / ${PIXELS})`, true); if (s.pixels.length >= PIXELS && s.jobs.pixels === 'asked') emit(w, 'jobReady', { job: 'pixels' }) } })
   for (const sec of SECRETS) {
     if (s.secrets[sec.id]) continue
     const dh = Math.hypot(sec.x - p.x, sec.z - p.z)
     switch (sec.how) {
       case 'touch': if (dh < 2.4 && p.y > sec.y - 1.2) findSecret(w, sec.id); break
-      case 'high': if (dh < 3.2 && p.y > sec.y - 0.6) findSecret(w, sec.id); break
-      case 'bat': if (w.form === 'bat' && dh < 4 && Math.abs(p.y - sec.y) < 4) findSecret(w, sec.id); break
+      case 'high': if (dh < 3.2 && reachY(w) > sec.y - 0.6) findSecret(w, sec.id); break
+      case 'bat': if (is(w, 'bat') && dh < 4 && Math.abs(p.y - sec.y) < 4) findSecret(w, sec.id); break
       case 'swarm': if (dh < HEDGE.r - 1.6) findSecret(w, sec.id); break
       case 'inside': if (dh < sec.r - 1.6) findSecret(w, sec.id); break
       case 'break': { const o = w.objs.find(o => o.secret === sec.obj); if (o && !o.alive && dh < 3.4) findSecret(w, sec.id); break }
@@ -771,3 +959,9 @@ export function choose(w, choice) {
   return ending
 }
 export { FORMS }
+
+const ARGUE = [
+  ['MY turn to breathe!', 'No, it\'s MY turn!'], ['Left is the best way.', 'RIGHT is the best way.'], ['Fire is cooler.', 'Ice is literally cooler.'],
+  ['Stop looking at me.', 'YOU stop looking at ME.'], ['I\'m the head.', 'We are BOTH the head.'], ['I\'m hungry.', 'We share a stomach. I\'m not.'],
+  ['Let\'s go that way.', 'No.'], ['Who\'s steering?', '…I thought YOU were steering.'],
+]

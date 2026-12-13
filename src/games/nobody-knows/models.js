@@ -202,6 +202,14 @@ export function makeObject(o) {
   return g
 }
 
+// a soft glowing halo (shows at night)
+let haloTex = null
+export function glowHalo(color, size = 3) {
+  if (!haloTex) { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), gr = x.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.4, 'rgba(255,255,255,0.35)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = gr; x.fillRect(0, 0, 64, 64); haloTex = new THREE.CanvasTexture(c) }
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: haloTex, color, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }))
+  sp.scale.setScalar(size); sp.position.y = 0.8; sp.name = 'halo'; sp.visible = false
+  return sp
+}
 let staticTex = null
 function staticTexture() {
   if (staticTex) return staticTex
@@ -313,14 +321,76 @@ export function makePlayer(form) {
     head.position.z = 6 * 0.3; tongue.add(head)
     tongue.position.set(0, 1.5, -0.2); body.add(tongue)
     for (const sd of [-1, 1]) { const leg = cyl(0.18, 0.22, 0.6, 0xc83a5a, 6); leg.position.set(sd * 0.6, 0.3, 0); leg.name = 'leg'; body.add(leg) }
+  } else if (form === 'worm') {
+    // a giant worm: ringed body, a round mouth full of little teeth
+    for (let i = 0; i < 9; i++) { const seg = ball(0.62 - i * 0.03, i % 2 ? 0xe88aa0 : 0xd8708a, 10); seg.position.set(0, 0.6, -i * 0.62); seg.name = 'seg'; body.add(seg) }
+    const head = ball(0.72, 0xe88aa0, 12); head.position.set(0, 0.75, 0.5); body.add(head)
+    const mouth = new THREE.Mesh(new THREE.CircleGeometry(0.42, 16), B(0x3a0a1a)); mouth.position.set(0, 0.75, 1.2); body.add(mouth)
+    for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2, t = cone(0.06, 0.18, 0xfffff0, 4); t.position.set(Math.cos(a) * 0.36, 0.75 + Math.sin(a) * 0.36, 1.18); t.rotation.z = a + Math.PI / 2; t.rotation.x = Math.PI / 2; body.add(t) }
+    eyes(body, 0.32, 1.25, 0.95, 0.12)
+    const mound = new THREE.Group(); mound.name = 'mound'; mound.visible = false
+    for (let i = 0; i < 7; i++) mound.add(at(ball(0.5 + (i % 3) * 0.15, 0x8a6a4a, 6), Math.cos(i * 2) * 0.6, 0.1, Math.sin(i * 2) * 0.6 - i * 0.3))
+    g.add(mound)
+  } else if (form === 'longlegs') {
+    // a tiny body way up high on four super long stilt legs
+    const torso = ball(0.9, 0xd8c84a, 10); torso.scale.set(1.2, 0.7, 1); torso.position.y = 8.2; body.add(torso)
+    const neck = cyl(0.12, 0.16, 1.6, 0xd8c84a, 6); neck.position.set(0, 9.2, 0.6); neck.rotation.x = 0.4; body.add(neck)
+    const head = ball(0.45, 0xe8d85a, 10); head.position.set(0, 9.9, 1.0); body.add(head)
+    eyes(body, 0.16, 10.0, 1.38, 0.13)
+    for (let i = 0; i < 6; i++) body.add(at(ball(0.18, 0x8a6a2a, 6), Math.cos(i * 1.7) * 0.7, 8.4 + (i % 2) * 0.2, Math.sin(i * 1.7) * 0.6))
+    for (const [x, z] of [[-0.6, 0.5], [0.6, 0.5], [-0.6, -0.5], [0.6, -0.5]]) { const lg = new THREE.Group(); const upper = cyl(0.1, 0.09, 4.2, 0x6a5a2a, 6); upper.position.y = -2.1; lg.add(upper); const lower = cyl(0.09, 0.06, 4.2, 0x6a5a2a, 6); lower.position.y = -6.1; lg.add(lower); lg.add(at(ball(0.18, 0x6a5a2a, 6), 0, -8.2, 0)); lg.position.set(x, 8.2, z); lg.name = 'stilt'; lg.userData.side = x * z; body.add(lg) }
+  } else if (form === 'ghost') {
+    // a see-through ghost blob with a wavy bottom
+    const ghostMat = new THREE.MeshLambertMaterial({ color: 0xf4f6ff, transparent: true, opacity: 0.62, emissive: 0x3a3a5a })
+    const top = new THREE.Mesh(new THREE.SphereGeometry(0.9, 14, 10, 0, Math.PI * 2, 0, Math.PI / 2), ghostMat); top.position.y = 1.5; body.add(top)
+    const skirt = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 1.05, 1.3, 14, 1, true), ghostMat); skirt.position.y = 0.85; skirt.name = 'skirt'; body.add(skirt)
+    for (let i = 0; i < 7; i++) { const a = i / 7 * Math.PI * 2, wv = new THREE.Mesh(new THREE.SphereGeometry(0.28, 8, 6), ghostMat); wv.position.set(Math.cos(a) * 0.95, 0.22, Math.sin(a) * 0.95); wv.name = 'wave'; wv.userData.a = a; body.add(wv) }
+    for (const sd of [-1, 1]) { const e = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 6), B(0x1a1a2a)); e.scale.set(0.8, 1.3, 0.5); e.position.set(sd * 0.3, 1.7, 0.8); body.add(e) }
+    const mo = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 6), B(0x1a1a2a)); mo.scale.set(1, 1.4, 0.5); mo.position.set(0, 1.25, 0.86); body.add(mo)
+  } else if (form === 'twohead') {
+    const torso = ball(1.1, 0x7a8a4a, 12); torso.scale.set(1.2, 1, 1); torso.position.y = 1.5; body.add(torso)
+    for (const sd of [-1, 1]) {
+      const nk = new THREE.Group(); nk.name = 'neck'; nk.userData.side = sd
+      const n1 = cyl(0.26, 0.34, 1.6, 0x7a8a4a, 8); n1.position.y = 0.8; nk.add(n1)
+      const hd = ball(0.55, sd < 0 ? 0xe86a2a : 0x4ab8e8, 12); hd.scale.set(1, 0.9, 1.2); hd.position.set(0, 1.8, 0.2); nk.add(hd)
+      const snout = box(0.5, 0.3, 0.5, sd < 0 ? 0xc84a1a : 0x2a98c8); snout.position.set(0, 1.7, 0.8); nk.add(snout)
+      eyes(nk, 0.2, 2.0, 0.6, 0.12)
+      if (sd < 0) for (let i = 0; i < 3; i++) nk.add(at(cone(0.1, 0.4, 0xffd040, 4), (i - 1) * 0.2, 2.4, 0))
+      else for (let i = 0; i < 3; i++) nk.add(at(new THREE.Mesh(new THREE.OctahedronGeometry(0.16), M(0xd8f4ff)), (i - 1) * 0.22, 2.4, 0))
+      nk.position.set(sd * 0.6, 2.2, 0.3); nk.rotation.z = -sd * 0.35; body.add(nk)
+    }
+    for (const sd of [-1, 1]) { const leg = cyl(0.3, 0.36, 0.8, 0x5a6a3a, 8); leg.position.set(sd * 0.6, 0.4, 0); leg.name = 'leg'; body.add(leg) }
+    const tail = cone(0.3, 1.4, 0x7a8a4a, 6); tail.rotation.x = -2; tail.position.set(0, 1, -1.2); body.add(tail)
+  } else if (form === 'tvhead') {
+    // super tall and thin, no face… just a TV full of static
+    const suit = 0x1a1a22
+    const torso = box(0.9, 2.8, 0.5, suit); torso.position.y = 4.4; body.add(torso)
+    for (const sd of [-1, 1]) { const lg = cyl(0.13, 0.1, 3.2, suit, 6); lg.position.set(sd * 0.28, 1.6, 0); lg.name = 'leg'; lg.userData.side = sd; body.add(lg); body.add(at(box(0.28, 0.14, 0.55, 0x0a0a0e), sd * 0.28, 0.07, 0.1)) }
+    for (const sd of [-1, 1]) { const arm = new THREE.Group(); const a = cyl(0.08, 0.07, 3.4, suit, 6); a.position.y = -1.7; arm.add(a); for (let f = 0; f < 3; f++) { const fg = cyl(0.025, 0.02, 0.5, 0xd8d8e0, 4); fg.position.set((f - 1) * 0.06, -3.6, 0); fg.rotation.z = (f - 1) * 0.2; arm.add(fg) } arm.position.set(sd * 0.56, 5.6, 0); arm.rotation.z = sd * 0.08; arm.name = 'arm'; arm.userData.side = sd; body.add(arm) }
+    const nk = cyl(0.1, 0.12, 0.5, suit, 6); nk.position.y = 6.05; body.add(nk)
+    const tv = new THREE.Group(); tv.name = 'tv'
+    tv.add(box(1.7, 1.35, 1.2, 0x5a4a3a)); const scr = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 1.0), new THREE.MeshBasicMaterial({ map: staticTexture() })); scr.position.z = 0.61; scr.name = 'screen'; tv.add(scr)
+    const scrB = scr.clone(); scrB.rotation.y = Math.PI; scrB.position.z = -0.61; tv.add(scrB) // static on the back too (so you see it from behind)
+    for (const sd of [-1, 1]) { const ant = cyl(0.02, 0.02, 1.1, 0x333333, 4); ant.position.set(sd * 0.3, 1.1, 0); ant.rotation.z = -sd * 0.5; tv.add(ant) }
+    tv.position.y = 6.95; body.add(tv)
   }
-  if (form !== 'swarm') addInkOutline(g)
-  const sh = contactShadow(form === 'spiky' ? 1.4 : form === 'tentacle' ? 1.2 : 0.8); g.add(sh)
+  if (form !== 'swarm' && form !== 'ghost') addInkOutline(g)
+  const sh = contactShadow({ spiky: 1.4, tentacle: 1.2, longlegs: 1.4, twohead: 1.3, tvhead: 0.9, worm: 1.0 }[form] || 0.8); g.add(sh)
   g.userData = { form, body, parts, shadow: sh }
+  return g
+}
+// a glitch combo: two forms mashed into one flickering thing
+export function makeCombo([a, b]) {
+  const g = new THREE.Group()
+  const A = makePlayer(a), Bm = makePlayer(b)
+  for (const [m, x] of [[A, -0.45], [Bm, 0.45]]) { m.scale.setScalar(0.8); m.position.x = x; m.userData.shadow.visible = false; g.add(m) }
+  g.add(contactShadow(1.2))
+  g.userData = { form: 'combo', parts: [A, Bm], combo: [a, b] }
   return g
 }
 const tmpO = new THREE.Object3D()
 export function animatePlayer(g, w, t, dt) {
+  if (g.userData.form === 'combo') { g.userData.parts.forEach((m, i) => { animatePlayer(m, w, t + i * 0.5, dt); m.visible = Math.random() > 0.04; m.position.x = (i ? 0.45 : -0.45) + (Math.random() < 0.04 ? (Math.random() - 0.5) * 0.6 : 0) }); return }
   const { form, body, parts } = g.userData, p = w.p
   const moving = Math.hypot(p.vx, p.vz) > 0.5
   body.position.y = 0; body.rotation.set(0, 0, 0)
@@ -357,6 +427,25 @@ export function animatePlayer(g, w, t, dt) {
     const th = tongue.getObjectByName('tongueHead'); th.rotation.x = 1.0 * (1 - lash); th.rotation.y = Math.PI * (1 - lash) + Math.sin(t * 2.6) * 0.4 // it looks back at you, then turns to bite
     body.children.forEach(o => { if (o.name === 'leg') o.rotation.x = moving ? Math.sin(t * 10 + o.position.x * 3) * 0.6 : 0 })
     body.position.y = moving ? Math.abs(Math.sin(t * 10)) * 0.12 : 0
+  } else if (form === 'worm') {
+    const under = p.burrow > 0
+    body.visible = !under; g.getObjectByName('mound').visible = under
+    body.children.forEach((o, i) => { if (o.name === 'seg') { o.position.x = Math.sin(t * 6 - i * 0.7) * (moving ? 0.35 : 0.12); o.position.y = 0.6 + Math.abs(Math.sin(t * 6 - i * 0.7)) * (moving ? 0.2 : 0.05) } })
+    if (under) g.getObjectByName('mound').children.forEach((m, i) => { m.position.y = 0.1 + Math.abs(Math.sin(t * 10 + i)) * 0.2 })
+  } else if (form === 'longlegs') {
+    body.children.forEach(o => { if (o.name === 'stilt') o.rotation.x = moving ? Math.sin(t * 4 + (o.userData.side > 0 ? 0 : Math.PI)) * 0.35 : 0 })
+    body.position.y = moving ? Math.abs(Math.sin(t * 8)) * 0.2 : Math.sin(t * 1.5) * 0.05
+    const stomp = p.actCd > 0.6 ? Math.sin((0.9 - p.actCd) / 0.3 * Math.PI) : 0; body.position.y -= stomp * 0.8
+  } else if (form === 'ghost') {
+    body.children.forEach(o => { if (o.name === 'wave') o.position.y = 0.22 + Math.sin(t * 5 + o.userData.a * 2) * 0.12 })
+    body.rotation.z = Math.sin(t * 1.5) * 0.08
+  } else if (form === 'twohead') {
+    // the heads turn to argue with each other now and then
+    const arguing = Math.sin(t * 0.9) > 0.6
+    body.children.forEach(o => { if (o.name === 'neck') { o.rotation.y = arguing ? -o.userData.side * 0.9 : Math.sin(t * 1.3 + o.userData.side) * 0.25; o.rotation.x = (p.actCd > 0.4 && o.userData.side < 0) || (p.altCd > 0.4 && o.userData.side > 0) ? 0.5 : 0 } if (o.name === 'leg') o.rotation.x = moving ? Math.sin(t * 8 + o.position.x * 3) * 0.5 : 0 })
+  } else if (form === 'tvhead') {
+    body.children.forEach(o => { if (o.name === 'leg') o.rotation.x = moving ? Math.sin(t * 3 + o.userData.side) * 0.3 : 0; if (o.name === 'arm') o.rotation.x = p.actCd > 0.8 ? -1.2 : Math.sin(t * 1.1 + o.userData.side) * 0.08 })
+    const tv = body.getObjectByName('tv'); tv.rotation.z = Math.sin(t * 0.7) * 0.12 + (Math.random() < 0.02 ? (Math.random() - 0.5) * 0.4 : 0); tv.rotation.x = Math.sin(t * 0.5) * 0.08
   }
 }
 
@@ -402,8 +491,11 @@ export function makeNpc(n) {
     if (t === 'staticbunny') { const b = ball(0.4, M(0xd8d8e8, { emissive: 0x2a2a3a }), 8); b.position.y = 0.45; body.add(b); const h = ball(0.3, M(0xe8e8f8), 8); h.position.set(0, 0.85, 0.2); body.add(h); for (const sd of [-1, 1]) { const e = box(0.1, 0.6, 0.06, 0xe8e8f8); e.position.set(sd * 0.12, 1.3, 0.15); e.rotation.z = sd * 0.2; body.add(e) } eyes(body, 0.1, 0.9, 0.46, 0.07) }
     else if (t === 'doubledog') { const b = box(0.6, 0.55, 1.3, 0xb87a4a); b.position.y = 0.75; body.add(b); for (const sd of [-1, 1]) { const h = box(0.45, 0.45, 0.5, 0xc88a5a); h.position.set(sd * 0.3, 1.15, 0.75); h.rotation.z = sd * 0.25; body.add(h); const e1 = cartoonEye(0.07); e1.position.set(sd * 0.3 - 0.1, 1.22, 1.02); const e2 = cartoonEye(0.07); e2.position.set(sd * 0.3 + 0.1, 1.22, 1.02); body.add(e1, e2) } for (const [x, z] of [[-0.2, 0.4], [0.2, 0.4], [-0.2, -0.4], [0.2, -0.4]]) leg(x, 0.5, z, 0.5, 0x8a5a2a, 0.08) }
     else if (t === 'polybird') { const b = new THREE.Mesh(new THREE.TetrahedronGeometry(0.6), M(0x4ad8ff, { flatShading: true })); b.position.y = 0.6; body.add(b); for (const sd of [-1, 1]) { const wg = new THREE.Mesh(new THREE.TetrahedronGeometry(0.5), M(0x2ab8e8, { flatShading: true })); wg.scale.set(1.6, 0.2, 0.8); wg.position.set(sd * 0.7, 0.7, 0); wg.name = 'wing'; wg.userData.side = sd; body.add(wg) } eyes(body, 0.12, 0.8, 0.35, 0.07) }
+    else if (t === 'shadowpuff') { const b = ball(0.5, M(0x14101c), 8); b.position.y = 0.5; body.add(b); for (let i = 0; i < 14; i++) { const f = cone(0.08, 0.3, M(0x14101c), 4); const a = i * 2.4, e = (i % 5) / 5 * Math.PI; f.position.set(Math.cos(a) * Math.sin(e) * 0.5, 0.5 + Math.cos(e) * 0.5, Math.sin(a) * Math.sin(e) * 0.5); f.lookAt(f.position.clone().multiplyScalar(2)); f.rotateX(Math.PI / 2); body.add(f) } for (const sd of [-1, 1]) body.add(at(new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 6), B(0xffffff)), sd * 0.16, 0.6, 0.44)) }
+    else if (t === 'moonjelly') { const bell = new THREE.Mesh(new THREE.SphereGeometry(0.7, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xb8e8ff, transparent: true, opacity: 0.7 })); bell.position.y = 1; body.add(bell); for (let i = 0; i < 6; i++) { const tn = cyl(0.03, 0.02, 1.4, B(0xd8f4ff), 4); tn.position.set(Math.cos(i) * 0.4, 0.3, Math.sin(i) * 0.4); tn.name = 'tent'; tn.userData.i = i; body.add(tn) } for (const sd of [-1, 1]) body.add(at(new THREE.Mesh(new THREE.SphereGeometry(0.07, 6, 4), B(0x1a2a4a)), sd * 0.2, 1.25, 0.6)) }
     else if (t === 'errorcube') { const b = box(1.1, 1.1, 1.1, M(0xff4a4a, { emissive: 0x3a0000 })); b.position.y = 0.7; body.add(b); body.add(at(box(0.16, 0.5, 0.05, B(0xffffff)), 0, 0.85, 0.56)); body.add(at(box(0.16, 0.14, 0.05, B(0xffffff)), 0, 0.4, 0.56)) }
     const ring = new THREE.Mesh(new THREE.RingGeometry(0.7, 0.85, 20), new THREE.MeshBasicMaterial({ color: 0xffe14a, side: THREE.DoubleSide, transparent: true, opacity: 0.8 })); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.05; ring.name = 'friendRing'; ring.visible = false; g.add(ring)
+    g.add(glowHalo({ staticbunny: 0xd8d8ff, doubledog: 0xffb87a, polybird: 0x7ae8ff, errorcube: 0xff6a6a, shadowpuff: 0xb87aff, moonjelly: 0x9ae8ff }[t] || 0xffffff))
   } else if (n.kind === 'stranger') {
     const cloak = cone(0.8, 2.6, 0x1a1a24, 10); cloak.position.y = 1.3; body.add(cloak)
     const hood = ball(0.45, 0x22222e, 10); hood.position.y = 2.6; body.add(hood)
@@ -430,9 +522,52 @@ export function animateNpc(g, n, t) {
     body.position.x = Math.random() < 0.05 ? (Math.random() - 0.5) * 0.4 : 0
     body.children.forEach(o => { if (o.name === 'wing') o.rotation.z = Math.sin(t * 12) * 0.5 * o.userData.side })
     if (n.gtype === 'errorcube') { body.position.y = Math.abs(Math.sin(t * 4)) * 0.6; body.rotation.y = Math.sin(t) * 0.3 }
+    if (n.gtype === 'shadowpuff') { body.position.y = Math.abs(Math.sin(t * 6)) * 0.5; body.scale.set(1 + Math.sin(t * 12) * 0.05, 1 - Math.sin(t * 12) * 0.05, 1) }
+    if (n.gtype === 'moonjelly') { body.position.y = Math.sin(t * 1.5) * 0.4 + Math.max(0, Math.sin(t * 3)) * 0.3; body.children.forEach(o => { if (o.name === 'tent') o.rotation.x = Math.sin(t * 3 + o.userData.i) * 0.3 }) }
     if (n.gtype === 'staticbunny') body.position.y = moving ? Math.abs(Math.sin(t * 8)) * 0.5 : 0
     const ring = g.getObjectByName('friendRing'); if (ring) ring.visible = !!n.friend
   }
   if (n.kind === 'stranger') { body.position.y = Math.sin(t * 1.5) * 0.08; body.visible = Math.random() > 0.03 }
   if (n.dizzy > 0 || n.flying) { body.rotation.z = Math.sin(t * 10) * 0.3; if (n.flying) body.rotation.x = t * 8 }
+  if (n.sideways > 0) body.rotation.z = Math.PI / 2 // the world glitched: it's sideways now
+  if (n.asleep) { body.rotation.x = -Math.PI / 2; body.position.y = 0.3 }
+  const ice = g.getObjectByName('iceBlock')
+  if (n.frozen > 0 && !ice) { const blk = new THREE.Mesh(new THREE.BoxGeometry(1.6, 2.6, 1.6), new THREE.MeshLambertMaterial({ color: 0xbfeaff, transparent: true, opacity: 0.55 })); blk.position.y = 1.1; blk.name = 'iceBlock'; g.add(blk) }
+  else if (!(n.frozen > 0) && ice) g.remove(ice)
+}
+
+// ── your hideout: a cozy cave under the well ──
+const emojiCache = new Map()
+export function emojiSprite(text, size = 1.2, bg) {
+  const key = text + '|' + bg
+  let tex = emojiCache.get(key)
+  if (!tex) { const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'); if (bg) { x.fillStyle = bg; x.beginPath(); x.arc(64, 64, 60, 0, 7); x.fill() } x.font = '84px serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(text, 64, 70); tex = new THREE.CanvasTexture(c); emojiCache.set(key, tex) }
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true })); sp.scale.setScalar(size); return sp
+}
+export function makeHideout(H, secrets) {
+  const g = new THREE.Group()
+  const floor = new THREE.Mesh(new THREE.CircleGeometry(H.r + 1.5, 32), new THREE.MeshLambertMaterial({ color: 0x6a5240 })); floor.rotation.x = -Math.PI / 2; floor.position.y = 0.01; g.add(floor)
+  const rug = new THREE.Mesh(new THREE.CircleGeometry(4, 24), new THREE.MeshLambertMaterial({ color: 0xb84a6a })); rug.rotation.x = -Math.PI / 2; rug.position.y = 0.03; g.add(rug)
+  const wall = new THREE.Mesh(new THREE.CylinderGeometry(H.r + 1.5, H.r + 2.2, 9, 32, 3, true), new THREE.MeshLambertMaterial({ color: 0x5a4636, side: THREE.BackSide })); wall.position.y = 4.5; g.add(wall)
+  for (let i = 0; i < 30; i++) { const a = i * 2.39, rk = new THREE.Mesh(new THREE.DodecahedronGeometry(0.6 + (i % 3) * 0.3, 0), M(0x6a5644)); rk.position.set(Math.cos(a) * (H.r + 1.2), (i % 6) * 1.5, Math.sin(a) * (H.r + 1.2)); g.add(rk) }
+  const ceil = new THREE.Mesh(new THREE.CircleGeometry(H.r + 2.2, 32), new THREE.MeshLambertMaterial({ color: 0x3a2e24, side: THREE.DoubleSide })); ceil.rotation.x = Math.PI / 2; ceil.position.y = 9; g.add(ceil)
+  // light coming down the well shaft, and a ladder up
+  const shaft = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.6, 9, 16, 1, true), new THREE.MeshBasicMaterial({ color: 0xfff6d0, transparent: true, opacity: 0.18, side: THREE.DoubleSide, depthWrite: false })); shaft.position.set(H.ladder[0] - H.x, 4.5, H.ladder[1] - H.z); g.add(shaft)
+  const ladder = new THREE.Group(); for (const x of [-0.5, 0.5]) ladder.add(at(box(0.12, 9, 0.12, 0x8a6a4a), x, 4.5, 0)); for (let i = 0; i < 14; i++) ladder.add(at(box(1, 0.1, 0.1, 0x8a6a4a), 0, 0.4 + i * 0.62, 0)); ladder.position.set(H.ladder[0] - H.x, 0, H.ladder[1] - H.z + 0.8); g.add(ladder)
+  // cozy stuff: hanging lamps, a beanbag, the book on its stand
+  for (let i = 0; i < 4; i++) { const a = i / 4 * Math.PI * 2 + 0.4; const lamp = new THREE.Group(); lamp.add(at(cyl(0.02, 0.02, 2, 0x333333, 4), 0, 1, 0)); lamp.add(at(ball(0.3, B(0xffd27a), 8), 0, 0, 0)); lamp.position.set(Math.cos(a) * 6, 6.5, Math.sin(a) * 6); g.add(lamp); const l = new THREE.PointLight(0xffc870, 6, 14); l.position.copy(lamp.position); g.add(l) }
+  const bean = ball(1.1, 0x4a8ad8, 10); bean.scale.set(1.2, 0.6, 1.2); bean.position.set(5, 0.6, 3); g.add(bean)
+  const stand = new THREE.Group(); stand.add(at(cyl(0.12, 0.2, 1.1, 0x6a4a2a, 6), 0, 0.55, 0)); const top = box(1, 0.08, 0.7, 0x6a4a2a); top.position.y = 1.15; top.rotation.x = -0.4; stand.add(top)
+  const book = box(0.8, 0.12, 0.55, 0x8a2aff); book.position.set(0, 1.25, 0); book.rotation.x = -0.4; stand.add(book); stand.add(at(emojiSprite('📖', 0.9), 0, 2, 0)); stand.position.set(0, 0, -4); g.add(stand)
+  // a pedestal for every secret: it fills up as you find them
+  const peds = []
+  secrets.forEach((sec, i) => {
+    const a = i / secrets.length * Math.PI * 2, R = 8.6, p = new THREE.Group()
+    p.add(at(cyl(0.45, 0.55, 1, 0x8a7a6a, 8), 0, 0.5, 0))
+    const icon = emojiSprite('❔', 0.9); icon.position.y = 1.65; icon.name = 'icon'; p.add(icon)
+    p.position.set(Math.cos(a) * R, 0, Math.sin(a) * R); p.userData.id = sec.id; g.add(p); peds.push(p)
+  })
+  g.position.set(H.x, 0, H.z)
+  g.userData.peds = peds
+  return g
 }
