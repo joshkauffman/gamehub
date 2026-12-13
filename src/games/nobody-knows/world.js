@@ -1,7 +1,7 @@
 // ── Nobody Knows — the simulation (pure, no graphics) ─────────────────
 import {
   CHUNK, BUILD_R, WORLD_R, VILLAGE_R, FORMS, MONSTER_FORMS, GLITCH_EVERY, MONSTER_FOR, OBJ, REBUILD,
-  WELL, POND, BARN, WINDMILL, HEDGE, STAIRS, DOOR, SCARECROW, SUS_BOULDER, VOID_CHAIR, VILLAGERS, JOBS, GLITCHES, SECRETS, STRANGER_MEETS, VILLAGER_LINES as VILLAGER_LINES_REF, REGIONS, REGION_FOLK, ALL_FOLK, PIXELS, TELEPORTERS, SHORT, COMBO_CHANCE, DAY_LEN, NIGHT_FROM, NIGHT_TO, HIDEOUT, CREATURE_BOOK, KEEP, NOTHING_HP, THE_SECRET, CHANNELS, PET_BOX, PETS, PET_LEVELS, VILLAGER_GLITCH,
+  WELL, POND, BARN, WINDMILL, HEDGE, STAIRS, DOOR, SCARECROW, SUS_BOULDER, VOID_CHAIR, VILLAGERS, JOBS, GLITCHES, SECRETS, STRANGER_MEETS, VILLAGER_LINES as VILLAGER_LINES_REF, REGIONS, REGION_FOLK, ALL_FOLK, PIXELS, TELEPORTERS, SHORT, COMBO_CHANCE, DAY_LEN, NIGHT_FROM, NIGHT_TO, HIDEOUT, CREATURE_BOOK, KEEP, NOTHING_HP, THE_SECRET, CHANNELS, PET_BOX, PETS, PET_LEVELS, VILLAGER_GLITCH, VEHICLES, MINIGAMES, MINI_SPOTS, HIDE_KIDS,
 } from './data.js'
 
 export const GRAV = 24, MAX_HP = 6, BAT_CEIL = 16
@@ -43,6 +43,7 @@ export function makeObjects() {
   const free = (x, z, rr) => !out.some(o => Math.hypot(o.x - x, o.z - z) < (OBJ[o.kind].r + rr + 0.6))
   for (const [k, T] of Object.entries(TELEPORTERS)) add('teleporter', T.x, T.z, { yaw: 0, tp: k })
   add('petbox', PET_BOX.x, PET_BOX.z, { yaw: 0.5 })
+  add('raceflag', ...MINI_SPOTS.flag, { yaw: 0 }); add('arcade', ...MINI_SPOTS.arcade, { yaw: Math.PI * 0.75 }); add('fountain', ...MINI_SPOTS.fountain, { yaw: 0 }); add('redbutton', ...MINI_SPOTS.button, { yaw: 0.4 })
   // the village: houses in a ring around the plaza, each with a mailbox
   const houses = []
   for (let k = 0; k < 11; k++) {
@@ -168,7 +169,7 @@ export function newSave() {
   return { pos: { x: 0, z: 8 }, built: [], secrets: {}, jobs: {}, kind: 0, scary: 0, eaten: 0, smashed: 0, scares: 0, meets: 0, endings: {}, carry: null, hat: false, kite: false, lantern: false, pixels: [], visited: { village: true }, time: 0.3, seen: { forms: {}, combos: {}, creatures: {} }, intro: false, choiceReady: false }
 }
 export function createWorld(save, { dev = false } = {}) {
-  save.built ||= []; save.secrets ||= {}; save.jobs ||= {}; save.endings ||= {}; save.pixels ||= []; save.visited ||= { village: true }; save.time ??= 0.3; save.seen ||= { forms: {}, combos: {}, creatures: {} }; save.seen.creatures ||= {}; save.villGlitch ||= {}
+  save.built ||= []; save.secrets ||= {}; save.jobs ||= {}; save.endings ||= {}; save.pixels ||= []; save.visited ||= { village: true }; save.time ??= 0.3; save.seen ||= { forms: {}, combos: {}, creatures: {} }; save.seen.creatures ||= {}; save.villGlitch ||= {}; save.vehicles ||= {}; save.rode ||= {}; save.minis ||= {}
   const objs = makeObjects()
   const w = {
     save, dev, t: 0, events: [],
@@ -182,6 +183,7 @@ export function createWorld(save, { dev = false } = {}) {
   w.nothing = makeNothing(save)
   w.channel = 'static'; w.weather = { kind: 'clear', t: 70 + Math.random() * 60, strikeT: 5 }
   if (save.pet) spawnPet(w)
+  w.vehicles = makeVehicles(w); w.riding = null; w.mini = null
   if (save.jobs.boulder === 'done') objs.find(o => o.job === 'boulder').alive = false
   if (save.jobs.weeds === 'done') for (const o of objs) if (o.job === 'weeds') o.alive = false
   if (save.jobs.cars === 'done') for (const o of objs) if (o.job === 'cars') o.alive = false
@@ -310,6 +312,7 @@ export function step(w, input, dt) {
   stepNothing(w, dt)
   stepWeather(w, dt, input)
   stepPet(w, dt)
+  stepMini(w, dt)
   if (input.channel) changeChannel(w)
   if (input.bumpGlitch && w.dev) for (const n of w.npcs) if (n.kind === 'villager') w.save.villGlitch[n.vid] = (w.save.villGlitch[n.vid] || 0) + 150
   checkSecrets(w, input)
@@ -339,6 +342,7 @@ function blockers(w, x, z, py) {
   return out
 }
 function stepPlayer(w, input, dt) {
+  if (w.riding) return stepRide(w, input, dt)
   const p = w.p, F = formInfo(w)
   if (p.hurtT > 0) p.hurtT -= dt
   if (p.actCd > 0) p.actCd -= dt
@@ -348,7 +352,7 @@ function stepPlayer(w, input, dt) {
   // spiky beast charge (shift)
   if (is(w, 'spiky') && input.sprint && p.chargeCd <= 0 && p.chargeT <= 0) { p.chargeT = 1.2; p.chargeCd = 3; emit(w, 'charge') }
   const here = w.inHideout ? null : regionAt(p.x, p.z)
-  const grav = here === 'forest' ? GRAV * 0.45 : GRAV
+  const grav = w.mini?.kind === 'breaks' && w.mini.flip > 0 ? -GRAV * 0.3 : here === 'forest' ? GRAV * 0.45 : GRAV
   let speed = F.speed
   if (here === 'city' && p.onGround && w.objs.some(o => o.kind === 'goo' && Math.hypot(o.x - p.x, o.z - p.z) < OBJ.goo.r * (o.scale || 1))) { speed *= 0.5; if (!w.gooMsg) { w.gooMsg = true; msg(w, '🫠 Sticky goo! It slows you down.') } }
   if (p.chargeT > 0) { p.chargeT -= dt; speed = 15 }
@@ -406,6 +410,7 @@ function stepPlayer(w, input, dt) {
   else {
     if (input.jump && p.onGround) { p.vy = F.jump; p.onGround = false; emit(w, 'jump') }
     p.vy -= grav * dt; p.y += p.vy * dt
+    if (grav < 0 && p.y > surf + 12) { p.y = surf + 12; p.vy = 0 } // upside-down gravity, but not TOO far
     if (p.y <= surf) { if (p.vy < -18) emit(w, 'thud'); p.y = surf; p.vy = 0; p.onGround = true } else p.onGround = p.y < surf + 0.05
   }
   if (w.inHideout) { const dx = p.x - HIDEOUT.x, dz = p.z - HIDEOUT.z, d = Math.hypot(dx, dz); if (d > HIDEOUT.r) { p.x = HIDEOUT.x + dx / d * HIDEOUT.r; p.z = HIDEOUT.z + dz / d * HIDEOUT.r } p.y = Math.min(p.y, 7) }
@@ -659,6 +664,7 @@ function stepNpcs(w, dt) {
     if (dist < 14 && !seen[key] && !n.inside && !w.inHideout) { seen[key] = true; emit(w, 'newEntry', { what: (CREATURE_BOOK.find(c => c[0] === key) || [0, 0, key])[2] }) }
     if (n.kind === 'stranger') continue
     if (n.sideways > 0) n.sideways -= dt
+    if (n.hiding || n.racer) { if (n.racer) n.t += dt; continue }
     if (n.kind === 'pet') {
       // your pet: follows you everywhere (and hops along when you're far)
       n.t += dt
@@ -815,6 +821,15 @@ export function interactTarget(w) {
   if (str && near(str.x, str.z, 3.2)) return { kind: 'stranger', n: str }
   for (const [k, T] of Object.entries(TELEPORTERS)) if (near(T.x, T.z, 2.4) && w.built.has(chunkKey(T.x, T.z))) return { kind: 'teleporter', at: k }
   if (near(PET_BOX.x, PET_BOX.z, 2.6) && w.built.has(chunkKey(PET_BOX.x, PET_BOX.z))) return { kind: 'petbox' }
+  if (w.riding) return { kind: 'exitVehicle' }
+  if (!w.inHideout) {
+    const veh = w.vehicles.find(v => near(v.x, v.z, v.kind === 'skitterer' ? 4.5 : 3.2) && w.built.has(chunkKey(v.x, v.z)))
+    if (veh) return { kind: 'vehicle', v: veh }
+    if (near(...MINI_SPOTS.flag, 3) && !w.mini) return { kind: 'mini', game: 'race' }
+    if (near(...MINI_SPOTS.arcade, 2.6)) return { kind: 'mini', game: 'arcade' }
+    if (near(...MINI_SPOTS.fountain, 3.4) && !w.mini) return { kind: 'mini', game: 'pixels' }
+    if (near(...MINI_SPOTS.button, 2.8) && !w.mini) return { kind: 'mini', game: 'breaks' }
+  }
   if (w.inHideout) {
     if (near(HIDEOUT.ladder[0], HIDEOUT.ladder[1], 2.6)) return { kind: 'climbOut' }
     if (near(HIDEOUT.x, HIDEOUT.z - 4, 2.4)) return { kind: 'book' }
@@ -827,7 +842,7 @@ export function interactTarget(w) {
   for (const n of liveNpcs(w)) {
     const d = Math.hypot(n.x - p.x, n.z - p.z)
     if (d > bd || n.flying || Math.abs(n.y - p.y) > 3) continue
-    if (n.inside) continue
+    if (n.inside || n.racer || n.kind === 'pet') continue
     if (n.kind === 'villager' || (n.kind === 'glitch' && !n.friend && !(n.hostile > 0)) || (n.lost && !n.follow)) { best = n; bd = d }
   }
   if (best) return { kind: best.kind === 'villager' ? 'talk' : best.kind === 'glitch' ? 'hangout' : 'lead', n: best }
@@ -840,6 +855,9 @@ function interact(w) {
   if (it.kind === 'stranger') return meetStranger(w, it.n)
   if (it.kind === 'teleporter') { emit(w, 'teleMenu', { at: it.at }); return }
   if (it.kind === 'petbox') { emit(w, 'petMenu'); return }
+  if (it.kind === 'vehicle') return getIn(w, it.v)
+  if (it.kind === 'exitVehicle') return getOut(w)
+  if (it.kind === 'mini') { if (it.game === 'arcade') { emit(w, 'openArcade'); return } return startMini(w, it.game) }
   if (it.kind === 'well') return findSecret(w, 'well')
   if (it.kind === 'hideout') return enterHideout(w)
   if (it.kind === 'climbOut') return leaveHideout(w)
@@ -865,6 +883,7 @@ function talk(w, n) {
   if (w.form !== 'mystery' && rep(s) < 12 && !n.monsterFolk) { scareNpc(w, n); emit(w, 'say', { name: n.name, text: 'A MONSTER!!' }); return }
   n.yaw = Math.atan2(w.p.x - n.x, w.p.z - n.z)
   s.villGlitch[n.vid] = (s.villGlitch[n.vid] || 0) + 8 // talking to you rubs off on them
+  if (n.vid === 'fen' && !w.mini) { emit(w, 'say', { name: n.name, text: 'Let\'s play HIDE AND SEEK! You\'re it! Count to ten… no peeking!' }); startMini(w, 'hideseek'); return }
   if (job && s.jobs[v.job] !== 'done') {
     if (!s.jobs[v.job]) { s.jobs[v.job] = 'asked'; emit(w, 'say', { name: n.name, text: job.ask + (job.hint ? `  (${job.hint})` : ''), job: v.job }); return }
     if (jobDone(w, v.job)) {
@@ -1009,6 +1028,7 @@ export function bookPages(w) {
     places: [['village', '🏡', 'The village'], ['forest', '🌲', REGIONS.forest.name], ['city', '🏙️', REGIONS.city.name], ['glitch', '📺', REGIONS.glitch.name], ['keep', '🏰', REGIONS.keep.name], ['hideout', '🕳️', 'Your hideout']].map(([id, icon, name]) => ({ id, icon, name, got: id === 'hideout' ? !!s.hideout : !!s.visited[id] })),
   }
 }
+export const bookExtras = (w) => ({ vehicles: Object.entries(VEHICLES).map(([k, V]) => ({ id: k, icon: w.save.rode[k] ? V.icon : '❔', name: V.secret && !w.save.rode[k] ? '???' : V.name, got: !!w.save.rode[k] })), minis: Object.entries(MINIGAMES).map(([k, M]) => ({ id: k, icon: M.icon, name: M.name, got: !!w.save.minis[k] })) })
 export const ALL_COMBOS = MONSTER_FORMS.length * (MONSTER_FORMS.length - 1) / 2
 
 // ── teleporting ──
@@ -1177,3 +1197,190 @@ function stutter(text, lvl) {
   const words = text.split(' ')
   return words.map((wd, i) => (Math.random() < 0.12 * lvl ? `${wd[0]}-${wd[0]}-${wd}` : Math.random() < 0.06 * lvl ? `${wd} ${wd}` : wd)).join(' ') + (lvl >= 2 && Math.random() < 0.5 ? ' *bzzt*' : '')
 }
+
+// ── vehicles ──
+const RIDE = { car: { max: 14, acc: 9, turn: 1.9, seat: 1.0 }, cart: { max: 9, acc: 7, turn: 2.3, seat: 1.1 }, skate: { max: 19, acc: 13, turn: 2.7, seat: 0.35 }, snail: { max: 3.4, acc: 2.5, turn: 1.2, seat: 2.7 }, skitterer: { max: 16, acc: 15, turn: 3.3, seat: 3.3 } }
+function makeVehicles(w) {
+  return Object.entries(VEHICLES).map(([kind, V]) => {
+    const sv = w.save.vehicles[kind], x = sv ? sv.x : V.at[0], z = sv ? sv.z : V.at[1]
+    return { kind, x, z, y: groundH(x, z), yaw: sv ? sv.yaw : V.yaw, v: 0, vy: 0, gj: 2, tp: 5, trickT: 0, trick: 0, tricks: 0, grounded: true, cd: 0 }
+  })
+}
+function getIn(w, V) {
+  const p = w.p
+  if (p.held) dropHeld(w)
+  if (p.burrow > 0) popUp(w)
+  w.riding = V; V.v = 0
+  const first = !w.save.rode[V.kind]; w.save.rode[V.kind] = true
+  emit(w, 'ride', { kind: V.kind, first })
+}
+function getOut(w) {
+  const V = w.riding, p = w.p
+  if (!V) return
+  w.riding = null; V.v = 0; V.vy = 0
+  if (V.kind === 'cart') V.y = surfaceAt(w, V.x, V.z, V.y)
+  w.save.vehicles[V.kind] = { x: V.x, z: V.z, yaw: V.yaw }
+  // hop off to the side
+  const sx = Math.cos(V.yaw), sz = -Math.sin(V.yaw), off = V.kind === 'skitterer' ? 4 : 2.4
+  p.x = V.x + sx * off; p.z = V.z + sz * off; p.y = surfaceAt(w, p.x, p.z, V.y + 1); p.vx = p.vz = p.vy = 0
+  emit(w, 'unride', { kind: V.kind })
+}
+function stepRide(w, input, dt) {
+  const V = w.riding, p = w.p, R = RIDE[V.kind]
+  if (p.hurtT > 0) p.hurtT -= dt
+  if (p.actCd > 0) p.actCd -= dt
+  V.cd -= dt
+  const fwd = input.fwd || 0, target = fwd > 0 ? R.max : fwd < 0 ? -R.max * 0.4 : 0
+  V.v += Math.max(-R.acc * dt, Math.min(R.acc * dt, target - V.v))
+  V.yaw -= (input.side || 0) * R.turn * dt * (V.kind === 'snail' ? 1 : Math.min(1, Math.abs(V.v) / 3) + 0.3)
+  const fx = -Math.sin(V.yaw), fz = -Math.cos(V.yaw)
+  let nx = V.x + fx * V.v * dt, nz = V.z + fz * V.v * dt
+  const climber = V.kind === 'snail' || V.kind === 'skitterer'
+  if (!climber) {
+    // bump into things (the car smashes the little ones)
+    for (const { o, d } of blockers(w, nx, nz, V.y)) {
+      const def = OBJ[o.kind]
+      if (V.kind === 'car' && def.small && def.hp > 0 && Math.abs(V.v) > 4) { damageObj(w, o, 99); continue } // the car smashes little things
+      if (V.kind === 'cart' && V.y > o.y + (o.top ?? def.top)) continue
+      // get pushed round the edge of it (so you slip past instead of getting stuck)
+      const rr = def.r * (o.scale || 1) + 0.9, ox = nx - o.x, oz = nz - o.z, od = d || 0.01
+      const headOn = -(ox / od * fx + oz / od * fz) * Math.sign(V.v || 1)
+      nx = o.x + ox / od * rr; nz = o.z + oz / od * rr
+      if (headOn > 0.85 && Math.abs(V.v) > 7) { emit(w, 'crashV', { x: nx, z: nz }); V.v *= -0.3 } else V.v *= 0.97
+    }
+  }
+  V.x = Math.max(-400, Math.min(400, nx)); V.z = Math.max(-400, Math.min(400, nz))
+  // up and down
+  if (climber) { const top = surfaceAt(w, V.x, V.z, 999); V.y += (top - V.y) * Math.min(1, dt * (V.kind === 'snail' ? 2 : 7)) } // climbs over ANYTHING
+  else if (V.kind === 'cart') {
+    const surf = surfaceAt(w, V.x, V.z, V.y)
+    V.vy = input.jumpHeld ? 5 : input.sprint ? -6 : V.vy * 0.9 - 0.4 * dt
+    V.y += V.vy * dt
+    V.y = Math.max(surf + 0.6, Math.min(groundH(V.x, V.z) + 22, V.y))
+  } else {
+    const surf = surfaceAt(w, V.x, V.z, V.y + 0.9)
+    if (V.kind === 'skate' && input.jump && V.grounded) { V.vy = 6.5; V.grounded = false; V.trickT = 0.7; V.trick = Math.floor(Math.random() * 4); V.tricks++; emit(w, 'trick', { n: V.tricks }) }
+    V.vy -= GRAV * dt; V.y += V.vy * dt
+    if (V.y <= surf) { V.y = surf; V.vy = 0; V.grounded = true } else V.grounded = V.y < surf + 0.05
+  }
+  if (V.trickT > 0) V.trickT -= dt
+  // the broken car glitch-JUMPS forward now and then
+  if (V.kind === 'car' && Math.abs(V.v) > 3) { V.gj -= dt; if (V.gj <= 0) { V.gj = 1.6 + Math.random() * 1.6; const jx = V.x + fx * 3.5 * Math.sign(V.v), jz = V.z + fz * 3.5 * Math.sign(V.v); if (!blockers(w, jx, jz, V.y).length) { V.x = jx; V.z = jz; emit(w, 'carJump') } } }
+  // the skateboard teleports a little bit sometimes
+  if (V.kind === 'skate' && Math.abs(V.v) > 5) { V.tp -= dt; if (V.tp <= 0) { V.tp = 3 + Math.random() * 4; const jx = V.x + fx * 3, jz = V.z + fz * 3; if (!blockers(w, jx, jz, V.y).length) { V.x = jx; V.z = jz; emit(w, 'skateTp') } } }
+  // fast things knock people over (careful!)
+  if (Math.abs(V.v) > 6 && V.kind !== 'cart') for (const n of liveNpcs(w)) if (Math.hypot(n.x - V.x, n.z - V.z) < 2 && Math.abs(n.y - V.y) < 2.5) bonk(w, n, 10, 8)
+  // the Skitterer: everyone runs
+  if (V.kind === 'skitterer') for (const n of liveNpcs(w)) if (n.kind !== 'glitch' && !n.monsterFolk && Math.hypot(n.x - V.x, n.z - V.z) < 14) scareNpc(w, n)
+  // you ride along
+  p.x = V.x; p.z = V.z; p.y = V.y + R.seat; p.vx = fx * V.v; p.vz = fz * V.v; p.vy = 0; p.onGround = true; p.climbing = false
+  if (input.interact) interact(w)
+  if (input.use && V.cd <= 0) {
+    V.cd = 1
+    if (V.kind === 'car') { emit(w, 'honk'); for (const n of liveNpcs(w)) if (Math.hypot(n.x - V.x, n.z - V.z) < 10 && n.kind !== 'glitch') scareNpc(w, n, true) }
+    else if (V.kind === 'skitterer') { emit(w, 'skitterScream'); for (const n of liveNpcs(w)) if (Math.hypot(n.x - V.x, n.z - V.z) < 20) { if (n.kind === 'glitch') n.stun = 3; else scareNpc(w, n, true) } }
+    else if (V.kind === 'skate' && V.grounded) { V.vy = 6.5; V.grounded = false; V.trickT = 0.7; V.trick = Math.floor(Math.random() * 4); V.tricks++; emit(w, 'trick', { n: V.tricks }) }
+    else emit(w, 'ding', { kind: V.kind })
+  }
+  const here = regionAt(p.x, p.z)
+  if (here && !w.save.visited[here]) { w.save.visited[here] = true; emit(w, 'found', { region: here }) }
+}
+
+// ── mini-games ──
+const RACE_RINGS = Array.from({ length: 12 }, (_, i) => { const a = Math.atan2(MINI_SPOTS.flag[1], MINI_SPOTS.flag[0]) + 0.25 + i / 12 * Math.PI * 2, r = 86 + Math.sin(i * 1.7) * 10; return { x: Math.cos(a) * r, z: Math.sin(a) * r } })
+RACE_RINGS.forEach(r => { r.y = groundH(r.x, r.z) + 2.5 })
+// make sure no ring is stuck inside a tree or a building
+export function raceRings(w) {
+  if (w._rings) return w._rings
+  w._rings = RACE_RINGS.map(r => {
+    let x = r.x, z = r.z
+    for (let k = 0; k < 40; k++) { const hit = w.objs.find(o => OBJ[o.kind].solid && Math.hypot(o.x - x, o.z - z) < OBJ[o.kind].r * (o.scale || 1) + 3.5); if (!hit) break; const a = Math.atan2(z - hit.z, x - hit.x); x += Math.cos(a) * 1.5; z += Math.sin(a) * 1.5 }
+    return { x, z, y: groundH(x, z) + 2.5 }
+  })
+  return w._rings
+}
+export { RACE_RINGS }
+function hideSpots(w) {
+  const houses = w.objs.filter(o => o.kind === 'house')
+  const behind = (h) => ({ x: h.x * 1.2, z: h.z * 1.2, y: groundH(h.x * 1.2, h.z * 1.2) })
+  const roof = houses[7]
+  return [behind(houses[1]), behind(houses[4]), { x: roof.x, z: roof.z, y: roof.y + OBJ.house.top }, { x: PEN.x + 1, z: PEN.z + 1, y: groundH(PEN.x + 1, PEN.z + 1) }]
+}
+export function startMini(w, kind) {
+  if (w.mini) return
+  const p = w.p
+  if (kind === 'hideseek') {
+    const spots = hideSpots(w), fen = w.npcs.find(n => n.vid === 'fen')
+    const hiders = spots.map((sp, i) => {
+      const n = i === 0 && fen ? fen : mkNpc('villager', sp.x, sp.z, { kid: true, name: HIDE_KIDS[i - 1] || 'Kid', color: [0xff8a4a, 0x8ad84a, 0x4a8aff][i % 3], hat: 'none', temp: true, vid: 'kid' + i })
+      n.hiding = true; n.x = sp.x; n.z = sp.z; n.y = sp.y; n.found = false; n.vx = n.vz = 0
+      if (!w.npcs.includes(n)) w.npcs.push(n)
+      return n
+    })
+    w.mini = { kind, t: 120, hiders }
+  } else if (kind === 'race') {
+    const racers = ['staticbunny', 'errorcube'].map((gt, i) => { const n = mkNpc('glitch', MINI_SPOTS.flag[0] + 2 + i * 2, MINI_SPOTS.flag[1] + 3, { gtype: gt, hp: 99, racer: true, ring: 0, rspeed: 8.6 + i * 0.6, done: false }); w.npcs.push(n); return n })
+    w.mini = { kind, t: 0, count: 3, ring: 0, racers, finishers: 0 }
+  } else if (kind === 'pixels') w.mini = { kind, t: 30, score: 0, drops: [], spawnT: 0 }
+  else if (kind === 'breaks') w.mini = { kind, t: 60, eventT: 2, flip: 0, blocks: [], blockT: 0, lost: false, hp0: p.hp }
+  emit(w, 'miniStart', { kind })
+}
+function endMini(w, won, info = {}) {
+  const m = w.mini, s = w.save
+  w.mini = null
+  if (m.kind === 'hideseek') for (const n of m.hiders) { n.hiding = false; if (n.temp) n.hidden = true; else { n.y = groundH(n.x, n.z) } }
+  if (m.kind === 'race') for (const n of m.racers) n.hidden = true
+  if (won) { const first = !s.minis[m.kind]; s.minis[m.kind] = info.best ?? true; s.kind += 2; givePetXp(w, 10); emit(w, 'miniWin', { kind: m.kind, first, ...info }) }
+  else emit(w, 'miniLose', { kind: m.kind, ...info })
+  w.npcs = w.npcs.filter(n => !(n.temp && n.hidden) && !(n.racer && n.hidden))
+}
+function stepMini(w, dt) {
+  const m = w.mini, p = w.p
+  if (!m) return
+  if (m.kind === 'hideseek') {
+    m.t -= dt
+    // a kid counts as found anywhere from your feet up to as high as you can reach
+    for (const n of m.hiders) if (!n.found && Math.hypot(n.x - p.x, n.z - p.z) < 3 && n.y > p.y - 1.5 && n.y < reachY(w) + 3) { n.found = true; n.hiding = false; n.mood = 'calm'; emit(w, 'foundKid', { name: n.name, left: m.hiders.filter(h => !h.found).length }) }
+    if (m.hiders.every(h => h.found)) return endMini(w, true, { time: Math.round(120 - m.t) })
+    if (m.t <= 0) return endMini(w, false, { left: m.hiders.filter(h => !h.found).length })
+  } else if (m.kind === 'race') {
+    if (m.count > 0) { const c0 = Math.ceil(m.count); m.count -= dt; if (Math.ceil(m.count) !== c0) emit(w, 'raceCount', { n: Math.max(0, Math.ceil(m.count)) }); return }
+    m.t += dt
+    for (const n of m.racers) {
+      if (n.done) continue
+      const r = raceRings(w)[n.ring], dx = r.x - n.x, dz = r.z - n.z, d = Math.hypot(dx, dz)
+      const sp = n.rspeed * (1 + Math.sin(m.t * 0.7 + n.id) * 0.08)
+      if (d < 1.5) { n.ring++; if (n.ring >= RACE_RINGS.length) { n.done = true; m.finishers++; emit(w, 'racerDone', { gtype: n.gtype }) } }
+      else { n.x += dx / d * sp * dt; n.z += dz / d * sp * dt; n.yaw = Math.atan2(dx, dz); n.vx = dx / d * sp; n.vz = dz / d * sp }
+      n.y = groundH(n.x, n.z) + (n.gtype === 'polybird' ? 2 : 0)
+    }
+    const r = raceRings(w)[m.ring]
+    if (Math.hypot(r.x - p.x, r.z - p.z) < 4.5 && Math.abs(p.y + 1 - r.y) < 7) { m.ring++; emit(w, 'ringPass', { n: m.ring }); if (m.ring >= RACE_RINGS.length) { const place = m.finishers + 1; return endMini(w, place === 1, { place, time: Math.round(m.t), best: Math.round(m.t) }) } }
+    if (m.t > 150) return endMini(w, false, { place: 3 })
+  } else if (m.kind === 'pixels') {
+    m.t -= dt; m.spawnT -= dt
+    if (m.spawnT <= 0 && m.t > 0) { m.spawnT = 0.22; const [fx2, fz2] = MINI_SPOTS.fountain, a = Math.random() * 6.28, d = 3 + Math.random() * 11; m.drops.push({ x: fx2 + Math.cos(a) * d, z: fz2 + Math.sin(a) * d, y: groundH(fx2, fz2) + 16, c: Math.floor(Math.random() * 5), id: Math.random() }) }
+    for (const dr of m.drops) { dr.y -= 7 * dt; if (!dr.gone && Math.hypot(dr.x - p.x, dr.z - p.z) < 1.8 && dr.y < p.y + 3.4 && dr.y > p.y - 0.6) { dr.gone = true; m.score++; emit(w, 'catchPixel', { score: m.score }) } }
+    m.drops = m.drops.filter(dr => !dr.gone && dr.y > groundH(dr.x, dr.z))
+    if (m.t <= 0) { const best = Math.max(m.score, w.save.minis.pixels || 0); return endMini(w, m.score >= 10, { score: m.score, best }) }
+  } else if (m.kind === 'breaks') {
+    m.t -= dt; m.eventT -= dt; if (m.flip > 0) m.flip -= dt
+    w.worldGlitch = { x: p.x, z: p.z, t: 0.5 }
+    if (m.eventT <= 0) {
+      m.eventT = 4 + Math.random() * 2
+      const ev = pick(['gravity', 'float', 'sideways', 'glitch', 'blocks', 'gravity'])
+      if (ev === 'gravity') m.flip = 3.5
+      if (ev === 'float') { for (const o of w.objs) if (Math.hypot(o.x - p.x, o.z - p.z) < 45) o.floatT = 5; for (const n of w.npcs) if (!n.hidden && Math.hypot(n.x - p.x, n.z - p.z) < 45) n.floatT = 4 }
+      if (ev === 'sideways') for (const n of w.npcs) if (!n.hidden) n.sideways = 5
+      if (ev === 'glitch' && !w.devHold) { const [f, c] = randomMonster(w, w.form); setForm(w, f, null, c) }
+      if (ev === 'blocks') m.blockT = 4
+      emit(w, 'breakEvent', { ev })
+    }
+    if (m.blockT > 0) { m.blockT -= dt; if (Math.random() < dt * 4) { const a = Math.random() * 6.28, d = Math.random() * 6; m.blocks.push({ x: p.x + Math.cos(a) * d, z: p.z + Math.sin(a) * d, y: p.y + 14, id: Math.random() }) } }
+    for (const b of m.blocks) { b.y -= 13 * dt; if (!b.gone && Math.hypot(b.x - p.x, b.z - p.z) < 1.2 && b.y < p.y + 2 && b.y > p.y) { b.gone = true; hurtPlayer(w, 1, null, 'block') } }
+    m.blocks = m.blocks.filter(b => !b.gone && b.y > groundH(b.x, b.z) - 1)
+    if (w.events.some(e => e.type === 'glitchOut')) return endMini(w, false, {})
+    if (m.t <= 0) return endMini(w, true, {})
+  }
+}
+export function arcadeScore(w, score) { const s = w.save; const best = Math.max(score, s.minis.arcade || 0); const first = !s.minis.arcade; if (score >= 15) { s.minis.arcade = best; if (first) { s.kind += 2; givePetXp(w, 10) } } else if (s.minis.arcade) s.minis.arcade = best; return best }

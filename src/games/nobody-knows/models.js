@@ -183,6 +183,27 @@ export function makeObject(o) {
     const board = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.9, 0.1), [M(0xc9a070), M(0xc9a070), M(0xc9a070), M(0xc9a070), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c) }), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c) })])
     board.position.y = 2.1; board.rotation.y = Math.PI / 2; g.add(board)
   }
+  else if (k === 'raceflag') {
+    g.add(at(cyl(0.08, 0.08, 3, 0x333333, 6), 0, 1.5, 0))
+    const c = document.createElement('canvas'); c.width = 64; c.height = 48; const x = c.getContext('2d'); for (let i = 0; i < 8; i++) for (let j = 0; j < 6; j++) { x.fillStyle = (i + j) % 2 ? '#111' : '#fff'; x.fillRect(i * 8, j * 8, 8, 8) }
+    const flag = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 1), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), side: THREE.DoubleSide })); flag.position.set(0.72, 2.5, 0); flag.name = 'flag'; g.add(flag)
+  }
+  else if (k === 'arcade') {
+    g.add(at(box(1.3, 2.2, 1, 0x3a1a6a), 0, 1.1, 0)); const scr = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.7), new THREE.MeshBasicMaterial({ map: staticTexture() })); scr.position.set(0, 1.55, 0.51); scr.rotation.x = -0.15; g.add(scr)
+    g.add(at(box(1.2, 0.1, 0.5, 0x2a1050), 0, 1.0, 0.6)); g.add(at(cyl(0.05, 0.05, 0.25, 0x111111, 6), -0.25, 1.15, 0.6)); g.add(at(ball(0.08, 0xff3a3a, 8), -0.25, 1.3, 0.6))
+    for (const [xx, c2] of [[0.1, 0xffe14a], [0.3, 0x3ad8ff]]) g.add(at(cyl(0.07, 0.07, 0.06, c2, 10), xx, 1.08, 0.6))
+    const c = document.createElement('canvas'); c.width = 128; c.height = 32; const x = c.getContext('2d'); x.fillStyle = '#ff3a8a'; x.fillRect(0, 0, 128, 32); x.fillStyle = '#fff'; x.font = 'bold 20px monospace'; x.textAlign = 'center'; x.fillText('GL1TCH', 64, 23)
+    const mq = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 0.3), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c) })); mq.position.set(0, 2.05, 0.51); g.add(mq)
+  }
+  else if (k === 'fountain') {
+    g.add(at(cyl(1.6, 1.8, 0.6, 0x3a3448, 16), 0, 0.3, 0)); g.add(at(cyl(0.3, 0.4, 1.6, 0x3a3448, 8), 0, 1, 0))
+    const jet = new THREE.Group(); jet.name = 'jet'; for (let i = 0; i < 14; i++) { const m = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.2, 0.2), B([0xff3a8a, 0x3ad8ff, 0x8aff3a, 0xffe14a, 0xb04aff][i % 5])); m.userData.i = i; jet.add(m) } jet.position.y = 1.8; g.add(jet)
+  }
+  else if (k === 'redbutton') {
+    g.add(at(cyl(0.8, 0.9, 0.6, 0x555560, 16), 0, 0.3, 0)); const btn = cyl(0.55, 0.6, 0.35, M(0xff2a2a, { emissive: 0x5a0000 }), 16); btn.position.y = 0.75; btn.name = 'btn'; g.add(btn)
+    const c = document.createElement('canvas'); c.width = 256; c.height = 64; const x = c.getContext('2d'); x.fillStyle = '#ffe14a'; x.fillRect(0, 0, 256, 64); x.fillStyle = '#111'; x.font = 'bold 30px sans-serif'; x.textAlign = 'center'; x.fillText('DO NOT PRESS', 128, 43)
+    const sign = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 0.4), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), side: THREE.DoubleSide })); sign.position.set(0, 1.9, 0); g.add(sign); g.add(at(cyl(0.04, 0.04, 1.2, 0x333333, 4), 0, 1.2, -0.05))
+  }
   else if (k === 'petbox') {
     g.add(at(box(1.8, 1.2, 1.4, 0xc8a06a), 0, 0.6, 0))
     for (const sd of [-1, 1]) { const flap = box(1.8, 0.06, 0.7, 0xb8905a); flap.position.set(0, 1.22, sd * 0.85); flap.rotation.x = sd * 0.9; g.add(flap) }
@@ -239,7 +260,7 @@ export function makeObject(o) {
   const rubble = new THREE.Group(); rubble.name = 'rubble'; rubble.visible = false
   if (OBJ[k].hp > 0 && r > 1) for (let i = 0; i < 6; i++) { const b = box(r * 0.4, r * 0.3, r * 0.4, i % 2 ? 0x9a948a : 0x8a6a4a); b.position.set(Math.cos(i * 2.2) * r * 0.5, r * 0.15, Math.sin(i * 2.2) * r * 0.5); b.rotation.y = i; rubble.add(b) }
   g.add(rubble)
-  if ((r > 1 || k === 'tree' || k === 'scarecrow' || k === 'door' || k === 'chair' || k === 'sign' || k === 'mcar' || k === 'gargoyle') && k !== 'goo' && k !== 'static' && k !== 'gcube' && k !== 'teleporter' && k !== 'kkeep' && k !== 'hallwall') addInkOutline(g)
+  if ((r > 1 || k === 'tree' || k === 'scarecrow' || k === 'door' || k === 'chair' || k === 'sign' || k === 'mcar' || k === 'gargoyle') && k !== 'goo' && k !== 'static' && k !== 'gcube' && k !== 'teleporter' && k !== 'kkeep' && k !== 'hallwall' && k !== 'fountain') addInkOutline(g)
   if (o.kind === 'frock' || o.kind === 'mtower') g.userData.big = true
   return g
 }
@@ -772,4 +793,74 @@ export function makeChannels() {
     map.tex.needsUpdate = true
   }
   return { scary: scary.tex, cartoon: cartoon.tex, map: map.tex, drawScary, drawCartoon, drawMap, staticTex: staticTexture(), mapCanvas: map.c }
+}
+
+// ── vehicles ──
+export function makeVehicle(kind) {
+  const g = new THREE.Group(), body = new THREE.Group(); g.add(body)
+  const wheel = (x, y, z, r = 0.4, c = 0x222222) => { const w = cyl(r, r, 0.25, c, 12); w.rotation.z = Math.PI / 2; w.position.set(x, y, z); body.add(w); return w }
+  if (kind === 'car') {
+    const b = box(1.9, 0.8, 3.6, 0x6a8ab8); b.position.y = 0.75; body.add(b); const cab = box(1.7, 0.7, 1.9, 0x5a7aa8); cab.position.set(0, 1.45, 0.2); cab.rotation.x = 0.06; body.add(cab)
+    body.add(at(box(1.72, 0.5, 1.6, 0x9ad8ff), 0, 1.5, 0.25)); body.add(at(box(1.6, 0.3, 0.1, 0xffe14a), 0, 0.85, -1.81))
+    for (let i = 0; i < 4; i++) { const dent = box(0.3, 0.3, 0.05, 0x4a6a98); dent.position.set(-0.6 + i * 0.4, 0.7 + (i % 2) * 0.2, 1.81); dent.rotation.z = i; body.add(dent) }
+    wheel(-0.95, 0.4, -1.1); wheel(0.95, 0.4, -1.1); wheel(-0.95, 0.4, 1.1); const flat = wheel(0.95, 0.3, 1.1, 0.32); flat.scale.y = 0.7 // one flat tyre
+    const smoke = new THREE.Group(); smoke.name = 'smoke'; for (let i = 0; i < 4; i++) smoke.add(at(ball(0.25, 0x999999, 6), 0.5, 0.6, 1.9 + i * 0.4)); body.add(smoke)
+  } else if (kind === 'cart') {
+    const basket = new THREE.Group()
+    const wire = M(0xc8ccd4)
+    for (let i = 0; i <= 6; i++) { const bar = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.9, 0.05), wire); bar.position.set(-0.6 + i * 0.2, 1.1, -0.8); basket.add(bar); const bar2 = bar.clone(); bar2.position.z = 0.8; basket.add(bar2) }
+    for (let i = 0; i <= 8; i++) { const bar = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.9, 0.05), wire); bar.position.set(-0.6, 1.1, -0.8 + i * 0.2); basket.add(bar); const bar2 = bar.clone(); bar2.position.x = 0.6; basket.add(bar2) }
+    for (const y of [0.65, 1.55]) { basket.add(at(box(1.25, 0.05, 1.65, wire), 0, y, 0)) }
+    basket.children[basket.children.length - 1].material = new THREE.MeshBasicMaterial({ color: 0xc8ccd4, wireframe: true })
+    body.add(basket)
+    const handle = cyl(0.04, 0.04, 1.3, 0xd83a3a, 6); handle.rotation.z = Math.PI / 2; handle.position.set(0, 1.75, 0.95); body.add(handle)
+    for (const [x, z] of [[-0.5, -0.7], [0.5, -0.7], [-0.5, 0.7], [0.5, 0.7]]) { body.add(at(cyl(0.03, 0.03, 0.5, 0x888888, 4), x, 0.4, z)); const wh = ball(0.12, 0x222222, 6); wh.position.set(x, 0.12, z); wh.name = 'cwheel'; body.add(wh) }
+    const glow = glowHalo(0x9ae8ff, 2.5); glow.visible = true; glow.position.y = 0; body.add(glow)
+  } else if (kind === 'skate') {
+    const deck = box(0.7, 0.08, 2.1, 0xff3a8a); deck.position.y = 0.22; body.add(deck)
+    for (let i = 0; i < 6; i++) { const px = box(0.2, 0.09, 0.2, [0x3ad8ff, 0xffe14a, 0x8aff3a][i % 3]); px.position.set(-0.2 + (i % 3) * 0.2, 0.23, -0.6 + Math.floor(i / 3) * 1.1); body.add(px) }
+    for (const z of [-0.7, 0.7]) { body.add(at(box(0.5, 0.06, 0.1, 0x888888), 0, 0.14, z)); for (const x of [-0.25, 0.25]) { const w2 = cyl(0.09, 0.09, 0.08, 0x3ad8ff, 8); w2.rotation.z = Math.PI / 2; w2.position.set(x, 0.09, z); body.add(w2) } }
+  } else if (kind === 'snail') {
+    const foot = ball(1.2, 0xb8c88a, 12); foot.scale.set(0.9, 0.45, 2.2); foot.position.y = 0.5; body.add(foot)
+    const shell = new THREE.Mesh(new THREE.TorusGeometry(1.05, 0.62, 10, 20), M(0xd8904a)); shell.position.set(0, 1.8, 0.4); shell.rotation.y = Math.PI / 2; body.add(shell)
+    body.add(at(ball(0.75, 0xc8803a, 10), 0, 1.8, 0.4))
+    const head = ball(0.55, 0xb8c88a, 10); head.position.set(0, 1.0, -2.2); body.add(head)
+    for (const sd of [-1, 1]) { const st = cyl(0.07, 0.09, 1.1, 0xb8c88a, 6); st.position.set(sd * 0.25, 1.75, -2.35); st.rotation.x = -0.3; st.rotation.z = sd * 0.2; body.add(st); const e = cartoonEye(0.14); e.position.set(sd * 0.36, 2.3, -2.55); e.rotation.y = Math.PI; body.add(e) }
+    const slime = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 5), new THREE.MeshBasicMaterial({ color: 0xd8f0a8, transparent: true, opacity: 0.4 })); slime.rotation.x = -Math.PI / 2; slime.position.set(0, 0.03, 2.4); body.add(slime)
+  } else if (kind === 'skitterer') {
+    // the surprise: way too many legs, no face, just a hole full of tiny teeth
+    const pale = 0xd8d4cc, dark = 0x2a2420
+    const torso = ball(1.1, pale, 14); torso.scale.set(1.3, 0.75, 1.8); torso.position.y = 3.2; body.add(torso)
+    const neck = cyl(0.25, 0.35, 1.6, pale, 8); neck.position.set(0, 3.9, -1.9); neck.rotation.x = -0.9; body.add(neck)
+    const head = new THREE.Group(); head.name = 'head'
+    head.add(ball(0.75, pale, 12)); const hole = new THREE.Mesh(new THREE.CircleGeometry(0.42, 16), B(0x050505)); hole.position.z = -0.72; hole.rotation.y = Math.PI; head.add(hole)
+    for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2; const t = cone(0.04, 0.14, 0xffffff, 4); t.position.set(Math.cos(a) * 0.36, Math.sin(a) * 0.36, -0.72); t.rotation.x = Math.PI / 2; t.rotation.z = a; head.add(t) }
+    head.position.set(0, 4.6, -2.6); body.add(head)
+    // so… many… legs
+    for (let i = 0; i < 10; i++) {
+      const side = i % 2 ? 1 : -1, row = Math.floor(i / 2), z = -1.6 + row * 0.85
+      const leg = new THREE.Group(); leg.name = 'sleg'; leg.userData = { side, i }
+      const up = cyl(0.09, 0.07, 3.2, pale, 5); up.position.set(side * 1.5, 1.2, 0); up.rotation.z = side * 1.05; leg.add(up)
+      const lo = cyl(0.07, 0.03, 3.4, pale, 5); lo.position.set(side * 2.9, 0.9, 0); lo.rotation.z = -side * 0.35; leg.add(lo)
+      leg.position.set(0, 2.9, z); body.add(leg)
+    }
+    for (let i = 0; i < 6; i++) body.add(at(ball(0.12, dark, 6), Math.sin(i * 2) * 0.9, 3.6, -1 + i * 0.4)) // little dark spots
+  }
+  if (kind !== 'cart') addInkOutline(g)
+  const sh = contactShadow(kind === 'skitterer' ? 3.2 : kind === 'snail' ? 1.6 : kind === 'car' ? 1.8 : 0.9); g.add(sh)
+  g.userData = { body, kind, shadow: sh }
+  return g
+}
+export function animateVehicle(g, V, t, riding) {
+  const { body, kind } = g.userData, moving = Math.abs(V.v) > 0.5
+  body.rotation.set(0, 0, 0); body.position.set(0, 0, 0)
+  if (kind === 'car') { body.rotation.y = 0.35; body.rotation.z = moving ? Math.sin(t * 20) * 0.03 : 0; body.position.y = moving ? Math.abs(Math.sin(t * 13)) * 0.06 : 0; const sm = body.getObjectByName('smoke'); sm.visible = riding; sm.children.forEach((m, i) => { m.position.y = 0.6 + ((t * 1.5 + i * 0.3) % 1.2); m.scale.setScalar(0.6 + ((t * 1.5 + i * 0.3) % 1.2)) }) } // it drives a bit sideways
+  if (kind === 'cart') { body.position.y = Math.sin(t * 2) * 0.12; body.rotation.z = Math.sin(t * 1.3) * 0.05; body.children.forEach(o => { if (o.name === 'cwheel') o.rotation.x += 0.2 }) }
+  if (kind === 'skate') { if (V.trickT > 0) { const k = 1 - V.trickT / 0.7; if (V.trick === 0) body.rotation.z = k * Math.PI * 2; else if (V.trick === 1) body.rotation.y = k * Math.PI * 2; else if (V.trick === 2) body.rotation.x = k * Math.PI * 2; else { body.rotation.y = k * Math.PI * 4; body.rotation.z = k * Math.PI * 2 } } }
+  if (kind === 'snail') { body.scale.set(1, 1, 1 + (moving ? Math.sin(t * 3) * 0.05 : 0)); body.rotation.x = -0.05 }
+  if (kind === 'skitterer') {
+    body.children.forEach(o => { if (o.name === 'sleg') { const ph = t * (moving ? 18 : 3) + o.userData.i * 1.3; o.rotation.x = Math.sin(ph) * (moving ? 0.45 : 0.06); o.position.y = 2.9 + Math.max(0, Math.sin(ph)) * (moving ? 0.25 : 0) } })
+    body.position.y = moving ? Math.sin(t * 30) * 0.08 : Math.sin(t * 1.5) * 0.05
+    const hd = body.getObjectByName('head'); hd.rotation.z = Math.sin(t * 0.5) > 0.92 ? Math.PI : Math.sin(t * 7) * 0.08 // sometimes its head turns all the way round
+  }
 }

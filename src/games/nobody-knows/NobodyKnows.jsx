@@ -9,9 +9,9 @@ import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import * as THREE from 'three'
 import styles from './NobodyKnows.module.css'
-import { SAVE_KEY, FORMS, OBJ, SECRETS, ALL_FOLK, REGIONS, PIXELS, GLITCHES, TELEPORTERS, HIDEOUT, KEEP, NOTHING_HP, CHANNELS, PETS, WEATHER, CHUNK as CHUNK_SIZE, STRANGER_LINES, STRANGER_MEETS, WELL, BARN, WINDMILL, HEDGE, STAIRS, POND, CHUNK } from './data.js'
-import { newSave, createWorld, step, interactTarget, builtPct, rep, choose, groundH, region, MAX_HP, HAT_SPOT, jobDone, gcubeOn, LANTERN, PIXEL_SPOTS, canTeleport, teleportTo, formInfo, isNight, daylight, bookPages, ALL_COMBOS, choosePet, channelNow, petLevel, isTv } from './world.js'
-import { makeGroundTile, makePond, makeStairs, makeObject, makeSecretProp, makePlayer, animatePlayer, makeNpc, animateNpc, staticTex2, makeCombo, makeHideout, emojiSprite, makeTorch, makeUrn, makeNothing, makeFootprint, glowHalo, makePet, animatePet, makeChannels } from './models.js'
+import { SAVE_KEY, FORMS, OBJ, SECRETS, ALL_FOLK, REGIONS, PIXELS, GLITCHES, TELEPORTERS, HIDEOUT, KEEP, NOTHING_HP, CHANNELS, PETS, WEATHER, CHUNK as CHUNK_SIZE, VEHICLES, MINIGAMES, STRANGER_LINES, STRANGER_MEETS, WELL, BARN, WINDMILL, HEDGE, STAIRS, POND, CHUNK } from './data.js'
+import { newSave, createWorld, step, interactTarget, builtPct, rep, choose, groundH, region, MAX_HP, HAT_SPOT, jobDone, gcubeOn, LANTERN, PIXEL_SPOTS, canTeleport, teleportTo, formInfo, isNight, daylight, bookPages, ALL_COMBOS, choosePet, channelNow, petLevel, isTv, raceRings, arcadeScore, bookExtras } from './world.js'
+import { makeGroundTile, makePond, makeStairs, makeObject, makeSecretProp, makePlayer, animatePlayer, makeNpc, animateNpc, staticTex2, makeCombo, makeHideout, emojiSprite, makeTorch, makeUrn, makeNothing, makeFootprint, glowHalo, makePet, animatePet, makeChannels, makeVehicle, animateVehicle } from './models.js'
 import { toonMat } from '../shared/charKit.js'
 import { audio, sfx, setMuted, isMuted, voidHum } from './sound.js'
 import { earn } from '../../hub/coins.js'
@@ -75,6 +75,7 @@ function Game({ save, onQuit }) {
   const [teleMenu, setTeleMenu] = useState(null)
   const [book, setBook] = useState(false)
   const [petMenu, setPetMenu] = useState(false)
+  const [arcade, setArcade] = useState(false)
   const [scream, setScream] = useState(0)
   const [secretSeq, setSecretSeq] = useState(null) // { line, zoom, caption }
   const secretRef = useRef(null); secretRef.current = secretSeq
@@ -92,7 +93,7 @@ function Game({ save, onQuit }) {
   }
   const [flash, setFlash] = useState(0)
   const [locked, setLocked] = useState(false)
-  const modalRef = useRef(false); modalRef.current = !!(secret || choice || ending || paused || teleMenu || book || secretSeq || petMenu)
+  const modalRef = useRef(false); modalRef.current = !!(secret || choice || ending || paused || teleMenu || book || secretSeq || petMenu || arcade)
   const toast = (text, kind = '') => { const id = Math.random(); setToasts(t => [...t.slice(-3), { id, text, kind }]); setTimeout(() => setToasts(t => t.filter(x => x.id !== id)), 3400) }
   const sayRef = useRef(0)
   const teleMenuRef = useRef(null); teleMenuRef.current = teleMenu
@@ -135,6 +136,11 @@ function Game({ save, onQuit }) {
     const pixN = 220, pix = new THREE.InstancedMesh(new THREE.BoxGeometry(0.35, 0.35, 0.35), new THREE.MeshBasicMaterial(), pixN); pix.visible = false; pix.frustumCulled = false; scene.add(pix)
     const pixSeeds = Array.from({ length: pixN }, (_, i) => { pix.setColorAt(i, new THREE.Color([0xff3a8a, 0x3ad8ff, 0x8aff3a, 0xffe14a, 0xb04aff, 0xffffff][i % 6])); return { x: (Math.random() - 0.5) * 70, y: Math.random() * 30, z: (Math.random() - 0.5) * 70, s: 6 + Math.random() * 8 } })
     const pixO = new THREE.Object3D()
+    // vehicles
+    const vehMeshes = w.vehicles.map(V => { const m = makeVehicle(V.kind); scene.add(m); return m })
+    // mini-game bits: race rings, falling pixels, falling glitch blocks
+    const ringMeshes = raceRings(w).map((r, i) => { const m = new THREE.Mesh(new THREE.TorusGeometry(3.2, 0.3, 8, 28), new THREE.MeshBasicMaterial({ color: 0xffe14a })); m.position.set(r.x, r.y, r.z); m.visible = false; scene.add(m); const num = emojiSprite(String(i + 1), 1.4, '#1e1a2a'); num.position.y = 4.3; m.add(num); return m })
+    const dropMeshes = new Map(), blockMeshes = new Map()
     // the TAKE ONE box: your pet
     const N = w.nothing, topY = KEEP.towerTop
     const torchMeshes = N.torches.map(t => { const m = makeTorch(); m.position.set(t.x, topY, t.z); scene.add(m); return m })
@@ -269,6 +275,25 @@ function Game({ save, onQuit }) {
           case 'petLevel': sfx.levelUp(); toast(`🐾 Your ${PETS[ev.type].name} reached level ${ev.level}! ${['', '', 'It learned a trick!', 'It does a little dance!', 'It glows!', 'It earned a crown! 👑'][ev.level]}`, 'good'); break
           case 'villagerGlitch': sfx.stutter(); toast(`👀 ${ev.name} is ${['', 'starting to flicker…', 'growing… extra bits.', 'glitching into a little monstrosity now and then!'][ev.level]}`, 'glitch'); break
           case 'villagerMonster': if (Math.random() < 0.5) sfx.glitch(); break
+          case 'ride': sfx.engine(ev.kind); toast(`${VEHICLES[ev.kind].icon} ${VEHICLES[ev.kind].name}! ${VEHICLES[ev.kind].desc} (W/S drive, A/D steer, E to get out)`, ev.kind === 'skitterer' ? 'bad' : 'good'); if (ev.first && ev.kind === 'skitterer') setTimeout(() => toast('…why does it have so many legs.', 'stranger'), 2500); break
+          case 'unride': sfx.click(); break
+          case 'crashV': sfx.bonk(); w.shake = 0.3; break
+          case 'carJump': sfx.glitch(); setFlash(f => f + 1); break
+          case 'skateTp': sfx.zoom(); break
+          case 'trick': sfx.trick(); if (ev.n % 5 === 0) toast(`🛹 ${ev.n} tricks!`, 'good'); break
+          case 'honk': sfx.honk(); break
+          case 'skitterScream': sfx.tvScream(); setScream(x => x + 1); w.shake = 0.5; break
+          case 'ding': sfx.click(); break
+          case 'miniStart': sfx.countdown(); toast(`${MINIGAMES[ev.kind].icon} ${MINIGAMES[ev.kind].name}! ${{ hideseek: 'Find all 4 kids before time runs out. One might be up high…', race: 'Go through the 12 numbered rings in order. Beat the glitches!', pixels: 'Catch the falling pixels! (10 to win)', breaks: 'Survive 60 seconds. Dodge the falling blocks!' }[ev.kind]}`, 'glitch'); break
+          case 'miniWin': sfx.ending(); toast(`🏆 ${MINIGAMES[ev.kind].name}: YOU WIN! ${ev.kind === 'race' ? `(${ev.time}s)` : ev.kind === 'pixels' ? `(${ev.score} pixels!)` : ev.kind === 'hideseek' ? `(found everyone in ${ev.time}s)` : 'You survived EVERYTHING breaking!'}`, 'good'); if (ev.kind === 'breaks' && !w.save.coinsBreaks) { w.save.coinsBreaks = true; earn('nobody-knows-breaks', 30) } break
+          case 'miniLose': sfx.die(); toast(`${MINIGAMES[ev.kind].icon} ${ev.kind === 'race' ? `You came ${['', '1st', '2nd', '3rd'][ev.place] || 'last'}. Try something faster!` : ev.kind === 'pixels' ? `Only ${ev.score} pixels. Try again!` : ev.kind === 'hideseek' ? `Time's up! ${ev.left} kid${ev.left > 1 ? 's' : ''} still hiding. (Try up high!)` : 'Everything broke… including you. Try again!'}`, 'bad'); break
+          case 'foundKid': sfx.friend(); toast(`🙈 Found ${ev.name}! ${ev.left ? `${ev.left} to go.` : ''}`, 'good'); break
+          case 'raceCount': sfx.countdown(); toast(ev.n ? `${ev.n}…` : 'GO!', 'glitch'); break
+          case 'ringPass': sfx.ring(); break
+          case 'racerDone': break
+          case 'catchPixel': sfx.ring(); break
+          case 'breakEvent': sfx.glitch(); setFlash(f => f + 1); toast({ gravity: '⬆️ GRAVITY IS UPSIDE DOWN!', float: '🏠 EVERYTHING IS FLOATING!', sideways: '↪️ EVERYONE IS SIDEWAYS!', glitch: '⚡ YOU GLITCHED!', blocks: '🧱 BLOCKS ARE FALLING! MOVE!' }[ev.ev], 'glitch'); break
+          case 'openArcade': setArcade(true); document.exitPointerLock?.(); break
           case 'say2': setTimeout(() => { sfx.talk(); showSay(ev.name, ev.text) }, 1800); break
           case 'newEntry': sfx.friend(); toast(`📖 New in your collection book: ${ev.what}! (B)`, 'good'); break
           case 'burrow': sfx.burrow(); puff(p.x, p.y + 0.5, p.z, 0x8a6a4a, 12, 5, 0.3); break
@@ -357,6 +382,9 @@ function Game({ save, onQuit }) {
         m.rotation.z = live.shake > 0 ? Math.sin(t * 60) * 0.05 : (w.worldGlitch && Math.hypot(o.x - w.worldGlitch.x, o.z - w.worldGlitch.z) < 22 && Math.random() < 0.3 ? (Math.random() - 0.5) * 0.3 : 0)
         m.position.y = o.y + (live.floatT > 0 ? Math.min(3, (5 - live.floatT) * 2) + Math.sin(t * 3 + o.id) * 0.3 : 0)
         if (o.kind === 'windmill') { const b = m.getObjectByName('blades'); if (b) b.rotation.z += dt * 0.8 }
+        if (o.kind === 'raceflag') { const f = m.getObjectByName('flag'); if (f) f.rotation.y = Math.sin(t * 3) * 0.3 }
+        if (o.kind === 'fountain') { const j = m.getObjectByName('jet'); if (j) j.children.forEach(c => { const k = (t * 0.8 + c.userData.i / 14) % 1; c.position.set(Math.cos(c.userData.i * 2.4) * k * 1.2, Math.sin(k * Math.PI) * 2.5, Math.sin(c.userData.i * 2.4) * k * 1.2) }) }
+        if (o.kind === 'redbutton') { const b = m.getObjectByName('btn'); if (b) b.position.y = w.mini?.kind === 'breaks' ? 0.6 : 0.75 }
         if (o.kind === 'hallwall') { const hl = m.getObjectByName('hallLight'); if (hl) hl.visible = Math.sin(t * 7 + o.id * 3.1) > -0.6 && Math.random() > 0.03 }
         if (o.kind === 'teleporter') { const c = m.getObjectByName('tpCube'); if (c) { c.rotation.set(t, t * 1.3, 0); c.position.y = 2.4 + Math.sin(t * 2) * 0.2 } const rg = m.getObjectByName('tpRing'); if (rg) rg.material.color.setHSL((t * 0.2) % 1, 0.9, 0.6); const bm = m.getObjectByName('tpBeam'); if (bm) bm.material.opacity = 0.12 + Math.sin(t * 4) * 0.06 }
         if (o.kind === 'gcube') { const on = gcubeOn(o, w.t), soon = !gcubeOn(o, w.t + 0.6); m.visible = on && !(soon && Math.sin(t * 50) > 0) }
@@ -382,6 +410,16 @@ function Game({ save, onQuit }) {
       secretProps.error.visible = isBuilt(w, G.x + 4, G.z - 6); secretProps.error.position.y = groundH(G.x + 4, G.z - 6) + Math.sin(t * 1.3) * 0.3; secretProps.error.rotation.y = Math.atan2(p.x - G.x - 4, p.z - G.z + 6); secretProps.error.visible &&= Math.random() > 0.02
       secretProps.lantern.visible = !s0.lantern && isBuilt(w, LANTERN.x, LANTERN.z)
       pixelProps.forEach((m, i) => { m.visible = !s0.pixels.includes(i) && isBuilt(w, m.position.x, m.position.z); const px = m.getObjectByName('px'); px.rotation.set(t * 2, t * 3, 0); px.position.y = 0.9 + Math.sin(t * 3 + i) * 0.2 })
+      // ── vehicles ──
+      w.vehicles.forEach((V, i) => { const m = vehMeshes[i]; m.visible = isBuilt(w, V.x, V.z) || w.riding === V; m.position.set(V.x, V.y, V.z); m.rotation.y = V.yaw; animateVehicle(m, V, t, w.riding === V) })
+      if (w.riding) { playerMesh.rotation.y = w.riding.yaw + Math.PI; playerMesh.scale.setScalar(w.riding.kind === 'skate' ? 1 : 0.8) }
+      // ── mini-games ──
+      const M2 = w.mini
+      ringMeshes.forEach((m, i) => { m.visible = M2?.kind === 'race' && i >= M2.ring; if (m.visible) { m.material.color.setHex(i === M2.ring ? 0xffe14a : 0x8a8aaa); m.scale.setScalar(i === M2.ring ? 1 + Math.sin(t * 6) * 0.08 : 0.8); const r = raceRings(w)[i]; m.lookAt(r.x + Math.sin(t) * 0.01, r.y, r.z + 1) } })
+      const liveD = new Set(); for (const d of M2?.kind === 'pixels' ? M2.drops : []) { liveD.add(d.id); let m = dropMeshes.get(d.id); if (!m) { m = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.6, 0.6), new THREE.MeshBasicMaterial({ color: [0xff3a8a, 0x3ad8ff, 0x8aff3a, 0xffe14a, 0xb04aff][d.c] })); dropMeshes.set(d.id, m); scene.add(m) } m.position.set(d.x, d.y, d.z); m.rotation.set(t * 3, t * 2, 0) }
+      for (const [id, m] of dropMeshes) if (!liveD.has(id)) { scene.remove(m); dropMeshes.delete(id) }
+      const liveB = new Set(); for (const b of M2?.kind === 'breaks' ? M2.blocks : []) { liveB.add(b.id); let m = blockMeshes.get(b.id); if (!m) { m = new THREE.Group(); const cube = new THREE.Mesh(new THREE.BoxGeometry(1.4, 1.4, 1.4), new THREE.MeshBasicMaterial({ map: CH.staticTex })); m.add(cube); const warn = new THREE.Mesh(new THREE.RingGeometry(0.6, 0.9, 16), new THREE.MeshBasicMaterial({ color: 0xff2a2a, side: THREE.DoubleSide })); warn.rotation.x = -Math.PI / 2; warn.name = 'warn'; m.add(warn); blockMeshes.set(b.id, m); scene.add(m) } m.children[0].position.set(0, b.y - groundH(b.x, b.z), 0); m.position.set(b.x, groundH(b.x, b.z) + 0.05, b.z) }
+      for (const [id, m] of blockMeshes) if (!liveB.has(id)) { scene.remove(m); blockMeshes.delete(id) }
       // ── weather ──
       const wk = w.inHideout ? 'clear' : w.weather.kind
       rain.visible = wk === 'rain' || wk === 'storm'
@@ -469,9 +507,10 @@ function Game({ save, onQuit }) {
       voidFloor.position.set(p.x, -3, p.z); grid.position.set(Math.round(p.x / 4) * 4, -2.97, Math.round(p.z / 4) * 4)
       voidHum(Math.max(0, Math.min(1, (d - 130) / 80)))
       // ── camera: behind and above you ──
+      if (w.riding && Math.abs(w.riding.v) > 0.5) { let dy = w.riding.yaw - cam.current.yaw; while (dy > Math.PI) dy -= Math.PI * 2; while (dy < -Math.PI) dy += Math.PI * 2; cam.current.yaw += dy * Math.min(1, dt * 3) }
       // on the Keep's stairs, the camera turns to follow the spiral
       if (p.onStairs && (K.w || K.arrowup) && p.stairYaw != null) { let dy = p.stairYaw - cam.current.yaw; while (dy > Math.PI) dy -= Math.PI * 2; while (dy < -Math.PI) dy += Math.PI * 2; cam.current.yaw += dy * Math.min(1, dt * 2.5) }
-      const fs = w.combo || [w.form], dist = Math.max(...fs.map(f => CAM_DIST[f])) * (w.inHideout ? 0.75 : 1), lookY = Math.max(1.4, ...fs.map(f => LOOK_Y[f] || 0)) * (w.combo ? 0.8 : 1), cy = cam.current.yaw, cp = cam.current.pitch
+      const fs = w.combo || [w.form], dist = (w.riding ? { car: 9, cart: 8, skate: 7, snail: 11, skitterer: 14 }[w.riding.kind] : Math.max(...fs.map(f => CAM_DIST[f]))) * (w.inHideout ? 0.75 : 1), lookY = Math.max(1.4, ...fs.map(f => LOOK_Y[f] || 0)) * (w.combo ? 0.8 : 1), cy = cam.current.yaw, cp = cam.current.pitch
       tmpV.set(p.x + Math.sin(cy) * Math.cos(cp) * dist, p.y + lookY + Math.sin(cp) * dist, p.z + Math.cos(cy) * Math.cos(cp) * dist)
       tmpV.y = Math.max(tmpV.y, (w.inHideout ? 0 : groundH(tmpV.x, tmpV.z)) + 0.5); if (w.inHideout) tmpV.y = Math.min(tmpV.y, 8.5)
       // the Keep's tower: on the stairs, watch from outside the tower (so the wall never blocks your view)
@@ -483,6 +522,7 @@ function Game({ save, onQuit }) {
       camera.position.lerp(tmpV, Math.min(1, dt * 12))
       if (w.shake > 0) { w.shake -= dt; camera.position.x += (Math.random() - 0.5) * w.shake; camera.position.y += (Math.random() - 0.5) * w.shake }
       camera.lookAt(p.x, p.y + lookY, p.z)
+      camera.rotation.z += w.mini?.kind === 'breaks' ? Math.sin(t * 0.9) * 0.25 + (w.mini.flip > 0 ? Math.PI * 0.08 : 0) : 0 // everything's tilted
       if (w.hurtFlash > 0) w.hurtFlash -= dt
       renderer.render(scene, camera)
       hudT -= dt; if (hudT <= 0) { hudT = 0.1; setTick(x => x + 1) }
@@ -513,6 +553,7 @@ function Game({ save, onQuit }) {
       {scream > 0 && <div key={'s' + scream} className={styles.screamFx} />}
       {w && (w.form === 'tvhead' || w.combo?.includes('tvhead')) && <div className={styles.tvGrain} />}
       {book && w && <Book w={w} onClose={() => setBook(false)} />}
+      {arcade && w && <Arcade best={w.save.minis.arcade || 0} onClose={(score) => { setArcade(false); if (score != null) { const before = w.save.minis.arcade; const best = arcadeScore(w, score); if (score >= 15 && !before) { sfx.ending(); toast(`🕹️ GLITCH ARCADE: YOU WIN! Score ${score}.`, 'good') } else toast(`🕹️ Score: ${score} (best ${best})${score < 15 ? ' — get 15 to win!' : ''}`, '') } }} />}
       {petMenu && w && (
         <div className={styles.overlay} onMouseDown={(e) => { if (e.target === e.currentTarget) setPetMenu(false) }}><div className={styles.petCard}>
           <h2>📦 TAKE ONE</h2>
@@ -591,7 +632,7 @@ function Game({ save, onQuit }) {
 const isBuilt = (w, x, z) => w.built.has(`${Math.floor(x / CHUNK)},${Math.floor(z / CHUNK)}`)
 const isNear = (w, x, z, r) => Math.hypot(w.p.x - x, w.p.z - z) < r
 
-const PROMPTS = { petbox: '📦 look in the TAKE ONE box', hideout: '🕳️ climb down the well', climbOut: '🪜 climb back up', book: '📖 read your collection book', teleporter: '🌀 use the teleporter', stranger: '👤 talk to the stranger', well: '🐙 reach down the well', scarecrow: 'talk to the scarecrow', hat: '🎩 pick up the hat', lead: 'lead it home', hangout: '💛 hang out', talk: 'talk' }
+const PROMPTS = { exitVehicle: 'get out', petbox: '📦 look in the TAKE ONE box', hideout: '🕳️ climb down the well', climbOut: '🪜 climb back up', book: '📖 read your collection book', teleporter: '🌀 use the teleporter', stranger: '👤 talk to the stranger', well: '🐙 reach down the well', scarecrow: 'talk to the scarecrow', hat: '🎩 pick up the hat', lead: 'lead it home', hangout: '💛 hang out', talk: 'talk' }
 function Hud({ w, locked }) {
   const s = w.save, p = w.p, F = formInfo(w)
   const it = interactTarget(w)
@@ -629,17 +670,25 @@ function Hud({ w, locked }) {
         <div className={styles.stat}>📍 {w.inHideout ? 'Your hideout' : { void: 'The white nothing', village: 'A village', fields: 'Some fields' }[region(p.x, p.z)] || REGIONS[region(p.x, p.z)].name} <small>(where? nobody knows)</small></div>
         {jobs.length > 0 && <div className={styles.jobs}><b>Helping:</b>{jobs.map(([j]) => <span key={j} className={jobDone(w, j) ? styles.jobReady : ''}>{JOB_ICON[j]} {JOB_SHORT[j]}{jobDone(w, j) ? ' ✓' : ''}</span>)}</div>}
       </div>
-      {it && <div className={styles.prompt}><kbd>E</kbd> {it.kind === 'talk' ? `talk to ${it.n.name}` : PROMPTS[it.kind]}</div>}
+      {it && !(w.riding && it.kind === 'exitVehicle') && <div className={styles.prompt}><kbd>E</kbd> {it.kind === 'talk' ? `talk to ${it.n.name}` : it.kind === 'vehicle' ? (VEHICLES[it.v.kind].secret && !w.save.rode[it.v.kind] ? 'get on… it?' : `ride the ${VEHICLES[it.v.kind].name}`) : it.kind === 'mini' ? `${MINIGAMES[it.game].icon} play ${MINIGAMES[it.game].name}` : PROMPTS[it.kind]}</div>}
       {p.held && <div className={styles.prompt}>🐙 Holding something! CLICK to throw it</div>}
       {!locked && <div className={styles.clickHint}>Click to look around</div>}
       {channelNow(w) === 'map' && <BigMap w={w} />}
+      {w.riding && <div className={styles.rideBox}>{VEHICLES[w.riding.kind].icon} <b>{VEHICLES[w.riding.kind].name}</b> · W/S drive · A/D steer{w.riding.kind === 'cart' ? ' · SPACE up · SHIFT down' : w.riding.kind === 'skate' ? ' · SPACE trick' : w.riding.kind === 'car' ? ' · CLICK honk' : w.riding.kind === 'skitterer' ? ' · CLICK scream' : ''} · E get out</div>}
+      {w.mini && <div className={styles.miniBox}>{MINIGAMES[w.mini.kind].icon} <b>{MINIGAMES[w.mini.kind].name}</b>
+        {w.mini.kind === 'hideseek' && <span>⏱ {Math.ceil(w.mini.t)}s · found {w.mini.hiders.filter(h => h.found).length} / 4</span>}
+        {w.mini.kind === 'race' && <span>{w.mini.count > 0 ? `starting in ${Math.ceil(w.mini.count)}…` : `ring ${Math.min(12, w.mini.ring + 1)} / 12 · ⏱ ${Math.floor(w.mini.t)}s`}</span>}
+        {w.mini.kind === 'pixels' && <span>⏱ {Math.ceil(w.mini.t)}s · 🟪 {w.mini.score}</span>}
+        {w.mini.kind === 'breaks' && <span>⏱ survive {Math.ceil(w.mini.t)}s</span>}
+      </div>}
     </>
   )
 }
 
 function Book({ w, onClose }) {
-  const pg = bookPages(w)
+  const pg = bookPages(w), ex = bookExtras(w)
   const sections = [
+    ['Vehicles', ex.vehicles, ex.vehicles.length], ['Mini-games won', ex.minis, ex.minis.length],
     ['Monstrosities', pg.forms, pg.forms.length], ['Glitch combos', pg.combos, ALL_COMBOS], ['Creatures', pg.creatures, pg.creatures.length], ['Secrets', pg.secrets.map(x => ({ ...x, icon: x.got ? SECRET_ICON[x.id] || '✨' : '❔' })), pg.secrets.length], ['Places', pg.places, pg.places.length],
   ]
   const got = sections.reduce((a, [, list]) => a + list.filter(x => x.got).length, 0), total = sections.reduce((a, [, , n]) => a + n, 0)
@@ -693,4 +742,49 @@ function BigMap({ w }) {
     x.save(); x.translate(ox + px * S, oz + pz * S); x.rotate(-w.p.yaw); x.fillStyle = '#ff3a8a'; x.beginPath(); x.moveTo(0, -8); x.lineTo(6, 6); x.lineTo(-6, 6); x.closePath(); x.fill(); x.restore()
   })
   return <canvas ref={ref} width={300} height={300} className={styles.bigMap} />
+}
+
+// ── the glitch arcade machine: a tiny game inside the game ──
+// TV DODGE: move the little TV left and right, dodge the falling static, grab the hearts.
+function Arcade({ best, onClose }) {
+  const ref = useRef(null), [over, setOver] = useState(null)
+  useEffect(() => {
+    const c = ref.current, x = c.getContext('2d'), W2 = 320, H = 240
+    let px = W2 / 2, keys = {}, blocks = [], hearts = [], t = 0, score = 0, lives = 3, raf = 0, last = performance.now(), spawn = 0, hspawn = 3, hurt = 0, done = false
+    const kd = (e) => { keys[e.key.toLowerCase()] = true; if (e.key === 'Escape') { done = true; onClose(null) } }
+    const ku = (e) => { keys[e.key.toLowerCase()] = false }
+    window.addEventListener('keydown', kd); window.addEventListener('keyup', ku)
+    const frame = (now) => {
+      if (done) return
+      raf = requestAnimationFrame(frame)
+      const dt = Math.min(0.05, (now - last) / 1000); last = now; t += dt
+      const sp = 1 + t / 20
+      if (keys.a || keys.arrowleft) px -= 220 * dt; if (keys.d || keys.arrowright) px += 220 * dt; px = Math.max(14, Math.min(W2 - 14, px))
+      spawn -= dt; if (spawn <= 0) { spawn = Math.max(0.18, 0.6 / sp); blocks.push({ x: Math.random() * W2, y: -10, s: 8 + Math.random() * 12, v: 90 * sp + Math.random() * 60 }) }
+      hspawn -= dt; if (hspawn <= 0) { hspawn = 4 + Math.random() * 3; hearts.push({ x: 20 + Math.random() * (W2 - 40), y: -10 }) }
+      for (const b of blocks) b.y += b.v * dt; for (const h of hearts) h.y += 70 * dt
+      if (hurt > 0) hurt -= dt
+      for (const b of blocks) if (!b.hit && hurt <= 0 && Math.abs(b.x - px) < b.s / 2 + 10 && b.y + b.s / 2 > H - 30 && b.y < H - 6) { b.hit = true; lives--; hurt = 1; sfx.hurt() }
+      for (const h of hearts) if (!h.got && Math.abs(h.x - px) < 16 && h.y > H - 34) { h.got = true; score += 5; sfx.ring() }
+      blocks = blocks.filter(b => b.y < H + 20 && !b.hit); hearts = hearts.filter(h => h.y < H + 20 && !h.got)
+      score += dt * 2
+      // draw (black and white, like you)
+      x.fillStyle = '#0a0a0a'; x.fillRect(0, 0, W2, H)
+      for (let i = 0; i < 40; i++) { x.fillStyle = `rgba(255,255,255,${Math.random() * 0.08})`; x.fillRect(Math.random() * W2, Math.random() * H, 2, 2) }
+      for (const b of blocks) { for (let i = 0; i < 6; i++) { x.fillStyle = Math.random() < 0.5 ? '#ddd' : '#555'; x.fillRect(b.x - b.s / 2 + Math.random() * b.s, b.y - b.s / 2 + Math.random() * b.s, 3, 3) } x.strokeStyle = '#aaa'; x.strokeRect(b.x - b.s / 2, b.y - b.s / 2, b.s, b.s) }
+      x.font = '16px serif'; for (const h of hearts) x.fillText('🤍', h.x - 8, h.y)
+      if (!(hurt > 0 && Math.floor(t * 10) % 2)) { x.fillStyle = '#eee'; x.fillRect(px - 12, H - 28, 24, 18); x.fillStyle = '#777'; x.fillRect(px - 9, H - 25, 16, 12); x.strokeStyle = '#eee'; x.beginPath(); x.moveTo(px - 3, H - 28); x.lineTo(px - 8, H - 36); x.moveTo(px + 3, H - 28); x.lineTo(px + 8, H - 36); x.stroke(); x.fillRect(px - 9, H - 10, 4, 5); x.fillRect(px + 5, H - 10, 4, 5) }
+      x.fillStyle = '#fff'; x.font = 'bold 14px monospace'; x.fillText(`SCORE ${Math.floor(score)}`, 8, 18); x.fillText('🤍'.repeat(Math.max(0, lives)), W2 - 56, 18)
+      if (lives <= 0) { done = true; cancelAnimationFrame(raf); setOver(Math.floor(score)) }
+    }
+    raf = requestAnimationFrame(frame)
+    return () => { done = true; cancelAnimationFrame(raf); window.removeEventListener('keydown', kd); window.removeEventListener('keyup', ku) }
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  return (
+    <div className={styles.overlay}><div className={styles.arcade}>
+      <div className={styles.arcadeTop}>GL1TCH ARCADE · TV DODGE <small>best {best}</small></div>
+      <canvas ref={ref} width={320} height={240} className={styles.arcadeScreen} />
+      {over == null ? <small>A / D (or arrows) to move. Dodge the static, grab the 🤍. Esc to quit.</small> : <div className={styles.row}><b>GAME OVER · score {over}</b><button className={styles.bigBtn} onClick={() => onClose(over)}>OK</button></div>}
+    </div></div>
+  )
 }

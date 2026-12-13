@@ -127,3 +127,10 @@ kbd { display: inline-block; background: #1e1a2a; color: #fff; border-radius: 6p
 .petBtn small { font-size: 12px; line-height: 1.3; }
 .petBtn em { font-size: 11px; font-weight: 900; color: #8a2aff; font-style: normal; }
 .petNow { background: #f0e6ff; border-color: #8a2aff; }
+.rideBox, .miniBox { position: absolute; left: 50%; transform: translateX(-50%); background: #1e1a2a; color: #fff; border: 3px solid #ffe14a; border-radius: 12px; padding: 5px 14px; font-size: 13px; font-weight: 800; pointer-events: none; white-space: nowrap; }
+.rideBox { bottom: 16px; }
+.miniBox { top: 60px; display: flex; gap: 10px; font-size: 15px; border-color: #ff2a6a; }
+.arcade { background: #3a1a6a; border: 6px solid #1e1a2a; border-radius: 20px 20px 8px 8px; padding: 14px; display: flex; flex-direction: column; gap: 8px; align-items: center; color: #fff; box-shadow: 0 8px 0 #1e1a2a; }
+.arcadeTop { font-family: monospace; font-weight: 900; font-size: 18px; color: #ff3a8a; }
+.arcadeTop small { color: #ffe14a; margin-left: 10px; }
+.arcadeScreen { width: 640px; max-width: 86vw; image-rendering: pixelated; border: 6px solid #0a0a0a; border-radius: 10px; }

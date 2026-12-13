@@ -82,6 +82,12 @@ export const sfx = {
   pet: () => [660, 880, 990].forEach((f, i) => tone(f, 0.1, { type: 'triangle', vol: 0.08, delay: i * 0.08 })),
   levelUp: () => [523, 659, 784, 1047, 1319].forEach((f, i) => tone(f, 0.14, { type: 'triangle', vol: 0.09, delay: i * 0.08 })),
   stutter: () => [0, 0.06, 0.12, 0.3].forEach(d => tone(330, 0.04, { type: 'square', vol: 0.05, delay: d })),
+  engine: (k) => k === 'skitterer' ? [0, 0.05, 0.1, 0.15, 0.2, 0.25].forEach(d => noise(0.04, { vol: 0.2, freq: 3000, delay: d })) : tone(90, 0.6, { type: 'sawtooth', slide: 60, vol: 0.1 }),
+  honk: () => { tone(330, 0.35, { type: 'square', vol: 0.12 }); tone(415, 0.35, { type: 'square', vol: 0.08 }) },
+  trick: () => tone(500, 0.2, { type: 'triangle', slide: 700, vol: 0.08 }),
+  ring: () => [880, 1320].forEach((f, i) => tone(f, 0.08, { type: 'triangle', vol: 0.08, delay: i * 0.06 })),
+  countdown: () => tone(660, 0.15, { type: 'square', vol: 0.08 }),
+  die: () => [400, 330, 260].forEach((f, i) => tone(f, 0.25, { type: 'triangle', vol: 0.1, delay: i * 0.18 })),
   night: () => [0, 0.5].forEach(d => tone(420, 0.35, { type: 'sine', slide: -60, vol: 0.06, delay: d })),
   morning: () => [1200, 1500, 1800, 1500].forEach((f, i) => tone(f, 0.08, { type: 'sine', vol: 0.05, delay: i * 0.09 })),
 }

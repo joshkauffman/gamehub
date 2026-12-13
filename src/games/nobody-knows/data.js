@@ -70,6 +70,10 @@ export const OBJ = {
   sign: { r: 0.3, top: 2.4, hp: 0, solid: true },
   teleporter: { r: 1.8, top: 0.3, hp: 0 },
   petbox: { r: 1.1, top: 1.2, hp: 0, solid: true },
+  raceflag: { r: 0.6, top: 3, hp: 0, solid: true },
+  arcade: { r: 0.9, top: 2.2, hp: 0, solid: true },
+  fountain: { r: 1.6, top: 1, hp: 0, solid: true },
+  redbutton: { r: 1, top: 1.1, hp: 0, solid: true },
   // the Keep
   kwall: { r: 2.3, top: 9, hp: 0, solid: true },
   ktower: { r: 3, top: 14, hp: 0, solid: true },
@@ -247,3 +251,22 @@ export const WEATHER = {
 }
 // ── villagers glitch too, slowly, the more time they spend near you (seconds) ──
 export const VILLAGER_GLITCH = [40, 110, 220] // flicker & stutter → extra bits → little monstrosities
+
+// ── vehicles (walk up and press E to get in; E again to get out) ──
+export const VEHICLES = {
+  car: { name: 'Broken Car', icon: '🚗', at: [4, 46], yaw: 0, desc: 'Drives sideways. Every so often it glitch-JUMPS forward.' },
+  cart: { name: 'Flying Shopping Cart', icon: '🛒', at: [REGIONS.city.x - 22, REGIONS.city.z + 9], yaw: 1.2, desc: 'Floats! SPACE to go up, SHIFT to go down.' },
+  skate: { name: 'Glitchy Skateboard', icon: '🛹', at: [REGIONS.glitch.x + 18, REGIONS.glitch.z - 34], yaw: 3, desc: 'SUPER fast. SPACE for a trick. Sometimes it teleports a bit.' },
+  snail: { name: 'Giant Snail', icon: '🐌', at: [REGIONS.forest.x + 16, REGIONS.forest.z + 46], yaw: 2, desc: 'Very slow. Nothing can stop it. It climbs over ANYTHING.' },
+  skitterer: { name: 'The Skitterer', icon: '🕷️', at: [REGIONS.keep.x - 30, REGIONS.keep.z - 22], yaw: 0.6, desc: 'Way too many legs. No face. It skitters up walls. Everyone runs. CLICK: it screams.', secret: true },
+}
+// ── mini-games ──
+export const MINIGAMES = {
+  hideseek: { name: 'Hide and Seek', icon: '🙈', desc: 'Talk to Little Fen in the village. Find all 4 kids before time runs out!' },
+  race: { name: 'Glitch Race', icon: '🏁', desc: 'The race flag in the fields: beat the glitches through 12 rings. Ride something fast!' },
+  arcade: { name: 'Glitch Arcade', icon: '🕹️', desc: 'The arcade machine in the plaza has a tiny game inside it.' },
+  pixels: { name: 'Catch the Pixels', icon: '🟪', desc: 'The pixel fountain in the glitch zone: catch the falling pixels!' },
+  breaks: { name: 'EVERYTHING BREAKS', icon: '💥', desc: 'A big red button in the glitch zone. DO NOT PRESS. (Survive 60 seconds.)' },
+}
+export const MINI_SPOTS = { flag: [62, 26], arcade: [11, -13], fountain: [REGIONS.glitch.x - 12, REGIONS.glitch.z + 16], button: [REGIONS.glitch.x + 22, REGIONS.glitch.z - 18] }
+export const HIDE_KIDS = ['Pip', 'Mo', 'Tib']
