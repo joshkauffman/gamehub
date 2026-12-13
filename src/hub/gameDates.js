@@ -42,6 +42,7 @@ export const GAME_DATES = {
   'pixel-beasts': { added: '2026-12-05', updated: '2026-12-05' },
   'pixelvale-legends': { added: '2026-12-06', updated: '2026-12-06' },
   'poetry-for-neanderthals': { added: '2026-06-19', updated: '2026-06-20' },
+  'rabbit-hole': { added: '2026-12-13', updated: '2026-12-13' },
   'retro-arcade': { added: '2026-08-27', updated: '2026-08-27' },
   'satisfying-toybox': { added: '2026-08-30', updated: '2026-11-28' },
   'school-prep': { added: '2026-09-19', updated: '2026-09-19' },

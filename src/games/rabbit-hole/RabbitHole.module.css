@@ -1,0 +1,66 @@
+.page { position: fixed; inset: 0; background: radial-gradient(circle at 50% 40%, #3a2a5a, #120a20); font-family: 'Trebuchet MS', system-ui, sans-serif; color: #fff; overflow: hidden; user-select: none; }
+.bottomPage { background: radial-gradient(circle at 50% 60%, #1a0a2a, #000); }
+.title { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; text-align: center; padding: 20px; }
+.rabbit { font-size: 90px; animation: tumble 3s ease-in-out infinite; }
+@keyframes tumble { 0%, 100% { transform: rotate(-10deg) translateY(0); } 50% { transform: rotate(10deg) translateY(14px); } }
+.logo { margin: 0; font-family: 'Arial Black', Impact, sans-serif; font-size: clamp(48px, 9vw, 96px); letter-spacing: 4px; color: #f0e0ff; text-shadow: 4px 4px 0 #8a2aff, 8px 8px 0 #2a0a4a; }
+.tag { margin: 0; max-width: 520px; font-size: 18px; line-height: 1.45; opacity: 0.9; }
+.small { font-size: 13px; opacity: 0.75; margin: 0; }
+.row { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+.bigBtn, .btn { font-family: inherit; font-weight: 900; cursor: pointer; border: 3px solid #fff; border-radius: 14px; }
+.bigBtn { font-size: 24px; padding: 12px 34px; background: #8a2aff; color: #fff; box-shadow: 0 5px 0 #3a0a7a; }
+.btn { font-size: 14px; padding: 6px 14px; background: transparent; color: #fff; }
+.bigBtn:active { transform: translateY(4px); box-shadow: 0 1px 0 #3a0a7a; }
+.back { color: #c8b0ff; font-weight: 700; }
+
+.hud { position: absolute; top: 0; left: 0; right: 0; display: flex; align-items: center; gap: 14px; padding: 10px 14px; background: rgba(0,0,0,0.35); font-weight: 900; }
+.depth { font-size: 16px; }
+.where { flex: 1; font-size: 15px; opacity: 0.85; }
+.gameWrap { position: absolute; left: 50%; top: 54%; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.gameTitle { display: flex; gap: 14px; align-items: baseline; width: 100%; }
+.gameTitle b { font-size: 22px; }
+.gameTitle span { font-size: 13px; opacity: 0.8; }
+.score { margin-left: auto; font-size: 18px !important; font-weight: 900; opacity: 1 !important; color: #ffe14a; }
+.canvas { width: min(640px, 92vw); height: auto; aspect-ratio: 640 / 440; border: 5px solid #fff; border-radius: 16px; box-shadow: 0 10px 40px rgba(0,0,0,0.5); cursor: pointer; background: #000; }
+.blocked { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); background: rgba(0,0,0,0.8); padding: 16px 22px; border-radius: 14px; font-weight: 900; text-align: center; font-size: 18px; z-index: 1; pointer-events: none; }
+.trailSmall { position: absolute; bottom: 10px; left: 50%; transform: translateX(-50%); font-size: 22px; background: rgba(0,0,0,0.35); padding: 4px 12px; border-radius: 12px; max-width: 92vw; overflow: hidden; white-space: nowrap; }
+.trail { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; max-width: 760px; font-size: 14px; font-weight: 800; }
+
+/* ── the ads: loud, tacky, and they WON'T STOP ── */
+.ad { position: absolute; z-index: 5; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 12px 14px; box-sizing: border-box; color: #1a1a1a; background: var(--c); border: 4px solid #1a1a1a; border-radius: 6px; box-shadow: 6px 6px 0 rgba(0,0,0,0.45); animation: adIn 0.25s cubic-bezier(.2,1.6,.5,1); font-family: 'Comic Sans MS', 'Trebuchet MS', sans-serif; text-align: center; }
+@keyframes adIn { from { transform: scale(0.2) rotate(-12deg); opacity: 0; } }
+.ad:hover { filter: brightness(1.08); }
+.adHead { font-family: 'Arial Black', Impact, sans-serif; font-size: 22px; color: #e00; text-shadow: 2px 2px 0 #fff; animation: blink 0.5s steps(1) infinite; }
+@keyframes blink { 50% { color: #00a; } }
+.adSmall { font-size: 13px; font-weight: 900; color: #a00; }
+.adBody { display: flex; align-items: center; gap: 10px; text-align: left; }
+.adBody b { display: block; font-size: 19px; line-height: 1.1; }
+.adBody small { display: block; font-size: 12px; line-height: 1.25; margin-top: 2px; }
+.adEmoji { font-size: 46px; animation: bob 0.8s ease-in-out infinite; }
+@keyframes bob { 50% { transform: translateY(-4px) rotate(8deg); } }
+.adCta { background: #ff2a2a; color: #fff; font-weight: 900; padding: 5px 14px; border-radius: 30px; border: 3px solid #1a1a1a; font-size: 15px; animation: pulse 0.6s ease-in-out infinite alternate; }
+@keyframes pulse { to { transform: scale(1.08); } }
+.ad_banner, .ad_scroll { flex-direction: row; justify-content: space-between; }
+.ad_scroll .adBody { animation: scrollAd 3s linear infinite; }
+@keyframes scrollAd { from { transform: translateX(30%); } to { transform: translateX(-30%); } }
+.ad_winner { background: repeating-conic-gradient(var(--c) 0 15deg, #fff 15deg 30deg); }
+.ad_winner .adBody { background: rgba(255,255,255,0.9); border-radius: 10px; padding: 6px; }
+.ad_flash { animation: adIn 0.25s, flashBg 0.35s steps(1) infinite; }
+@keyframes flashBg { 50% { background: #fff; } }
+.ad_tiny { font-size: 12px; }
+.ad_tiny .adEmoji { font-size: 34px; }
+.wheel { font-size: 40px; animation: spin 1s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.wobble { animation: adIn 0.25s, wob 1.6s ease-in-out infinite; }
+@keyframes wob { 25% { transform: rotate(3deg) scale(1.03); } 75% { transform: rotate(-3deg) scale(0.98); } }
+.adX { position: absolute; width: 20px; height: 20px; padding: 0; border: 2px solid #1a1a1a; border-radius: 4px; background: #fff; color: #1a1a1a; font-size: 11px; font-weight: 900; cursor: pointer; line-height: 1; z-index: 1; }
+.adXFake { background: #eee; }
+.x_tr { top: 4px; right: 4px; } .x_tl { top: 4px; left: 4px; } .x_br { bottom: 4px; right: 4px; } .x_bl { bottom: 4px; left: 4px; } .x_mid { top: 45%; right: -10px; }
+
+/* ── falling ── */
+.fallCanvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.fallText { position: absolute; left: 50%; bottom: 12%; transform: translateX(-50%); text-align: center; display: flex; flex-direction: column; gap: 6px; align-items: center; background: rgba(0,0,0,0.55); padding: 14px 26px; border-radius: 16px; }
+.fallText b { font-size: 30px; }
+.loadBar { width: 260px; height: 14px; border: 2px solid #fff; border-radius: 8px; overflow: hidden; }
+.loadBar i { display: block; height: 100%; background: linear-gradient(90deg, #ff3a8a, #ffe14a, #3ad8ff); animation: load 2.8s ease-in forwards; }
+@keyframes load { from { width: 0; } 80% { width: 92%; } to { width: 100%; } }

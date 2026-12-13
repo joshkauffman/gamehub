@@ -225,6 +225,13 @@ export const CATEGORIES = [
         path: '/avatar',
       },
       {
+        id: 'rabbit-hole',
+        title: 'Rabbit Hole',
+        description: "Play a little game. Just a little one. Pop some balloons, catch some apples… and then an AD pops up. Ignore it and more ads keep coming (closing them makes MORE) until you have to click one. Then you fall down the rabbit hole to whatever super random thing it was selling: Rent-A-Goose, Moon Cheese, ONE Left Sock, a Haunted Toaster… and play a game made of THAT. Then the ads start again. How deep can you go?",
+        emoji: '🐇',
+        path: '/rabbit-hole',
+      },
+      {
         id: 'nobody-knows',
         title: 'Nobody Knows',
         description: "You are a glitching THING. Nobody knows what you are, and nobody knows where this is. The world builds itself out of a white void as you walk around doing whatever you want. Every so often you GLITCH into a monstrosity: a Giant Spiky Beast that smashes, a Many-Eyed Bat Thing that flies and sees hidden things, a Pixel Swarm that buzzes through hedges, a Tentacle Blob that climbs, or a Mega-Mouth whose tongue has its own head. Help the villagers or scare them, smash and eat stuff, find 12 weird secrets, make glitch friends, and meet the mysterious stranger. Things only fight back if you start it.",
