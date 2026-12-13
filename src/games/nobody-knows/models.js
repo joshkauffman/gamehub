@@ -285,16 +285,25 @@ export function makePlayer(form) {
   const g = new THREE.Group(), body = new THREE.Group(); g.add(body)
   const parts = []
   if (form === 'mystery') {
-    // something nobody can describe — it keeps changing a little
-    const cols = [0x2a2440, 0x3a2a5a, 0x1a3a4a]
-    for (let i = 0; i < 6; i++) {
-      const geo = [new THREE.IcosahedronGeometry(0.5, 0), new THREE.OctahedronGeometry(0.45), new THREE.TetrahedronGeometry(0.55), new THREE.BoxGeometry(0.6, 0.6, 0.6)][i % 4]
-      const m = shimmer(new THREE.Mesh(geo, M(cols[i % 3], { emissive: 0x120a2a })), { x: Math.cos(i) * 0.25, y: 0.9 + (i % 3) * 0.35, z: Math.sin(i * 1.7) * 0.2 })
-      m.position.set(m.userData.base.x, m.userData.base.y, m.userData.base.z); body.add(m); parts.push(m)
-    }
-    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 8), B(0xf4fff0)); eye.position.set(0.05, 1.6, 0.42); eye.name = 'eye'; body.add(eye)
-    const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.08, 8, 6), B(0x101010)); pupil.position.set(0.05, 1.6, 0.56); body.add(pupil)
-    for (let i = 0; i < 4; i++) { const e = cartoonEye(0.1 + (i % 2) * 0.04); const a = Math.PI + (i - 1.5) * 0.7; e.position.set(Math.sin(a) * 0.5, 1.1 + (i % 3) * 0.35, Math.cos(a) * 0.5); e.rotation.y = a; e.name = 'flickEye'; body.add(e) }
+    // an old black-and-white TV full of static, on little legs. Now and then it glitches.
+    const tv = new THREE.Group(); tv.name = 'tv'
+    tv.add(at(box(1.5, 1.15, 1.1, 0xe8e8e8), 0, 0, 0))                                // the case
+    tv.add(at(box(1.62, 0.12, 1.2, 0x1a1a1a), 0, 0.58, 0)); tv.add(at(box(1.62, 0.12, 1.2, 0x1a1a1a), 0, -0.58, 0))
+    const scr = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 0.85), new THREE.MeshBasicMaterial({ map: staticTexture() })); scr.position.set(-0.08, 0, 0.56); scr.name = 'screen'; tv.add(scr)
+    const back = scr.clone(); back.rotation.y = Math.PI; back.position.set(0, 0, -0.56); back.scale.set(0.95, 0.95, 1); tv.add(back) // static on the back too (that's the side you see)
+    for (const z of [0.555, -0.555]) { const bez = new THREE.Mesh(new THREE.PlaneGeometry(1.26, 1.0), new THREE.MeshBasicMaterial({ color: 0x1a1a1a })); bez.position.set(z > 0 ? -0.08 : 0, 0, z); if (z < 0) bez.rotation.y = Math.PI; tv.add(bez) } // a black border round the screen
+    for (let i = 0; i < 2; i++) put(tv, at(cyl(0.08, 0.08, 0.06, 0x1a1a1a, 10), 0.62, 0.18 - i * 0.3, 0.57)).rotation.x = Math.PI / 2
+    // eyes that show up in the static when it glitches
+    const eyesG = new THREE.Group(); eyesG.name = 'tvEyes'; eyesG.visible = false
+    for (const z of [0.57, -0.57]) for (const sd of [-1, 1]) { const e = new THREE.Mesh(new THREE.CircleGeometry(0.11, 12), new THREE.MeshBasicMaterial({ color: 0x000000 })); e.position.set(sd * 0.2 + (z > 0 ? -0.08 : 0), 0.08, z + (z > 0 ? 0.01 : -0.01)); if (z < 0) e.rotation.y = Math.PI; eyesG.add(e); const hl = new THREE.Mesh(new THREE.CircleGeometry(0.035, 8), new THREE.MeshBasicMaterial({ color: 0xffffff })); hl.position.copy(e.position).add(new THREE.Vector3(0.03, 0.03, z > 0 ? 0.005 : -0.005)); if (z < 0) hl.rotation.y = Math.PI; eyesG.add(hl) }
+    tv.add(eyesG)
+    // rabbit-ear antennas
+    for (const sd of [-1, 1]) { const ant = cyl(0.025, 0.025, 1.1, 0x1a1a1a, 4); ant.position.set(sd * 0.25, 1.05, 0); ant.rotation.z = -sd * 0.45; tv.add(ant); tv.add(at(ball(0.06, 0x1a1a1a, 6), sd * 0.5, 1.55, 0)) }
+    tv.add(at(cyl(0.12, 0.16, 0.1, 0x1a1a1a, 8), 0, 0.65, 0))
+    tv.position.y = 1.15; body.add(tv)
+    // stubby little legs
+    for (const sd of [-1, 1]) { const lg = new THREE.Group(); lg.add(at(cyl(0.09, 0.09, 0.5, 0x1a1a1a, 6), 0, -0.25, 0)); lg.add(at(box(0.26, 0.12, 0.34, 0x1a1a1a), 0, -0.52, 0.06)); lg.position.set(sd * 0.38, 0.58, 0); lg.name = 'leg'; lg.userData.side = sd; body.add(lg) }
+    parts.push(tv)
   } else if (form === 'spiky') {
     const torso = ball(1.3, 0x6a3a8a, 12); torso.scale.set(1.1, 1, 1.2); torso.position.y = 1.6; body.add(torso)
     const belly = ball(0.9, 0xb08ac8, 10); belly.scale.set(1, 1, 0.5); belly.position.set(0, 1.4, 0.8); body.add(belly)
@@ -430,9 +439,17 @@ export function animatePlayer(g, w, t, dt) {
   const moving = Math.hypot(p.vx, p.vz) > 0.5
   body.position.y = 0; body.rotation.set(0, 0, 0)
   if (form === 'mystery') {
-    // it keeps changing slightly
-    body.children.forEach((c, i) => { if (c.name === 'flickEye') c.visible = Math.sin(t * (0.7 + i * 0.37) + i * 2) > -0.2 })
-    parts.forEach((m, i) => { const b = m.userData.base; m.position.set(b.x + Math.sin(t * (1.3 + i * 0.4) + i) * 0.12, b.y + Math.sin(t * 2 + i * 1.7) * 0.08 + (moving ? Math.abs(Math.sin(t * 9)) * 0.1 : 0), b.z + Math.cos(t * (1.1 + i * 0.3)) * 0.1); m.rotation.set(t * (0.4 + i * 0.13), t * (0.6 - i * 0.07), 0); m.scale.setScalar(0.85 + Math.sin(t * 1.7 + i * 2.1) * 0.2); m.visible = Math.random() > 0.015 })
+    // mostly an ordinary walking TV… but now and then it GLITCHES for a moment
+    const tv = body.getObjectByName('tv')
+    body.children.forEach(o => { if (o.name === 'leg') o.rotation.x = moving ? Math.sin(t * 11 + (o.userData.side > 0 ? 0 : Math.PI)) * 0.6 : 0 })
+    tv.position.y = 1.15 + (moving ? Math.abs(Math.sin(t * 11)) * 0.08 : Math.sin(t * 2) * 0.02)
+    g.userData.glitchT = (g.userData.glitchT ?? 3) - dt
+    if (g.userData.glitchT < -0.35) g.userData.glitchT = 3 + Math.random() * 5
+    const glitching = g.userData.glitchT < 0
+    tv.getObjectByName('tvEyes').visible = glitching && Math.random() > 0.2
+    if (glitching) { tv.position.x = (Math.random() - 0.5) * 0.5; tv.scale.set(1 + (Math.random() - 0.5) * 0.5, 1 + (Math.random() - 0.5) * 0.4, 1); tv.rotation.z = (Math.random() - 0.5) * 0.4; body.visible = Math.random() > 0.15 }
+    else { tv.position.x = 0; tv.scale.set(1, 1, 1); tv.rotation.z = Math.sin(t * 1.5) * 0.03; body.visible = true }
+    const scr = tv.getObjectByName('screen'); scr.material.color.setScalar(glitching && Math.random() < 0.3 ? 2 : 1)
   } else if (form === 'spiky') {
     body.position.y = moving ? Math.abs(Math.sin(t * 8)) * 0.15 : 0
     const swing = p.actCd > 0.35 ? Math.sin((0.7 - p.actCd) / 0.35 * Math.PI) : 0

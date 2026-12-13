@@ -13,7 +13,7 @@ export const VILLAGE_R = 52
 
 // ── your forms ── (the "mystery" form is what you are between glitches)
 export const FORMS = {
-  mystery: { name: '???', icon: '❔', speed: 6.2, jump: 8.5, desc: 'Nobody can describe you. You keep changing a little. E talks, Q goes BOO!' },
+  mystery: { name: '???', icon: '📺', speed: 6.2, jump: 8.5, desc: 'An old TV full of static. Nobody knows why. Sometimes you glitch. E talks, Q goes BOO!' },
   spiky: { name: 'Giant Spiky Beast', icon: '🦔', speed: 5.4, jump: 7, desc: 'CLICK to SMASH. SHIFT to charge through things.' },
   bat: { name: 'Many-Eyed Bat Thing', icon: '🦇', speed: 8.5, jump: 0, desc: 'Hold SPACE to fly. CLICK to screech. Your eyes see hidden things!' },
   swarm: { name: 'Pixel Swarm', icon: '👾', speed: 11, jump: 7, desc: 'Super fast. Buzz right through fences and hedges. CLICK to zoom.' },
