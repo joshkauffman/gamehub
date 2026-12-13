@@ -129,3 +129,36 @@ export function makeGame(kind, thing, W, H) {
   g.showScore ||= () => g.score
   return g
 }
+
+// ── the stores the ads take you to ──
+// Every ad goes to a (very silly, completely pretend) store that sells
+// exactly that thing — and a lot of other things like it.
+const STORE_WORDS = ['Superstore', 'Mart', 'Emporium', 'Outlet', 'Warehouse', 'World', 'Depot', 'Barn', 'Palace', 'Shack']
+const VARIANTS = [
+  (n) => [`${n} XL`, 'Like the regular one, but EXTRA.'], (n) => [`Mini ${n}`, 'Fits in your pocket. Probably.'], (n) => [`Golden ${n}`, 'Shiny! Fancy! Gold-ish!'],
+  (n) => [`${n} (Slightly Haunted)`, 'Comes with a free ghost.'], (n) => [`${n} Refill Pack`, 'For when you run out of it.'], (n) => [`${n} For Dogs`, 'Dog approved. Dog not included.'],
+  (n) => [`${n} Deluxe Edition`, 'It has a sticker on it.'], (n) => [`Extended Warranty For ${n}`, 'Covers everything except breaking.'], (n) => [`${n} (Used)`, 'Previous owner: unknown.'],
+  (n) => [`${n} Gift Card`, 'The gift of… this.'], (n) => [`Invisible ${n}`, 'Trust us, it\'s in the box.'], (n) => [`${n} 2: The Sequel`, 'Even more of it.'],
+  (n) => [`${n}-Scented Candle`, 'Smells exactly how you think.'], (n) => [`${n} Fan Club Membership`, 'You get a badge.'], (n) => [`A Picture Of ${n}`, 'Frame not included.'],
+]
+const BADGES = ['✨', '👑', '👻', '🎁', '💎', '🔥', '❄️', '⭐', '🌈', '🐶']
+const REVIEWERS = ['Grandma Pat', 'xX_GooseLord_Xx', 'A Very Tall Man', 'Brenda (from next door)', 'Professor Hmm', 'Kevin', 'A Pigeon', 'Sir Reginald III', 'Lil Timmy', 'Nobody Knows', 'Captain Snacks', 'The Mayor']
+const REVIEWS = [
+  (n) => ['Bought it. Now I own it. 5 stars.', 5], (n) => [`My cat loves the ${n}. My cat is now in charge of the house.`, 5], (n) => ['It arrived in a box. The box was better.', 2],
+  (n) => [`I didn't need a ${n}. Now I need TWO.`, 5], (n) => ['It came alive at night and rearranged my socks.', 4], (n) => ['Not as advertised. It was MORE as advertised.', 5],
+  (n) => ['Delivery took 6 years but worth it.', 4], (n) => [`I tried to return it but the ${n} followed me home.`, 3], (n) => ['My grandma screamed. Then she bought three.', 5],
+  (n) => ['Tastes weird. (You aren\'t supposed to eat it.)', 1], (n) => ['10/10 would get confused again.', 5], (n) => ['It hums sometimes. I don\'t know why.', 4],
+  (n) => [`Gave the ${n} to my teacher. I got an A. Coincidence?`, 5], (n) => ['Mine was purple. It was supposed to be purple. Love it.', 5], (n) => ['It does exactly nothing and I love it.', 5],
+]
+const SILLY_PRICES = ['$1,000,000', '3 magic beans', '1 hug', 'your left shoe', 'a really good joke', '∞ dollars']
+const slug = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
+const shuffle = (a) => { const b = [...a]; for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [b[i], b[j]] = [b[j], b[i]] } return b }
+export function makeStore(p) {
+  const word = STORE_WORDS[Math.floor(Math.random() * STORE_WORDS.length)]
+  const main = { id: 'main', name: p.name, emoji: p.emoji, desc: p.tag, price: 5 + Math.floor(Math.random() * 30), sale: Math.random() < 0.5 }
+  const items = shuffle(VARIANTS).slice(0, 6).map((v, i) => { const [name, desc] = v(p.name); const silly = Math.random() < 0.18; return { id: 'v' + i, name, desc, emoji: p.emoji, badge: BADGES[(i * 3 + name.length) % BADGES.length], price: silly ? null : 3 + Math.floor(Math.random() * 45), silly: silly ? SILLY_PRICES[Math.floor(Math.random() * SILLY_PRICES.length)] : null } })
+  const reviews = shuffle(REVIEWS).slice(0, 4).map((r, i) => { const [text, stars] = r(p.name); return { who: REVIEWERS[(i * 5 + p.name.length) % REVIEWERS.length], text, stars } })
+  return { product: p, name: `${p.name} ${word}`, url: `www.${slug(p.name)}-${word.toLowerCase()}.rabbithole`, main, items, reviews, banner: pickBanner(p) }
+}
+function pickBanner(p) { return ['🚨 HUGE SALE! EVERYTHING MUST GO! 🚨', `🎉 Welcome, ${p.name} fan! 🎉`, '⏰ Sale ends in 0 seconds! (It never ends.) ⏰', '📦 FREE SHIPPING* (*to the moon only)', '🔥 Customers who bought this also bought this 🔥'][Math.floor(Math.random() * 5)] }
+export const START_BUCKS = 60, VISIT_BONUS = 15

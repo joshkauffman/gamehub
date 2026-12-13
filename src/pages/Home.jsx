@@ -227,7 +227,7 @@ export const CATEGORIES = [
       {
         id: 'rabbit-hole',
         title: 'Rabbit Hole',
-        description: "Play a little game. Just a little one. Pop some balloons, catch some apples… and then an AD pops up. Ignore it and more ads keep coming (closing them makes MORE) until you have to click one. Then you fall down the rabbit hole to whatever super random thing it was selling: Rent-A-Goose, Moon Cheese, ONE Left Sock, a Haunted Toaster… and play a game made of THAT. Then the ads start again. How deep can you go?",
+        description: "Play a little game. Just a little one. Pop some balloons, catch some apples… and then an AD pops up. Ignore it and more ads keep coming (closing them makes MORE) until you have to click one. Then you fall down the rabbit hole to a store that sells whatever super random thing it was for: the ONE (1) Left Sock Superstore, Rent-A-Goose Mart, the Haunted Toaster Emporium… Shop with pretend Rabbit Bucks, read the silly reviews, collect Your Stuff… until the ads pop up again. How deep can you go?",
         emoji: '🐇',
         path: '/rabbit-hole',
       },

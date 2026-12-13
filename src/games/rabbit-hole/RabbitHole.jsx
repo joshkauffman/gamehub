@@ -2,13 +2,13 @@
 // Designed by a 6-year-old: you start playing a little mini-game (random
 // every time) — then an ad pops up. Ignore it and more ads keep popping up
 // until you HAVE to click one. When you do, you go where the ad says: a
-// game made of whatever super random thing it was selling. Then the ads
-// start again. Down, and down, and down…
+// (very silly, completely pretend) store that sells whatever super random
+// thing the ad was for. Then the ads start again. Down, and down, and down…
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import styles from './RabbitHole.module.css'
-import { SAVE_KEY, TEMPLATES, makeGame, pickProduct, AD_STYLES, AD_TEXT, BOTTOM_DEPTH } from './stuff.js'
+import { SAVE_KEY, TEMPLATES, makeGame, pickProduct, AD_STYLES, AD_TEXT, BOTTOM_DEPTH, makeStore, START_BUCKS, VISIT_BONUS } from './stuff.js'
 import { earn } from '../../hub/coins.js'
 
 const START_THINGS = [
@@ -17,7 +17,7 @@ const START_THINGS = [
 ]
 const pick = (a) => a[Math.floor(Math.random() * a.length)]
 const R = (a, b) => a + Math.random() * (b - a)
-function loadSave() { try { return { best: 0, clicked: 0, seen: [], ...JSON.parse(localStorage.getItem(SAVE_KEY)) } } catch { return { best: 0, clicked: 0, seen: [] } } }
+function loadSave() { const d = { best: 0, clicked: 0, seen: [], bucks: START_BUCKS, stuff: [] }; try { return { ...d, ...JSON.parse(localStorage.getItem(SAVE_KEY)) } } catch { return d } }
 function writeSave(s) { try { localStorage.setItem(SAVE_KEY, JSON.stringify(s)) } catch { /* ignore */ } }
 
 // ── tiny sounds ──
@@ -32,7 +32,7 @@ const beep = (f, d = 0.1, type = 'square', vol = 0.06, slide = 0, delay = 0) => 
   } catch { /* no sound */ }
 }
 const SFX = {
-  pop: () => beep(800, 0.08, 'triangle', 0.08, 600), good: () => beep(880, 0.08, 'triangle', 0.07, 300), bad: () => beep(180, 0.25, 'sawtooth', 0.07, -80), bonk: () => beep(220, 0.1, 'square', 0.08, -100),
+  pop: () => beep(800, 0.08, 'triangle', 0.08, 600), good: () => beep(880, 0.08, 'triangle', 0.07, 300), bad: () => beep(180, 0.25, 'sawtooth', 0.07, -80), cart: () => [660, 880].forEach((f, i) => beep(f, 0.07, 'triangle', 0.07, 0, i * 0.07)), cash: () => [1047, 1319, 1568, 2093].forEach((f, i) => beep(f, 0.09, 'triangle', 0.07, 0, i * 0.07)), bonk: () => beep(220, 0.1, 'square', 0.08, -100),
   flap: () => beep(500, 0.06, 'triangle', 0.05, 200), beep0: () => beep(330, 0.3, 'sine', 0.1), beep1: () => beep(440, 0.3, 'sine', 0.1), beep2: () => beep(550, 0.3, 'sine', 0.1), beep3: () => beep(660, 0.3, 'sine', 0.1),
   ad: () => { beep(1200, 0.05, 'square', 0.05); beep(1500, 0.05, 'square', 0.05, 0, 0.06) }, close: () => beep(600, 0.05, 'square', 0.04),
   multiply: () => [0, 0.06, 0.12].forEach(d => beep(900 + d * 2000, 0.05, 'square', 0.05, 0, d)),
@@ -47,6 +47,8 @@ export default function RabbitHole() {
   const [game, setGame] = useState(null) // { kind, thing, key }
   const [ads, setAds] = useState([])
   const [going, setGoing] = useState(null) // the product you're falling towards
+  const [store, setStore] = useState(null)
+  const [showStuff, setShowStuff] = useState(false)
   const adsRef = useRef([]); adsRef.current = ads
   const timer = useRef({ next: 8, every: 2.4 })
 
@@ -58,6 +60,12 @@ export default function RabbitHole() {
     setScreen('play')
   }, [])
   const begin = () => { setDepth(0); setTrail([]); startGame(pick(START_THINGS), 0) }
+  const openStore = useCallback((product, d) => {
+    setStore(makeStore(product)); setAds([])
+    timer.current = { next: Math.max(6, R(11, 15) - d * 0.3), every: Math.max(0.7, 1.9 - d * 0.07) }
+    setSave(sv => { const n = { ...sv, bucks: sv.bucks + VISIT_BONUS }; writeSave(n); return n }) // a little welcome bonus at every store
+    setScreen('store')
+  }, [])
 
   // ── ads keep coming ──
   const spawnAd = useCallback((d) => {
@@ -71,7 +79,7 @@ export default function RabbitHole() {
     setAds(a => [...a, ad])
   }, [])
   useEffect(() => {
-    if (screen !== 'play') return
+    if (screen !== 'play' && screen !== 'store') return
     const id = setInterval(() => {
       const T = timer.current
       T.next -= 0.1
@@ -101,7 +109,7 @@ export default function RabbitHole() {
       setDepth(d); setTrail(t => [...t, ad.product])
       SFX.land()
       if (d === BOTTOM_DEPTH) setScreen('bottom')
-      else startGame(ad.product, d, game?.kind)
+      else openStore(ad.product, d)
     }, 2900)
   }
 
@@ -111,7 +119,9 @@ export default function RabbitHole() {
       <h1 className={styles.logo}>RABBIT HOLE</h1>
       <p className={styles.tag}>Play a little game. Just a little one. What could go wrong?</p>
       <button className={styles.bigBtn} onClick={begin}>Play</button>
-      {save.best > 0 && <p className={styles.small}>Deepest you've fallen: {save.best} ads deep · ads clicked: {save.clicked} · weird things seen: {save.seen.length}</p>}
+      {save.best > 0 && <p className={styles.small}>Deepest you've fallen: {save.best} ads deep · ads clicked: {save.clicked} · weird stores visited: {save.seen.length}</p>}
+      {save.stuff.length > 0 && <button className={styles.btn} onClick={() => setShowStuff(true)}>🛍️ Your Stuff ({save.stuff.length})</button>}
+      {showStuff && <StuffBox stuff={save.stuff} onClose={() => setShowStuff(false)} />}
       <Link className={styles.back} to="/">← Back to GameHub</Link>
     </div></div>
   )
@@ -123,10 +133,26 @@ export default function RabbitHole() {
       <p className={styles.tag}>You fell {BOTTOM_DEPTH} ads deep and reached the bottom of the rabbit hole. Down here it's… just more rabbit hole.</p>
       <Trail trail={trail} />
       <p className={styles.small}>+50 GameHub coins!</p>
-      <div className={styles.row}><button className={styles.bigBtn} onClick={() => startGame(pick(trail), depth)}>Keep falling</button><button className={styles.btn} onClick={() => setScreen('title')}>Climb out</button></div>
+      <div className={styles.row}><button className={styles.bigBtn} onClick={() => openStore(pick(trail), depth)}>Keep falling</button><button className={styles.btn} onClick={() => setScreen('title')}>Climb out</button></div>
     </div></div>
   )
   const blocked = ads.length >= 6
+  const buy = (items) => { const cost = items.reduce((a, i) => a + i.price, 0); if (cost > save.bucks) return false; setSave(sv => { const n = { ...sv, bucks: sv.bucks - cost, stuff: [...sv.stuff, ...items.map(i => ({ name: i.name, emoji: i.emoji, badge: i.badge || null }))] }; writeSave(n); return n }); SFX.cash(); return true }
+  if (screen === 'store') return (
+    <div className={styles.page} style={{ filter: depth >= 8 ? `hue-rotate(${(depth - 7) * 25}deg)` : undefined }}>
+      <div className={styles.hud}>
+        <span className={styles.depth}>🕳️ {depth} ad{depth > 1 ? 's' : ''} deep</span>
+        <span className={styles.where}>🐰 Rabbit Bucks: <b className={styles.bucks}>{save.bucks}</b></span>
+        <button className={styles.btn} onClick={() => setShowStuff(true)}>🛍️ Your Stuff ({save.stuff.length})</button>
+        <button className={styles.btn} onClick={() => setScreen('title')}>Quit</button>
+      </div>
+      <Store key={store.url} store={store} bucks={save.bucks} onBuy={buy} />
+      {blocked && <div className={styles.blocked}>So… many… ads. You can't even see the store anymore!<br />(You're going to have to click one.)</div>}
+      {ads.map(ad => <Ad key={ad.id} ad={ad} onClick={() => clickAd(ad)} onClose={(e) => closeAd(ad, e)} />)}
+      {trail.length > 0 && <Trail trail={trail} small />}
+      {showStuff && <StuffBox stuff={save.stuff} onClose={() => setShowStuff(false)} />}
+    </div>
+  )
   return (
     <div className={styles.page} style={{ filter: depth >= 8 ? `hue-rotate(${(depth - 7) * 25}deg)` : undefined }}>
       <div className={styles.hud}>
@@ -228,5 +254,72 @@ function Game({ game, paused }) {
       <div className={styles.gameTitle}><b>{g0.title}</b><span>{g0.hint}</span><span className={styles.score}>Score: {score}</span></div>
       <canvas ref={ref} width={640} height={440} className={styles.canvas} />
     </div>
+  )
+}
+
+// ── a store that sells exactly the thing from the ad ──
+function Store({ store, bucks, onBuy }) {
+  const [cart, setCart] = useState([])
+  const [cartOpen, setCartOpen] = useState(false)
+  const [receipt, setReceipt] = useState(null)
+  const [msg, setMsg] = useState(null)
+  const flash = (t) => { setMsg(t); setTimeout(() => setMsg(null), 1800) }
+  const add = (it) => { if (it.silly) { SFX.bad(); flash(`You don't have ${it.silly}!`); return } setCart(c => [...c, it]); SFX.cart(); flash(`🛒 Added ${it.name}!`) }
+  const total = cart.reduce((a, i) => a + i.price, 0)
+  const checkout = () => { if (!cart.length) return; if (!onBuy(cart)) { SFX.bad(); flash('Not enough Rabbit Bucks! (Every new store gives you a welcome bonus.)'); return } setReceipt(cart); setCart([]); setCartOpen(false) }
+  const P = store.product, M = store.main
+  const card = (it, big) => (
+    <div key={it.id} className={big ? styles.mainCard : styles.itemCard}>
+      <div className={styles.itemPic} style={{ background: P.color }}><span>{it.emoji}</span>{it.badge && <i>{it.badge}</i>}{M.sale && big && <em>SALE!</em>}</div>
+      <div className={styles.itemInfo}>
+        <b>{it.name}</b>
+        <small>{it.desc}</small>
+        <span className={styles.stars}>{'★'.repeat(3 + (it.name.length % 3))}{'☆'.repeat(2 - (it.name.length % 3))} <small>({(it.name.length * 137) % 9000 + 12} reviews)</small></span>
+        <span className={styles.price}>{it.silly ? it.silly : <>🐰 {it.price}{big && M.sale && <s>🐰 {it.price * 3}</s>}</>}</span>
+        <button className={styles.addBtn} onClick={() => add(it)}>{big ? 'ADD TO CART' : 'Add to cart'}</button>
+      </div>
+    </div>
+  )
+  return (
+    <div className={styles.browser}>
+      <div className={styles.chrome}><span className={styles.dots}><i /><i /><i /></span><div className={styles.urlBar}>🔒 {store.url}</div><button className={styles.cartBtn} onClick={() => setCartOpen(o => !o)}>🛒 {cart.length}</button></div>
+      <div className={styles.site}>
+        <div className={styles.siteBanner}>{store.banner}</div>
+        <header className={styles.siteHead} style={{ background: P.color }}><span>{P.emoji}</span><h1>{store.name}</h1><small>"{P.tag}"</small></header>
+        {card(M, true)}
+        <h2>You might also like</h2>
+        <div className={styles.itemGrid}>{store.items.map(it => card(it, false))}</div>
+        <h2>Customer reviews</h2>
+        <div className={styles.reviews}>{store.reviews.map((r, i) => <div key={i} className={styles.review}><b>{r.who}</b> <span className={styles.stars}>{'★'.repeat(r.stars)}{'☆'.repeat(5 - r.stars)}</span><p>{r.text}</p></div>)}</div>
+        <footer className={styles.siteFoot}>© {store.name}. All rights reserved. Some wrongs reserved too. This is a pretend store: nothing here is real, and Rabbit Bucks aren't real money. (Probably.)</footer>
+      </div>
+      {cartOpen && (
+        <div className={styles.cart}>
+          <h3>🛒 Your cart</h3>
+          {cart.length === 0 ? <p>It's empty. Like a sock with no foot.</p> : cart.map((it, i) => <div key={i} className={styles.cartRow}><span>{it.emoji}{it.badge}</span><span>{it.name}</span><b>🐰 {it.price}</b><button onClick={() => setCart(c => c.filter((_, j) => j !== i))}>✕</button></div>)}
+          <div className={styles.cartTotal}>Total: 🐰 {total} <small>(you have 🐰 {bucks})</small></div>
+          <button className={styles.addBtn} disabled={!cart.length} onClick={checkout}>CHECK OUT</button>
+        </div>
+      )}
+      {msg && <div className={styles.toast}>{msg}</div>}
+      {receipt && (
+        <div className={styles.receiptWrap} onClick={() => setReceipt(null)}><div className={styles.receipt}>
+          <h3>🧾 THANK YOU FOR YOUR ORDER!</h3>
+          {receipt.map((it, i) => <div key={i}>{it.emoji} {it.name} …… 🐰 {it.price}</div>)}
+          <p>Estimated delivery: {DELIVERY[(receipt.length + receipt[0].name.length) % DELIVERY.length]}</p>
+          <small>Your new stuff is in 🛍️ Your Stuff. (Click to close.)</small>
+        </div></div>
+      )}
+    </div>
+  )
+}
+const DELIVERY = ['next Tuesday (in the year 3024)', 'whenever the goose feels like it', 'yesterday', 'in 4 to 6 business centuries', "it's already behind you"]
+function StuffBox({ stuff, onClose }) {
+  return (
+    <div className={styles.receiptWrap} onClick={onClose}><div className={styles.stuffBox} onClick={e => e.stopPropagation()}>
+      <h3>🛍️ Your Stuff ({stuff.length})</h3>
+      {stuff.length === 0 ? <p>Nothing yet. Go buy something weird!</p> : <div className={styles.stuffGrid}>{stuff.map((it, i) => <div key={i} title={it.name}><span>{it.emoji}{it.badge && <i>{it.badge}</i>}</span><small>{it.name}</small></div>)}</div>}
+      <button className={styles.bigBtn} onClick={onClose}>Close</button>
+    </div></div>
   )
 }
