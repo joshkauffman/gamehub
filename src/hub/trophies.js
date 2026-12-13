@@ -63,6 +63,11 @@ const READERS = {
     if (!kinds) return null
     return { medal: medal(kinds / 60), stats: [`🍪 ${kinds} different cards`, `🪙 ${s.coins} coins`] }
   },
+  'the-game': () => {
+    const s = json('the-game-v1')
+    if (!s || !s.deepest) return null
+    return { medal: s.deepest >= 16 ? 'gold' : s.deepest >= 8 ? 'silver' : 'bronze', stats: [`📺 game #${s.deepest} deep`, '🏆 You can\'t win.'] }
+  },
   'rabbit-hole': () => {
     const s = json('rabbit-hole-v1')
     if (!s || !s.best) return null

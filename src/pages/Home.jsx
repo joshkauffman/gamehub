@@ -225,6 +225,13 @@ export const CATEGORIES = [
         path: '/avatar',
       },
       {
+        id: 'the-game',
+        title: 'The Game',
+        description: "It's a game. You play a game. You're a kid in a room with a TV — jump on the bed, pet the cat, climb up to the TV and play a game on it… and now you're the kid inside THAT game, in their room, with their TV. Every game down looks older: 16-bit, 8-bit, a pocket handheld, black and white, made of letters, a text adventure, and finally just a button that says Play a game. Then it starts all over again, deeper. You can't win. (But you can lose The Game.)",
+        emoji: '📺',
+        path: '/the-game',
+      },
+      {
         id: 'rabbit-hole',
         title: 'Rabbit Hole',
         description: "Play a little game. Just a little one. Pop some balloons, catch some apples… and then an AD pops up. Ignore it and more ads keep coming (closing them makes MORE) until you have to click one. Then you fall down the rabbit hole to a store that sells whatever super random thing it was for: the ONE (1) Left Sock Superstore, Rent-A-Goose Mart, the Haunted Toaster Emporium… Shop with pretend Rabbit Bucks, read the silly reviews, collect Your Stuff… until the ads pop up again. How deep can you go?",
