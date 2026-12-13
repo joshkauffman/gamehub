@@ -349,6 +349,18 @@ function stepPlayer(w, input, dt) {
   const fx = -Math.sin(p.yaw), fz = -Math.cos(p.yaw), rx = Math.cos(p.yaw), rz = -Math.sin(p.yaw)
   let mx = fx * (input.fwd || 0) + rx * (input.side || 0), mz = fz * (input.fwd || 0) + rz * (input.side || 0)
   if (p.chargeT > 0 || p.dashT > 0) { mx = fx; mz = fz }
+  // the Keep's stairs: just hold W to climb (S to go down) — no steering needed
+  const K = KEEP, sp0 = w.inHideout || is(w, 'ghost') || p.burrow > 0 ? null : spiralAt(p.x, p.z, p.y)
+  p.onStairs = !!(sp0 && sp0.h !== null && p.y > groundH(p.x, p.z) + 0.2)
+  if (p.onStairs && (input.fwd || 0) !== 0 && !(p.chargeT > 0 || p.dashT > 0)) {
+    const a = Math.atan2(p.z - K.z, p.x - K.x), dir = input.fwd > 0 ? 1 : -1, d = Math.hypot(p.x - K.x, p.z - K.z)
+    let tx = -Math.sin(a) * dir, tz = Math.cos(a) * dir
+    const mid = (K.stairIn + K.stairOut) / 2; tx += Math.cos(a) * (mid - d) * 0.5; tz += Math.sin(a) * (mid - d) * 0.5 // stay in the middle
+    if (dir > 0 && p.y > K.towerTop - 0.7) { tx = K.x - p.x; tz = K.z - p.z } // at the top: step onto the roof
+    const tl = Math.hypot(tx, tz) || 1; mx = tx / tl; mz = tz / tl
+    p.stairYaw = Math.atan2(-mx, -mz)
+    if (!w.stairMsg) { w.stairMsg = true; msg(w, '🪜 Just hold W to climb the stairs (S to go down)!', true) }
+  }
   const ml = Math.hypot(mx, mz); if (ml > 1) { mx /= ml; mz /= ml }
   const k = p.onGround || is(w, 'bat') || is(w, 'ghost') ? 12 : 4
   p.vx += (mx * speed - p.vx) * Math.min(1, dt * k); p.vz += (mz * speed - p.vz) * Math.min(1, dt * k)
@@ -364,6 +376,7 @@ function stepPlayer(w, input, dt) {
       const dx = x - o.x, dz = z - o.z, dd = d || 0.01
       const rr = def.r * (o.scale || 1) + 0.45; x = o.x + dx / dd * rr; z = o.z + dz / dd * rr
     }
+    if (p.onStairs) { const d = Math.hypot(x - K.x, z - K.z), lim = K.stairOut - 0.45; if (d > lim) { x = K.x + (x - K.x) / d * lim; z = K.z + (z - K.z) / d * lim } } // the railing
     if (!(is(w, 'ghost') || p.burrow > 0 || w.inHideout)) { const sp = spiralAt(x, z, p.y); if (sp && sp.h === null && !spiralAt(p.x, p.z, p.y)) { x = p.x; z = p.z } }
     p.x = x; p.z = z
   }

@@ -85,7 +85,7 @@ export const REGIONS = {
   keep: { name: 'The Monstrosity\'s Keep', x: -340, z: -30, r: 74 }, // west: a crooked castle of monsters, TV halls, and… nothing at the top
 }
 // the Keep: a crooked castle. Outer walls, a hall of TVs, and a tall tower with stairs spiralling up
-export const KEEP = { x: -340, z: -30, wallR: 50, towerR: 7.5, towerTop: 24, stairIn: 7.7, stairOut: 11.2, turnH: 12, hallX0: -340 + 11, hallX1: -340 + 48, hallW: 3.2 }
+export const KEEP = { x: -340, z: -30, wallR: 50, towerR: 7.5, towerTop: 24, stairIn: 7.7, stairOut: 12.6, turnH: 12, hallX0: -340 + 11, hallX1: -340 + 48, hallW: 3.2 }
 // ── teleporters: one in each place. Walk up, press E, pick where to go.
 // (A place shows up once you've found it on foot. Localhost: all of them.)
 export const TELEPORTERS = {

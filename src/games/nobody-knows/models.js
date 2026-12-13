@@ -215,10 +215,13 @@ export function makeObject(o) {
     // the stairs spiral up around it (twice), with a landing at the top
     const R = (KEEP.stairIn + KEEP.stairOut) / 2, W = KEEP.stairOut - KEEP.stairIn
     for (let turn = 0; turn < 2; turn++) for (let i = 0; i < 32; i++) {
-      const a = (i + 0.5) / 32 * Math.PI * 2, top = turn * KEEP.turnH + (i + 1) * KEEP.turnH / 32, bottom = turn === 0 ? 0 : top - KEEP.turnH + 0.4
+      const a = (i + 0.5) / 32 * Math.PI * 2, top = turn * KEEP.turnH + (i + 1) * KEEP.turnH / 32, bottom = turn === 0 ? 0 : top - 0.9 // the upper flight is a slab, so the lower flight has room
       const st = box(W, top - bottom, 2 * Math.PI * R / 32 + 0.1, i % 2 ? 0x6a6478 : 0x5e5a6e); st.position.set(Math.cos(a) * R, (top + bottom) / 2, Math.sin(a) * R); st.rotation.y = -a; g.add(st)
+      if (turn === 1 && i % 4 === 0) { const pil = cyl(0.3, 0.3, KEEP.turnH - 1.2, 0x4e4a5c, 6); pil.position.set(Math.cos(a) * (KEEP.stairOut - 0.5), top - KEEP.turnH / 2 - 0.3, Math.sin(a) * (KEEP.stairOut - 0.5)); g.add(pil) }
     }
-    for (let i = 0; i < 3; i++) { const a = (i + 0.5) / 32 * Math.PI * 2, top = KEEP.turnH * 2; const st = box(W, KEEP.turnH - 0.4, 2 * Math.PI * R / 32 + 0.1, 0x6a6478); st.position.set(Math.cos(a) * R, top - (KEEP.turnH - 0.4) / 2, Math.sin(a) * R); st.rotation.y = -a; g.add(st) }
+    // railings along the outside edge, so you can't fall off
+    for (let turn = 0; turn < 2; turn++) for (let i = 0; i < 32; i += 2) { const a = (i + 0.5) / 32 * Math.PI * 2, top = turn * KEEP.turnH + (i + 1) * KEEP.turnH / 32; const post = cyl(0.1, 0.1, 1.1, 0x3a3448, 5); post.position.set(Math.cos(a) * (KEEP.stairOut - 0.2), top + 0.55, Math.sin(a) * (KEEP.stairOut - 0.2)); g.add(post); const a2 = (i + 2.5) / 32 * Math.PI * 2, top2 = top + KEEP.turnH / 16; const rail = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 1, 5), M(0x8a6a4a)); const p1 = new THREE.Vector3(Math.cos(a) * (KEEP.stairOut - 0.2), top + 1.1, Math.sin(a) * (KEEP.stairOut - 0.2)), p2 = new THREE.Vector3(Math.cos(a2) * (KEEP.stairOut - 0.2), top2 + 1.1, Math.sin(a2) * (KEEP.stairOut - 0.2)); rail.position.copy(p1).add(p2).multiplyScalar(0.5); rail.scale.y = p1.distanceTo(p2); rail.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), p2.clone().sub(p1).normalize()); g.add(rail) }
+    for (let i = 0; i < 3; i++) { const a = (i + 0.5) / 32 * Math.PI * 2, top = KEEP.turnH * 2; const st = box(W, 0.9, 2 * Math.PI * R / 32 + 0.1, 0x6a6478); st.position.set(Math.cos(a) * R, top - 0.45, Math.sin(a) * R); st.rotation.y = -a; g.add(st) }
   } else if (k === 'gargoyle') {
     g.add(at(box(1.4, 0.6, 1.4, 0x6a6478), 0, 0.3, 0)); const b = ball(0.6, 0x7a7488, 8); b.scale.set(1, 1.1, 0.9); b.position.y = 1.2; g.add(b); const hd = ball(0.4, 0x7a7488, 8); hd.position.set(0, 1.9, 0.3); g.add(hd)
     for (const sd of [-1, 1]) { g.add(at(cone(0.1, 0.4, 0x7a7488, 4), sd * 0.22, 2.3, 0.3)); const wg = box(0.8, 0.6, 0.08, 0x6a6478); wg.position.set(sd * 0.7, 1.5, -0.2); wg.rotation.z = sd * 0.6; g.add(wg); g.add(at(new THREE.Mesh(new THREE.SphereGeometry(0.07, 6, 4), B(0xff4a4a)), sd * 0.14, 1.95, 0.65)) }

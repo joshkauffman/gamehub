@@ -429,9 +429,17 @@ function Game({ save, onQuit }) {
       voidFloor.position.set(p.x, -3, p.z); grid.position.set(Math.round(p.x / 4) * 4, -2.97, Math.round(p.z / 4) * 4)
       voidHum(Math.max(0, Math.min(1, (d - 130) / 80)))
       // ── camera: behind and above you ──
+      // on the Keep's stairs, the camera turns to follow the spiral
+      if (p.onStairs && (K.w || K.arrowup) && p.stairYaw != null) { let dy = p.stairYaw - cam.current.yaw; while (dy > Math.PI) dy -= Math.PI * 2; while (dy < -Math.PI) dy += Math.PI * 2; cam.current.yaw += dy * Math.min(1, dt * 2.5) }
       const fs = w.combo || [w.form], dist = Math.max(...fs.map(f => CAM_DIST[f])) * (w.inHideout ? 0.75 : 1), lookY = Math.max(1.4, ...fs.map(f => LOOK_Y[f] || 0)) * (w.combo ? 0.8 : 1), cy = cam.current.yaw, cp = cam.current.pitch
       tmpV.set(p.x + Math.sin(cy) * Math.cos(cp) * dist, p.y + lookY + Math.sin(cp) * dist, p.z + Math.cos(cy) * Math.cos(cp) * dist)
       tmpV.y = Math.max(tmpV.y, (w.inHideout ? 0 : groundH(tmpV.x, tmpV.z)) + 0.5); if (w.inHideout) tmpV.y = Math.min(tmpV.y, 8.5)
+      // the Keep's tower: on the stairs, watch from outside the tower (so the wall never blocks your view)
+      const kd = Math.hypot(p.x - KEEP.x, p.z - KEEP.z)
+      if (!w.inHideout && kd < KEEP.stairOut + 0.6 && p.y > 0.4 && p.y < KEEP.towerTop - 0.3) {
+        const ka = Math.atan2(p.z - KEEP.z, p.x - KEEP.x) - 0.32, kr = KEEP.stairOut + 7.5
+        tmpV.set(KEEP.x + Math.cos(ka) * kr, p.y + 4.5, KEEP.z + Math.sin(ka) * kr)
+      } else { const cd = Math.hypot(tmpV.x - KEEP.x, tmpV.z - KEEP.z); if (cd < KEEP.stairOut + 0.5 && tmpV.y < KEEP.towerTop + 0.5) { if (kd < KEEP.towerR + 0.5) tmpV.y = Math.max(tmpV.y, KEEP.towerTop + 2.5); else { tmpV.x = KEEP.x + (tmpV.x - KEEP.x) / (cd || 1) * (KEEP.stairOut + 0.6); tmpV.z = KEEP.z + (tmpV.z - KEEP.z) / (cd || 1) * (KEEP.stairOut + 0.6) } } }
       camera.position.lerp(tmpV, Math.min(1, dt * 12))
       if (w.shake > 0) { w.shake -= dt; camera.position.x += (Math.random() - 0.5) * w.shake; camera.position.y += (Math.random() - 0.5) * w.shake }
       camera.lookAt(p.x, p.y + lookY, p.z)
