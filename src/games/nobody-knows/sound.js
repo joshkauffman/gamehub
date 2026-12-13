@@ -70,6 +70,12 @@ export const sfx = {
   fire: () => { noise(0.6, { vol: 0.35, freq: 700, q: 0.3 }); tone(120, 0.5, { type: 'sawtooth', slide: -40, vol: 0.06 }) },
   ice: () => { [2000, 2600, 3200, 2400].forEach((f, i) => tone(f, 0.15, { type: 'sine', vol: 0.05, delay: i * 0.05 })); noise(0.4, { vol: 0.15, freq: 5000, q: 0.5 }) },
   tvScream: () => { noise(1.2, { vol: 0.55, freq: 2500, q: 0.2 }); tone(90, 1, { type: 'sawtooth', slide: 600, vol: 0.12 }); tone(95, 1, { type: 'square', slide: 400, vol: 0.06 }) },
+  bossStart: () => { [55, 58.3, 82.4].forEach((f, i) => tone(f, 2.4, { type: 'sawtooth', vol: 0.09, delay: i * 0.05 })); noise(1.5, { vol: 0.1, freq: 120 }) },
+  step: () => noise(0.12, { vol: 0.18, freq: 160, q: 0.8 }),
+  whoosh: () => noise(0.4, { vol: 0.18, freq: 900, q: 0.4 }),
+  nothingHit: () => { tone(800, 0.25, { type: 'sine', slide: -700, vol: 0.12 }); tone(1600, 0.2, { type: 'sine', slide: -1400, vol: 0.06, delay: 0.03 }) },
+  silence: () => tone(40, 0.05, { type: 'sine', vol: 0.001 }),
+  zoomOut: () => { tone(200, 2.6, { type: 'sine', slide: -150, vol: 0.08 }); tone(400, 2.6, { type: 'triangle', slide: -300, vol: 0.04 }) },
   night: () => [0, 0.5].forEach(d => tone(420, 0.35, { type: 'sine', slide: -60, vol: 0.06, delay: d })),
   morning: () => [1200, 1500, 1800, 1500].forEach((f, i) => tone(f, 0.08, { type: 'sine', vol: 0.05, delay: i * 0.09 })),
 }

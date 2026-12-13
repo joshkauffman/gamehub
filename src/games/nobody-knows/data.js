@@ -68,7 +68,13 @@ export const OBJ = {
   static: { r: 2.2, top: 0, hp: 0 },                                  // step on it and you get teleported
   missing: { r: 1.1, top: 2.2, hp: 20, eat: true, solid: true },     // a cube with its texture missing
   sign: { r: 0.3, top: 2.4, hp: 0, solid: true },
-  teleporter: { r: 1.8, top: 0.3, hp: 0 },                          // a pad you can stand on                    // signposts at the edge of the fields
+  teleporter: { r: 1.8, top: 0.3, hp: 0 },
+  // the Keep
+  kwall: { r: 2.3, top: 9, hp: 0, solid: true },
+  ktower: { r: 3, top: 14, hp: 0, solid: true },
+  hallwall: { r: 1.5, top: 5, hp: 0, solid: true },
+  kkeep: { r: 7.5, top: 24, hp: 0, solid: true },
+  gargoyle: { r: 0.9, top: 2.6, hp: 0, solid: true },                          // a pad you can stand on                    // signposts at the edge of the fields
 }
 // ── the other places, out past the white nothing ──
 // You only find them by wandering out into the void. Nobody can explain them.
@@ -76,7 +82,10 @@ export const REGIONS = {
   forest: { name: 'An upside-down forest', x: 0, z: -300, r: 78 },   // north: trees hang from the sky, rocks float, jumps are floaty
   city: { name: 'A melted city', x: 310, z: 18, r: 84 },            // east: buildings droop like wax, sticky goo puddles
   glitch: { name: 'The glitch zone', x: -24, z: 310, r: 78 },        // south: flickering cubes, static that teleports you
+  keep: { name: 'The Monstrosity\'s Keep', x: -340, z: -30, r: 74 }, // west: a crooked castle of monsters, TV halls, and… nothing at the top
 }
+// the Keep: a crooked castle. Outer walls, a hall of TVs, and a tall tower with stairs spiralling up
+export const KEEP = { x: -340, z: -30, wallR: 50, towerR: 7.5, towerTop: 24, stairIn: 7.7, stairOut: 11.2, turnH: 12, hallX0: -340 + 11, hallX1: -340 + 48, hallW: 3.2 }
 // ── teleporters: one in each place. Walk up, press E, pick where to go.
 // (A place shows up once you've found it on foot. Localhost: all of them.)
 export const TELEPORTERS = {
@@ -84,6 +93,7 @@ export const TELEPORTERS = {
   forest: { name: REGIONS.forest.name, icon: '🌲', x: REGIONS.forest.x + 6, z: REGIONS.forest.z + 40 },
   city: { name: REGIONS.city.name, icon: '🏙️', x: REGIONS.city.x - 46, z: REGIONS.city.z + 9 },
   glitch: { name: REGIONS.glitch.name, icon: '📺', x: REGIONS.glitch.x + 12, z: REGIONS.glitch.z - 42 },
+  keep: { name: REGIONS.keep.name, icon: '🏰', x: REGIONS.keep.x + 60, z: REGIONS.keep.z + 12 },
 }
 export const REBUILD = 90 // smashed buildings put themselves back together after a while
 
@@ -116,6 +126,7 @@ export const REGION_FOLK = [
   { id: 'wisp', name: 'Wisp', color: 0x6ad8a8, hat: 'none', job: 'lantern', kid: true, region: 'forest', home: [REGIONS.forest.x - 8, REGIONS.forest.z + 30] },
   { id: 'mayordrip', name: 'Mayor Drip', color: 0xd88a3a, hat: 'cap', job: 'cars', region: 'city', home: [REGIONS.city.x - 30, REGIONS.city.z - 4] },
   { id: 'ooze', name: 'Ms. Ooze', color: 0xb84ad8, hat: 'bonnet', job: null, region: 'city', home: [REGIONS.city.x - 10, REGIONS.city.z + 10] },
+  { id: 'grumble', name: 'Grumble', color: 0x6ab86a, hat: 'none', job: null, region: 'keep', big: true, home: [REGIONS.keep.x + 30, REGIONS.keep.z + 16] },
   { id: 'pixl', name: 'Pixl', color: 0x3ad8ff, hat: 'bow', job: 'pixels', region: 'glitch', home: [REGIONS.glitch.x - 6, REGIONS.glitch.z - 26] },
 ]
 export const ALL_FOLK = () => [...VILLAGERS, ...REGION_FOLK]
@@ -138,6 +149,7 @@ export const VILLAGER_LINES = {
   angry: ['GET IT!', 'You SMASHED my HOUSE!', 'Throw the tomatoes!', 'That\'s it, you\'re in trouble now!'],
   where_forest: ['Everything here hangs down. Or is it up? Nobody knows.', 'Jump! It\'s fun here. You float.', 'The trees don\'t mind being upside down.'],
   where_city: ['The buildings have always been a bit melty.', 'Mind the goo. It\'s sticky.', 'Some days the street is longer. Today it\'s long.'],
+  where_keep: ['Welcome to the Keep! Everyone here is a monster. You\'ll fit right in.', 'Don\'t go up the tower. There\'s nothing up there. Literally. NOTHING.', 'The TVs in the hall were here before any of us.', 'You\'re a monster? Same! High five! …do you have hands?'],
   where_glitch: ['*bzzt* Don\'t step on the static. Or do! It\'s fun.', 'Th-th-this place is fine. F-f-fine.', 'Sometimes I flicker. Do you flicker?'],
   where: ['Where are we? I… don\'t actually know. Funny, I never thought about it.', 'How long have we been here? Always, I think.', 'Past the fields there\'s just white. Nobody goes there.', 'This place? It\'s just… here.'],
 }
@@ -161,7 +173,7 @@ export const HIDEOUT = { x: 1200, z: 1200, r: 11, ladder: [1200, 1209] }
 export const CREATURE_BOOK = [
   ['villager', '🧑', 'Villagers'], ['sheep', '🐑', 'Sheep'], ['cow', '🐄', 'Cows'], ['chicken', '🐔', 'Chickens'], ['cat', '🐈', 'Whisk the cat'],
   ['staticbunny', '🐰', 'Static Bunny'], ['doubledog', '🐕', 'Double Dog'], ['polybird', '🐦', 'Polygon Bird'], ['errorcube', '❗', 'Error Cube'],
-  ['shadowpuff', '⚫', 'Shadow Puff'], ['moonjelly', '🪼', 'Moon Jelly'], ['stranger', '👤', 'The Stranger'],
+  ['shadowpuff', '⚫', 'Shadow Puff'], ['moonjelly', '🪼', 'Moon Jelly'], ['stranger', '👤', 'The Stranger'], ['nothing', '　', 'Nothing'],
 ]
 
 // ── secrets (12) ── how: what it takes to find it
@@ -189,6 +201,8 @@ export const SECRETS = [
   // the glitch zone
   { id: 'error', name: 'The Error Message', x: REGIONS.glitch.x + 4, z: REGIONS.glitch.z - 6, y: 0, how: 'touch', text: 'A giant window floats here. It says: "ERROR: nobody knows". There\'s an OK button. You press it. Nothing happens. It feels OK.' },
   { id: 'reflection', name: 'Your Reflection', x: REGIONS.glitch.x - 30, z: REGIONS.glitch.z + 22, y: 0, how: 'touch', text: 'There\'s another one of you standing here. It copies everything you do. Then, just once, it doesn\'t.' },
+  { id: 'tvhall', name: 'The TV That Shows You', x: REGIONS.keep.x + 13, z: REGIONS.keep.z, y: 0, how: 'touch', text: 'At the end of the hall, one TV isn\'t showing static. It\'s showing YOU, from behind. You turn around. Nothing. You turn back. Static.' },
+  { id: 'speck', name: 'A Tiny Something', x: 0, z: 0, y: -999, how: 'special', text: 'You beat Nothing. Nothing happened. But there\'s this: a tiny glowing speck. It was there the whole time. Or it wasn\'t.' },
   { id: 'missing', name: 'The Missing Texture', x: REGIONS.glitch.x + 28, z: REGIONS.glitch.z + 26, y: 0, how: 'break', obj: 'missingcube', text: 'You broke the cube with no texture. Inside: another cube with no texture. You decide to leave it.' },
 ]
 
@@ -201,3 +215,8 @@ export const STRANGER_LINES = [
   'I could fix you. Or I could let you break everything. Your choice. Meet me once more.',
 ]
 export const STRANGER_MEETS = 5
+
+// ── the boss at the top of the Keep: it's nothing. But it's still something. Somehow still nothing.
+export const NOTHING_HP = 120
+// the stranger's big secret (if you meet them as a monster)
+export const THE_SECRET = ['You want to know the secret? Fine. Since you asked like THAT.', 'This place isn\'t a place. It\'s a game. Inside a game.', 'And someone is playing it. Right now.', '…say hi.']

@@ -1,7 +1,7 @@
 // ── Nobody Knows — 3D models ───────────────────────────────────────────
 import * as THREE from 'three'
 import { toonMat, addInkOutline, cartoonEye, contactShadow } from '../shared/charKit.js'
-import { CHUNK, OBJ, POND, STAIRS, VILLAGE_R, WORLD_R, REGIONS } from './data.js'
+import { CHUNK, OBJ, POND, STAIRS, VILLAGE_R, WORLD_R, REGIONS, KEEP } from './data.js'
 import { groundH, regionAt } from './world.js'
 
 const M = (c, extra) => toonMat(c, extra)
@@ -31,6 +31,7 @@ export function makeGroundTile(cx, cz) {
       const R = REGIONS[reg], rd = Math.hypot(x - R.x, z - R.z)
       if (reg === 'forest') c.set(0x4a8a5a).lerp(new THREE.Color(0x7a5aa8), (Math.sin(x * 0.2) * Math.cos(z * 0.23) + 1) / 2 * 0.5)
       else if (reg === 'city') { const street = Math.abs(x - R.x) < 5 || Math.abs(z - R.z) < 5, side = Math.abs(x - R.x) < 7 || Math.abs(z - R.z) < 7; c.set(street ? 0x5a5a64 : side ? 0xb0a8a0 : 0x8a8490); if (street && (Math.abs(x - R.x) < 0.25 || Math.abs(z - R.z) < 0.25)) c.set(0xffd84a) }
+      else if (reg === 'keep') { const hall = Math.abs(z - KEEP.z) < KEEP.hallW && x > KEEP.hallX0 - 2 && x < KEEP.hallX1 + 4; const flag = ((Math.floor(x / 2.5) + Math.floor(z / 2.5)) & 1); c.set(hall ? 0x2a2434 : flag ? 0x5a5468 : 0x4e4a5c); if (!hall && Math.sin(x * 0.4) * Math.cos(z * 0.35) > 0.7) c.set(0x5a4a7a) }
       else { const chk = (Math.floor(x / 2) + Math.floor(z / 2)) & 1, hue = (Math.floor(x / 6) * 7 + Math.floor(z / 6) * 3) % 3; c.set(chk ? [0xff4ab8, 0x3ad8ff, 0xb84aff][hue] : 0x2a2440); if ((Math.floor(x / 2) * 31 + Math.floor(z / 2) * 17) % 23 === 0) c.set(0xffffff) }
       c.lerp(new THREE.Color(1, 1, 1), Math.max(0, Math.min(1, (rd - (R.r - 10)) / 10))) // fades into the void at the edges
     } else if (d > WORLD_R + 4) { c.setRGB(1, 1, 1) } else {
@@ -177,7 +178,7 @@ export function makeObject(o) {
     g.add(at(new THREE.Mesh(new THREE.BoxGeometry(2, 2, 2), new THREE.MeshBasicMaterial({ map: t })), 0, 1.1, 0))
   } else if (k === 'sign') {
     g.add(at(cyl(0.1, 0.1, 2.4, 0x7a5232, 6), 0, 1.2, 0))
-    const icon = { forest: '🌲', city: '🏙️', glitch: '📺' }[o.points] || '?'
+    const icon = { forest: '🌲', city: '🏙️', glitch: '📺', keep: '🏰' }[o.points] || '?'
     const c = document.createElement('canvas'); c.width = 128; c.height = 64; const cx = c.getContext('2d'); cx.fillStyle = '#c9a070'; cx.fillRect(0, 0, 128, 64); cx.font = '40px serif'; cx.textAlign = 'center'; cx.fillText(icon + ' ➜', 64, 46)
     const board = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.9, 0.1), [M(0xc9a070), M(0xc9a070), M(0xc9a070), M(0xc9a070), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c) }), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c) })])
     board.position.y = 2.1; board.rotation.y = Math.PI / 2; g.add(board)
@@ -191,13 +192,44 @@ export function makeObject(o) {
     const cube = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ map: staticTexture() })); cube.position.y = 2.4; cube.name = 'tpCube'; g.add(cube)
     const beam = new THREE.Mesh(new THREE.CylinderGeometry(1.3, 1.3, 4, 16, 1, true), new THREE.MeshBasicMaterial({ color: 0x8affff, transparent: true, opacity: 0.18, side: THREE.DoubleSide, depthWrite: false })); beam.position.y = 2.2; beam.name = 'tpBeam'; g.add(beam)
   }
+  else if (k === 'kwall') {
+    const h = o.top || 9, m = box(4.8, h, 2, 0x5a5468); m.position.y = h / 2; m.rotation.z = Math.sin(o.id) * 0.04; g.add(m) // crooked
+    for (let i = -1; i <= 1; i++) g.add(at(box(1, 1, 2.1, 0x4e4a5c), i * 1.7, h + 0.5, 0))
+    if (o.id % 5 === 0) { const vine = box(0.4, h * 0.7, 0.1, 0x4a7a3a); vine.position.set(Math.sin(o.id) * 1.4, h * 0.45, 1.05); g.add(vine) }
+  } else if (k === 'ktower') {
+    const h = o.top || 13; g.add(at(cyl(3, 3.4, h, 0x5a5468, 10), 0, h / 2, 0)); const roof = cone(3.8, 5, 0x3a2a5a, 10); roof.position.y = h + 2.5; roof.rotation.z = 0.15; g.add(roof)
+    for (let i = 0; i < 2; i++) { const win = box(0.9, 1.4, 0.2, 0x1a1424); win.position.set(0, h * 0.5 + i * 3, 3.1); g.add(win); for (const sd of [-1, 1]) g.add(at(new THREE.Mesh(new THREE.SphereGeometry(0.1, 6, 4), B(0xffe14a)), sd * 0.2, h * 0.5 + i * 3 + 0.2, 3.2)) } // eyes peeking out
+  } else if (k === 'hallwall') {
+    // the TV hall: walls lined with old TVs showing static, and a roof
+    g.add(at(box(3, 5, 1, 0x3a3448), 0, 2.5, 0))
+    const tv = new THREE.Group(); tv.add(box(1.2, 1, 0.8, 0x5a4a3a)); const scr = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.7), new THREE.MeshBasicMaterial({ map: staticTexture() })); scr.position.z = 0.41; tv.add(scr); tv.position.set(0, 2.2 + (o.id % 2) * 0.4, 0.9); tv.rotation.z = Math.sin(o.id * 3) * 0.12; g.add(tv)
+    const roof = box(3, 0.3, KEEP.hallW + 1.6, 0x2a2434); roof.position.set(0, 5.15, (KEEP.hallW + 1.6) / 2 - 0.5); g.add(roof)
+    const light = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.1, 0.3), new THREE.MeshBasicMaterial({ color: 0xd8f0ff })); light.position.set(0, 4.95, KEEP.hallW + 0.6); light.name = 'hallLight'; g.add(light)
+  } else if (k === 'kkeep') {
+    // the crooked tower
+    const body = new THREE.Group(); body.rotation.z = 0.035; body.rotation.x = -0.02; g.add(body)
+    body.add(at(cyl(7.3, 7.8, 24, 0x4e4a5c, 20), 0, 12, 0))
+    for (let i = 0; i < 18; i++) { const a = i / 18 * Math.PI * 2; put(body, at(box(1.6, 1.4, 1.2, 0x5a5468), Math.cos(a) * 7.2, 24.7, Math.sin(a) * 7.2)).rotation.y = -a }
+    for (let f = 0; f < 4; f++) for (let i = 0; i < 4; i++) { const a = i / 4 * Math.PI * 2 + f * 0.7; const win = box(1, 1.6, 0.2, 0x1a1424); win.position.set(Math.cos(a) * 7.45, 4 + f * 5, Math.sin(a) * 7.45); win.rotation.y = -a + Math.PI / 2; body.add(win); if ((f + i) % 2) for (const sd of [-1, 1]) { const e = new THREE.Mesh(new THREE.SphereGeometry(0.12, 6, 4), B([0xffe14a, 0xff4a8a, 0x8affff][(f + i) % 3])); e.position.set(Math.cos(a) * 7.6 + Math.sin(a) * sd * 0.22, 4.3 + f * 5, Math.sin(a) * 7.6 - Math.cos(a) * sd * 0.22); body.add(e) } }
+    const floor = new THREE.Mesh(new THREE.CircleGeometry(7.4, 24), M(0x6a6478)); floor.rotation.x = -Math.PI / 2; floor.position.y = 24.02; g.add(floor)
+    // the stairs spiral up around it (twice), with a landing at the top
+    const R = (KEEP.stairIn + KEEP.stairOut) / 2, W = KEEP.stairOut - KEEP.stairIn
+    for (let turn = 0; turn < 2; turn++) for (let i = 0; i < 32; i++) {
+      const a = (i + 0.5) / 32 * Math.PI * 2, top = turn * KEEP.turnH + (i + 1) * KEEP.turnH / 32, bottom = turn === 0 ? 0 : top - KEEP.turnH + 0.4
+      const st = box(W, top - bottom, 2 * Math.PI * R / 32 + 0.1, i % 2 ? 0x6a6478 : 0x5e5a6e); st.position.set(Math.cos(a) * R, (top + bottom) / 2, Math.sin(a) * R); st.rotation.y = -a; g.add(st)
+    }
+    for (let i = 0; i < 3; i++) { const a = (i + 0.5) / 32 * Math.PI * 2, top = KEEP.turnH * 2; const st = box(W, KEEP.turnH - 0.4, 2 * Math.PI * R / 32 + 0.1, 0x6a6478); st.position.set(Math.cos(a) * R, top - (KEEP.turnH - 0.4) / 2, Math.sin(a) * R); st.rotation.y = -a; g.add(st) }
+  } else if (k === 'gargoyle') {
+    g.add(at(box(1.4, 0.6, 1.4, 0x6a6478), 0, 0.3, 0)); const b = ball(0.6, 0x7a7488, 8); b.scale.set(1, 1.1, 0.9); b.position.y = 1.2; g.add(b); const hd = ball(0.4, 0x7a7488, 8); hd.position.set(0, 1.9, 0.3); g.add(hd)
+    for (const sd of [-1, 1]) { g.add(at(cone(0.1, 0.4, 0x7a7488, 4), sd * 0.22, 2.3, 0.3)); const wg = box(0.8, 0.6, 0.08, 0x6a6478); wg.position.set(sd * 0.7, 1.5, -0.2); wg.rotation.z = sd * 0.6; g.add(wg); g.add(at(new THREE.Mesh(new THREE.SphereGeometry(0.07, 6, 4), B(0xff4a4a)), sd * 0.14, 1.95, 0.65)) }
+  }
   if (o.glitched) g.traverse(m => { if (m.isMesh) m.material = M([0xff4ab8, 0x3ad8ff, 0xb84aff][o.id % 3], { flatShading: true }) })
   // what's left when it's smashed or eaten
   const r = OBJ[k].r
   const rubble = new THREE.Group(); rubble.name = 'rubble'; rubble.visible = false
   if (OBJ[k].hp > 0 && r > 1) for (let i = 0; i < 6; i++) { const b = box(r * 0.4, r * 0.3, r * 0.4, i % 2 ? 0x9a948a : 0x8a6a4a); b.position.set(Math.cos(i * 2.2) * r * 0.5, r * 0.15, Math.sin(i * 2.2) * r * 0.5); b.rotation.y = i; rubble.add(b) }
   g.add(rubble)
-  if ((r > 1 || k === 'tree' || k === 'scarecrow' || k === 'door' || k === 'chair' || k === 'sign' || k === 'mcar') && k !== 'goo' && k !== 'static' && k !== 'gcube' && k !== 'teleporter') addInkOutline(g)
+  if ((r > 1 || k === 'tree' || k === 'scarecrow' || k === 'door' || k === 'chair' || k === 'sign' || k === 'mcar' || k === 'gargoyle') && k !== 'goo' && k !== 'static' && k !== 'gcube' && k !== 'teleporter' && k !== 'kkeep' && k !== 'hallwall') addInkOutline(g)
   if (o.kind === 'frock' || o.kind === 'mtower') g.userData.big = true
   return g
 }
@@ -455,7 +487,7 @@ export function makeNpc(n) {
   const legs = []
   const leg = (x, y, z, h, c, r = 0.09) => { const l = new THREE.Group(); const m = cyl(r, r * 0.8, h, c, 6); m.position.y = -h / 2; l.add(m); l.position.set(x, y, z); body.add(l); legs.push(l); return l }
   if (n.kind === 'villager') {
-    const s = n.kid ? 0.7 : 1
+    const s = n.kid ? 0.7 : n.big ? 1.5 : 1
     const torso = cyl(0.38, 0.48, 1.0, n.color, 10); torso.position.y = 1.2; body.add(torso)
     const head = ball(0.42, 0xf2c8a0, 12); head.position.y = 2.05; body.add(head)
     eyes(body, 0.14, 2.1, 0.36, 0.09)
@@ -571,3 +603,25 @@ export function makeHideout(H, secrets) {
   g.userData.peds = peds
   return g
 }
+
+// ── the top of the Keep: torches and urns (the Nothing knocks them about) ──
+export function makeTorch() {
+  const g = new THREE.Group(); g.add(at(cyl(0.08, 0.1, 1.6, 0x3a3a3a, 6), 0, 0.8, 0)); g.add(at(cyl(0.22, 0.12, 0.3, 0x3a3a3a, 8), 0, 1.65, 0))
+  const fl = new THREE.Group(); fl.name = 'flame'; fl.add(at(new THREE.Mesh(new THREE.ConeGeometry(0.2, 0.6, 6), B(0xff8a1e)), 0, 2.05, 0)); fl.add(at(new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.4, 6), B(0xffe14a)), 0, 2.0, 0)); g.add(fl)
+  return g
+}
+export function makeUrn() { const g = new THREE.Group(); const body = new THREE.Group(); body.name = 'urn'; body.add(at(ball(0.4, 0x8a5a3a, 10), 0, 0.45, 0)); body.add(at(cyl(0.2, 0.28, 0.3, 0x8a5a3a, 10), 0, 0.85, 0)); g.add(body); addInkOutline(g, { width: 0.004 }); return g }
+// the Nothing itself: you can't see it. (The bat's many eyes can, just about.)
+export function makeNothing() {
+  const g = new THREE.Group()
+  // a wobbly bit of air, like heat over a road
+  const shimmer = new THREE.Mesh(new THREE.SphereGeometry(1.1, 16, 12), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.05, depthWrite: false })); shimmer.scale.set(1, 1.7, 1); shimmer.position.y = 1.8; shimmer.name = 'shimmer'; g.add(shimmer)
+  // its outline (only bat-eyes, or a lucky glimpse)
+  const out = new THREE.Group(); out.name = 'outline'; out.visible = false
+  const mat = new THREE.LineBasicMaterial({ color: 0xffffff })
+  for (const [geo, y] of [[new THREE.SphereGeometry(0.7, 10, 8), 3.3], [new THREE.CylinderGeometry(0.6, 0.9, 2.2, 10), 1.9], [new THREE.CylinderGeometry(0.25, 0.2, 1, 6), 0.5]]) { const l = new THREE.LineSegments(new THREE.EdgesGeometry(geo, 1), mat); l.position.y = y; out.add(l) }
+  for (const sd of [-1, 1]) { const arm = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.CylinderGeometry(0.12, 0.1, 2.4, 5)), mat); arm.position.set(sd * 1.1, 1.7, 0); arm.rotation.z = sd * 0.25; out.add(arm) }
+  g.add(out)
+  return g
+}
+export function makeFootprint() { const m = new THREE.Mesh(new THREE.CircleGeometry(0.22, 10), new THREE.MeshBasicMaterial({ color: 0x14101c, transparent: true, opacity: 0.7, depthWrite: false })); m.scale.set(0.8, 1.6, 1); m.rotation.x = -Math.PI / 2; return m }
