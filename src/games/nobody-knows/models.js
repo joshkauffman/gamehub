@@ -183,6 +183,13 @@ export function makeObject(o) {
     const board = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.9, 0.1), [M(0xc9a070), M(0xc9a070), M(0xc9a070), M(0xc9a070), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c) }), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c) })])
     board.position.y = 2.1; board.rotation.y = Math.PI / 2; g.add(board)
   }
+  else if (k === 'petbox') {
+    g.add(at(box(1.8, 1.2, 1.4, 0xc8a06a), 0, 0.6, 0))
+    for (const sd of [-1, 1]) { const flap = box(1.8, 0.06, 0.7, 0xb8905a); flap.position.set(0, 1.22, sd * 0.85); flap.rotation.x = sd * 0.9; g.add(flap) }
+    const inside = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 1.2), new THREE.MeshBasicMaterial({ map: staticTexture() })); inside.rotation.x = -Math.PI / 2; inside.position.y = 1.18; g.add(inside)
+    const c = document.createElement('canvas'); c.width = 256; c.height = 96; const x = c.getContext('2d'); x.fillStyle = '#fff8e0'; x.fillRect(0, 0, 256, 96); x.fillStyle = '#222'; x.font = 'bold 44px sans-serif'; x.textAlign = 'center'; x.fillText('TAKE ONE', 128, 64)
+    const sign = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 0.52), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c) })); sign.position.set(0, 0.65, 0.71); g.add(sign)
+  }
   else if (k === 'teleporter') {
     // a glitchy teleporter: a glowing pad under an arch, with a spinning static cube
     const pad = cyl(1.8, 2, 0.3, 0x2a2440, 20); pad.position.y = 0.15; g.add(pad)
@@ -519,6 +526,12 @@ export function makeNpc(n) {
     else put(body, at(ball(0.44, 0x6a4a2a, 10), 0, 2.15, -0.05)).scale.set(1, 0.9, 1)
     for (const sd of [-1, 1]) { const arm = new THREE.Group(); const a = cyl(0.09, 0.08, 0.75, n.color, 6); a.position.y = -0.35; arm.add(a); arm.add(at(ball(0.11, 0xf2c8a0, 6), 0, -0.75, 0)); arm.position.set(sd * 0.48, 1.6, 0); arm.name = 'arm'; arm.userData.side = sd; body.add(arm) }
     for (const sd of [-1, 1]) leg(sd * 0.18, 0.7, 0, 0.7, 0x4a3a2a, 0.11)
+    // glitch extras (they show up as the villager glitches)
+    const extras = new THREE.Group(); extras.name = 'glitchExtras'; extras.visible = false
+    const third = cartoonEye(0.1); third.position.set(0, 2.32, 0.34); extras.add(third)
+    const head2 = ball(0.24, 0xf2c8a0, 10); head2.position.set(0.48, 2.0, 0); extras.add(head2); const e2 = cartoonEye(0.06); e2.position.set(0.52, 2.05, 0.2); extras.add(e2)
+    const armHat = cyl(0.07, 0.06, 0.6, n.color, 6); armHat.position.set(-0.1, 2.75, 0); armHat.rotation.z = 0.4; extras.add(armHat); extras.add(at(ball(0.09, 0xf2c8a0, 6), -0.22, 3.05, 0))
+    body.add(extras)
     g.scale.setScalar(s)
   } else if (n.kind === 'sheep' || n.kind === 'cow') {
     const sheep = n.kind === 'sheep'
@@ -564,6 +577,18 @@ export function animateNpc(g, n, t) {
   const moving = Math.hypot(n.vx, n.vz) > 0.4
   legs.forEach((l, i) => { l.rotation.x = moving ? Math.sin(t * 12 + i * Math.PI) * 0.6 : 0 })
   body.rotation.set(0, 0, 0); body.position.y = 0
+  if (n.kind === 'villager') {
+    // glitching villagers: flicker, then extra bits, then little monstrosities now and then
+    const lvl = n.glitchLvl || 0
+    const ex = body.getObjectByName('glitchExtras'); if (ex) ex.visible = lvl >= 2
+    if (lvl >= 1 && Math.random() < 0.03 * lvl) { body.visible = false } else body.visible = true
+    if (lvl >= 1 && Math.sin(t * 0.37 + n.id) > 0.93) body.rotation.y = Math.PI // walking backwards
+    let mon = g.getObjectByName('miniMonster')
+    if (n.monsterT > 0) {
+      if (!mon || mon.userData.f !== n.monsterForm) { if (mon) g.remove(mon); mon = makePlayer(n.monsterForm); mon.name = 'miniMonster'; mon.userData.f = n.monsterForm; mon.scale.setScalar(0.5); g.add(mon) }
+      mon.visible = true; body.visible = false
+    } else if (mon) mon.visible = false
+  }
   if (n.kind === 'villager') {
     const scared = n.mood === 'scared', angry = n.mood === 'angry'
     body.children.forEach(o => { if (o.name === 'arm') o.rotation.z = scared ? o.userData.side * (2.6 + Math.sin(t * 20) * 0.2) : angry ? (o.userData.side > 0 ? Math.sin(t * 6) * 0.5 + 2.6 : 0) : (n.wave > 0 && o.userData.side > 0 ? 2.6 + Math.sin(t * 10) * 0.4 : 0) })
@@ -645,3 +670,106 @@ export function makeNothing() {
   return g
 }
 export function makeFootprint() { const m = new THREE.Mesh(new THREE.CircleGeometry(0.22, 10), new THREE.MeshBasicMaterial({ color: 0x14101c, transparent: true, opacity: 0.7, depthWrite: false })); m.scale.set(0.8, 1.6, 1); m.rotation.x = -Math.PI / 2; return m }
+
+// ── your glitch pet ──
+export function makePet(type) {
+  const g = new THREE.Group(), body = new THREE.Group(); g.add(body)
+  const legs = []
+  if (type === 'minitv') {
+    const tv = new THREE.Group(); tv.add(box(0.7, 0.55, 0.5, 0xe8e8e8)); const scr = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.4), new THREE.MeshBasicMaterial({ map: staticTexture() })); scr.position.z = 0.26; scr.name = 'screen'; tv.add(scr); const scrB = scr.clone(); scrB.rotation.y = Math.PI; scrB.position.z = -0.26; tv.add(scrB)
+    for (const sd of [-1, 1]) { const a = cyl(0.015, 0.015, 0.5, 0x1a1a1a, 4); a.position.set(sd * 0.12, 0.45, 0); a.rotation.z = -sd * 0.4; tv.add(a) }
+    tv.position.y = 0.55; body.add(tv)
+    for (const sd of [-1, 1]) { const l = new THREE.Group(); l.add(at(cyl(0.05, 0.05, 0.28, 0x1a1a1a, 5), 0, -0.14, 0)); l.position.set(sd * 0.18, 0.28, 0); body.add(l); legs.push(l) }
+    const heart = emojiSprite('💗', 0.4); heart.name = 'trick'; heart.position.y = 1.2; heart.visible = false; g.add(heart)
+  } else if (type === 'pixelcat') {
+    const cubes = new THREE.Group(); cubes.name = 'cubes'
+    const add = (x, y, z, c, sz = 0.16) => { const m = box(sz, sz, sz, c); m.position.set(x, y, z); m.userData.home = m.position.clone(); cubes.add(m) }
+    for (let i = -1; i <= 1; i++) for (let j = 0; j < 2; j++) add(i * 0.16, 0.3 + j * 0.16, 0, 0xe8a04a)
+    for (let i = -1; i <= 1; i++) add(i * 0.16, 0.3, -0.16, 0xd8903a)
+    add(0, 0.62, 0.16, 0xe8a04a); add(-0.16, 0.62, 0.16, 0xe8a04a); add(0.16, 0.62, 0.16, 0xe8a04a); add(-0.16, 0.78, 0.16, 0xd8903a); add(0.16, 0.78, 0.16, 0xd8903a)
+    add(-0.07, 0.64, 0.25, 0x111111, 0.06); add(0.07, 0.64, 0.25, 0x111111, 0.06)
+    for (let k = 0; k < 3; k++) add(0, 0.46 + k * 0.14, -0.32 - k * 0.04, 0xe8a04a, 0.1)
+    for (const [x, z] of [[-0.16, 0.1], [0.16, 0.1], [-0.16, -0.16], [0.16, -0.16]]) add(x, 0.12, z, 0xd8903a, 0.12)
+    body.add(cubes)
+  } else if (type === 'staticghost') {
+    const mat = new THREE.MeshBasicMaterial({ map: staticTexture(), transparent: true, opacity: 0.75 })
+    const top = new THREE.Mesh(new THREE.SphereGeometry(0.4, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), mat); top.position.y = 0.5; body.add(top)
+    const skirt = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.48, 0.5, 12, 1, true), mat); skirt.position.y = 0.25; body.add(skirt)
+    for (const sd of [-1, 1]) body.add(at(new THREE.Mesh(new THREE.SphereGeometry(0.07, 6, 4), B(0x111111)), sd * 0.13, 0.6, 0.36))
+    const copy = emojiSprite('❔', 0.45); copy.name = 'copy'; copy.position.y = 1.15; g.add(copy)
+  } else {
+    const c = box(0.6, 0.55, 0.7, M(0xff4a4a, { emissive: 0x3a0000 })); c.position.y = 0.45; body.add(c)
+    body.add(at(box(0.08, 0.24, 0.02, B(0xffffff)), 0, 0.5, 0.36)); body.add(at(box(0.08, 0.07, 0.02, B(0xffffff)), 0, 0.33, 0.36))
+    for (const sd of [-1, 1]) { const ear = box(0.14, 0.24, 0.06, 0xd83a3a); ear.position.set(sd * 0.24, 0.82, 0.1); ear.rotation.z = sd * 0.3; body.add(ear) }
+    const tail = box(0.08, 0.3, 0.08, 0xd83a3a); tail.position.set(0, 0.7, -0.38); tail.rotation.x = -0.5; tail.name = 'tail'; body.add(tail)
+    for (const [x, z] of [[-0.2, 0.2], [0.2, 0.2], [-0.2, -0.2], [0.2, -0.2]]) { const l = new THREE.Group(); l.add(at(box(0.1, 0.2, 0.1, 0xb82a2a), 0, -0.1, 0)); l.position.set(x, 0.2, z); body.add(l); legs.push(l) }
+  }
+  const crown = emojiSprite('👑', 0.4); crown.name = 'crown'; crown.position.y = 1.35; crown.visible = false; g.add(crown)
+  const halo = glowHalo(0xfff6c0, 1.8); halo.name = 'petGlow'; g.add(halo)
+  if (type !== 'staticghost') addInkOutline(g, { width: 0.004 })
+  const sh = contactShadow(0.45); g.add(sh)
+  g.userData = { body, legs, type, shadow: sh }
+  return g
+}
+export function animatePet(g, n, t, level, form) {
+  const { body, legs, type } = g.userData
+  const moving = Math.hypot(n.vx, n.vz) > 0.4
+  g.scale.setScalar(0.85 + level * 0.1)
+  legs.forEach((l, i) => { l.rotation.x = moving ? Math.sin(t * 14 + i * Math.PI) * 0.7 : 0 })
+  body.position.y = moving ? Math.abs(Math.sin(t * 12)) * 0.08 : 0
+  // tricks it learns as it levels up
+  body.rotation.y = level >= 3 && !moving && Math.sin(t * 0.8) > 0.9 ? t * 8 : 0 // Lv3: a little spin dance
+  g.getObjectByName('petGlow').visible = level >= 4
+  g.getObjectByName('crown').visible = level >= 5
+  if (type === 'minitv') { const h = g.getObjectByName('trick'); h.visible = level >= 2 && !moving && Math.sin(t * 1.3) > 0.6; h.position.y = 1.1 + Math.sin(t * 3) * 0.1 }
+  if (type === 'pixelcat') {
+    // sometimes it falls apart… and puts itself back together
+    const apart = Math.max(0, Math.sin(t * 0.45 + n.id) - 0.85) * 6
+    g.getObjectByName('cubes').children.forEach((m, i) => { const h = m.userData.home; m.position.set(h.x + Math.sin(i * 7.3) * apart, h.y + Math.abs(Math.cos(i * 3.1)) * apart * 0.6, h.z + Math.cos(i * 5.1) * apart) })
+  }
+  if (type === 'staticghost') { const c = g.getObjectByName('copy'); const icon = form === 'mystery' ? null : form; c.visible = !!icon; if (icon && c.userData.icon !== icon) { const ns = emojiSprite(icon, 0.45); ns.name = 'copy'; ns.position.copy(c.position); g.remove(c); g.add(ns); ns.userData.icon = icon } }
+  if (type === 'errorpup') { const tl = body.getObjectByName('tail'); if (tl) tl.rotation.z = Math.sin(t * 18) * 0.5; body.position.y += Math.abs(Math.sin(t * 6)) * 0.1 }
+}
+// ── TV channel screens ──
+export function makeChannels() {
+  const mk = (w = 128, h = 96) => { const c = document.createElement('canvas'); c.width = w; c.height = h; const tex = new THREE.CanvasTexture(c); tex.magFilter = THREE.NearestFilter; return { c, x: c.getContext('2d'), tex } }
+  // the scary channel: a creepy face in the static
+  const scary = mk()
+  const drawScary = (t) => {
+    const { x } = scary, img = x.createImageData(128, 96)
+    for (let i = 0; i < img.data.length; i += 4) { const v = Math.random() * 90; img.data[i] = img.data[i + 1] = img.data[i + 2] = v; img.data[i + 3] = 255 }
+    x.putImageData(img, 0, 0)
+    const j = Math.random() < 0.1 ? (Math.random() - 0.5) * 8 : 0
+    x.fillStyle = '#e8e8e8'; x.beginPath(); x.ellipse(64 + j, 48, 30, 40, 0, 0, 7); x.fill()
+    x.fillStyle = '#000'; for (const sd of [-1, 1]) { x.beginPath(); x.ellipse(64 + sd * 12 + j, 38, 7, 10 + Math.sin(t * 3) * 2, 0, 0, 7); x.fill() }
+    x.beginPath(); x.moveTo(44 + j, 64); x.quadraticCurveTo(64 + j, 84, 84 + j, 64); x.quadraticCurveTo(64 + j, 72, 44 + j, 64); x.fill()
+    x.fillStyle = '#e8e8e8'; for (let k = 0; k < 7; k++) x.fillRect(47 + k * 5 + j, 65, 3, 4)
+    scary.tex.needsUpdate = true
+  }
+  // the cartoon channel: a little blob bouncing over hills
+  const cartoon = mk()
+  const drawCartoon = (t) => {
+    const { x } = cartoon
+    x.fillStyle = '#d8d8d8'; x.fillRect(0, 0, 128, 96); x.fillStyle = '#9a9a9a'
+    for (let k = -1; k < 4; k++) { const hx = ((k * 50 - t * 30) % 200 + 200) % 200 - 40; x.beginPath(); x.ellipse(hx, 96, 34, 22, 0, Math.PI, 0); x.fill() }
+    const by = 70 - Math.abs(Math.sin(t * 4)) * 34, sq = 1 + (by > 66 ? 0.25 : 0)
+    x.fillStyle = '#222'; x.beginPath(); x.ellipse(64, by, 12 * sq, 12 / sq, 0, 0, 7); x.fill()
+    x.fillStyle = '#fff'; x.beginPath(); x.arc(60, by - 3, 3, 0, 7); x.arc(69, by - 3, 3, 0, 7); x.fill()
+    x.strokeStyle = '#fff'; x.lineWidth = 2; x.beginPath(); x.arc(64, by + 1, 5, 0.2, Math.PI - 0.2); x.stroke()
+    x.fillStyle = '#555'; x.font = 'bold 11px sans-serif'; x.fillText(['BOING!', 'WHEE!', 'HA HA!'][Math.floor(t / 2) % 3], 6, 14)
+    cartoon.tex.needsUpdate = true
+  }
+  // the map channel: everywhere you've been
+  const map = mk()
+  const drawMap = (w2) => {
+    const { x } = map, S = 0.16 // pixels per metre
+    x.fillStyle = '#111'; x.fillRect(0, 0, 128, 96)
+    const p = w2.p, ox = 64 - (w2.inHideout ? 0 : p.x) * S, oz = 48 - (w2.inHideout ? 0 : p.z) * S
+    x.fillStyle = '#666'; for (const k of w2.built) { const [cx, cz] = k.split(',').map(Number); x.fillRect(ox + cx * CHUNK * S, oz + cz * CHUNK * S, CHUNK * S + 0.5, CHUNK * S + 0.5) }
+    x.fillStyle = '#ddd'; x.font = 'bold 9px sans-serif'; for (const [k, R] of Object.entries(REGIONS)) if (w2.save.visited[k]) x.fillText(k.toUpperCase(), ox + R.x * S - 14, oz + R.z * S)
+    x.fillText('HOME', ox - 12, oz + 3)
+    x.fillStyle = '#fff'; x.beginPath(); x.arc(64, 48, 3, 0, 7); x.fill()
+    map.tex.needsUpdate = true
+  }
+  return { scary: scary.tex, cartoon: cartoon.tex, map: map.tex, drawScary, drawCartoon, drawMap, staticTex: staticTexture(), mapCanvas: map.c }
+}

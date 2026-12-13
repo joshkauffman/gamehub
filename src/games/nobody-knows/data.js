@@ -69,6 +69,7 @@ export const OBJ = {
   missing: { r: 1.1, top: 2.2, hp: 20, eat: true, solid: true },     // a cube with its texture missing
   sign: { r: 0.3, top: 2.4, hp: 0, solid: true },
   teleporter: { r: 1.8, top: 0.3, hp: 0 },
+  petbox: { r: 1.1, top: 1.2, hp: 0, solid: true },
   // the Keep
   kwall: { r: 2.3, top: 9, hp: 0, solid: true },
   ktower: { r: 3, top: 14, hp: 0, solid: true },
@@ -220,3 +221,29 @@ export const STRANGER_MEETS = 5
 export const NOTHING_HP = 120
 // the stranger's big secret (if you meet them as a monster)
 export const THE_SECRET = ['You want to know the secret? Fine. Since you asked like THAT.', 'This place isn\'t a place. It\'s a game. Inside a game.', 'And someone is playing it. Right now.', '…say hi.']
+
+// ── TV channels (C to change, when you're a TV) ──
+export const CHANNELS = [
+  { id: 'static', name: 'Static', icon: '📺', desc: 'Just static. Nobody knows why.' },
+  { id: 'scary', name: 'Scary channel', icon: '😱', desc: 'A creepy face. Everyone nearby gets scared.' },
+  { id: 'cartoon', name: 'Cartoon channel', icon: '🎬', desc: 'A funny cartoon. People come over to watch — and like you more.' },
+  { id: 'map', name: 'Map channel', icon: '🗺️', desc: 'A map of everywhere you\'ve been.' },
+]
+// ── your glitch pet (find the box that says TAKE ONE, then pick one) ──
+export const PET_BOX = { x: -34, z: 72 }
+export const PETS = {
+  minitv: { name: 'Mini TV', icon: '📺', desc: 'A tiny TV that waddles after you like a puppy.' },
+  pixelcat: { name: 'Pixel Cat', icon: '🐱', desc: 'A cat made of pixels. Sometimes it falls apart and puts itself back together.' },
+  staticghost: { name: 'Static Ghost', icon: '👻', desc: 'A little floating ghost made of static. It copies whatever you turn into.' },
+  errorpup: { name: 'Error Pup', icon: '❗', desc: 'A bouncy puppy shaped like an Error Cube. It barks in beeps.' },
+}
+export const PET_LEVELS = [0, 30, 80, 160, 300] // xp for levels 1–5
+// ── weather ──
+export const WEATHER = {
+  clear: { name: 'Clear', icon: '☀️' },
+  rain: { name: 'Rain', icon: '🌧️' },
+  fog: { name: 'Fog', icon: '🌫️' },
+  storm: { name: 'Glitch storm', icon: '⚡' },
+}
+// ── villagers glitch too, slowly, the more time they spend near you (seconds) ──
+export const VILLAGER_GLITCH = [40, 110, 220] // flicker & stutter → extra bits → little monstrosities

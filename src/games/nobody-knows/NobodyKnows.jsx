@@ -9,9 +9,9 @@ import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import * as THREE from 'three'
 import styles from './NobodyKnows.module.css'
-import { SAVE_KEY, FORMS, OBJ, SECRETS, ALL_FOLK, REGIONS, PIXELS, GLITCHES, TELEPORTERS, HIDEOUT, KEEP, NOTHING_HP, STRANGER_LINES, STRANGER_MEETS, WELL, BARN, WINDMILL, HEDGE, STAIRS, POND, CHUNK } from './data.js'
-import { newSave, createWorld, step, interactTarget, builtPct, rep, choose, groundH, region, MAX_HP, HAT_SPOT, jobDone, gcubeOn, LANTERN, PIXEL_SPOTS, canTeleport, teleportTo, formInfo, isNight, daylight, bookPages, ALL_COMBOS } from './world.js'
-import { makeGroundTile, makePond, makeStairs, makeObject, makeSecretProp, makePlayer, animatePlayer, makeNpc, animateNpc, staticTex2, makeCombo, makeHideout, emojiSprite, makeTorch, makeUrn, makeNothing, makeFootprint, glowHalo } from './models.js'
+import { SAVE_KEY, FORMS, OBJ, SECRETS, ALL_FOLK, REGIONS, PIXELS, GLITCHES, TELEPORTERS, HIDEOUT, KEEP, NOTHING_HP, CHANNELS, PETS, WEATHER, CHUNK as CHUNK_SIZE, STRANGER_LINES, STRANGER_MEETS, WELL, BARN, WINDMILL, HEDGE, STAIRS, POND, CHUNK } from './data.js'
+import { newSave, createWorld, step, interactTarget, builtPct, rep, choose, groundH, region, MAX_HP, HAT_SPOT, jobDone, gcubeOn, LANTERN, PIXEL_SPOTS, canTeleport, teleportTo, formInfo, isNight, daylight, bookPages, ALL_COMBOS, choosePet, channelNow, petLevel, isTv } from './world.js'
+import { makeGroundTile, makePond, makeStairs, makeObject, makeSecretProp, makePlayer, animatePlayer, makeNpc, animateNpc, staticTex2, makeCombo, makeHideout, emojiSprite, makeTorch, makeUrn, makeNothing, makeFootprint, glowHalo, makePet, animatePet, makeChannels } from './models.js'
 import { toonMat } from '../shared/charKit.js'
 import { audio, sfx, setMuted, isMuted, voidHum } from './sound.js'
 import { earn } from '../../hub/coins.js'
@@ -74,6 +74,7 @@ function Game({ save, onQuit }) {
   const [paused, setPaused] = useState(false)
   const [teleMenu, setTeleMenu] = useState(null)
   const [book, setBook] = useState(false)
+  const [petMenu, setPetMenu] = useState(false)
   const [scream, setScream] = useState(0)
   const [secretSeq, setSecretSeq] = useState(null) // { line, zoom, caption }
   const secretRef = useRef(null); secretRef.current = secretSeq
@@ -91,11 +92,12 @@ function Game({ save, onQuit }) {
   }
   const [flash, setFlash] = useState(0)
   const [locked, setLocked] = useState(false)
-  const modalRef = useRef(false); modalRef.current = !!(secret || choice || ending || paused || teleMenu || book || secretSeq)
+  const modalRef = useRef(false); modalRef.current = !!(secret || choice || ending || paused || teleMenu || book || secretSeq || petMenu)
   const toast = (text, kind = '') => { const id = Math.random(); setToasts(t => [...t.slice(-3), { id, text, kind }]); setTimeout(() => setToasts(t => t.filter(x => x.id !== id)), 3400) }
   const sayRef = useRef(0)
   const teleMenuRef = useRef(null); teleMenuRef.current = teleMenu
   const bookRef = useRef(false); bookRef.current = book
+  const petMenuRef = useRef(false); petMenuRef.current = petMenu
   const showSay = (name, text) => { setSay({ name, text }); clearTimeout(sayRef.current); sayRef.current = setTimeout(() => setSay(null), Math.max(3500, text.length * 55)) }
 
   useEffect(() => {
@@ -123,7 +125,17 @@ function Game({ save, onQuit }) {
     const hideout = makeHideout(HIDEOUT, SECRETS); scene.add(hideout)
     const refreshHideout = () => hideout.userData.peds.forEach(pd => { const got = w.save.secrets[pd.userData.id], ic = pd.getObjectByName('icon'); const ns = emojiSprite(got ? SECRET_ICON[pd.userData.id] || '✨' : '❔', got ? 1.2 : 0.8); ns.position.copy(ic.position); ns.name = 'icon'; pd.remove(ic); pd.add(ns) })
     refreshHideout()
-    // the top of the Keep, and the Nothing
+    // TV channels
+    const CH = makeChannels(); let mapT = 0
+    // weather: rain, and the falling pixels of a glitch storm
+    const rainN = 1500, rainGeo = new THREE.BufferGeometry(), rp = new Float32Array(rainN * 3)
+    for (let i = 0; i < rainN; i++) { rp[i * 3] = (Math.random() - 0.5) * 60; rp[i * 3 + 1] = Math.random() * 30; rp[i * 3 + 2] = (Math.random() - 0.5) * 60 }
+    rainGeo.setAttribute('position', new THREE.BufferAttribute(rp, 3))
+    const rain = new THREE.Points(rainGeo, new THREE.PointsMaterial({ color: 0x9ab8d8, size: 0.12, transparent: true, opacity: 0.75 })); rain.visible = false; scene.add(rain)
+    const pixN = 220, pix = new THREE.InstancedMesh(new THREE.BoxGeometry(0.35, 0.35, 0.35), new THREE.MeshBasicMaterial(), pixN); pix.visible = false; pix.frustumCulled = false; scene.add(pix)
+    const pixSeeds = Array.from({ length: pixN }, (_, i) => { pix.setColorAt(i, new THREE.Color([0xff3a8a, 0x3ad8ff, 0x8aff3a, 0xffe14a, 0xb04aff, 0xffffff][i % 6])); return { x: (Math.random() - 0.5) * 70, y: Math.random() * 30, z: (Math.random() - 0.5) * 70, s: 6 + Math.random() * 8 } })
+    const pixO = new THREE.Object3D()
+    // the TAKE ONE box: your pet
     const N = w.nothing, topY = KEEP.towerTop
     const torchMeshes = N.torches.map(t => { const m = makeTorch(); m.position.set(t.x, topY, t.z); scene.add(m); return m })
     const urnMeshes = N.urns.map(u => { const m = makeUrn(); m.position.set(u.x, topY, u.z); scene.add(m); return m })
@@ -164,7 +176,7 @@ function Game({ save, onQuit }) {
     window.addEventListener('resize', onResize)
     const kd = (e) => {
       const k = e.key.toLowerCase()
-      if (k === 'escape') { if (bookRef.current) { setBook(false); return } if (teleMenuRef.current) { setTeleMenu(null); return } setPaused(p => !p); return }
+      if (k === 'escape') { if (petMenuRef.current) { setPetMenu(false); return } if (bookRef.current) { setBook(false); return } if (teleMenuRef.current) { setTeleMenu(null); return } setPaused(p => !p); return }
       if (k === 'b' && bookRef.current) { setBook(false); return }
       if (modalRef.current) return
       if (k === ' ') { e.preventDefault(); keys.current.jumpPressed = true }
@@ -173,6 +185,9 @@ function Game({ save, onQuit }) {
       if (k === 'f') mouse.current.alt = true
       if (UNLOCK_ALL && DEV_KEYS[k] !== undefined) keys.current.pick = DEV_KEYS[k]
       if (UNLOCK_ALL && k === 'n') keys.current.night = true
+      if (UNLOCK_ALL && k === 'y') keys.current.weather = true
+      if (UNLOCK_ALL && k === 'v') keys.current.bump = true
+      if (k === 'c') keys.current.channel = true
       if (k === 'b') { setBook(b => !b); document.exitPointerLock?.() }
       keys.current[k] = true
     }
@@ -245,6 +260,15 @@ function Game({ save, onQuit }) {
           case 'nothingBeaten': sfx.silence(); toast('You beat Nothing.', 'stranger'); setTimeout(() => toast('Nothing happened.', 'stranger'), 1400); break
           case 'speckAppears': sfx.secret(); toast('…something, though.', 'good'); break
           case 'strangerSecret': startSecret(ev.lines); break
+          case 'channel': sfx.channel(); { const c = CHANNELS.find(c => c.id === ev.id); toast(`${c.icon} ${c.name}: ${c.desc}`, ev.id === 'scary' ? 'bad' : 'good') } break
+          case 'laugh': if (Math.random() < 0.6) sfx.laugh(); break
+          case 'weather': toast(`${WEATHER[ev.kind].icon} ${ev.kind === 'clear' ? 'The weather cleared up.' : ev.kind === 'rain' ? 'It\'s raining.' : ev.kind === 'fog' ? 'Fog rolls in…' : 'A GLITCH STORM! Pixels are falling from the sky!'}`, ev.kind === 'storm' ? 'glitch' : ''); break
+          case 'strike': { sfx.strike(); const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.4, 40, 8), new THREE.MeshBasicMaterial({ color: [0xff3a8a, 0x3ad8ff, 0xffffff][Math.floor(Math.random() * 3)], transparent: true, opacity: 0.8 })); beam.position.set(ev.x, 20, ev.z); beam.userData = { t: 0, life: 0.35, grow: 0.01 }; scene.add(beam); fx.push(beam); ring(ev.x, groundH(ev.x, ev.z), ev.z, 0xffffff, 10); puff(ev.x, groundH(ev.x, ev.z) + 1, ev.z, 0xff3a8a, 16, 9, 0.3); break }
+          case 'petMenu': setPetMenu(true); document.exitPointerLock?.(); break
+          case 'petChosen': sfx.pet(); toast(`🐾 ${PETS[ev.type].name} is your pet now! It follows you everywhere and levels up.`, 'good'); break
+          case 'petLevel': sfx.levelUp(); toast(`🐾 Your ${PETS[ev.type].name} reached level ${ev.level}! ${['', '', 'It learned a trick!', 'It does a little dance!', 'It glows!', 'It earned a crown! 👑'][ev.level]}`, 'good'); break
+          case 'villagerGlitch': sfx.stutter(); toast(`👀 ${ev.name} is ${['', 'starting to flicker…', 'growing… extra bits.', 'glitching into a little monstrosity now and then!'][ev.level]}`, 'glitch'); break
+          case 'villagerMonster': if (Math.random() < 0.5) sfx.glitch(); break
           case 'say2': setTimeout(() => { sfx.talk(); showSay(ev.name, ev.text) }, 1800); break
           case 'newEntry': sfx.friend(); toast(`📖 New in your collection book: ${ev.what}! (B)`, 'good'); break
           case 'burrow': sfx.burrow(); puff(p.x, p.y + 0.5, p.z, 0x8a6a4a, 12, 5, 0.3); break
@@ -295,11 +319,11 @@ function Game({ save, onQuit }) {
           fwd: (K.w || K.arrowup ? 1 : 0) - (K.s || K.arrowdown ? 1 : 0), side: (K.d || K.arrowright ? 1 : 0) - (K.a || K.arrowleft ? 1 : 0),
           jump: !!K.jumpPressed, jumpHeld: !!K[' '], sprint: !!K.shift,
           use: mouse.current.pressed, alt: mouse.current.alt, boo: !!K.qPressed, interact: !!K.ePressed,
-          yaw: cam.current.yaw, pickForm: K.pick, toggleNight: K.night,
+          yaw: cam.current.yaw, pickForm: K.pick, toggleNight: K.night, channel: !!K.channel, nextWeather: !!K.weather, bumpGlitch: !!K.bump,
         }
-        K.jumpPressed = false; K.ePressed = false; K.qPressed = false; K.pick = null; K.night = false; mouse.current.pressed = false; mouse.current.alt = false
+        K.jumpPressed = false; K.ePressed = false; K.qPressed = false; K.pick = null; K.night = false; K.channel = K.weather = K.bump = false; mouse.current.pressed = false; mouse.current.alt = false
         let left = dt
-        while (left > 0) { const h = Math.min(left, 1 / 60); step(w, input, h); input.use = input.alt = input.boo = input.interact = input.jump = false; input.pickForm = null; input.toggleNight = false; left -= h }
+        while (left > 0) { const h = Math.min(left, 1 / 60); step(w, input, h); input.use = input.alt = input.boo = input.interact = input.jump = false; input.pickForm = null; input.toggleNight = input.channel = input.nextWeather = input.bumpGlitch = false; left -= h }
         handle()
         saveT += dt; if (saveT > 4) { saveT = 0; writeSave(w.save) }
       }
@@ -358,6 +382,12 @@ function Game({ save, onQuit }) {
       secretProps.error.visible = isBuilt(w, G.x + 4, G.z - 6); secretProps.error.position.y = groundH(G.x + 4, G.z - 6) + Math.sin(t * 1.3) * 0.3; secretProps.error.rotation.y = Math.atan2(p.x - G.x - 4, p.z - G.z + 6); secretProps.error.visible &&= Math.random() > 0.02
       secretProps.lantern.visible = !s0.lantern && isBuilt(w, LANTERN.x, LANTERN.z)
       pixelProps.forEach((m, i) => { m.visible = !s0.pixels.includes(i) && isBuilt(w, m.position.x, m.position.z); const px = m.getObjectByName('px'); px.rotation.set(t * 2, t * 3, 0); px.position.y = 0.9 + Math.sin(t * 3 + i) * 0.2 })
+      // ── weather ──
+      const wk = w.inHideout ? 'clear' : w.weather.kind
+      rain.visible = wk === 'rain' || wk === 'storm'
+      if (rain.visible) { const a = rainGeo.attributes.position.array; for (let i = 0; i < rainN; i++) { a[i * 3 + 1] -= dt * 26; if (a[i * 3 + 1] < -2) a[i * 3 + 1] = 28 } rainGeo.attributes.position.needsUpdate = true; rain.position.set(p.x, p.y, p.z) }
+      pix.visible = wk === 'storm'
+      if (pix.visible) { pixSeeds.forEach((q, i) => { q.y -= dt * q.s; if (q.y < -1) q.y = 30; pixO.position.set(p.x + q.x, p.y + q.y, p.z + q.z); pixO.rotation.set(t * 2 + i, t, 0); pixO.updateMatrix(); pix.setMatrixAt(i, pixO.matrix) }); pix.instanceMatrix.needsUpdate = true }
       // ── the Nothing ──
       const showTop = Math.hypot(p.x - KEEP.x, p.z - KEEP.z) < 60
       torchMeshes.forEach((m, i) => { m.visible = showTop; const f = m.getObjectByName('flame'); f.visible = N.torches[i].out <= 0; f.scale.setScalar(0.9 + Math.sin(t * 13 + i) * 0.12) })
@@ -380,6 +410,11 @@ function Game({ save, onQuit }) {
       playerMesh.position.set(p.x, p.y, p.z); playerMesh.rotation.y = p.yaw + Math.PI
       if (playerMesh.userData.pop > 0) { playerMesh.userData.pop -= dt; playerMesh.scale.setScalar(1 + Math.sin(playerMesh.userData.pop * 30) * 0.15) } else playerMesh.scale.setScalar(1)
       animatePlayer(playerMesh, w, t, dt)
+      // what's on your screen (if you're a TV)
+      const ch = channelNow(w)
+      if (ch === 'scary') CH.drawScary(t); else if (ch === 'cartoon') CH.drawCartoon(t); else if (ch === 'map') { mapT -= dt; if (mapT <= 0) { mapT = 0.3; CH.drawMap(w) } }
+      const scrTex = ch === 'static' ? CH.staticTex : CH[ch]
+      playerMesh.traverse(o => { if (o.name === 'screen' && o.material.map !== scrTex) { o.material.map = scrTex; o.material.needsUpdate = true } })
       playerMesh.visible = !(p.hurtT > 0 && Math.sin(t * 40) > 0)
       // ── people & creatures ──
       const live = new Set()
@@ -387,8 +422,10 @@ function Game({ save, onQuit }) {
         if (n.hidden || !isBuilt(w, n.x, n.z) && !n.follow && !n.friend && !n.held) continue
         live.add(n.id)
         let m = npcMeshes.get(n.id)
-        if (!m) { m = makeNpc(n); npcMeshes.set(n.id, m); scene.add(m) }
+        if (!m) { m = n.kind === 'pet' ? makePet(n.ptype) : makeNpc(n); npcMeshes.set(n.id, m); scene.add(m) }
+        if (n.kind === 'pet' && m.userData.type !== n.ptype) { scene.remove(m); m = makePet(n.ptype); npcMeshes.set(n.id, m); scene.add(m) }
         m.position.set(n.x, n.y, n.z); m.rotation.y = n.yaw
+        if (n.kind === 'pet') { animatePet(m, n, t, petLevel(w.save), w.form === 'mystery' ? 'mystery' : formInfo(w).icon.slice(0, 2)); continue }
         animateNpc(m, n, t)
         const halo = m.getObjectByName('halo'); if (halo) halo.visible = isNight(w)
         m.visible = !n.inside
@@ -423,6 +460,9 @@ function Game({ save, onQuit }) {
       windowMat.emissive.setHex(night ? 0xffc860 : 0x000000)
       // when you glitch, the world glitches too: colors swap for a moment
       if (w.worldGlitch) { hemi.color.setHSL((t * 3) % 1, 0.9, 0.6); hemi.groundColor.setHSL((t * 3 + 0.5) % 1, 0.9, 0.5); if (Math.random() < 0.08) tint.setHSL(Math.random(), 0.8, 0.85) } else { hemi.color.setHex(0xffffff); hemi.groundColor.setHex(0xd8d8e0) }
+      if (!w.inHideout && w.weather.kind === 'fog') { scene.fog.near = 3; scene.fog.far = 24; tint.lerp(new THREE.Color(0xd8d8e0), 0.5) }
+      if (!w.inHideout && w.weather.kind === 'rain') { tint.lerp(new THREE.Color(0x8a90a0), 0.35); hemi.intensity *= 0.75 }
+      if (!w.inHideout && w.weather.kind === 'storm') { tint.lerp(new THREE.Color(Math.random() < 0.05 ? 0xffffff : 0x6a3a7a), 0.45); hemi.intensity *= 0.7 }
       if (w.inHideout) { tint.setHex(0x1a120c); scene.fog.near = 6; scene.fog.far = 30; hemi.intensity = 0.5 }
       hideout.visible = !!w.inHideout
       scene.background.copy(tint); scene.fog.color.copy(tint)
@@ -473,6 +513,16 @@ function Game({ save, onQuit }) {
       {scream > 0 && <div key={'s' + scream} className={styles.screamFx} />}
       {w && (w.form === 'tvhead' || w.combo?.includes('tvhead')) && <div className={styles.tvGrain} />}
       {book && w && <Book w={w} onClose={() => setBook(false)} />}
+      {petMenu && w && (
+        <div className={styles.overlay} onMouseDown={(e) => { if (e.target === e.currentTarget) setPetMenu(false) }}><div className={styles.petCard}>
+          <h2>📦 TAKE ONE</h2>
+          <p className={styles.small}>The box is full of static… and something is moving in there. Pick a pet! (You can come back and swap.)</p>
+          <div className={styles.petList}>
+            {Object.entries(PETS).map(([k, P]) => <button key={k} className={`${styles.petBtn} ${w.save.pet?.type === k ? styles.petNow : ''}`} onClick={() => { setPetMenu(false); choosePet(w, k) }}><span>{P.icon}</span><b>{P.name}</b><small>{P.desc}</small>{w.save.pet?.type === k && <em>your pet</em>}</button>)}
+          </div>
+          <button className={styles.btn} onClick={() => setPetMenu(false)}>Not now</button>
+        </div></div>
+      )}
       {w?.hurtFlash > 0 && <div className={styles.hurt} style={{ opacity: w.hurtFlash * 2 }} />}
       <div className={styles.toasts}>{toasts.map(t => <div key={t.id} className={`${styles.toast} ${styles[t.kind] || ''}`}>{t.text}</div>)}</div>
       {say && !secretSeq && <div className={styles.say}><b>{say.name}</b><span>{say.text}</span></div>}
@@ -541,7 +591,7 @@ function Game({ save, onQuit }) {
 const isBuilt = (w, x, z) => w.built.has(`${Math.floor(x / CHUNK)},${Math.floor(z / CHUNK)}`)
 const isNear = (w, x, z, r) => Math.hypot(w.p.x - x, w.p.z - z) < r
 
-const PROMPTS = { hideout: '🕳️ climb down the well', climbOut: '🪜 climb back up', book: '📖 read your collection book', teleporter: '🌀 use the teleporter', stranger: '👤 talk to the stranger', well: '🐙 reach down the well', scarecrow: 'talk to the scarecrow', hat: '🎩 pick up the hat', lead: 'lead it home', hangout: '💛 hang out', talk: 'talk' }
+const PROMPTS = { petbox: '📦 look in the TAKE ONE box', hideout: '🕳️ climb down the well', climbOut: '🪜 climb back up', book: '📖 read your collection book', teleporter: '🌀 use the teleporter', stranger: '👤 talk to the stranger', well: '🐙 reach down the well', scarecrow: 'talk to the scarecrow', hat: '🎩 pick up the hat', lead: 'lead it home', hangout: '💛 hang out', talk: 'talk' }
 function Hud({ w, locked }) {
   const s = w.save, p = w.p, F = formInfo(w)
   const it = interactTarget(w)
@@ -570,7 +620,9 @@ function Hud({ w, locked }) {
           <div className={styles.repBar}><i style={{ left: `${repPct}%` }} /></div>
           <span>Kind 💛</span>
         </div>
-        <div className={styles.stat}>{isNight(w) ? '🌙 Night' : '☀️ Day'} · 📖 B: your book</div>
+        <div className={styles.stat}>{isNight(w) ? '🌙 Night' : '☀️ Day'} · {WEATHER[w.weather.kind].icon} {WEATHER[w.weather.kind].name} · 📖 B: book</div>
+        {isTv(w) && <div className={styles.stat}>{CHANNELS.find(c => c.id === channelNow(w)).icon} Channel: {CHANNELS.find(c => c.id === channelNow(w)).name} <small>(C to change)</small></div>}
+        {s.pet && <div className={styles.stat}>{PETS[s.pet.type].icon} {PETS[s.pet.type].name} · Lv {petLevel(s)}</div>}
         <div className={styles.stat}>🧱 World built: {Math.round(builtPct(w) * 100)}%</div>
         <div className={styles.stat}>🔍 Secrets: {Object.keys(s.secrets).length} / {SECRETS.length}</div>
         <div className={styles.stat}>👤 Stranger: {s.meets} / {STRANGER_MEETS}</div>
@@ -580,6 +632,7 @@ function Hud({ w, locked }) {
       {it && <div className={styles.prompt}><kbd>E</kbd> {it.kind === 'talk' ? `talk to ${it.n.name}` : PROMPTS[it.kind]}</div>}
       {p.held && <div className={styles.prompt}>🐙 Holding something! CLICK to throw it</div>}
       {!locked && <div className={styles.clickHint}>Click to look around</div>}
+      {channelNow(w) === 'map' && <BigMap w={w} />}
     </>
   )
 }
@@ -622,4 +675,22 @@ function Room({ caption, zoom }) {
       {caption && <div className={styles.caption}>{caption}</div>}
     </div>
   )
+}
+
+// the map channel, big
+function BigMap({ w }) {
+  const ref = useRef(null)
+  useEffect(() => {
+    const c = ref.current, x = c.getContext('2d'), S = 0.33, cx = c.width / 2, cz = c.height / 2
+    x.fillStyle = '#111'; x.fillRect(0, 0, c.width, c.height)
+    const ox = cx, oz = cz + 10
+    x.fillStyle = '#5a5a5a'; for (const k of w.built) { const [bx, bz] = k.split(',').map(Number); x.fillRect(ox + bx * CHUNK_SIZE * S, oz + bz * CHUNK_SIZE * S, CHUNK_SIZE * S + 0.6, CHUNK_SIZE * S + 0.6) }
+    x.font = 'bold 12px sans-serif'; x.textAlign = 'center'; x.fillStyle = '#fff'
+    x.fillText('🏡 village', ox, oz + 4)
+    for (const [k, R] of Object.entries(REGIONS)) x.fillText(w.save.visited[k] ? `${TELEPORTERS[k].icon} ${R.name.replace(/^(An?|The) /, '')}` : '?', ox + R.x * S, oz + R.z * S)
+    if (w.save.pet) x.fillText('🐾', ox + (w.npcs.find(n => n.kind === 'pet')?.x ?? 0) * S, oz + (w.npcs.find(n => n.kind === 'pet')?.z ?? 0) * S - 8)
+    const px = w.inHideout ? 5 : w.p.x, pz = w.inHideout ? 4 : w.p.z
+    x.save(); x.translate(ox + px * S, oz + pz * S); x.rotate(-w.p.yaw); x.fillStyle = '#ff3a8a'; x.beginPath(); x.moveTo(0, -8); x.lineTo(6, 6); x.lineTo(-6, 6); x.closePath(); x.fill(); x.restore()
+  })
+  return <canvas ref={ref} width={300} height={300} className={styles.bigMap} />
 }

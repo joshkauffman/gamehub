@@ -76,6 +76,12 @@ export const sfx = {
   nothingHit: () => { tone(800, 0.25, { type: 'sine', slide: -700, vol: 0.12 }); tone(1600, 0.2, { type: 'sine', slide: -1400, vol: 0.06, delay: 0.03 }) },
   silence: () => tone(40, 0.05, { type: 'sine', vol: 0.001 }),
   zoomOut: () => { tone(200, 2.6, { type: 'sine', slide: -150, vol: 0.08 }); tone(400, 2.6, { type: 'triangle', slide: -300, vol: 0.04 }) },
+  channel: () => { noise(0.15, { vol: 0.25, freq: 3000, q: 0.3 }); tone(1200, 0.05, { type: 'square', vol: 0.05, delay: 0.12 }) },
+  laugh: () => [0, 0.12, 0.24].forEach((d, i) => tone(520 - i * 40, 0.09, { type: 'triangle', slide: -60, vol: 0.06, delay: d })),
+  strike: () => { noise(0.5, { vol: 0.35, freq: 2500, q: 0.3 }); [2000, 1200, 2600, 800].forEach((f, i) => tone(f, 0.06, { type: 'square', vol: 0.05, delay: i * 0.04 })) },
+  pet: () => [660, 880, 990].forEach((f, i) => tone(f, 0.1, { type: 'triangle', vol: 0.08, delay: i * 0.08 })),
+  levelUp: () => [523, 659, 784, 1047, 1319].forEach((f, i) => tone(f, 0.14, { type: 'triangle', vol: 0.09, delay: i * 0.08 })),
+  stutter: () => [0, 0.06, 0.12, 0.3].forEach(d => tone(330, 0.04, { type: 'square', vol: 0.05, delay: d })),
   night: () => [0, 0.5].forEach(d => tone(420, 0.35, { type: 'sine', slide: -60, vol: 0.06, delay: d })),
   morning: () => [1200, 1500, 1800, 1500].forEach((f, i) => tone(f, 0.08, { type: 'sine', vol: 0.05, delay: i * 0.09 })),
 }

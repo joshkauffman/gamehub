@@ -1,7 +1,7 @@
 // ── Nobody Knows — the simulation (pure, no graphics) ─────────────────
 import {
   CHUNK, BUILD_R, WORLD_R, VILLAGE_R, FORMS, MONSTER_FORMS, GLITCH_EVERY, MONSTER_FOR, OBJ, REBUILD,
-  WELL, POND, BARN, WINDMILL, HEDGE, STAIRS, DOOR, SCARECROW, SUS_BOULDER, VOID_CHAIR, VILLAGERS, JOBS, GLITCHES, SECRETS, STRANGER_MEETS, VILLAGER_LINES as VILLAGER_LINES_REF, REGIONS, REGION_FOLK, ALL_FOLK, PIXELS, TELEPORTERS, SHORT, COMBO_CHANCE, DAY_LEN, NIGHT_FROM, NIGHT_TO, HIDEOUT, CREATURE_BOOK, KEEP, NOTHING_HP, THE_SECRET,
+  WELL, POND, BARN, WINDMILL, HEDGE, STAIRS, DOOR, SCARECROW, SUS_BOULDER, VOID_CHAIR, VILLAGERS, JOBS, GLITCHES, SECRETS, STRANGER_MEETS, VILLAGER_LINES as VILLAGER_LINES_REF, REGIONS, REGION_FOLK, ALL_FOLK, PIXELS, TELEPORTERS, SHORT, COMBO_CHANCE, DAY_LEN, NIGHT_FROM, NIGHT_TO, HIDEOUT, CREATURE_BOOK, KEEP, NOTHING_HP, THE_SECRET, CHANNELS, PET_BOX, PETS, PET_LEVELS, VILLAGER_GLITCH,
 } from './data.js'
 
 export const GRAV = 24, MAX_HP = 6, BAT_CEIL = 16
@@ -42,6 +42,7 @@ export function makeObjects() {
   const add = (kind, x, z, extra = {}) => { const o = { id: id++, kind, x, z, y: groundH(x, z) + (extra.lift || 0), yaw: extra.yaw ?? r() * Math.PI * 2, hp: OBJ[kind].hp, alive: true, t: 0, chunk: chunkKey(x, z), ...extra }; out.push(o); return o }
   const free = (x, z, rr) => !out.some(o => Math.hypot(o.x - x, o.z - z) < (OBJ[o.kind].r + rr + 0.6))
   for (const [k, T] of Object.entries(TELEPORTERS)) add('teleporter', T.x, T.z, { yaw: 0, tp: k })
+  add('petbox', PET_BOX.x, PET_BOX.z, { yaw: 0.5 })
   // the village: houses in a ring around the plaza, each with a mailbox
   const houses = []
   for (let k = 0; k < 11; k++) {
@@ -167,7 +168,7 @@ export function newSave() {
   return { pos: { x: 0, z: 8 }, built: [], secrets: {}, jobs: {}, kind: 0, scary: 0, eaten: 0, smashed: 0, scares: 0, meets: 0, endings: {}, carry: null, hat: false, kite: false, lantern: false, pixels: [], visited: { village: true }, time: 0.3, seen: { forms: {}, combos: {}, creatures: {} }, intro: false, choiceReady: false }
 }
 export function createWorld(save, { dev = false } = {}) {
-  save.built ||= []; save.secrets ||= {}; save.jobs ||= {}; save.endings ||= {}; save.pixels ||= []; save.visited ||= { village: true }; save.time ??= 0.3; save.seen ||= { forms: {}, combos: {}, creatures: {} }; save.seen.creatures ||= {}
+  save.built ||= []; save.secrets ||= {}; save.jobs ||= {}; save.endings ||= {}; save.pixels ||= []; save.visited ||= { village: true }; save.time ??= 0.3; save.seen ||= { forms: {}, combos: {}, creatures: {} }; save.seen.creatures ||= {}; save.villGlitch ||= {}
   const objs = makeObjects()
   const w = {
     save, dev, t: 0, events: [],
@@ -179,6 +180,8 @@ export function createWorld(save, { dev = false } = {}) {
   }
   w.npcs = makeNpcs(objs, save)
   w.nothing = makeNothing(save)
+  w.channel = 'static'; w.weather = { kind: 'clear', t: 70 + Math.random() * 60, strikeT: 5 }
+  if (save.pet) spawnPet(w)
   if (save.jobs.boulder === 'done') objs.find(o => o.job === 'boulder').alive = false
   if (save.jobs.weeds === 'done') for (const o of objs) if (o.job === 'weeds') o.alive = false
   if (save.jobs.cars === 'done') for (const o of objs) if (o.job === 'cars') o.alive = false
@@ -269,6 +272,7 @@ export function setForm(w, form, sec, combo) {
     for (const n of w.npcs) if (!n.hidden && Math.hypot(n.x - p.x, n.z - p.z) < 18 && Math.random() < 0.7) n.sideways = 3 + Math.random() * 3
   }
   emit(w, 'glitch', { from, to: w.form, combo: w.combo })
+  if (w.form !== 'mystery') givePetXp(w, 2)
 }
 function randomMonster(w, not) {
   const pool = MONSTER_FORMS.filter(f => f !== not)
@@ -304,6 +308,10 @@ export function step(w, input, dt) {
   if (!w.inHideout) stepStranger(w, dt)
   stepNight(w, dt)
   stepNothing(w, dt)
+  stepWeather(w, dt, input)
+  stepPet(w, dt)
+  if (input.channel) changeChannel(w)
+  if (input.bumpGlitch && w.dev) for (const n of w.npcs) if (n.kind === 'villager') w.save.villGlitch[n.vid] = (w.save.villGlitch[n.vid] || 0) + 150
   checkSecrets(w, input)
   for (const b of w.builtNow) b.t += dt
   w.builtNow = w.builtNow.filter(b => b.t < 2)
@@ -376,6 +384,7 @@ function stepPlayer(w, input, dt) {
       const dx = x - o.x, dz = z - o.z, dd = d || 0.01
       const rr = def.r * (o.scale || 1) + 0.45; x = o.x + dx / dd * rr; z = o.z + dz / dd * rr
     }
+    if (!w.inHideout && p.y > K.towerTop - 1 && Math.hypot(p.x - K.x, p.z - K.z) < K.towerR) { const d = Math.hypot(x - K.x, z - K.z), lim = K.towerR - 0.6, a2 = Math.atan2(z - K.z, x - K.x); if (d > lim && !(a2 > -0.25 && a2 < 0.65 && !is(w, 'bat'))) { x = K.x + (x - K.x) / d * lim; z = K.z + (z - K.z) / d * lim } } // the battlements on the roof (except the gap where the stairs come up)
     if (p.onStairs) { const d = Math.hypot(x - K.x, z - K.z), lim = K.stairOut - 0.45; if (d > lim) { x = K.x + (x - K.x) / d * lim; z = K.z + (z - K.z) / d * lim } } // the railing
     if (!(is(w, 'ghost') || p.burrow > 0 || w.inHideout)) { const sp = spiralAt(x, z, p.y); if (sp && sp.h === null && !spiralAt(p.x, p.z, p.y)) { x = p.x; z = p.z } }
     p.x = x; p.z = z
@@ -437,7 +446,7 @@ function nearestInFront(w, list, reach, cone, pred = () => true) {
   return best
 }
 const liveObjs = (w) => w.objs.filter(o => o.alive && w.built.has(o.chunk))
-const liveNpcs = (w) => w.npcs.filter(n => !n.hidden && !n.inside && n !== w.p.held?.npc)
+const liveNpcs = (w) => w.npcs.filter(n => !n.hidden && !n.inside && n.kind !== 'pet' && n !== w.p.held?.npc)
 
 function useAction(w) {
   if (w.p.actCd > 0 || w.form === 'mystery') return
@@ -623,6 +632,7 @@ function chompNpc(w, n) {
   else if (n.kind === 'villager') provoke(w, n, 'chomp')
   else scareNpc(w, n)
 }
+export const villagerGlitchLvl = (s, vid) => { const t = s.villGlitch[vid] || 0; let l = 0; for (const th of VILLAGER_GLITCH) if (t >= th) l++; return l }
 export function hurtPlayer(w, n, from, why) {
   const p = w.p
   if (p.hurtT > 0) return
@@ -649,6 +659,41 @@ function stepNpcs(w, dt) {
     if (dist < 14 && !seen[key] && !n.inside && !w.inHideout) { seen[key] = true; emit(w, 'newEntry', { what: (CREATURE_BOOK.find(c => c[0] === key) || [0, 0, key])[2] }) }
     if (n.kind === 'stranger') continue
     if (n.sideways > 0) n.sideways -= dt
+    if (n.kind === 'pet') {
+      // your pet: follows you everywhere (and hops along when you're far)
+      n.t += dt
+      const want2 = dist > 3 ? 1 : 0, sp2 = dist > 14 ? 11 : dist > 6 ? 7 : 4.5
+      if (dist > 70) { n.x = p.x + 2; n.z = p.z + 2 }
+      if (want2) n.yaw = Math.atan2(dx, dz)
+      n.vx += (Math.sin(n.yaw) * sp2 * want2 - n.vx) * Math.min(1, dt * 6); n.vz += (Math.cos(n.yaw) * sp2 * want2 - n.vz) * Math.min(1, dt * 6)
+      n.x += n.vx * dt; n.z += n.vz * dt
+      n.y = (w.inHideout ? 0 : groundH(n.x, n.z)) + (n.ptype === 'staticghost' ? 1.2 + Math.sin(n.t * 2) * 0.3 : 0)
+      continue
+    }
+    if (n.kind === 'villager' && !n.inside) {
+      // villagers glitch too, slowly, the more time they spend near you
+      if (dist < 18 && !w.inHideout) {
+        const before = villagerGlitchLvl(s, n.vid)
+        s.villGlitch[n.vid] = (s.villGlitch[n.vid] || 0) + dt
+        const after = villagerGlitchLvl(s, n.vid)
+        if (after > before) emit(w, 'villagerGlitch', { name: n.name, level: after })
+      }
+      n.glitchLvl = villagerGlitchLvl(s, n.vid)
+      if (n.glitchLvl >= 3) {
+        n.monsterT = (n.monsterT || 0) - dt
+        if (n.monsterT < -(20 + (n.id % 7) * 4)) { n.monsterT = 7; n.monsterForm = MONSTER_FORMS[Math.floor(Math.random() * MONSTER_FORMS.length)]; emit(w, 'villagerMonster', { name: n.name, form: n.monsterForm }) }
+        if (n.monsterT > 0) for (const m of w.npcs) if (m !== n && m.kind === 'villager' && !m.inside && Math.hypot(m.x - n.x, m.z - n.z) < 6 && m.mood === 'calm' && Math.random() < dt) { m.mood = 'scared'; m.moodT = 3 } // they scare each other!
+      }
+      // TV channels
+      const ch = channelNow(w)
+      if (ch === 'scary' && dist < 9 && !n.monsterFolk && !(n.monsterT > 0)) scareNpc(w, n)
+      n.watching = ch === 'cartoon' && dist < 28 && n.mood === 'calm' && !n.asleep // everyone wants to see the cartoon
+      if (n.watching) {
+        n.watchT = (n.watchT || 0) + dt
+        if (n.watchT > 8 && (n.watchGain || 0) < 3) { n.watchT = 0; n.watchGain = (n.watchGain || 0) + 1; s.kind += 1; emit(w, 'laugh', { name: n.name }) }
+      }
+    }
+    if (n.kind !== 'villager' && n.kind !== 'glitch' && channelNow(w) === 'scary' && dist < 9) scareNpc(w, n)
     if (n.inside) { if (!night || n.wakeT > 0) { n.wakeT = (n.wakeT || 0) - dt } continue }
     if (n.tvFrozen > 0) { n.tvFrozen -= dt; n.vx = n.vz = 0; if (n.tvFrozen <= 0 && n.sawTv) { n.sawTv = false; scareNpc(w, n) } continue }
     if (n.frozen > 0) { n.frozen -= dt; n.vx = n.vz = 0; continue }
@@ -677,6 +722,10 @@ function stepNpcs(w, dt) {
       if (hd < 1.5) { n.inside = true; n.vx = n.vz = 0; continue }
       wa = Math.atan2(n.home.x - n.x, n.home.z - n.z); want = 1; speed = 3.5
     } else if (n.kind === 'villager' && night && !n.home && n.mood === 'calm') { n.asleep = true; n.vx = n.vz = 0; continue }
+    else if (n.kind === 'villager' && n.watching) {
+      // come over and watch the cartoon on your screen
+      wa = Math.atan2(dx, dz); want = dist > 4 ? 1 : 0; speed = 3.5
+    }
     else if (n.kind === 'villager') {
       n.asleep = false
       speed = n.kid ? 3.5 : 3
@@ -765,6 +814,7 @@ export function interactTarget(w) {
   const str = w.npcs.find(n => n.kind === 'stranger' && !n.hidden)
   if (str && near(str.x, str.z, 3.2)) return { kind: 'stranger', n: str }
   for (const [k, T] of Object.entries(TELEPORTERS)) if (near(T.x, T.z, 2.4) && w.built.has(chunkKey(T.x, T.z))) return { kind: 'teleporter', at: k }
+  if (near(PET_BOX.x, PET_BOX.z, 2.6) && w.built.has(chunkKey(PET_BOX.x, PET_BOX.z))) return { kind: 'petbox' }
   if (w.inHideout) {
     if (near(HIDEOUT.ladder[0], HIDEOUT.ladder[1], 2.6)) return { kind: 'climbOut' }
     if (near(HIDEOUT.x, HIDEOUT.z - 4, 2.4)) return { kind: 'book' }
@@ -789,6 +839,7 @@ function interact(w) {
   if (!it) return
   if (it.kind === 'stranger') return meetStranger(w, it.n)
   if (it.kind === 'teleporter') { emit(w, 'teleMenu', { at: it.at }); return }
+  if (it.kind === 'petbox') { emit(w, 'petMenu'); return }
   if (it.kind === 'well') return findSecret(w, 'well')
   if (it.kind === 'hideout') return enterHideout(w)
   if (it.kind === 'climbOut') return leaveHideout(w)
@@ -813,20 +864,21 @@ function talk(w, n) {
   if (n.asleep) { emit(w, 'say', { name: n.name, text: pick(['Zzzz…', 'Zzz… five more minutes… zzz', 'Mmm… soup… zzz']) }); return }
   if (w.form !== 'mystery' && rep(s) < 12 && !n.monsterFolk) { scareNpc(w, n); emit(w, 'say', { name: n.name, text: 'A MONSTER!!' }); return }
   n.yaw = Math.atan2(w.p.x - n.x, w.p.z - n.z)
+  s.villGlitch[n.vid] = (s.villGlitch[n.vid] || 0) + 8 // talking to you rubs off on them
   if (job && s.jobs[v.job] !== 'done') {
     if (!s.jobs[v.job]) { s.jobs[v.job] = 'asked'; emit(w, 'say', { name: n.name, text: job.ask + (job.hint ? `  (${job.hint})` : ''), job: v.job }); return }
     if (jobDone(w, v.job)) {
       s.jobs[v.job] = 'done'; s.kind += 5
       if (v.job === 'cat') { const c = w.npcs.find(m => m.kind === 'cat'); if (c) { c.follow = false; c.lost = false; c.hx = n.x; c.hz = n.z } }
       if (v.job === 'hat') s.hat = false
-      emit(w, 'say', { name: n.name, text: job.done }); emit(w, 'jobDone', { job: v.job })
+      emit(w, 'say', { name: n.name, text: job.done }); emit(w, 'jobDone', { job: v.job }); givePetXp(w, 8)
       return
     }
     emit(w, 'say', { name: n.name, text: job.ask + (job.hint ? `  (${job.hint})` : '') }); return
   }
   const r0 = rep(s)
   const pool = n.region && Math.random() < 0.6 ? 'where_' + n.region : Math.random() < 0.3 ? 'where' : r0 >= 12 ? 'friendly' : 'wary'
-  emit(w, 'say', { name: n.name, text: pick((VILLAGER_LINES_REF)[pool]) })
+  emit(w, 'say', { name: n.name, text: stutter(pick((VILLAGER_LINES_REF)[pool]), n.glitchLvl || 0) })
 }
 export function jobDone(w, job) {
   const s = w.save
@@ -844,6 +896,58 @@ export function jobDone(w, job) {
   return false
 }
 
+// ── TV channels ──
+export const isTv = (w) => w.form === 'mystery' || is(w, 'tvhead')
+export const channelNow = (w) => (isTv(w) ? w.channel : 'static')
+function changeChannel(w) {
+  if (!isTv(w)) { msg(w, 'Only a TV has channels! (You\'re not a TV right now.)', true); return }
+  const i = CHANNELS.findIndex(c => c.id === w.channel)
+  w.channel = CHANNELS[(i + 1) % CHANNELS.length].id
+  emit(w, 'channel', { id: w.channel })
+}
+// ── weather ──
+const WEATHER_NEXT = () => { const r = Math.random(); return r < 0.45 ? 'clear' : r < 0.7 ? 'rain' : r < 0.85 ? 'fog' : 'storm' }
+function stepWeather(w, dt, input) {
+  const W = w.weather, p = w.p
+  W.t -= dt
+  if ((input.nextWeather && w.dev) || W.t <= 0) {
+    const order = ['clear', 'rain', 'fog', 'storm']
+    W.kind = input.nextWeather && w.dev ? order[(order.indexOf(W.kind) + 1) % 4] : (W.kind === 'clear' ? WEATHER_NEXT() : 'clear')
+    W.t = W.kind === 'clear' ? 60 + Math.random() * 60 : 45 + Math.random() * 45
+    emit(w, 'weather', { kind: W.kind })
+  }
+  if (W.kind !== 'storm' || w.inHideout) return
+  // glitch storm: now and then a glitch strikes near you
+  W.strikeT -= dt
+  if (W.strikeT > 0) return
+  W.strikeT = 3.5 + Math.random() * 4
+  const a = Math.random() * 6.28, d = 4 + Math.random() * 22, x = p.x + Math.cos(a) * d, z = p.z + Math.sin(a) * d
+  emit(w, 'strike', { x, z })
+  w.worldGlitch = { x, z, t: 1.5 }
+  for (const n of w.npcs) if (!n.hidden && Math.hypot(n.x - x, n.z - z) < 7) n.sideways = 3
+  for (const o of w.objs) if (o.alive && OBJ[o.kind].small && Math.hypot(o.x - x, o.z - z) < 6) o.floatT = 2.5
+  if (d < 9 && !w.devHold && Math.random() < 0.35) { const [f, c] = randomMonster(w, w.form); setForm(w, f, null, c); msg(w, '⚡ The glitch storm glitched you!', true) }
+}
+// ── your pet ──
+export const petLevel = (s) => { let l = 1; for (let i = 1; i < PET_LEVELS.length; i++) if ((s.pet?.xp || 0) >= PET_LEVELS[i]) l = i + 1; return l }
+function spawnPet(w) {
+  const p = w.p
+  w.npcs = w.npcs.filter(n => n.kind !== 'pet')
+  w.npcs.push(mkNpc('pet', p.x + 2, p.z + 2, { ptype: w.save.pet.type }))
+}
+export function choosePet(w, type) {
+  if (!PETS[type]) return
+  const first = !w.save.pet
+  w.save.pet = { type, xp: w.save.pet?.xp || 0 }
+  spawnPet(w)
+  emit(w, 'petChosen', { type, first })
+}
+export const givePetXp = (w, n) => { const s = w.save; if (!s.pet) return; const before = petLevel(s); s.pet.xp += n; const after = petLevel(s); if (after > before) emit(w, 'petLevel', { level: after, type: s.pet.type }) }
+function stepPet(w, dt) {
+  if (!w.save.pet) return
+  w.petXpT = (w.petXpT || 0) + dt
+  if (w.petXpT >= 10) { w.petXpT = 0; givePetXp(w, 1) } // time together
+}
 // ── day & night ──
 export const isNight = (w) => w.save.time > NIGHT_FROM && w.save.time < NIGHT_TO
 export function daylight(w) {
@@ -883,7 +987,7 @@ function enterHideout(w) {
   if (p.held) dropHeld(w)
   w.inHideout = true; w.hideoutFrom = { x: p.x, z: p.z }
   p.x = HIDEOUT.ladder[0]; p.z = HIDEOUT.ladder[1] - 2; p.y = 0; p.vx = p.vz = p.vy = 0
-  for (const n of w.npcs) if (n.friend && !n.hidden) { n.x = HIDEOUT.x + (Math.random() - 0.5) * 8; n.z = HIDEOUT.z + (Math.random() - 0.5) * 8; n.y = 0 }
+  for (const n of w.npcs) if ((n.friend || n.kind === 'pet') && !n.hidden) { n.x = HIDEOUT.x + (Math.random() - 0.5) * 8; n.z = HIDEOUT.z + (Math.random() - 0.5) * 8; n.y = 0 }
   if (!w.save.hideout) { w.save.hideout = true; emit(w, 'newEntry', { what: 'Your hideout' }) }
   emit(w, 'enterHideout')
 }
@@ -891,7 +995,7 @@ function leaveHideout(w) {
   const p = w.p
   w.inHideout = false
   p.x = WELL.x + 2.5; p.z = WELL.z + 2.5; p.y = groundH(p.x, p.z) + 0.3; p.vx = p.vz = p.vy = 0
-  for (const n of w.npcs) if (n.friend && !n.hidden) { n.x = p.x + (Math.random() - 0.5) * 4; n.z = p.z + (Math.random() - 0.5) * 4; n.y = groundH(n.x, n.z) }
+  for (const n of w.npcs) if ((n.friend || n.kind === 'pet') && !n.hidden) { n.x = p.x + (Math.random() - 0.5) * 4; n.z = p.z + (Math.random() - 0.5) * 4; n.y = groundH(n.x, n.z) }
   emit(w, 'leaveHideout')
 }
 // ── the glitch collection book ──
@@ -916,7 +1020,7 @@ export function teleportTo(w, to) {
   const a = Math.random() * Math.PI * 2
   p.x = T.x + Math.cos(a) * 3; p.z = T.z + Math.sin(a) * 3; p.y = groundH(p.x, p.z) + 0.5; p.vx = p.vz = p.vy = 0
   // your glitch friends, and anything following you, come along
-  for (const n of w.npcs) if ((n.friend || n.follow) && !n.hidden) { n.x = p.x + (Math.random() - 0.5) * 4; n.z = p.z + (Math.random() - 0.5) * 4; n.y = groundH(n.x, n.z); n.flying = false }
+  for (const n of w.npcs) if ((n.friend || n.follow || n.kind === 'pet') && !n.hidden) { n.x = p.x + (Math.random() - 0.5) * 4; n.z = p.z + (Math.random() - 0.5) * 4; n.y = groundH(n.x, n.z); n.flying = false }
   buildAround(w)
   emit(w, 'teleported', { to })
   return true
@@ -933,6 +1037,7 @@ function findSecret(w, id) {
   s.secrets[id] = true
   const sec = SECRETS.find(x => x.id === id)
   emit(w, 'secret', { id, name: sec.name, text: sec.text, n: Object.keys(s.secrets).length })
+  givePetXp(w, 6)
 }
 // how high you can reach (Long-Legs and the TV-Head are very tall)
 export const reachY = (w) => w.p.y + (is(w, 'longlegs') ? 8.5 : is(w, 'tvhead') ? 5.5 : 0)
@@ -1065,3 +1170,10 @@ export function damageNothing(w, cx, cz, r, dmg) {
   return true
 }
 const revealNothing = (w, t) => { const N = w.nothing; if (N?.active && Math.hypot(N.x - w.p.x, N.z - w.p.z) < 10) { N.revealT = Math.max(N.revealT, t); return true } return false }
+
+// glitchy villagers repeat bits of what they say
+function stutter(text, lvl) {
+  if (!lvl) return text
+  const words = text.split(' ')
+  return words.map((wd, i) => (Math.random() < 0.12 * lvl ? `${wd[0]}-${wd[0]}-${wd}` : Math.random() < 0.06 * lvl ? `${wd} ${wd}` : wd)).join(' ') + (lvl >= 2 && Math.random() < 0.5 ? ' *bzzt*' : '')
+}
