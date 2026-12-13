@@ -7,6 +7,7 @@
 // deeper. You can't win. It's just a game.
 
 import { useEffect, useRef, useState } from 'react'
+const pick = (a) => a[Math.floor(Math.random() * a.length)]
 import { Link } from 'react-router-dom'
 import styles from './TheGame.module.css'
 import { earn } from '../../hub/coins.js'
@@ -20,7 +21,7 @@ const RES = { modern: [640, 360], bit16: [320, 180], bit8: [160, 90], handheld: 
 const W = 320, H = 180, FLOOR = 160 // the room, in "room units"
 
 // colours by what they are, then squashed into each style's palette
-const BASE = { wall: '#c8a8e8', wall2: '#b898d8', floor: '#8a5a3a', floorLine: '#6a4028', bed: '#e04a6a', sheet: '#f0f0ff', wood: '#a0703a', woodDark: '#6a4020', tv: '#2a2a32', screen: '#1a1a22', window: '#8ad8ff', frame: '#ffffff', sky: '#bfe8ff', poster: '#ffe14a', star: '#ffd21a', cat: '#ff9a3a', skin: '#f2c8a0', lamp: '#fff2a0', rug: '#4ab8a8', text: '#1a1a1a' }
+const BASE = { wall: '#c8a8e8', wall2: '#b898d8', floor: '#8a5a3a', floorLine: '#6a4028', bed: '#e04a6a', sheet: '#f0f0ff', wood: '#a0703a', woodDark: '#6a4020', tv: '#2a2a32', screen: '#1a1a22', window: '#8ad8ff', frame: '#ffffff', sky: '#bfe8ff', poster: '#ffe14a', star: '#ffd21a', cat: '#ff9a3a', skin: '#f2c8a0', lamp: '#fff2a0', rug: '#4ab8a8', text: '#1a1a1a', ball: '#ff3a3a', box: '#3a8aff', bird: '#3a3a5a' }
 const SHIRTS = ['#3a8aff', '#ff5a3a', '#3ac84a', '#ffb81a', '#b84aff', '#ff4ab8', '#1ac8c8', '#888888']
 const GB = ['#0f380f', '#306230', '#8bac0f', '#9bbc0f']
 const lum = (hex) => { const n = parseInt(hex.slice(1), 16); return (((n >> 16) & 255) * 0.3 + ((n >> 8) & 255) * 0.59 + (n & 255) * 0.11) / 255 }
@@ -49,7 +50,8 @@ function makeLevel(level) {
     tv: tvHigh ? { x: 252, y: 96, w: 44, h: 30 } : { x: 246, y: 128, w: 50, h: 32 },
     plats: [{ x0: 14, x1: 92, y: 140, bed: true }, { x0: 104, x1: 162, y: 128 }, tvHigh ? { x0: 236, x1: 306, y: 98 } : { x0: 236, x1: 306, y: 130 }, { x0: 176, x1: 218, y: 112 }],
     stars: [[40, 120], [130, 110], [196, 92], [290, tvHigh ? 78 : 112], [178, 150]].map(([x, y]) => ({ x, y, got: false })),
-    cat: { x: 70, dir: 1, t: 0, pet: 0 }, lamp: true, t: 0, points: 0, said: 0,
+    cat: { x: 70, dir: 1, t: 0, pet: 0, pets: 0, follow: false, gone: false }, lamp: true, t: 0, points: 0, said: 0,
+    balls: [], holding: false, sleep: 0, win: false, bird: null, waveBack: 0,
     // the text adventure
     text: ['You are in a room.', 'There is a TV. On the TV, there is a game.', 'There is a cat. The cat is looking at you.'], choice: 0,
   }
@@ -64,7 +66,8 @@ function drawRoom(ctx, L, res) {
   R(0, FLOOR, W, H - FLOOR, P.floor); for (let i = 0; i < 8; i++) R(i * 44, FLOOR + 6, 30, 1, P.floorLine)
   R(100, FLOOR + 2, 90, 10, P.rug)
   // window, poster
-  R(30, 30, 50, 40, P.frame); R(33, 33, 44, 34, P.sky); R(54, 30, 2, 40, P.frame); R(30, 49, 50, 2, P.frame)
+  if (L.win) { R(30, 30, 50, 40, P.frame); R(33, 33, 44, 34, P.sky); R(20, 28, 10, 44, P.frame); R(80, 28, 10, 44, P.frame) } // open!
+  else { R(30, 30, 50, 40, P.frame); R(33, 33, 44, 34, P.sky); R(54, 30, 2, 40, P.frame); R(30, 49, 50, 2, P.frame) }
   R(120, 34, 34, 46, P.poster); R(124, 40, 26, 4, P.text); R(124, 48, 20, 2, P.text); R(124, 54, 24, 2, P.text) // a poster for "THE GAME"
   // bed
   R(14, 140, 78, 20, P.bed); R(14, 136, 78, 8, P.sheet); R(14, 128, 8, 32, P.woodDark); R(18, 132, 16, 6, P.frame)
@@ -80,16 +83,36 @@ function drawRoom(ctx, L, res) {
   R(tv.x - tv.w / 2 - 3, tv.y - tv.h - 3, tv.w + 6, tv.h + 6, P.tv)
   L.screen = { x: (tv.x - tv.w / 2) * sx, y: (tv.y - tv.h) * sy, w: tv.w * sx, h: tv.h * sy }
   R(tv.x - tv.w / 2, tv.y - tv.h, tv.w, tv.h, P.screen)
+  // the toy box and the controller
+  R(166, 146, 26, 14, P.box); R(164, 143, 30, 4, P.woodDark); R(175, 150, 8, 3, P.poster)
+  if (!L.holding) { R(209, 156, 11, 4, P.tv); R(211, 155, 2, 1, P.ball); R(220, 157, 20, 1, P.tv) }
+  for (const b of L.balls) R(b.x - 3, b.y - 6, 6, 6, P.ball)
+  if (L.bird) { const b = L.bird, f = Math.sin(t * 20) > 0; R(b.x - 3, b.y, 6, 3, P.bird); R(b.x - (f ? 5 : 4), b.y - (f ? 2 : -2), 3, 2, P.bird); R(b.x + (f ? 2 : 1), b.y - (f ? 2 : -2), 3, 2, P.bird) }
   // stars (they don't do anything)
   for (const s of L.stars) if (!s.got) { R(s.x - 3, s.y - 3 + Math.sin(t * 3 + s.x) * 1.5, 6, 6, P.star) }
   // the cat
-  const c = L.cat; R(c.x - 8, FLOOR - 8, 16, 8, P.cat); R(c.x + (c.dir > 0 ? 6 : -10), FLOOR - 12, 6, 6, P.cat); R(c.x + (c.dir > 0 ? -12 : 8), FLOOR - 12 + Math.sin(t * 6) * 2, 3, 8, P.cat)
+  const c = L.cat; if (!c.gone) { const hop = c.dance > 0 ? Math.abs(Math.sin(t * 12)) * 4 : 0; ctx.save(); ctx.translate(0, -hop * sy); R(c.x - 8, FLOOR - 8, 16, 8, P.cat); R(c.x + (c.dir > 0 ? 6 : -10), FLOOR - 12, 6, 6, P.cat); R(c.x + (c.dir > 0 ? -12 : 8), FLOOR - 12 + Math.sin(t * 6) * 2, 3, 8, P.cat); ctx.restore() }
   // you
-  const p = L.p, bob = p.ground && Math.abs(p.vx) > 1 ? Math.abs(Math.sin(t * 14)) * 1.5 : 0
-  R(p.x - 5, p.y - 26 - bob, 10, 10, P.skin) // head
-  R(p.x - 6, p.y - 16 - bob, 12, 10, P.shirt) // shirt
-  R(p.x - 5, p.y - 6, 4, 6, P.text); R(p.x + 1, p.y - 6, 4, 6, P.text) // legs
-  R(p.x + (p.face > 0 ? 1 : -3), p.y - 23 - bob, 2, 2, P.text) // eye
+  const p = L.p
+  if (L.sleep > 0) { // lying in bed
+    R(p.x - 14, p.y - 8, 9, 8, P.skin); R(p.x - 5, p.y - 8, 18, 7, P.shirt); R(p.x - 4, p.y - 9, 20, 4, P.sheet)
+  } else {
+    const dance = p.dance > 0, bob = dance ? Math.abs(Math.sin(t * 10)) * 3 : p.ground && Math.abs(p.vx) > 1 ? Math.abs(Math.sin(t * 14)) * 1.5 : 0
+    const face = dance ? (Math.sin(t * 5) > 0 ? 1 : -1) : p.face, sway = dance ? Math.sin(t * 10) * 1.5 : 0
+    R(p.x - 5 + sway, p.y - 26 - bob, 10, 10, P.skin) // head
+    R(p.x - 6, p.y - 16 - bob, 12, 10, P.shirt) // shirt
+    R(p.x - 5, p.y - 6, 4, 6, P.text); R(p.x + 1, p.y - 6, 4, 6, P.text) // legs
+    R(p.x + sway + (face > 0 ? 1 : -3), p.y - 23 - bob, 2, 2, P.text) // eye
+    if (p.wave > 0) { const up = Math.sin(t * 16) > 0 ? 1 : 0; R(p.x + face * 7 - 1 + up * face, p.y - 30 - bob, 3, 12, P.skin) } // waving!
+    if (dance) { const a = Math.sin(t * 10) > 0; R(p.x - 9, p.y - (a ? 30 : 18) - bob, 3, 10, P.skin); R(p.x + 6, p.y - (a ? 18 : 30) - bob, 3, 10, P.skin) }
+    if (L.holding) { R(p.x - 4, p.y - 12 - bob, 9, 4, P.tv); R(p.x + 2, p.y - 13 - bob, 2, 1, P.ball) } // the controller
+  }
+  if (L.sleep > 0) { // the whole room is asleep
+    ctx.fillStyle = 'rgba(10,10,40,0.55)'; ctx.fillRect(0, 0, rw, rh)
+    ctx.fillStyle = '#fff'; ctx.font = `bold ${Math.max(6, Math.floor(10 * sy))}px monospace`
+    for (let i = 0; i < 3; i++) { const k2 = (t * 0.6 + i / 3) % 1; ctx.globalAlpha = 1 - k2; ctx.fillText('Z', (p.x - 8 + i * 6 + k2 * 10) * sx, (p.y - 14 - k2 * 30) * sy) }
+    ctx.globalAlpha = 1
+  }
 }
 
 // the same room, made of letters
@@ -102,7 +125,10 @@ function drawAscii(ctx, L, res) {
   put(14, 140, '[~~~~~~~~~~~~~]'); put(104, 128, '#=========#'); put(176, 112, '_______'); put(L.tv.x - 24, L.tv.y - 30, '+------+'); put(L.tv.x - 24, L.tv.y - 18, '|GAME..|'); put(L.tv.x - 24, L.tv.y - 6, '+------+')
   put(120, 40, 'THE'); put(120, 52, 'GAME'); put(30, 36, '+--+'); put(30, 48, '|  |'); put(30, 60, '+--+')
   for (const s of L.stars) if (!s.got) put(s.x, s.y, '*')
-  put(L.cat.x - 6, FLOOR - 8, L.cat.dir > 0 ? '=^.^=' : '=^.^=')
+  put(166, 148, '[TOYS]'); if (!L.holding) put(208, 156, '=o')
+  for (const b of L.balls) put(b.x, b.y - 4, '@')
+  if (L.bird) put(L.bird.x, L.bird.y, 'v')
+  if (!L.cat.gone) put(L.cat.x - 6, FLOOR - 8, L.cat.dir > 0 ? '=^.^=' : '=^.^=')
   put(L.p.x - 4, L.p.y - 22, ' o '); put(L.p.x - 4, L.p.y - 12, '/|\\'); put(L.p.x - 4, L.p.y - 4, '/ \\')
   grid.forEach((row, r) => { ctx.fillStyle = r === rows - 3 ? '#3a3' : '#3f3'; ctx.fillText(row.join(''), 0, r * ch) })
   L.screen = { x: (L.tv.x - 20) / W * rw, y: (L.tv.y - 26) / H * rh, w: 40 / W * rw, h: 22 / H * rh }
@@ -138,6 +164,7 @@ function drawLevel(ctx, L) {
 function stepRoom(L, k, dt, say) {
   const p = L.p
   L.t += dt
+  if (p.wave > 0) p.wave -= dt; if (p.dance > 0) p.dance -= dt
   const want = (k.right ? 1 : 0) - (k.left ? 1 : 0)
   if (want) p.face = want
   p.vx += (want * 70 - p.vx) * Math.min(1, dt * 10)
@@ -149,13 +176,54 @@ function stepRoom(L, k, dt, say) {
   if (ny >= FLOOR) { p.y = FLOOR; p.vy = 0; p.ground = true }
   else { let landed = false; if (p.vy > 0) for (const pl of L.plats) if (p.x > pl.x0 && p.x < pl.x1 && p.y <= pl.y && ny >= pl.y) { p.y = pl.y; p.vy = 0; p.ground = true; landed = true } if (!landed) p.y = ny }
   for (const s of L.stars) if (!s.got && Math.abs(s.x - p.x) < 8 && Math.abs(s.y - (p.y - 12)) < 16) { s.got = true; L.points++; say(`+1 point! (Points don't do anything.)`) }
-  const c = L.cat; c.t += dt; if (c.pet > 0) c.pet -= dt; else { c.x += c.dir * 14 * dt; if (c.x > 220 || c.x < 30 || Math.random() < dt * 0.2) c.dir *= -1 }
-  if (k.use) {
-    if (Math.abs(c.x - p.x) < 16 && p.y > FLOOR - 4) { c.pet = 2; say(['Meow.', 'Purrrr.', 'The cat is also playing a game.', 'Mrrp?'][Math.floor(Math.random() * 4)]); return 'cat' }
-    if (Math.abs(141 - p.x) < 14 && p.y <= 129) { L.lamp = !L.lamp; say(L.lamp ? 'Click. Light!' : 'Click. Dark!'); return 'lamp' }
+  const c = L.cat; c.t += dt; if (c.dance > 0) c.dance -= dt
+  if (c.pet > 0) c.pet -= dt
+  else if (c.follow) { const tx = p.x - p.face * 18, d = tx - c.x; if (Math.abs(d) > 5) { c.dir = Math.sign(d); c.x += c.dir * Math.min(60, Math.abs(d) * 3) * dt } }
+  else { c.x += c.dir * 14 * dt; if (c.x > 220 || c.x < 30 || Math.random() < dt * 0.2) c.dir *= -1 }
+  c.x = Math.max(10, Math.min(W - 10, c.x))
+  if (L.bird) { const b = L.bird; b.x += b.vx * dt; b.y += Math.sin(L.t * 3) * 12 * dt; if (b.x > W + 10 || b.x < -10) L.bird = null }
+}
+// balls: they bounce, you kick them, and if one flies into the TV it goes INTO the game
+function stepBalls(L, dt, say) {
+  const p = L.p, tv = L.tv
+  for (let i = L.balls.length - 1; i >= 0; i--) {
+    const b = L.balls[i]
+    b.vy += 300 * dt; b.vx *= 1 - dt * 0.6
+    const ny = b.y + b.vy * dt
+    b.x += b.vx * dt
+    if (b.x < 4 || b.x > W - 4) { b.vx = -b.vx * 0.8; b.x = Math.max(4, Math.min(W - 4, b.x)) }
+    let landed = false
+    if (ny >= FLOOR) { b.y = FLOOR; b.vy = Math.abs(b.vy) > 40 ? -b.vy * 0.6 : 0; b.vx *= 0.97; landed = true }
+    else if (b.vy > 0) for (const pl of L.plats) if (b.x > pl.x0 && b.x < pl.x1 && b.y <= pl.y && ny >= pl.y) { b.y = pl.y; b.vy = Math.abs(b.vy) > 40 ? -b.vy * (pl.bed ? 0.9 : 0.5) : 0; landed = true }
+    if (!landed) b.y = ny
+    if (L.sleep <= 0 && Math.abs(b.x - p.x) < 7 && Math.abs(b.y - p.y) < 10 && Math.abs(p.vx) > 5) { b.vx = p.vx * 1.6 + p.face * 20; b.vy = -70; beep(300, 0.04, 'triangle', 0.04) } // bump it with your feet
+    if (L.next && b.x > tv.x - tv.w / 2 && b.x < tv.x + tv.w / 2 && b.y - 3 > tv.y - tv.h && b.y - 3 < tv.y) {
+      L.balls.splice(i, 1); const n = L.next
+      if (n.balls) { n.balls.push({ x: 60 + Math.random() * 200, y: 0, vx: (Math.random() - 0.5) * 80, vy: 0 }); say(n.style === 'text' || n.style === 'button' ? 'The ball went into the game! (That game has no room for a ball. It is gone forever.)' : 'WHOA! The ball went INTO the game on the TV!') }
+      beep(900, 0.4, 'sine', 0.06, -600)
+    }
   }
+}
+const onFloor = (L) => L.p.y > FLOOR - 2 && L.p.ground
+const onBed = (L) => L.p.ground && L.p.x > 14 && L.p.x < 92 && Math.abs(L.p.y - 140) < 1
+const onDesk = (L) => L.p.ground && L.p.x > 104 && L.p.x < 162 && Math.abs(L.p.y - 128) < 1
+const nearBall = (L) => L.balls.find(b => Math.abs(b.x - L.p.x) < 14 && Math.abs(b.y - L.p.y) < 14)
+// what's E going to do right here?
+function whatsHere(L) {
+  const p = L.p, c = L.cat
+  if (onFloor(L) && Math.abs(p.x - 214) < 10) return ['controller', 'pick up the controller']
+  if (nearBall(L)) return ['ball', 'kick the ball']
+  if (onFloor(L) && Math.abs(p.x - 179) < 14) return ['box', 'open the toy box']
+  if (nearTv(L)) return ['tv', 'play the game on the TV']
+  if (!c.gone && Math.abs(c.x - p.x) < 16 && onFloor(L)) return ['cat', 'pet the cat']
+  if (onDesk(L) && Math.abs(p.x - 141) < 9) return ['lamp', 'click the lamp']
+  if (onDesk(L)) return ['poster', 'read the poster']
+  if (onBed(L)) return ['window', (L.win ? 'close' : 'open') + ' the window · ↓ go to sleep']
   return null
 }
+const POSTER = ['The poster says: THE GAME. "It\'s a game."', 'The poster says: THE GAME 2. Coming soon! (It\'s the same game.)', 'The poster says: Now with a TV! And a cat!', 'The poster has a picture of a kid. The kid is looking at a poster.']
+const TOYS = ['A bouncy ball!', 'Another ball!', 'A ball! (The toy box only has balls.)', 'A ball. Kick it into the TV…']
+const DREAMS = ['You dreamed you were a kid playing a game.', 'You dreamed about a game where you play a game.', 'You dreamed you were the cat. It was a good dream.', 'You dreamed you won The Game. Then you woke up.']
 const nearTv = (L) => { const p = L.p; return Math.abs(L.tv.x - p.x) < L.tv.w / 2 + 10 && Math.abs(L.tv.y - p.y) < 8 }
 
 function loadSave() { try { return { deepest: 0, lost: 0, ...JSON.parse(localStorage.getItem(SAVE_KEY)) } } catch { return { deepest: 0, lost: 0 } } }
@@ -173,7 +241,7 @@ export default function TheGame() {
       <h1 className={styles.logo}>THE GAME</h1>
       <p className={styles.tag}>It's a game. You play a game.</p>
       <button className={styles.bigBtn} onClick={() => setScreen('play')}>Play the game</button>
-      <div className={styles.controls}>← → / A D walk · SPACE jump · E use (the TV, the cat, the lamp) · ESC stop playing</div>
+      <div className={styles.controls}>← → walk · SPACE jump · E use stuff (the TV, the controller, the toy box, the cat, the window…) · Q wave · F dance · ↓ sleep (on the bed) · ESC stop playing</div>
       {save.deepest > 0 && <p className={styles.small}>Deepest game you've played: game #{save.deepest} · times you lost The Game: {save.lost}</p>}
       <p className={styles.small}>🏆 You can't win.</p>
       <Link className={styles.back} to="/">← Back to GameHub</Link>
@@ -191,7 +259,7 @@ function Play({ save, setSave, onQuit, lost, onTitle }) {
     const off = {} // an offscreen canvas for each style
     const canvasFor = (key) => { if (!off[key]) { const o = document.createElement('canvas'); [o.width, o.height] = RES[key.split('_')[0]]; off[key] = o } return off[key] }
     const preview = document.createElement('canvas')
-    const S = stateRef.current = { stack: [makeLevel(1)], zoom: null, msg: null, msgT: 0, total: 0 }
+    const S = stateRef.current = { stack: [makeLevel(1)], zoom: null, msg: null, msgT: 0, total: 0, poke: 10, force: null }
     const say = (m) => { S.msg = m; S.msgT = 2.2 }
     if (UNLOCK_ALL) window.__tg = S // localhost: handy for testing
     const keys = {}, pressed = {}
@@ -207,6 +275,7 @@ function Play({ save, setSave, onQuit, lost, onTitle }) {
       raf = requestAnimationFrame(frame)
       const dt = Math.min(0.05, (now - last) / 1000); last = now
       const L = S.stack[S.stack.length - 1]
+      const next = L.next ||= makeLevel(L.level + 1)
       const k = { left: keys.arrowleft || keys.a, right: keys.arrowright || keys.d, jump: pressed[' '] || pressed.arrowup || pressed.w, use: pressed.e || pressed.enter }
       if (pressed.escape) leave()
       if (!S.zoom) {
@@ -221,9 +290,48 @@ function Play({ save, setSave, onQuit, lost, onTitle }) {
           if (click && click.x > 0.32 && click.x < 0.68 && click.y > 0.41 && click.y < 0.59) { beep(660, 0.08); enter() }
           if (pressed.e || pressed.enter || pressed[' ']) enter()
         } else {
-          const r = stepRoom(L, k, dt, say)
-          if (!r && k.use && nearTv(L)) enter()
-          if (k.jump) beep(400, 0.08, 'triangle', 0.04, 300)
+          const innerRoom = next.style !== 'text' && next.style !== 'button'
+          if (L.sleep > 0) {
+            L.sleep -= dt; stepRoom(L, {}, dt, say)
+            if (L.sleep <= 0 || k.jump || k.use) { L.sleep = 0; next.sleep = 0; say(pick(DREAMS)) }
+          } else if (L.holding) { // you're playing the game on the TV — your buttons move the kid in there
+            stepRoom(L, {}, dt, say)
+            if (k.use) { L.holding = false; say('You put the controller down.') }
+            else if (innerRoom) { stepRoom(next, k, dt, () => {}); stepBalls(next, dt, () => {}); if (k.jump) beep(600, 0.06, 'square', 0.03, 200); if (pressed.q) next.p.wave = 1.2; if (pressed.f) next.p.dance = 2.5; }
+            else if (k.jump) { L.holding = false; say('You press the button on the TV game…'); enter() }
+          } else {
+            if (S.force) { S.force.t -= dt; k.left = S.force.dir < 0; k.right = S.force.dir > 0; if (S.force.t <= 0) S.force = null }
+            stepRoom(L, k, dt, say)
+            if (k.jump) beep(400, 0.08, 'triangle', 0.04, 300)
+            if (k.use) {
+              const what = whatsHere(L)?.[0], c = L.cat
+              if (what === 'controller') { L.holding = true; beep(700, 0.08); say(innerRoom ? '🎮 You pick up the controller. Now YOU are playing the kid on the TV!' : '🎮 You pick up the controller. It has one button. (Press SPACE.)') }
+              else if (what === 'box') { L.balls.push({ x: 179, y: 142, vx: (Math.random() - 0.5) * 120, vy: -140 }); if (L.balls.length > 6) L.balls.shift(); beep(500, 0.1, 'square', 0.04, 300); say(pick(TOYS)) }
+              else if (what === 'ball') { const b = nearBall(L); b.vx = L.p.face * 170; b.vy = -150; beep(250, 0.08, 'triangle', 0.06, 200); say('KICK!') }
+              else if (what === 'tv') enter()
+              else if (what === 'cat') { c.pet = 1.5; c.pets++; beep(900, 0.1, 'sine', 0.04, 200); if (c.pets === 3 && !c.follow) { c.follow = true; say('💛 The cat loves you now. It will follow you. Even into the games.') } else say(pick(['Meow.', 'Purrrr.', 'The cat is also playing a game.', 'Mrrp?', c.follow ? 'The cat is following you. It is a good cat.' : 'The cat wants more pets.'])) }
+              else if (what === 'lamp') { L.lamp = !L.lamp; beep(1200, 0.03); say(L.lamp ? 'Click. Light!' : 'Click. Dark!') }
+              else if (what === 'poster') say(pick(POSTER))
+              else if (what === 'window') { L.win = !L.win; beep(300, 0.15, 'triangle', 0.03); if (L.win) { L.bird = { x: 40, y: 44, vx: 45 + Math.random() * 25 }; say('You open the window. A bird flies in! Hi, bird. Bye, bird.') } else say('You close the window.') }
+            }
+            if (pressed.q) { L.p.wave = 1.2; L.waveBack = 0.7; beep(800, 0.06, 'sine', 0.04, 200) }
+            if (pressed.f) { L.p.dance = 2.5; if (!L.cat.gone && Math.abs(L.cat.x - L.p.x) < 50) L.cat.dance = 2.5; say(pick(['Dance party!', 'You are dancing. In a game.', 'Nice moves!'])); [523, 659, 784, 659].forEach((f, i) => setTimeout(() => beep(f, 0.1, 'square', 0.03), i * 140)) }
+            if ((pressed.arrowdown || pressed.s) && onBed(L)) { L.sleep = 5; next.sleep = 5; L.p.vx = 0; say('Goodnight… (the kid in the TV is going to bed too)') }
+            // the kid up there (the one playing YOU) sometimes presses buttons
+            if (S.stack.length > 1) {
+              S.poke -= dt
+              if (S.poke <= 0) {
+                S.poke = 12 + Math.random() * 14
+                const a = Math.floor(Math.random() * 4)
+                if (a === 0 && L.p.ground) { L.p.vy = -126; L.p.ground = false; say('👆 Someone is playing YOU! They pressed JUMP.') }
+                else if (a === 1) { S.force = { dir: Math.random() < 0.5 ? -1 : 1, t: 0.9 }; say('👆 Someone is playing YOU! They made you walk.') }
+                else if (a === 2) { L.p.wave = 1.5; say('👆 Someone is playing YOU! They made you wave. Hi up there!') }
+                else { L.p.dance = 2; say('👆 Someone is playing YOU! They made you dance.') }
+              }
+            }
+          }
+          if (L.waveBack > 0) { L.waveBack -= dt; if (L.waveBack <= 0) { if (innerRoom) { next.p.wave = 1.4; say('👋 The kid in the TV waved back!') } else say('👋 You wave at the TV. The TV does not wave back. It is a TV.') } }
+          stepBalls(L, dt, say)
         }
       }
       for (const key in pressed) delete pressed[key]
@@ -232,9 +340,10 @@ function Play({ save, setSave, onQuit, lost, onTitle }) {
       // render the current game into its own (low-res) canvas
       const oc = canvasFor(L.style), octx = oc.getContext('2d'); drawLevel(octx, L)
       // the TV shows a live picture of the game inside it
-      const next = L.next ||= makeLevel(L.level + 1)
       prevT -= dt
-      if (prevT <= 0) { prevT = 0.12; next.t += 0.12; const pc = canvasFor(next.style + '_p'); [pc.width, pc.height] = RES[next.style]; drawLevel(pc.getContext('2d'), next); preview.width = pc.width; preview.height = pc.height; preview.getContext('2d').drawImage(pc, 0, 0) }
+      if (L.holding) prevT = 0 // you're playing it: smooth picture
+      else if (prevT <= 0 && next.balls) { next.t += 0.12; stepBalls(next, 0.12, () => {}); if (next.p.wave > 0) next.p.wave -= 0.12; if (next.p.dance > 0) next.p.dance -= 0.12; if (next.sleep > 0) next.sleep -= 0.12 }
+      if (prevT <= 0) { prevT = 0.12; const pc = canvasFor(next.style + '_p'); [pc.width, pc.height] = RES[next.style]; drawLevel(pc.getContext('2d'), next); preview.width = pc.width; preview.height = pc.height; preview.getContext('2d').drawImage(pc, 0, 0) }
       if (L.screen && L.style !== 'text') { octx.imageSmoothingEnabled = false; octx.drawImage(preview, L.screen.x, L.screen.y, L.screen.w, L.screen.h) }
       if (L.screen && L.style === 'text') { octx.globalAlpha = 0.6; octx.drawImage(preview, L.screen.x, L.screen.y, L.screen.w, L.screen.h); octx.globalAlpha = 1 }
       ctx.imageSmoothingEnabled = false
@@ -252,12 +361,19 @@ function Play({ save, setSave, onQuit, lost, onTitle }) {
         ctx.save(); ctx.translate(CW / 2, CH / 2); ctx.scale(scale, scale); ctx.translate(-(sx + sw / 2), -(sy + sh / 2))
         ctx.drawImage(ocv, 0, 0, CW, CH); ctx.drawImage(icv, sx, sy, sw, sh); ctx.restore()
         if (e >= 1) {
-          if (S.zoom.dir > 0) { next.p.x = 150; S.stack.push(next); L.next = null; S.total++; const lvl = next.level; setSave(sv => { const n = { ...sv, deepest: Math.max(sv.deepest, lvl) }; writeSave(n); return n }); if (lvl === 10) earn('the-game-10', 20); say(lvl % 8 === 1 ? `Game #${lvl}. It's games all the way down.` : `You are now playing ${STYLE_NAME[next.style]}. (Game #${lvl})`) }
-          else { S.stack.pop(); say(`Back to game #${S.stack[S.stack.length - 1].level}.`) }
+          if (S.zoom.dir > 0) {
+            L.holding = false
+            if (L.cat.follow) { L.cat.follow = false; L.cat.gone = true; Object.assign(next.cat, { follow: true, gone: false, pets: 3, x: next.p.x - 18 }); setTimeout(() => say('🐈 The cat came with you!'), 1500) }
+            S.stack.push(next); S.total++; S.poke = 8 + Math.random() * 8; const lvl = next.level; setSave(sv => { const n = { ...sv, deepest: Math.max(sv.deepest, lvl) }; writeSave(n); return n }); if (lvl === 10) earn('the-game-10', 20); say(lvl % 8 === 1 ? `Game #${lvl}. It's games all the way down.` : `You are now playing ${STYLE_NAME[next.style]}. (Game #${lvl})`) }
+          else {
+            const gone = S.stack.pop(), out = S.stack[S.stack.length - 1]; out.next = gone
+            if (gone.cat.follow) { gone.cat.follow = false; gone.cat.gone = true; Object.assign(out.cat, { follow: true, gone: false, x: out.p.x - 18 }) }
+            say(`Back to game #${out.level}.`)
+          }
           S.zoom = null
         }
       } else ctx.drawImage(oc, 0, 0, CW, CH)
-      hudT -= dt; if (hudT <= 0) { hudT = 0.1; const top = S.stack[S.stack.length - 1]; setHud({ level: top.level, style: top.style, points: S.stack.reduce((a, l) => a + l.points, 0), msg: S.msgT > 0 ? S.msg : null, near: !S.zoom && top.style !== 'text' && top.style !== 'button' && nearTv(top), total: S.total }) }
+      hudT -= dt; if (hudT <= 0) { hudT = 0.1; const top = S.stack[S.stack.length - 1]; setHud({ level: top.level, style: top.style, points: S.stack.reduce((a, l) => a + l.points, 0), msg: S.msgT > 0 ? S.msg : null, hint: S.zoom || top.style === 'text' || top.style === 'button' ? null : top.holding ? (top.next && top.next.style !== 'text' && top.next.style !== 'button' ? '🎮 You\'re playing the kid on the TV! (arrows, SPACE, Q, F) · E put the controller down' : '🎮 SPACE press the button · E put it down') : top.sleep > 0 ? 'Zzz… (SPACE wake up)' : whatsHere(top)?.[1], total: S.total }) }
     }
     raf = requestAnimationFrame(frame)
     return () => { cancelAnimationFrame(raf); window.removeEventListener('keydown', kd); window.removeEventListener('keyup', ku); c.removeEventListener('mousedown', md) }
@@ -279,7 +395,7 @@ function Play({ save, setSave, onQuit, lost, onTitle }) {
         <span className={styles.cant}>🏆 You can't win.</span>
       </div>
       <canvas ref={ref} width={960} height={540} className={styles.canvas} />
-      {hud.near && <div className={styles.prompt}><kbd>E</kbd> play the game on the TV</div>}
+      {hud.hint && <div className={styles.prompt}>{hud.hint.startsWith('🎮') || hud.hint.startsWith('Zzz') ? hud.hint : <><kbd>E</kbd> {hud.hint}</>}</div>}
       {hud.msg && <div className={styles.msg}>{hud.msg}</div>}
       <div className={styles.depth}>{Array.from({ length: Math.min(hud.level, 30) }, (_, i) => <span key={i} style={{ opacity: 0.35 + 0.65 * (i + 1) / Math.min(hud.level, 30) }}>📺</span>)}{hud.level > 30 && <b> +{hud.level - 30}</b>}<small> ESC: stop playing this game</small></div>
     </div>

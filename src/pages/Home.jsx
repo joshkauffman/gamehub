@@ -227,7 +227,7 @@ export const CATEGORIES = [
       {
         id: 'the-game',
         title: 'The Game',
-        description: "It's a game. You play a game. You're a kid in a room with a TV — jump on the bed, pet the cat, climb up to the TV and play a game on it… and now you're the kid inside THAT game, in their room, with their TV. Every game down looks older: 16-bit, 8-bit, a pocket handheld, black and white, made of letters, a text adventure, and finally just a button that says Play a game. Then it starts all over again, deeper. You can't win. (But you can lose The Game.)",
+        description: "It's a game. You play a game. You're a kid in a room with a TV — jump on the bed, pet the cat, open the toy box and kick a ball INTO the TV, pick up the controller and play the kid on the screen yourself, wave at them (they wave back), climb up to the TV and play a game on it… and now you're the kid inside THAT game, in their room, with their TV. Every game down looks older: 16-bit, 8-bit, a pocket handheld, black and white, made of letters, a text adventure, and finally just a button that says Play a game. Then it starts all over again, deeper. You can't win. (But you can lose The Game.)",
         emoji: '📺',
         path: '/the-game',
       },
