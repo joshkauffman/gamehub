@@ -59,6 +59,7 @@ export const GAME_DATES = {
   'twisted-fort': { added: '2026-11-29', updated: '2026-11-29' },
   'ultimate-ttt': { added: '2026-06-19', updated: '2026-06-19' },
   'wings-of-fire': { added: '2026-08-27', updated: '2026-11-28' },
+  'wizard-wars': { added: '2026-12-13', updated: '2026-12-13' },
   'world3d': { added: '2026-08-16', updated: '2026-11-28' },
   'x-marks-the-spot': { added: '2026-09-06', updated: '2026-09-06' },
 }

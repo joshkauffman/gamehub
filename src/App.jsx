@@ -65,6 +65,7 @@ import IslandEscape from './games/island-escape/IslandEscape.jsx'
 import NobodyKnows from './games/nobody-knows/NobodyKnows.jsx'
 import RabbitHole from './games/rabbit-hole/RabbitHole.jsx'
 import TheGame from './games/the-game/TheGame.jsx'
+import WizardWars from './games/wizard-wars/WizardWars.jsx'
 
 // Dev-only tool for comparing every 3D game's characters (never in the production build).
 const CharacterLab = import.meta.env.DEV ? lazy(() => import('./dev/CharacterLab.jsx')) : null
@@ -133,6 +134,7 @@ export default function App() {
         <Route path="/nobody-knows" element={<NobodyKnows />} />
         <Route path="/rabbit-hole" element={<RabbitHole />} />
         <Route path="/the-game" element={<TheGame />} />
+        <Route path="/wizard-wars" element={<WizardWars />} />
         {CharacterLab && <Route path="/dev/characters" element={<Suspense fallback={null}><CharacterLab /></Suspense>} />}
         <Route path="/school-prep/print" element={<PrintWorksheet />} />
         <Route path="/hudson-school-practice" element={<HudsonSchoolPractice />} />

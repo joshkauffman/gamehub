@@ -225,6 +225,13 @@ export const CATEGORIES = [
         path: '/avatar',
       },
       {
+        id: 'wizard-wars',
+        title: 'Wizard Wars',
+        description: "You're the newest student at Mixwell Academy of Magic, where wizards learn the secret: MIX two magics and you get a brand-new spell. Fire + ice = Steam Cloud! Fire + wind = Fire Tornado! Cheese + shadow = The Stinky Darkness?! 16 kinds of magic and 136 mixes to find. Battle goblins, ice wolves, lava golems and evil wizards across six lands in real time, beat a giant boss in each one, pick a pet (an owl, a tiny dragon, a frog, or a talking hat), buy hats and robes… and defeat GRUKK, THE ORC GOD.",
+        emoji: '🧙',
+        path: '/wizard-wars',
+      },
+      {
         id: 'the-game',
         title: 'The Game',
         description: "It's a game. You play a game. You're a kid in a room with a TV — jump on the bed, pet the cat, open the toy box and kick a ball INTO the TV, pick up the controller and play the kid on the screen yourself, wave at them (they wave back), climb up to the TV and play a game on it… and now you're the kid inside THAT game… in a kitchen. Then a space station, a castle, an underwater room, a jungle treehouse, a disco — each with its own pet (a chicken, a robot dog, a tiny dragon, a dancing penguin…), its own stuff to throw, and a hat to find. Every game down looks older: 16-bit, 8-bit, a pocket handheld, black and white, made of letters, a text adventure, and finally just a button that says Play a game. Then it starts all over again, deeper. You can't win. (But you can lose The Game.)",
