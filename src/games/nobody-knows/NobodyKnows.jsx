@@ -48,10 +48,8 @@ export default function NobodyKnows() {
           <button className={styles.bigBtn} onClick={() => { if (!save || window.confirm('Start over? Everything you built and found will be forgotten.')) start(true) }}>{save ? 'New Game' : 'Begin'}</button>
         </div>
         <div className={styles.controls}>
-          <b>Controls</b>
-          <span>WASD — move · Mouse — look</span><span>Space — jump (Bat: hold to fly)</span>
-          <span>Click — use your monster power</span><span>Right-click / F — Mega-Mouth tongue-head</span>
-          <span>E — talk, help, hang out</span><span>Q — BOO! · Shift — Spiky Beast charge</span>
+          <b><GlitchText text="Controls" /></b>
+          {['WASD — move · Mouse — look', 'Space — jump (Bat: hold to fly)', 'Click — use your monster power', 'Right-click / F — Mega-Mouth tongue-head', 'E — talk, help, hang out', 'Q — BOO! · Shift — Spiky Beast charge'].map(c => <span key={c}><GlitchText text={c} speed={150} /></span>)}
         </div>
         {endings.length > 0 && <p className={styles.small}>Endings found: {endings.map(e => ENDINGS[e].icon + ' ' + ENDINGS[e].title).join(' · ')}</p>}
         {UNLOCK_ALL && <p className={styles.small}>🛠️ Localhost: press 1–6 to pick your form whenever you want (1 = ???).</p>}
