@@ -305,3 +305,105 @@ export function makeArena(land) {
   g.traverse(o => { if (o.isMesh && o.material && !o.material.isMeshBasicMaterial) { o.castShadow = false } })
   return { group: g, obstacles, radius: R - 0.6 }
 }
+
+// ── a whole land to explore (first person) ──
+// Decor is drawn with instancing so a land can have hundreds of trees.
+function rng(seed) { let a = seed >>> 0; return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296 } }
+const hashStr = (s) => [...s].reduce((h, c) => Math.imul(h ^ c.charCodeAt(0), 16777619), 2166136261)
+const G = {
+  cyl: new THREE.CylinderGeometry(0.5, 0.5, 1, 9), cylT: new THREE.CylinderGeometry(0.32, 0.5, 1, 8), sph: new THREE.SphereGeometry(0.5, 12, 9), cone: new THREE.ConeGeometry(0.5, 1, 9),
+  ico: new THREE.IcosahedronGeometry(0.5, 0), box: new THREE.BoxGeometry(1, 1, 1), disc: new THREE.CircleGeometry(0.5, 12).rotateX(-Math.PI / 2), cone4: new THREE.ConeGeometry(0.5, 1, 5),
+}
+// each decor kind: a collision radius and some parts [geometry, colour, position, scale, flat?]
+const DECOR = {
+  tree: { r: 0.8, parts: [['cylT', 0x7a4a2a, [0, 0.9, 0], [0.6, 1.8, 0.6]], ['sph', 0x4ab04a, [0, 2.6, 0], [2.6, 2.4, 2.6]], ['sph', 0x5ac05a, [0.5, 3.3, 0.2], [1.8, 1.6, 1.8]]] },
+  rock: { r: 1.1, parts: [['ico', 0x8a8478, [0, 0.4, 0], [2.4, 1.6, 2.2], true]] },
+  bush: { r: 0.7, parts: [['sph', 0x3a9a3a, [0, 0.5, 0], [1.6, 1.1, 1.6]], ['sph', 0xff6ac8, [0.4, 0.9, 0.3], [0.25, 0.25, 0.25]]] },
+  pine: { r: 0.8, parts: [['cyl', 0x6a4020, [0, 0.5, 0], [0.4, 1, 0.4]], ['cone', 0x2a6a5a, [0, 1.6, 0], [2.6, 1.8, 2.6]], ['cone', 0x2a6a5a, [0, 2.6, 0], [2, 1.6, 2]], ['cone', 0x2a6a5a, [0, 3.5, 0], [1.4, 1.4, 1.4]], ['cone', 0xffffff, [0, 2.1, 0], [1.4, 0.6, 1.4]], ['cone', 0xffffff, [0, 3.95, 0], [0.8, 0.6, 0.8]]] },
+  icespike: { r: 0.9, parts: [['cone4', 0x9ad8ff, [0, 1.2, 0], [0.8, 2.4, 0.8], true], ['cone4', 0xb8e8ff, [0.5, 0.8, 0.3], [0.6, 1.6, 0.6], true], ['cone4', 0x7ac8f0, [-0.4, 0.9, -0.3], [0.5, 1.8, 0.5], true]] },
+  snowrock: { r: 1, parts: [['ico', 0xc8d8e8, [0, 0.4, 0], [2.2, 1.4, 2], true], ['sph', 0xffffff, [0, 0.9, 0], [1.6, 0.5, 1.4]]] },
+  deadtree: { r: 0.6, parts: [['cylT', 0x4a3a2a, [0, 1.5, 0], [0.6, 3, 0.6]], ['cyl', 0x4a3a2a, [0.6, 2.6, 0], [0.18, 1.4, 0.18]], ['cyl', 0x4a3a2a, [-0.5, 2.2, 0.2], [0.15, 1.1, 0.15]]] },
+  mushroom: { r: 0.9, parts: [['cyl', 0xe8e0c8, [0, 0.6, 0], [0.5, 1.2, 0.5]], ['sph', 0xc83a5a, [0, 1.3, 0], [2, 1, 2]], ['sph', 0xffffff, [0.4, 1.6, 0.3], [0.3, 0.15, 0.3]]] },
+  lily: { r: 0, parts: [['disc', 0x3a8a3a, [0, 0.03, 0], [1.4, 1, 1.4]]] },
+  darkrock: { r: 1.3, parts: [['ico', 0x3a2a2a, [0, 0.5, 0], [2.8, 2, 2.6], true]] },
+  obsidian: { r: 0.6, parts: [['cone4', 0x1a1218, [0, 1.3, 0], [0.9, 2.6, 0.9], true]] },
+  lava: { r: 0, parts: [['disc', 0xff6a1a, [0, 0.04, 0], [3, 1, 3]]], glow: true },
+  grave: { r: 0.6, parts: [['box', 0x6a6478, [0, 0.65, 0], [0.9, 1.3, 0.25]], ['box', 0x4a3a2a, [0, 0.05, 0.6], [0.9, 0.1, 1.2]]] },
+  pillar: { r: 0.7, parts: [['cyl', 0x5a5468, [0, 1.5, 0], [1.1, 3, 1.1]], ['box', 0x5a5468, [0, 3.05, 0], [1.4, 0.2, 1.4]]] },
+  spike: { r: 0.4, parts: [['cyl', 0x6a4a2a, [0, 1.3, 0], [0.35, 2.6, 0.35]], ['cone', 0x6a4a2a, [0, 2.85, 0], [0.4, 0.5, 0.4]]] },
+  tent: { r: 1.6, parts: [['cone4', 0x8a6a4a, [0, 1.3, 0], [3.6, 2.6, 3.6]], ['box', 0x3a2a1a, [0, 0.6, 1.4], [0.7, 1.2, 0.1]]] },
+  totem: { r: 0.6, parts: [['cyl', 0x6a4a2a, [0, 1.2, 0], [0.6, 2.4, 0.6]], ['sph', 0xf0ecd8, [0, 2.7, 0], [0.9, 0.9, 0.9]], ['cone', 0xf0ecd8, [0.4, 3, 0], [0.2, 0.5, 0.2]], ['cone', 0xf0ecd8, [-0.4, 3, 0], [0.2, 0.5, 0.2]]] },
+  flower: { r: 0, parts: [['sph', 0xffe14a, [0, 0.12, 0], [0.25, 0.25, 0.25]]] },
+  flower2: { r: 0, parts: [['sph', 0xff6ac8, [0, 0.12, 0], [0.25, 0.25, 0.25]]] },
+  tuft: { r: 0, parts: [['cone4', 0x4a9a3a, [0, 0.25, 0], [0.4, 0.5, 0.4]]] },
+}
+const LAND_DECOR = {
+  trees: { big: [['tree', 6], ['rock', 2], ['bush', 3]], small: [['flower', 3], ['flower2', 3], ['tuft', 5]], wall: 'tree', hills: 0x5a9a4a },
+  ice: { big: [['pine', 6], ['icespike', 3], ['snowrock', 2]], small: [['tuft', 0]], wall: 'pine', hills: 0xe8f4ff },
+  swamp: { big: [['deadtree', 5], ['mushroom', 3], ['bush', 2]], small: [['lily', 6], ['tuft', 4]], wall: 'deadtree', hills: 0x3a5a2a },
+  lava: { big: [['darkrock', 5], ['obsidian', 4]], small: [['lava', 2]], wall: 'darkrock', hills: 0x3a2a2a },
+  graves: { big: [['grave', 5], ['pillar', 2], ['deadtree', 3]], small: [['tuft', 2]], wall: 'pillar', hills: 0x2a2438 },
+  orc: { big: [['spike', 3], ['tent', 2], ['totem', 2], ['rock', 3]], small: [['tuft', 2]], wall: 'spike', hills: 0x5a4a3a },
+  school: { big: [['pillar', 1]], small: [], wall: 'pillar', hills: 0x3a3258 },
+}
+function placeInstances(group, kind, spots) {
+  const def = DECOR[kind], m4 = new THREE.Matrix4(), part = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0)
+  for (const [g, color, pos, scl, flat] of def.parts) {
+    const mat = def.glow ? new THREE.MeshBasicMaterial({ color }) : flat ? toonMat(color, { flatShading: true }) : toonMat(color)
+    const im = new THREE.InstancedMesh(G[g], mat, spots.length)
+    spots.forEach((s, i) => {
+      q.setFromAxisAngle(up, s.ry)
+      m4.compose(new THREE.Vector3(s.x, 0, s.z), q, new THREE.Vector3(s.s, s.s, s.s))
+      part.compose(new THREE.Vector3(...pos), new THREE.Quaternion(), new THREE.Vector3(...scl))
+      im.setMatrixAt(i, m4.multiply(part))
+    })
+    im.instanceMatrix.needsUpdate = true; im.computeBoundingSphere?.(); group.add(im)
+  }
+}
+export function makeWorld(land, { training } = {}) {
+  const rand = rng(hashStr(land.id)), g = new THREE.Group(), R = training ? 22 : 80
+  const D = LAND_DECOR[land.decor] || LAND_DECOR.trees
+  // the ground, some patches, and hills far away
+  const ground = mesh(new THREE.CircleGeometry(R + 120, 64), M(land.ground)); ground.rotation.x = -Math.PI / 2; g.add(ground)
+  const patches = []; for (let i = 0; i < (training ? 20 : 220); i++) { const a = rand() * 6.28, d = Math.sqrt(rand()) * (R + 10); patches.push({ x: Math.cos(a) * d, z: Math.sin(a) * d, s: 1.5 + rand() * 4, ry: rand() * 6 }) }
+  DECOR.patch = { r: 0, parts: [['disc', land.ground2, [0, 0.015, 0], [1, 1, 1]]] }; placeInstances(g, 'patch', patches)
+  if (!training) { const hills = []; for (let i = 0; i < 26; i++) { const a = i / 26 * Math.PI * 2 + rand() * 0.2, d = R + 30 + rand() * 25; hills.push({ x: Math.cos(a) * d, z: Math.sin(a) * d, s: 1, ry: 0, h: 18 + rand() * 26, w: 22 + rand() * 18 }) } hills.forEach(h => { const c = mesh(new THREE.ConeGeometry(h.w, h.h, 7), M(D.hills, { flatShading: true }), h.x, h.h / 2 - 1, h.z); g.add(c) }) }
+  // where things go
+  const start = { x: 0, z: R - 10 }, lair = training ? null : { x: 0, z: -(R - 20) }
+  const clear = [{ ...start, r: 9 }]; if (lair) clear.push({ ...lair, r: 20 })
+  const camps = [], chests = []
+  const free = (x, z, r) => Math.hypot(x, z) < R - 8 && clear.every(c => Math.hypot(x - c.x, z - c.z) > c.r + r)
+  if (!training) {
+    for (let tries = 0; camps.length < 6 && tries < 500; tries++) { const a = rand() * 6.28, d = 14 + rand() * (R - 26), x = Math.cos(a) * d, z = Math.sin(a) * d; if (free(x, z, 8) && camps.every(c => Math.hypot(x - c.x, z - c.z) > 24)) camps.push({ x, z }) }
+    camps.forEach(c => clear.push({ ...c, r: 7 }))
+    for (let tries = 0; chests.length < 6 && tries < 500; tries++) { const a = rand() * 6.28, d = 10 + rand() * (R - 16), x = Math.cos(a) * d, z = Math.sin(a) * d; if (free(x, z, 3) && chests.every(c => Math.hypot(x - c.x, z - c.z) > 18)) chests.push({ x, z }) }
+    chests.forEach(c => clear.push({ ...c, r: 3 }))
+  }
+  // big decor (things you bump into), small decor (you don't), and a wall of it all around the edge
+  const obstacles = [], weights = D.big.flatMap(([k, w]) => Array(w).fill(k)), placed = {}
+  for (let i = 0; i < (training ? 0 : 230); i++) { const a = rand() * 6.28, d = Math.sqrt(rand()) * (R - 3), x = Math.cos(a) * d, z = Math.sin(a) * d, k = weights[Math.floor(rand() * weights.length)], s = 0.8 + rand() * 0.6; if (!free(x, z, DECOR[k].r * s + 1)) continue; (placed[k] ||= []).push({ x, z, s, ry: rand() * 6.28 }); if (DECOR[k].r) obstacles.push({ x, z, r: DECOR[k].r * s }) }
+  const ringN = training ? 30 : 140
+  for (let i = 0; i < ringN; i++) { const a = i / ringN * Math.PI * 2, d = R + 1 + rand() * 6, s = 1.1 + rand() * 0.7; (placed[D.wall] ||= []).push({ x: Math.cos(a) * d, z: Math.sin(a) * d, s, ry: rand() * 6.28 }) }
+  for (const [k, w] of D.small) for (let i = 0; i < w * (training ? 0 : 40); i++) { const a = rand() * 6.28, d = Math.sqrt(rand()) * R; (placed[k] ||= []).push({ x: Math.cos(a) * d, z: Math.sin(a) * d, s: 0.7 + rand() * 0.8, ry: rand() * 6 }) }
+  for (const [k, spots] of Object.entries(placed)) placeInstances(g, k, spots)
+  // camp fires
+  for (const c of camps) { const f = new THREE.Group(); for (let i = 0; i < 5; i++) { const l = mesh(G.cyl, M(0x6a4020), Math.cos(i * 1.26) * 0.4, 0.15, Math.sin(i * 1.26) * 0.4); l.scale.set(0.2, 1.1, 0.2); l.rotation.set(Math.PI / 2, i * 1.26, 0); f.add(l) } const fl = glowSprite(0xff8a2a, 2.2); fl.position.y = 0.7; f.add(fl); f.add(mesh(G.cone, new THREE.MeshBasicMaterial({ color: 0xffb84a }), 0, 0.5, 0)); f.children.at(-1).scale.set(0.5, 0.9, 0.5); f.position.set(c.x, 0, c.z); g.add(f) }
+  // the boss lair: a ring of standing stones around a glowing circle, and a beam of light you can see from anywhere
+  if (lair) {
+    const L = new THREE.Group(); L.position.set(lair.x, 0, lair.z); g.add(L)
+    for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2; const st = mesh(G.box, M(0x5a5468, { flatShading: true }), Math.cos(a) * 14.5, 2.2, Math.sin(a) * 14.5); st.scale.set(1.4, 4.4 + (i % 3) * 0.8, 1); st.rotation.y = -a; L.add(st); obstacles.push({ x: lair.x + Math.cos(a) * 14.5, z: lair.z + Math.sin(a) * 14.5, r: 0.9 }) }
+    const rune = mesh(new THREE.RingGeometry(5, 6, 48), new THREE.MeshBasicMaterial({ color: 0xff3a3a, transparent: true, opacity: 0.7, side: THREE.DoubleSide }), 0, 0.05, 0); rune.rotation.x = -Math.PI / 2; L.add(rune)
+    const beam = mesh(new THREE.CylinderGeometry(1.2, 1.2, 80, 16, 1, true), new THREE.MeshBasicMaterial({ color: 0xff2a1a, transparent: true, opacity: 0.4, depthWrite: false, side: THREE.DoubleSide, fog: false }), 0, 40, 0); L.add(beam)
+    const barrier = mesh(new THREE.CylinderGeometry(14, 14, 7, 48, 1, true), new THREE.MeshBasicMaterial({ color: 0xff5a3a, transparent: true, opacity: 0.18, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }), 0, 3.5, 0); barrier.visible = false; L.add(barrier)
+    L.userData = { rune, beam, barrier }; lair.group = L
+  }
+  return { group: g, obstacles, radius: R - 1, start, lair, camps, chests }
+}
+export function makeChest() {
+  const g = new THREE.Group()
+  g.add(box(1.3, 0.75, 0.85, 0x8a5a2a, 0, 0.38, 0)); g.add(box(1.36, 0.1, 0.9, 0xffd23a, 0, 0.72, 0)); g.add(box(0.2, 0.3, 0.1, 0xffd23a, 0, 0.55, 0.45))
+  const lid = new THREE.Group(); lid.position.set(0, 0.78, -0.43); g.add(lid)
+  const top = mesh(new THREE.CylinderGeometry(0.43, 0.43, 1.3, 12, 1, false, 0, Math.PI), M(0x9a6a3a), 0, 0, 0.43); top.rotation.z = Math.PI / 2; lid.add(top)
+  g.userData.lid = lid
+  return finish(g, 0.9)
+}

@@ -227,7 +227,7 @@ export const CATEGORIES = [
       {
         id: 'wizard-wars',
         title: 'Wizard Wars',
-        description: "You're the newest student at Mixwell Academy of Magic, where wizards learn the secret: MIX two magics and you get a brand-new spell. Fire + ice = Steam Cloud! Fire + wind = Fire Tornado! Cheese + shadow = The Stinky Darkness?! 16 kinds of magic and 136 mixes to find. Battle goblins, ice wolves, lava golems and evil wizards across six lands in real time, beat a giant boss in each one, pick a pet (an owl, a tiny dragon, a frog, or a talking hat), buy hats and robes… and defeat GRUKK, THE ORC GOD.",
+        description: "You're the newest student at Mixwell Academy of Magic, where wizards learn the secret: MIX two magics and you get a brand-new spell. Fire + ice = Steam Cloud! Fire + wind = Fire Tornado! Cheese + shadow = The Stinky Darkness?! 16 kinds of magic and 136 mixes to find. Explore six huge lands in first person — sneak up on monster camps, open treasure chests, hunt for hidden spell books, then find the boss lair and beat the giant boss inside, pick a pet (an owl, a tiny dragon, a frog, or a talking hat), buy hats and robes… and defeat GRUKK, THE ORC GOD.",
         emoji: '🧙',
         path: '/wizard-wars',
       },

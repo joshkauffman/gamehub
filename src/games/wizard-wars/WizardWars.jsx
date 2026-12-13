@@ -103,9 +103,9 @@ function Controls() {
   return (
     <div className={styles.controls}>
       <b>How to play</b>
-      <span><kbd>W A S D</kbd> move · <kbd>mouse</kbd> aim · <kbd>click</kbd> cast</span>
+      <span><kbd>W A S D</kbd> walk · <kbd>mouse</kbd> look around · <kbd>click</kbd> cast</span>
       <span><kbd>1</kbd>–<kbd>8</kbd> pick a magic. <b>Press two to MIX them!</b> (the same one twice = MEGA)</span>
-      <span><kbd>SPACE</kbd> dodge · <kbd>right click</kbd> shield · <kbd>ESC</kbd> pause</span>
+      <span><kbd>SPACE</kbd> jump · <kbd>SHIFT</kbd> dodge · <kbd>right click</kbd> shield · <kbd>ESC</kbd> pause</span>
     </div>
   )
 }
@@ -258,6 +258,9 @@ function Battle({ land, save, update, onDone, onQuit }) {
   const [toast, setToast] = useState(null)
   const [say, setSay] = useState(null)
   const [paused, setPaused] = useState(false)
+  const [started, setStarted] = useState(false)
+  const startedRef = useRef(false); startedRef.current = started
+  const overRef = useRef(false)
   const training = land.id === 'training'
   const equipped = useMemo(() => save.equipped.filter(id => learnedOf(save).includes(id)), []) // eslint-disable-line react-hooks/exhaustive-deps
   const timers = useRef({})
@@ -267,7 +270,9 @@ function Battle({ land, save, update, onDone, onQuit }) {
       land, training, stats: statsOf(save), equipped, pet: save.pet, look: { robe: save.robe, hat: save.hat }, found: Object.keys(save.found), debug: UNLOCK_ALL,
       onHud: setHud,
       onEvent: (ev) => {
-        if (ev.type === 'wave') show(setBanner, { big: `Wave ${ev.n}`, small: ev.n === 1 ? land.name : `of ${ev.of}` }, 2000)
+        if (ev.type === 'lock') { if (!ev.locked && startedRef.current && !overRef.current) setPaused(true) }
+        else if (ev.type === 'chest') show(setToast, { title: '💰 Treasure chest!', name: `${ev.n} of ${ev.of} found`, sub: 'Gold for the shop at school.' }, 2200)
+        else if (ev.type === 'wave') show(setBanner, { big: `Wave ${ev.n}`, small: ev.n === 1 ? land.name : `of ${ev.of}` }, 2000)
         else if (ev.type === 'bossComing') show(setBanner, { big: '⚠️ Something BIG is coming…', small: '' }, 1600)
         else if (ev.type === 'boss') show(setBanner, { big: ev.name, small: 'BOSS FIGHT!', boss: true }, 2800)
         else if (ev.type === 'bossDown') show(setBanner, { big: 'BOSS DEFEATED!', small: ev.name, win: true }, 2600)
@@ -275,8 +280,8 @@ function Battle({ land, save, update, onDone, onQuit }) {
         else if (ev.type === 'mixed') { /* the HUD shows it */ }
         else if (ev.type === 'say') show(setSay, ev, 4200)
         else if (ev.type === 'book') { update(s => s.learned.includes(ev.el) ? { ...s, gold: s.gold + 20 } : { ...s, learned: [...s.learned, ev.el], equipped: s.equipped.length < 8 ? [...s.equipped, ev.el] : s.equipped }); show(setToast, { title: '📖 A SPELL BOOK!', name: `You learned ${E(ev.el).emoji} ${E(ev.el).name} magic!`, sub: 'Try mixing it with everything.' }, 3000) }
-        else if (ev.type === 'win') onDone({ win: true, gold: ev.gold, kills: ev.kills, learned: ev.learned })
-        else if (ev.type === 'lose') onDone({ win: false, gold: ev.gold, kills: ev.kills })
+        else if (ev.type === 'win') overRef.current = true, onDone({ win: true, gold: ev.gold, kills: ev.kills, learned: ev.learned })
+        else if (ev.type === 'lose') overRef.current = true, onDone({ win: false, gold: ev.gold, kills: ev.kills })
       },
     })
     battleRef.current = b
@@ -284,7 +289,7 @@ function Battle({ land, save, update, onDone, onQuit }) {
     window.addEventListener('keydown', esc)
     return () => { window.removeEventListener('keydown', esc); b.destroy() }
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { battleRef.current?.setPaused(paused) }, [paused])
+  useEffect(() => { battleRef.current?.setPaused(paused || !started) }, [paused, started])
   const h = hud
   return (
     <div className={styles.page}>
@@ -298,7 +303,7 @@ function Battle({ land, save, update, onDone, onQuit }) {
         <div className={styles.topMid}>
           {h.boss ? <div className={styles.bossBar}><b>{h.boss.name}</b><div><i style={{ width: `${h.boss.hp / h.boss.max * 100}%` }} /></div></div>
             : training ? <div className={styles.waveTag}>🎯 Training Room — try every mix!</div>
-            : h.wave > 0 && <div className={styles.waveTag}>{land.emoji} Wave {Math.min(h.wave, h.waves)}/{h.waves} · {h.left} monster{h.left === 1 ? '' : 's'} left</div>}
+            : <div className={styles.waveTag}>{h.bossDone ? '📖 Grab the spell book!' : '☠️ Find the boss lair — follow the red beam of light'}<small>💰 chests {h.chests}/{h.chestsOf} · {h.book ? `📖 hidden spell book: ${E(h.bookEl).emoji} ${E(h.bookEl).name} (look for the glowing beam)` : '📖 spell book found ✓'}</small></div>}
         </div>
         <div className={styles.spellBar}>
           <div className={styles.current} style={{ '--c': '#' + h.spell.color.toString(16).padStart(6, '0') }}>
@@ -310,7 +315,20 @@ function Battle({ land, save, update, onDone, onQuit }) {
           </div>
         </div>
         <button className={styles.pauseBtn} onClick={() => setPaused(true)}>⏸</button>
+        {!training && <Minimap m={h.map} />}
+        <div className={styles.cross} style={{ '--c': '#' + h.spell.color.toString(16).padStart(6, '0') }} />
+        {h.hurt && <div className={styles.hurt} />}
+        {h.shield && <div className={styles.shieldFx} />}
       </>}
+      {!started && (
+        <div className={styles.pause} onClick={() => { setStarted(true); battleRef.current?.lock() }}><div className={styles.pauseBox}>
+          <h2>{land.emoji} {land.name}</h2>
+          <p className={styles.tag}>{training ? 'Practice your mixes on the dummies!' : land.story}</p>
+          {!training && <p className={styles.small}>Explore the land. Beat monster camps, open treasure chests, find the hidden spell book… then find the <b>boss lair</b> (the red beam of light) and save the day!</p>}
+          <Controls />
+          <button className={styles.bigBtn}>Click to start!</button>
+        </div></div>
+      )}
       {banner && <div className={`${styles.banner} ${banner.boss ? styles.bannerBoss : ''} ${banner.win ? styles.bannerWin : ''}`}><b>{banner.big}</b><span>{banner.small}</span></div>}
       {toast && <div className={styles.toast}><small>{toast.title}</small><b>{toast.name}</b><span>{toast.sub}</span></div>}
       {say && <div className={styles.say}><b>{say.who}</b>{say.text}</div>}
@@ -318,12 +336,30 @@ function Battle({ land, save, update, onDone, onQuit }) {
         <div className={styles.pause}><div className={styles.pauseBox}>
           <h2>⏸ Paused</h2>
           <Controls />
-          <button className={styles.bigBtn} onClick={() => setPaused(false)}>Keep fighting</button>
+          <button className={styles.bigBtn} onClick={() => { setPaused(false); battleRef.current?.lock() }}>Keep going</button>
           <button className={styles.btn} onClick={onQuit}>Back to school {training ? '' : '(you keep your gold)'}</button>
         </div></div>
       )}
     </div>
   )
+}
+
+// a little map of the land (north is up)
+function Minimap({ m }) {
+  const ref = useRef(null)
+  useEffect(() => {
+    const c = ref.current; if (!c || !m) return
+    const x = c.getContext('2d'), S = c.width, k = (S / 2 - 6) / m.r, P = (wx, wz) => [S / 2 + wx * k, S / 2 + wz * k]
+    x.clearRect(0, 0, S, S)
+    x.fillStyle = 'rgba(10,6,24,0.7)'; x.beginPath(); x.arc(S / 2, S / 2, S / 2 - 2, 0, 7); x.fill(); x.strokeStyle = '#b8a8ff'; x.lineWidth = 2; x.stroke()
+    for (const [ex, ez] of m.c) { const [a, b] = P(ex, ez); x.fillStyle = '#ffd23a'; x.fillRect(a - 3, b - 3, 6, 6) }
+    if (m.b) { const [a, b] = P(...m.b); x.fillStyle = '#7ad8ff'; x.beginPath(); x.arc(a, b, 5, 0, 7); x.fill(); x.fillStyle = '#fff'; x.font = '10px sans-serif'; x.fillText('📖', a - 6, b - 6) }
+    for (const [ex, ez, t] of m.e) { const [a, b] = P(ex, ez); x.fillStyle = t === 2 ? '#ff2a2a' : t === 1 ? '#ff6a4a' : '#c86a5a'; x.beginPath(); x.arc(a, b, t === 2 ? 6 : 2.5, 0, 7); x.fill() }
+    if (m.lair) { const [a, b] = P(...m.lair); x.font = '16px sans-serif'; x.fillText('☠️', a - 9, b + 6) }
+    const [pa, pb] = P(m.px, m.pz), f = -m.yaw
+    x.save(); x.translate(pa, pb); x.rotate(f); x.fillStyle = '#fff'; x.beginPath(); x.moveTo(0, -8); x.lineTo(5, 6); x.lineTo(0, 3); x.lineTo(-5, 6); x.closePath(); x.fill(); x.restore()
+  })
+  return <canvas ref={ref} width={170} height={170} className={styles.minimap} />
 }
 
 function Result({ r, land, onSchool, onAgain }) {

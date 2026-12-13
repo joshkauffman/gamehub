@@ -90,7 +90,8 @@ kbd { background: #fff; color: #1a1238; border-radius: 5px; padding: 0 6px; font
 .goldHud { font-weight: 900; color: #ffd23a; text-shadow: 0 1px 3px #000; }
 .goldHud small { color: #fff; opacity: 0.7; font-weight: 600; }
 .topMid { position: absolute; left: 50%; top: 12px; transform: translateX(-50%); pointer-events: none; }
-.waveTag { background: rgba(10, 6, 24, 0.7); padding: 6px 16px; border-radius: 14px; font-weight: 800; border: 2px solid rgba(255, 255, 255, 0.3); }
+.waveTag { background: rgba(10, 6, 24, 0.7); padding: 6px 16px; border-radius: 14px; font-weight: 800; border: 2px solid rgba(255, 255, 255, 0.3); display: flex; flex-direction: column; align-items: center; text-align: center; }
+.waveTag small { font-weight: 600; opacity: 0.85; font-size: 12px; }
 .bossBar { width: min(560px, 60vw); text-align: center; }
 .bossBar b { font-size: 18px; color: #ffb8a0; text-shadow: 0 2px 4px #000, 0 0 12px #ff3a1a; }
 .bossBar div { height: 18px; background: rgba(10, 6, 24, 0.8); border: 2px solid #ffb8a0; border-radius: 10px; overflow: hidden; margin-top: 4px; }
@@ -123,3 +124,9 @@ kbd { background: #fff; color: #1a1238; border-radius: 5px; padding: 0 6px; font
 .pause { position: absolute; inset: 0; background: rgba(6, 4, 16, 0.7); display: flex; align-items: center; justify-content: center; }
 .pauseBox { background: rgba(40, 28, 90, 0.95); border: 3px solid #b8a8ff; border-radius: 20px; padding: 20px 28px; display: flex; flex-direction: column; align-items: center; gap: 12px; }
 .pauseBox h2 { margin: 0; }
+
+.minimap { position: absolute; right: 14px; top: 58px; width: 170px; height: 170px; pointer-events: none; }
+.cross { position: absolute; left: 50%; top: 50%; width: 14px; height: 14px; margin: -7px 0 0 -7px; border: 2px solid var(--c); border-radius: 50%; box-shadow: 0 0 8px var(--c), inset 0 0 4px var(--c); pointer-events: none; }
+.cross::after { content: ''; position: absolute; left: 50%; top: 50%; width: 3px; height: 3px; margin: -1.5px; background: #fff; border-radius: 50%; }
+.hurt { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse at center, transparent 45%, rgba(255, 30, 30, 0.55) 100%); }
+.shieldFx { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse at center, transparent 50%, rgba(120, 200, 255, 0.4) 100%); border: 4px solid rgba(160, 220, 255, 0.5); }

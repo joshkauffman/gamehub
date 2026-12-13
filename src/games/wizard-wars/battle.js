@@ -1,9 +1,11 @@
 // ── Wizard Wars: the battle (real time, 3D) ──────────────────────────────
-// WASD to move, mouse to aim, click to cast whatever two magics you mixed
-// (press two number keys), SPACE to dodge, right mouse for a shield.
+// FIRST PERSON: you explore a whole land through your wizard's eyes. WASD to
+// walk, the mouse to look, click to cast whatever two magics you mixed (press
+// two number keys), SPACE to jump, SHIFT to dodge, right mouse for a shield.
+// Monster camps, treasure chests, a hidden spell book… and the boss lair.
 import * as THREE from 'three'
 import { ELEMENTS, ENEMIES, BOSSES, makeSpell, mixKey, SPECIALS, HAT_LINES } from './data.js'
-import { makeWizard, makeEnemy, makeEvilWizard, makeBoss, makePet, makeShot, makeArena, glowSprite, glowTexture, setStaffGlow } from './models.js'
+import { makeWizard, makeEnemy, makeEvilWizard, makeBoss, makePet, makeShot, makeWorld, makeChest, glowSprite, glowTexture, setStaffGlow } from './models.js'
 import { sfx, audio } from './sound.js'
 
 const R = (a, b) => a + Math.random() * (b - a)
@@ -33,12 +35,13 @@ export function createBattle(mount, opts) {
   renderer.toneMapping = THREE.ACESFilmicToneMapping
   mount.appendChild(renderer.domElement)
   const scene = new THREE.Scene()
-  scene.background = new THREE.Color(land.sky); scene.fog = new THREE.Fog(land.fog, 30, 70)
-  const camera = new THREE.PerspectiveCamera(50, W0 / H0, 0.1, 200)
+  scene.background = new THREE.Color(land.sky); scene.fog = new THREE.Fog(land.fog, 28, 120)
+  const camera = new THREE.PerspectiveCamera(72, W0 / H0, 0.05, 400); camera.rotation.order = 'YXZ'; scene.add(camera)
   scene.add(new THREE.HemisphereLight(0xffffff, land.ground2, 1.2))
   const sun = new THREE.DirectionalLight(0xffffff, 1.3); sun.position.set(10, 30, 15); scene.add(sun)
-  const arena = makeArena(land); scene.add(arena.group)
-  const ARENA_R = arena.radius
+  const world = makeWorld(land, { training }); scene.add(world.group)
+  const arena = world, ARENA_R = world.radius
+  const MAP = { x: 0, z: 0, r: ARENA_R }
 
   // ── particles ──
   const PN = 2500, pPos = new Float32Array(PN * 3), pCol = new Float32Array(PN * 3), pVel = new Float32Array(PN * 3), pLife = new Float32Array(PN), pMax = new Float32Array(PN), pBase = new Float32Array(PN * 3), pGrav = new Float32Array(PN)
@@ -77,17 +80,32 @@ export function createBattle(mount, opts) {
   // ── state ──
   const S = {
     t: 0, paused: false, over: false, wave: -1, waveT: 2, boss: null, gold: 0, shake: 0, found: new Set(found0), spell: makeSpell(equipped[0], equipped[1] || equipped[0]), pending: null,
-    timers: [], kills: 0, bookIds: [], winT: -1, mouseAim: null, hatT: 8, petT: 1, lastHudT: 0, castCd: 0,
+    timers: [], kills: 0, bookIds: [], winT: -1, mouseAim: null, hatT: 8, petT: 1, lastHudT: 0, castCd: 0, bound: MAP, yaw: 0, pitch: -0.05, locked: false, chestsOpen: 0, bossDone: false, alerted: 0,
   }
   if (opts.debug) window.__ww = S
   const dbg = () => { S.enemies = enemies; S.killAll = () => enemies.forEach(e => { if (!e.dead && e.spawnT <= 0) hurtEnemy(e, 99999, null, null) }); S.hurtBoss = (f) => { if (S.boss) hurtEnemy(S.boss, S.boss.max * f, null, null) } }
 
   // ── you ──
-  const P = { x: 0, z: 8, vx: 0, vz: 0, face: Math.PI, hp: stats.maxHp, mana: stats.maxMana, dashT: 0, dashCd: 0, inv: 0, shield: false, hurtT: 0, walkT: 0, dead: false }
+  const P = { x: world.start.x, z: world.start.z, y: 0, vy: 0, vx: 0, vz: 0, face: Math.PI, hp: stats.maxHp, mana: stats.maxMana, dashT: 0, dashCd: 0, inv: 0, shield: false, hurtT: 0, walkT: 0, dead: false }
   const wiz = makeWizard({ robe: look.robe, hat: look.hat, staffGlow: S.spell.color }); scene.add(wiz)
   const shieldMesh = new THREE.Mesh(new THREE.SphereGeometry(1.4, 24, 16), new THREE.MeshBasicMaterial({ color: 0x9ad8ff, transparent: true, opacity: 0.25, depthWrite: false })); shieldMesh.visible = false; scene.add(shieldMesh)
   const aimRing = new THREE.Mesh(new THREE.RingGeometry(0.5, 0.65, 24), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.6, depthWrite: false })); aimRing.rotation.x = -Math.PI / 2; aimRing.position.y = 0.05; scene.add(aimRing)
   S.player = P
+  wiz.visible = false; shieldMesh.material.opacity = 0.12
+  const vm = new THREE.Group(); camera.add(vm); vm.position.set(0.4, -0.42, -0.72)
+  const vmM = (c) => new THREE.MeshToonMaterial({ color: c })
+  const sleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.13, 0.5, 10), vmM(look.robe)); sleeve.rotation.x = -1.2; sleeve.position.set(0.06, -0.12, 0.22); vm.add(sleeve)
+  const hand = new THREE.Mesh(new THREE.SphereGeometry(0.085, 12, 10), vmM(0xf2c8a0)); hand.position.set(0, 0, 0); vm.add(hand)
+  const staffG = new THREE.Group(); staffG.rotation.set(-0.25, 0, -0.12); vm.add(staffG)
+  const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.028, 0.95, 8), vmM(0x7a4a2a)); stick.position.y = 0.05; staffG.add(stick)
+  const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.06, 0.12, 8), vmM(0xffd23a)); cap.position.y = 0.55; staffG.add(cap)
+  const vmOrbMat = new THREE.MeshBasicMaterial({ color: S.spell.color }); const vmOrb = new THREE.Mesh(new THREE.SphereGeometry(0.055, 14, 10), vmOrbMat); vmOrb.position.y = 0.66; staffG.add(vmOrb)
+  const vmGlow = glowSprite(S.spell.color, 0.26); vmGlow.position.y = 0.66; staffG.add(vmGlow)
+  vm.traverse(o => { o.renderOrder = 20; if (o.material) { o.material.depthTest = false; o.material.fog = false } })
+  const vmState = { kick: 0, bob: 0 }
+  // the boss lair barrier, treasure chests, the hidden spell book
+  const chests = (world.chests || []).map(c => { const m = makeChest(); m.position.set(c.x, 0, c.z); m.rotation.y = Math.random() * 6; scene.add(m); return { ...c, model: m, open: false, t: 0 } })
+  world.chests.forEach(c => arena.obstacles.push({ x: c.x, z: c.z, r: 0.8 }))
 
   // ── your pet ──
   const pet = petKind ? { kind: petKind, model: makePet(petKind), x: 1, y: 2, z: 8, t: 0, cd: 2, target: null, mode: 'follow' } : null
@@ -108,7 +126,7 @@ export function createBattle(mount, opts) {
   }
   function spawnBoss(kind) {
     const def = BOSSES[kind]
-    const model = makeBoss(kind, def); const x = 0, z = -14
+    const model = makeBoss(kind, def); const x = world.lair.x, z = world.lair.z - 4
     model.position.set(x, 0, z); scene.add(model)
     const e = { kind, def, model, x, z, y: 0, vy: 0, kx: 0, kz: 0, hp: def.hp, max: def.hp, st: {}, cd: 2.5, wind: 0, face: 0, r: 0.75 * def.size, boss: true, move: null, moveT: 0, phase: 1, splits: 0, spawnT: 0, hitT: 0, dead: false, deadT: 0, lastHit: 0, scale0: model.scale.x }
     enemies.push(e); S.boss = e
@@ -211,7 +229,7 @@ export function createBattle(mount, opts) {
 
   // ── casting ──
   function cast(spell, echo = false) {
-    const dir = P.face, ox = P.x + Math.sin(dir) * 0.8, oz = P.z + Math.cos(dir) * 0.8
+    const dir = P.face, ox = P.x + Math.sin(dir) * 0.9 + Math.cos(dir) * 0.25, oz = P.z + Math.cos(dir) * 0.9 - Math.sin(dir) * 0.25
     const aim = S.mouseAim || { x: P.x + Math.sin(dir) * 8, z: P.z + Math.cos(dir) * 8 }
     const dmg = spell.dmg, size = 0.26 * spell.big, color = spell.rainbow ? 0xff6ac8 : spell.color
     const twist = spell.twist, homing = twist === 'homing', pierce = twist === 'pierce' ? 99 : 0, bounce = twist === 'bounce' ? 2 : 0, speedK = (spell.fast ? 1.5 : 1) * (twist === 'floaty' ? 0.6 : 1)
@@ -261,7 +279,7 @@ export function createBattle(mount, opts) {
       const rad = 1.7 * spell.big, g = new THREE.Group()
       for (let i = 0; i < 4; i++) { const c = new THREE.Mesh(new THREE.ConeGeometry(rad * (1 - i * 0.15), 3.6 * spell.big, 12, 1, true), new THREE.MeshBasicMaterial({ color: i % 2 ? spell.color : spell.color2, transparent: true, opacity: 0.3, side: THREE.DoubleSide, depthWrite: false })); c.rotation.x = Math.PI; c.position.y = 1.8 * spell.big; c.scale.setScalar(1 + i * 0.12); g.add(c) }
       const vx = Math.sin(dir) * 5, vz = Math.cos(dir) * 5
-      zone({ mesh: g, life: 4, x: ox, z: oz, update(zz, dt) { zz.x += vx * dt; zz.z += vz * dt; const l = Math.hypot(zz.x, zz.z); if (l > ARENA_R) { zz.x *= ARENA_R / l; zz.z *= ARENA_R / l } g.position.set(zz.x, 0, zz.z); g.children.forEach((c, i) => c.rotation.y += dt * (8 + i * 2)); zz.tick -= dt; burst(zz.x, R(0.3, 3), zz.z, spell.color, 1, 3, 0.4); for (const e of enemies) { if (e.dead || e.st.charm > 0) continue; const dd = d2(e, zz); if (dd < rad + 2 && !e.boss) { e.kx += (zz.x - e.x) * dt * 6; e.kz += (zz.z - e.z) * dt * 6 } } if (zz.tick <= 0) { zz.tick = 0.3; for (const e of enemies) if (!e.dead && !(e.st.charm > 0) && d2(e, zz) < rad + e.r) hurtEnemy(e, dmg * 0.4, spell, zz, { quiet: true }) } } })
+      zone({ mesh: g, life: 4, x: ox, z: oz, update(zz, dt) { zz.x += vx * dt; zz.z += vz * dt; const cc = clampIn(zz.x, zz.z, 0); zz.x = cc.x; zz.z = cc.z; g.position.set(zz.x, 0, zz.z); g.children.forEach((c, i) => c.rotation.y += dt * (8 + i * 2)); zz.tick -= dt; burst(zz.x, R(0.3, 3), zz.z, spell.color, 1, 3, 0.4); for (const e of enemies) { if (e.dead || e.st.charm > 0) continue; const dd = d2(e, zz); if (dd < rad + 2 && !e.boss) { e.kx += (zz.x - e.x) * dt * 6; e.kz += (zz.z - e.z) * dt * 6 } } if (zz.tick <= 0) { zz.tick = 0.3; for (const e of enemies) if (!e.dead && !(e.st.charm > 0) && d2(e, zz) < rad + e.r) hurtEnemy(e, dmg * 0.4, spell, zz, { quiet: true }) } } })
     }
     else if (F === 'summon') {
       fan(1 + spell.many, 1.2, (a, i) => {
@@ -278,7 +296,7 @@ export function createBattle(mount, opts) {
     }
     // the staff flashes, little sparkles
     burst(ox, 1.6, oz, color, 8, 3, 0.35)
-    wiz.userData.armR.rotation.x = -1.2
+    wiz.userData.armR.rotation.x = -1.2; vmState.kick = 1
     if (!echo) sfx.cast(spell)
     if (twist === 'echo' && !echo) S.timers.push({ t: 0.35, fn: () => cast(spell, true) })
   }
@@ -334,14 +352,18 @@ export function createBattle(mount, opts) {
     if (S.paused) return
     const k = e.key.toLowerCase()
     if ([' ', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) e.preventDefault()
-    if (k === ' ' ) dash()
+    if (k === ' ') jump()
+    if (k === 'shift') dash()
     const n = parseInt(k, 10); if (n >= 1 && n <= equipped.length) choose(equipped[n - 1])
     if (k === 'f' || k === 'enter') keys.castKey = true
     keys[k] = true
   }
   const ku = (e) => { const k = e.key.toLowerCase(); keys[k] = false; if (k === 'f' || k === 'enter') keys.castKey = false }
-  const mm = (e) => { const r = renderer.domElement.getBoundingClientRect(); mouseNdc = { x: ((e.clientX - r.left) / r.width) * 2 - 1, y: -((e.clientY - r.top) / r.height) * 2 + 1 } }
-  const md = (e) => { audio(); if (e.button === 0) lDown = true; if (e.button === 2) rDown = true }
+  const mm = (e) => { if (S.paused) return; if (S.locked || e.buttons) { S.yaw -= e.movementX * 0.0024; S.pitch = Math.max(-1.35, Math.min(1.2, S.pitch - e.movementY * 0.0024)) } }
+  const md = (e) => { audio(); if (!S.locked && !S.paused) lock(); if (e.button === 0) lDown = true; if (e.button === 2) rDown = true }
+  const lock = () => { try { const r = renderer.domElement.requestPointerLock?.(); r?.catch?.(() => {}) } catch { /* no pointer lock */ } }
+  const onLock = () => { S.locked = document.pointerLockElement === renderer.domElement; onEvent({ type: 'lock', locked: S.locked }); if (!S.locked && !S.over) { lDown = rDown = false } }
+  document.addEventListener('pointerlockchange', onLock)
   const mu = (e) => { if (e.button === 0) lDown = false; if (e.button === 2) rDown = false }
   const cm = (e) => e.preventDefault()
   window.addEventListener('keydown', kd); window.addEventListener('keyup', ku)
@@ -357,25 +379,43 @@ export function createBattle(mount, opts) {
     hud(true)
   }
   function setSpell(a, b) {
-    S.spell = makeSpell(a, b); setStaffGlow(wiz, S.spell.color); sfx.mix()
+    S.spell = makeSpell(a, b); setStaffGlow(wiz, S.spell.color); vmOrbMat.color.setHex(S.spell.color); vmGlow.material.color.setHex(S.spell.color); sfx.mix()
     burst(P.x, 2, P.z, S.spell.color, 16, 3, 0.5); burst(P.x, 2, P.z, S.spell.color2, 16, 3, 0.5)
     onEvent({ type: 'mixed', spell: S.spell })
   }
-  function dash() { if (P.dashCd > 0 || P.dead) return; P.dashT = 0.22; P.dashCd = 0.85; let dx = (keys.d || keys.arrowright ? 1 : 0) - (keys.a || keys.arrowleft ? 1 : 0), dz = (keys.s || keys.arrowdown ? 1 : 0) - (keys.w || keys.arrowup ? 1 : 0); if (!dx && !dz) { dx = Math.sin(P.face); dz = Math.cos(P.face) } const l = Math.hypot(dx, dz); P.dvx = dx / l * 22; P.dvz = dz / l * 22; sfx.dash(); burst(P.x, 1, P.z, 0xffffff, 12, 3, 0.4) }
+  function moveDir() { const f = (keys.w || keys.arrowup ? 1 : 0) - (keys.s || keys.arrowdown ? 1 : 0), st = (keys.d ? 1 : 0) - (keys.a ? 1 : 0), fx = -Math.sin(S.yaw), fz = -Math.cos(S.yaw); return { x: fx * f + Math.cos(S.yaw) * st, z: fz * f - Math.sin(S.yaw) * st } }
+  function jump() { if (P.y <= 0.001 && !P.dead) { P.vy = 7.5; sfx.dash() } }
+  function dash() { if (P.dashCd > 0 || P.dead) return; P.dashT = 0.22; P.dashCd = 0.85; let { x: dx, z: dz } = moveDir(); if (!dx && !dz) { dx = Math.sin(P.face); dz = Math.cos(P.face) } const l = Math.hypot(dx, dz); P.dvx = dx / l * 22; P.dvz = dz / l * 22; sfx.dash(); burst(P.x, 1, P.z, 0xffffff, 12, 3, 0.4) }
 
   // ── waves ──
+  function clampIn(x, z, m, b = S.bound) { const dx = x - b.x, dz = z - b.z, l = Math.hypot(dx, dz), lim = b.r - m; return l > lim ? { x: b.x + dx / l * lim, z: b.z + dz / l * lim } : { x, z } }
   function startWave(i) {
     S.wave = i; const list = land.waves[i]
     list.forEach((k, j) => { const a = (j / list.length) * Math.PI * 2 + R(-0.3, 0.3), d = ARENA_R - 2; S.timers.push({ t: j * 0.35, fn: () => spawnEnemy(k, Math.cos(a) * d, Math.sin(a) * d) }) })
     sfx.wave(); onEvent({ type: 'wave', n: i + 1, of: land.waves.length })
   }
-  if (training) { for (let i = 0; i < 5; i++) { const a = i / 5 * Math.PI * 2 + 0.3; spawnEnemy('dummy', Math.cos(a) * 9, Math.sin(a) * 9 - 2, { instant: true }) } }
+  if (training) { for (let i = 0; i < 5; i++) { const a = i / 5 * Math.PI * 2 + Math.PI * 1.15; spawnEnemy('dummy', world.start.x + Math.cos(a) * 9, world.start.z + Math.sin(a) * 9 - 2, { instant: true }) } }
+  else {
+    const order = [0, 1, 0, 2, 1, 2]
+    world.camps.forEach((c, i) => { const list = land.waves[order[i % order.length]]; list.forEach((k, j) => { const a = j / list.length * Math.PI * 2; const e = spawnEnemy(k, c.x + Math.cos(a) * 3.5, c.z + Math.sin(a) * 3.5, { instant: true }); e.camp = i; e.home = c; e.aggro = false; e.face = a + Math.PI / 2 }) })
+    // the hidden spell book is guarded by the camp farthest from the start
+    const far = world.camps.reduce((b, c) => Math.hypot(c.x - world.start.x, c.z - world.start.z) > Math.hypot(b.x - world.start.x, b.z - world.start.z) ? c : b, world.camps[0])
+    if (far && land.reward[0]) { const bk = makePickup('book', far.x, far.z, 0, land.reward[0]); bk.world = true; const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 60, 12, 1, true), new THREE.MeshBasicMaterial({ color: ELEMENTS[land.reward[0]].color, transparent: true, opacity: 0.45, depthWrite: false, side: THREE.DoubleSide, fog: false })); beam.position.y = 30; bk.g.add(beam); pickups.push(bk); S.worldBook = bk }
+  }
+  function alertCamp(e) { if (e.camp == null) { e.aggro = true; return } for (const o of enemies) if (o.camp === e.camp && !o.dead && !o.aggro) { o.aggro = true; floatText('!', o.x, (o.bar?.h || 2) + 0.6, o.z, '#ff4a4a', 1.1) } sfx.telegraph() }
+  function startBossFight() {
+    S.bound = { x: world.lair.x, z: world.lair.z, r: 13.6 }
+    world.lair.group.userData.barrier.visible = true
+    for (const o of enemies) if (!o.dead && Math.hypot(o.x - world.lair.x, o.z - world.lair.z) > 14) o.aggro = false
+    spawnBoss(land.boss)
+  }
 
   function bossDefeated(e) {
     S.gold += 40; onEvent({ type: 'bossDown', name: e.def.name })
     for (let i = 0; i < 12; i++) dropCoin(e.x, e.z, 5)
-    land.reward.forEach((el, i) => { const p = makePickup('book', e.x + (i ? 1.6 : -1.6), e.z, 0, el); pickups.push(p); S.bookIds.push(el) })
-    if (!land.reward.length) S.winT = 3
+    S.bossDone = true; S.bound = MAP; world.lair.group.userData.barrier.visible = false
+    land.reward.forEach((el, i) => { if (i === 0 && !S.worldBook) { S.bookIds.push(el); return } if (i === 0 && S.worldBook) { scene.remove(S.worldBook.g); pickups.splice(pickups.indexOf(S.worldBook), 1); S.worldBook = null } const p = makePickup('book', e.x + (i ? 1.6 : -1.6), e.z, 0, el); pickups.push(p); S.bookIds.push(el) })
+    if (!pickups.some(q => q.kind === 'book' && !q.world)) S.winT = 3
     for (const o of enemies) if (!o.dead && o !== e) { o.hp = 0; killEnemy(o) }
   }
 
@@ -422,7 +462,7 @@ export function createBattle(mount, opts) {
       if (m.t > 1.4) e.move = null
     } else if (m.kind === 'charge') {
       if (!m.started) { m.started = true; const a = Math.atan2(P.x - e.x, P.z - e.z); m.a = a; const len = 20, bar = new THREE.Mesh(new THREE.PlaneGeometry(e.r * 2, len), new THREE.MeshBasicMaterial({ color: 0xff2a2a, transparent: true, opacity: 0.3, depthWrite: false, side: THREE.DoubleSide })); bar.rotation.x = -Math.PI / 2; bar.position.set(0, 0.08, len / 2); const g = new THREE.Group(); g.add(bar); g.rotation.y = a; g.position.set(e.x, 0, e.z); zone({ mesh: g, life: 0.8 }); sfx.telegraph(); e.face = a }
-      if (m.t > 0.8 && m.t < 1.65) { const sp = 22; e.x += Math.sin(m.a) * sp * dt; e.z += Math.cos(m.a) * sp * dt; burst(e.x, 0.3, e.z, 0x9a8a7a, 2, 3, 0.4); if (!m.hit && Math.hypot(P.x - e.x, P.z - e.z) < e.r + 0.8) { m.hit = true; hurtPlayer(def.dmg, e) } if (Math.hypot(e.x, e.z) > ARENA_R - e.r) { m.t = 1.65; S.shake = 0.5; sfx.boom() } }
+      if (m.t > 0.8 && m.t < 1.65) { const sp = 22; e.x += Math.sin(m.a) * sp * dt; e.z += Math.cos(m.a) * sp * dt; burst(e.x, 0.3, e.z, 0x9a8a7a, 2, 3, 0.4); if (!m.hit && Math.hypot(P.x - e.x, P.z - e.z) < e.r + 0.8) { m.hit = true; hurtPlayer(def.dmg, e) } if (Math.hypot(e.x - S.bound.x, e.z - S.bound.z) > S.bound.r - e.r) { m.t = 1.65; S.shake = 0.5; sfx.boom() } }
       if (m.t > 1.9) e.move = null
     } else if (m.kind === 'breath') {
       if (!m.started) { m.started = true; sfx.roar() }
@@ -440,7 +480,7 @@ export function createBattle(mount, opts) {
       if (!m.started) { m.started = true; const n = enemies.filter(o => !o.dead).length > 5 ? 1 : 3; for (let i = 0; i < n; i++) { const a = R(0, 6.28); spawnEnemy(def.minion, e.x + Math.cos(a) * 4, e.z + Math.sin(a) * 4) } sfx.roar(); floatText('Minions, attack!', e.x, 5, e.z, '#fff', 0.7) }
       if (m.t > 1) e.move = null
     } else if (m.kind === 'blink') {
-      if (!m.started) { m.started = true; burst(e.x, 1.5, e.z, 0x8a4aff, 40, 6, 0.6); let a = R(0, 6.28), d = R(9, 15), nx = P.x + Math.cos(a) * d, nz = P.z + Math.sin(a) * d; const l = Math.hypot(nx, nz); if (l > ARENA_R - 2) { nx *= (ARENA_R - 2) / l; nz *= (ARENA_R - 2) / l } e.x = nx; e.z = nz; burst(e.x, 1.5, e.z, 0x8a4aff, 40, 6, 0.6) }
+      if (!m.started) { m.started = true; burst(e.x, 1.5, e.z, 0x8a4aff, 40, 6, 0.6); let a = R(0, 6.28), d = R(9, 15), nx = P.x + Math.cos(a) * d, nz = P.z + Math.sin(a) * d; const c = clampIn(nx, nz, 2); e.x = c.x; e.z = c.z; burst(e.x, 1.5, e.z, 0x8a4aff, 40, 6, 0.6) }
       if (m.t > 0.5 && !m.shot) { m.shot = true; enemyShoot(e, P.x, P.z, def.shot, def.dmg * 0.45, 15, 0.6, 5) }
       if (m.t > 0.9) e.move = null
     }
@@ -456,6 +496,11 @@ export function createBattle(mount, opts) {
     e.x += e.kx * dt; e.z += e.kz * dt; e.kx *= Math.pow(0.02, dt); e.kz *= Math.pow(0.02, dt)
     if (e.boss) { if (!(st.stun > 0)) bossThink(e, dt); return }
     if (e.kind === 'dummy') { if (S.t - e.lastHit > 3 && e.hp < e.max) e.hp = Math.min(e.max, e.hp + 80 * dt); return }
+    if (e.home && !e.aggro) {
+      if (e.hp < e.max || (Math.hypot(P.x - e.x, P.z - e.z) < 15 && !P.dead && S.bound === MAP)) { alertCamp(e) }
+      else { e.wT = (e.wT || 0) - dt; if (e.wT <= 0) { e.wT = R(2, 5); const a = R(0, 6.28), d = R(0, 4.5); e.wx = e.home.x + Math.cos(a) * d; e.wz = e.home.z + Math.sin(a) * d } const dx = (e.wx ?? e.x) - e.x, dz = (e.wz ?? e.z) - e.z, l = Math.hypot(dx, dz); if (l > 0.4) { e.x += dx / l * 1.4 * dt; e.z += dz / l * 1.4 * dt; e.face = Math.atan2(dx, dz); e.walking = true } else e.walking = false; return }
+    }
+    if (e.home && e.aggro && Math.hypot(P.x - e.x, P.z - e.z) > 45) { e.aggro = false; e.wT = 0 }
     const stopped = st.freeze > 0 || st.stun > 0 || st.trap > 0 || st.snack > 0
     // who am I after? (charmed monsters fight the other monsters)
     let tgt = P
@@ -484,7 +529,7 @@ export function createBattle(mount, opts) {
       else if (e.cd <= 0 && dist < 18) { e.cd = R(1.8, 2.6); e.wind = 0.45 }
       if (def.ai === 'wizard') {
         e.blinkCd -= dt
-        if (e.blinkCd <= 0) { e.blinkCd = R(5, 8); burst(e.x, 1.4, e.z, def.color, 24, 5, 0.5); const a = R(0, 6.28), d = R(8, 12); let nx = P.x + Math.cos(a) * d, nz = P.z + Math.sin(a) * d; const l = Math.hypot(nx, nz); if (l > ARENA_R - 1.5) { nx *= (ARENA_R - 1.5) / l; nz *= (ARENA_R - 1.5) / l } e.x = nx; e.z = nz; burst(e.x, 1.4, e.z, def.color, 24, 5, 0.5) }
+        if (e.blinkCd <= 0) { e.blinkCd = R(5, 8); burst(e.x, 1.4, e.z, def.color, 24, 5, 0.5); const a = R(0, 6.28), d = R(8, 12); let nx = P.x + Math.cos(a) * d, nz = P.z + Math.sin(a) * d; const c = clampIn(nx, nz, 1.5); e.x = c.x; e.z = c.z; burst(e.x, 1.4, e.z, def.color, 24, 5, 0.5) }
         if (!e.shielded && e.hp < e.max * 0.6) { e.shielded = true; e.shieldHp = 22; e.shieldMesh = new THREE.Mesh(new THREE.SphereGeometry(1.3, 18, 12), new THREE.MeshBasicMaterial({ color: 0x9ad8ff, transparent: true, opacity: 0.25, depthWrite: false })); scene.add(e.shieldMesh); floatText('Shield!', e.x, 3, e.z, '#9ad8ff', 0.6) }
       }
     }
@@ -496,7 +541,7 @@ export function createBattle(mount, opts) {
     pet.t += dt; pet.cd -= dt
     const m = pet.model, flier = pet.kind !== 'frog'
     const nearest = (rr) => { let b = null, bd = rr; for (const e of enemies) { if (e.dead || e.spawnT > 0 || e.st.charm > 0) continue; const dd = Math.hypot(e.x - pet.x, e.z - pet.z); if (dd < bd) { bd = dd; b = e } } return b }
-    let hx = P.x + Math.sin(P.face + 2.2) * 1.4, hz = P.z + Math.cos(P.face + 2.2) * 1.4, hy = flier ? 2.6 + Math.sin(pet.t * 3) * 0.2 : 0
+    let hx = P.x + Math.sin(P.face - 1.05) * 3.2, hz = P.z + Math.cos(P.face - 1.05) * 3.2, hy = flier ? 2.9 + Math.sin(pet.t * 3) * 0.2 : 0
     if (pet.kind === 'owl' && pet.mode === 'peck' && pet.target && !pet.target.dead) { hx = pet.target.x; hz = pet.target.z; hy = 1.5; if (Math.hypot(hx - pet.x, hz - pet.z) < 0.8) { hurtEnemy(pet.target, 7, { elements: [], fx: [] }, pet); pet.mode = 'follow'; pet.cd = 1.4 } }
     else if (pet.mode === 'peck') pet.mode = 'follow'
     const k = Math.min(1, dt * (pet.mode === 'peck' ? 7 : 4)); pet.x += (hx - pet.x) * k; pet.z += (hz - pet.z) * k; pet.y += (hy - pet.y) * k
@@ -526,16 +571,19 @@ export function createBattle(mount, opts) {
     for (let i = S.timers.length - 1; i >= 0; i--) { const tm = S.timers[i]; tm.t -= dt; if (tm.t <= 0) { S.timers.splice(i, 1); tm.fn() } }
     if (S.pending != null) { S.pendingT -= dt; if (S.pendingT <= 0) { setSpell(S.pending, S.pending); S.pending = null } } // waited too long? same magic twice = MEGA
     // waves
-    if (!training && !S.over) {
-      const alive = enemies.filter(e => !e.dead).length
-      if (!S.boss && alive === 0) { S.waveT -= dt; if (S.waveT <= 0) { if (S.wave + 1 < land.waves.length) { startWave(S.wave + 1); S.waveT = 2.5 } else if (land.boss) { S.waveT = 999; S.timers.push({ t: 1.2, fn: () => spawnBoss(land.boss) }); onEvent({ type: 'bossComing' }) } } }
-    }
+    if (!training && !S.over && !S.boss && !S.bossDone && world.lair && Math.hypot(P.x - world.lair.x, P.z - world.lair.z) < 11.5) startBossFight()
+    if (world.lair) { const u = world.lair.group.userData; u.rune.rotation.z += dt * 0.6; u.beam.material.opacity = S.bossDone ? 0 : 0.36 + Math.sin(S.t * 3) * 0.08; u.barrier.material.opacity = 0.14 + Math.sin(S.t * 5) * 0.05 }
+    // treasure chests open when you walk up to them
+    for (const c of chests) { if (c.open) { c.t = Math.min(1, c.t + dt * 3); c.model.userData.lid.rotation.x = -c.t * 1.9; continue } if (Math.hypot(P.x - c.x, P.z - c.z) < 2.4 && !P.dead) { c.open = true; S.chestsOpen++; for (let i = 0; i < 6; i++) dropCoin(c.x, c.z, 3); if (Math.random() < 0.5) pickups.push(makePickup('heart', c.x + 1, c.z)); burst(c.x, 1, c.z, 0xffd23a, 40, 6, 0.8); sfx.discover(); floatText('TREASURE!', c.x, 2.6, c.z, '#ffd23a', 0.9); onEvent({ type: 'chest', n: S.chestsOpen, of: chests.length }) } }
     if (S.winT > 0) { S.winT -= dt; if (S.winT <= 0) { S.over = true; sfx.win(); onEvent({ type: 'win', gold: S.gold, kills: S.kills, learned: S.bookIds }) } }
 
     // ── you ──
     if (!P.dead) {
-      let ix = (keys.d || keys.arrowright ? 1 : 0) - (keys.a || keys.arrowleft ? 1 : 0), iz = (keys.s || keys.arrowdown ? 1 : 0) - (keys.w || keys.arrowup ? 1 : 0)
+      if (keys.arrowleft) S.yaw += dt * 2.4
+      if (keys.arrowright) S.yaw -= dt * 2.4
+      let { x: ix, z: iz } = moveDir()
       const il = Math.hypot(ix, iz); if (il) { ix /= il; iz /= il }
+      P.vy -= 22 * dt; P.y = Math.max(0, P.y + P.vy * dt); if (P.y <= 0) P.vy = Math.max(0, P.vy)
       P.shield = rDown && P.mana > 2
       if (P.shield) { P.mana -= 22 * dt; if (!shieldMesh.visible) sfx.shield() }
       shieldMesh.visible = P.shield; shieldMesh.position.set(P.x, 1.2, P.z)
@@ -544,9 +592,11 @@ export function createBattle(mount, opts) {
       else { P.vx += (ix * spd - P.vx) * Math.min(1, dt * 12); P.vz += (iz * spd - P.vz) * Math.min(1, dt * 12); P.x += P.vx * dt; P.z += P.vz * dt }
       P.dashCd -= dt; P.inv -= dt; P.hurtT -= dt
       // aim
-      if (mouseNdc) { ray.setFromCamera(mouseNdc, camera); if (ray.ray.intersectPlane(plane, hitV)) { let ax = hitV.x, az = hitV.z; const dl = Math.hypot(ax - P.x, az - P.z); if (dl > 16) { ax = P.x + (ax - P.x) / dl * 16; az = P.z + (az - P.z) / dl * 16 } S.mouseAim = { x: ax, z: az }; if (dl > 0.3) P.face = Math.atan2(ax - P.x, az - P.z) } }
-      else if (il) P.face = Math.atan2(ix, iz)
-      if (S.mouseAim) { aimRing.visible = true; aimRing.position.x = S.mouseAim.x; aimRing.position.z = S.mouseAim.z; aimRing.material.color.setHex(S.spell.color) }
+      P.face = S.yaw + Math.PI
+      ray.setFromCamera({ x: 0, y: 0 }, camera)
+      { let ax, az; if (ray.ray.intersectPlane(plane, hitV) && Math.hypot(hitV.x - P.x, hitV.z - P.z) < 18) { ax = hitV.x; az = hitV.z } else { ax = P.x + Math.sin(P.face) * 18; az = P.z + Math.cos(P.face) * 18 } S.mouseAim = { x: ax, z: az } }
+      const ground = ['orb', 'rain', 'cloud', 'summon'].includes(S.spell.form)
+      aimRing.visible = ground; aimRing.position.x = S.mouseAim.x; aimRing.position.z = S.mouseAim.z; aimRing.material.color.setHex(S.spell.color); aimRing.scale.setScalar(S.spell.form === 'rain' || S.spell.form === 'cloud' ? 3.5 * S.spell.big / 0.6 : 1.5)
       // mana
       P.mana = Math.min(stats.maxMana, P.mana + stats.regen * dt * (P.shield ? 0 : 1))
       S.castCd -= dt
@@ -556,7 +606,7 @@ export function createBattle(mount, opts) {
       }
     }
     // stay in the arena and out of the rocks
-    const pushOut = (o, r) => { for (const ob of arena.obstacles) { const dx = o.x - ob.x, dz = o.z - ob.z, l = Math.hypot(dx, dz), m = ob.r + r; if (l < m && l > 0.001) { o.x = ob.x + dx / l * m; o.z = ob.z + dz / l * m } } const l = Math.hypot(o.x, o.z), lim = ARENA_R - r; if (l > lim) { o.x *= lim / l; o.z *= lim / l } }
+    const pushOut = (o, r) => { for (const ob of arena.obstacles) { const dx = o.x - ob.x, dz = o.z - ob.z; if (Math.abs(dx) > 4 || Math.abs(dz) > 4) continue; const l = Math.hypot(dx, dz), m = ob.r + r; if (l < m && l > 0.001) { o.x = ob.x + dx / l * m; o.z = ob.z + dz / l * m } } const c = clampIn(o.x, o.z, r, o.home ? MAP : S.bound); o.x = c.x; o.z = c.z }
     pushOut(P, 0.5)
     // animate you
     wiz.position.set(P.x, 0, P.z); wiz.rotation.y = P.face
@@ -568,8 +618,7 @@ export function createBattle(mount, opts) {
     ud.armR.rotation.x += (-0.4 - ud.armR.rotation.x) * Math.min(1, dt * 8)
     ud.armL.rotation.x = moving ? Math.sin(P.walkT) * 0.5 : 0
     if (P.dashT > 0) ud.body.rotation.x = 0.5; else ud.body.rotation.x *= 0.8
-    wiz.visible = !(P.inv > 0 && Math.floor(S.t * 20) % 2 === 0)
-    if (P.dead) { ud.body.rotation.x = Math.min(1.5, ud.body.rotation.x + dt * 3); wiz.visible = true }
+    wiz.visible = false
     if (S.spell.rainbow) ud.orbMat.color.setHSL((S.t * 1.5) % 1, 1, 0.6)
     burst(P.x + Math.sin(P.face + 0.4) * 0.5, 2.4, P.z + Math.cos(P.face + 0.4) * 0.5, S.spell.color, Math.random() < 0.3 ? 1 : 0, 0.5, 0.5)
 
@@ -630,7 +679,7 @@ export function createBattle(mount, opts) {
         }
         // walls
         if (!done && !p.ground) for (const ob of arena.obstacles) if (Math.hypot(p.x - ob.x, p.z - ob.z) < ob.r) { done = true; if (p.spell.twist === 'explode') explodeAt(p.x, p.z, 2.2, p.dmg * 0.5, p.spell, p.spell.color2); burst(p.x, p.y, p.z, p.color, 8, 3, 0.3) }
-        if (Math.hypot(p.x, p.z) > ARENA_R + 6) done = true
+        if (Math.hypot(p.x - P.x, p.z - P.z) > 45) done = true
         if (done && p.spell?.twist === 'linger' && !p.shard) thorns(p.x, p.z, p.spell)
         if (!done && Math.random() < 0.5) burst(p.x, p.y, p.z, p.spell?.rainbow ? new THREE.Color().setHSL((S.t * 2) % 1, 1, 0.6).getHex() : p.color, 1, 0.6, 0.3)
       }
@@ -656,14 +705,14 @@ export function createBattle(mount, opts) {
     for (let i = pickups.length - 1; i >= 0; i--) {
       const p = pickups[i]; p.t += dt
       if (p.vy) { p.vy -= 18 * dt; p.y += p.vy * dt; if (p.y < 0.4) { p.y = 0.4; p.vy = 0 } }
-      const d = Math.hypot(P.x - p.x, P.z - p.z), magnet = p.kind === 'book' ? (p.t > 1.5 ? 99 : 0) : 4
+      const d = Math.hypot(P.x - p.x, P.z - p.z), magnet = p.kind === 'book' ? (p.world ? 3 : p.t > 1.5 ? 99 : 0) : 4
       if (d < magnet && !P.dead) { const k = Math.min(1, dt * (p.kind === 'book' ? 3 : 8)); p.x += (P.x - p.x) * k; p.z += (P.z - p.z) * k }
       p.g.position.set(p.x, p.y + Math.sin(p.t * 4) * 0.15, p.z); p.g.rotation.y += dt * 3
-      if (d < 1 && !P.dead) {
+      if (d < 1.2 && !P.dead) {
         scene.remove(p.g); pickups.splice(i, 1)
         if (p.kind === 'coin') { S.gold += p.v; sfx.coin() }
         else if (p.kind === 'heart') { P.hp = Math.min(stats.maxHp, P.hp + 18); sfx.heal(); floatText('+18 💖', P.x, 3, P.z, '#ff8ad8', 0.6) }
-        else { sfx.discover(); burst(P.x, 1.5, P.z, ELEMENTS[p.el].color, 50, 6, 1); onEvent({ type: 'book', el: p.el }); if (!pickups.some(q => q.kind === 'book')) S.winT = 2.2 }
+        else { sfx.discover(); burst(P.x, 1.5, P.z, ELEMENTS[p.el].color, 50, 6, 1); onEvent({ type: 'book', el: p.el }); if (p.world) S.worldBook = null; if (S.bossDone && !pickups.some(q => q.kind === 'book' && !q.world)) S.winT = 2.2 }
       }
       if (p.t > 25 && p.kind !== 'book') { scene.remove(p.g); pickups.splice(i, 1) }
     }
@@ -671,28 +720,37 @@ export function createBattle(mount, opts) {
     for (let i = floats.length - 1; i >= 0; i--) { const f = floats[i]; f.t += dt; f.s.position.y += f.vy * dt; f.vy *= 0.94; f.s.material.opacity = Math.min(1, 2 - f.t * 2); if (f.t > 1) { scene.remove(f.s); floats.splice(i, 1) } }
 
     // ── camera ──
-    const want = new THREE.Vector3(P.x * 0.9, 15.5, P.z * 0.9 + 14.5)
-    camPos.lerp(want, Math.min(1, dt * 4))
     S.shake = Math.max(0, S.shake - dt * 2)
-    camera.position.set(camPos.x + R(-1, 1) * S.shake * 0.4, camPos.y + R(-1, 1) * S.shake * 0.4, camPos.z)
-    camera.lookAt(camPos.x, 0.5, camPos.z - 16)
+    const walkBob = P.y <= 0 && moving ? Math.sin(P.walkT) * 0.06 : 0
+    const eye = P.dead ? 0.4 : 1.65
+    camera.position.set(P.x + R(-1, 1) * S.shake * 0.12, P.y + eye + walkBob + R(-1, 1) * S.shake * 0.12, P.z)
+    camera.rotation.set(S.pitch, S.yaw, P.dead ? 0.6 : 0)
+    // your hand and staff
+    vmState.kick = Math.max(0, vmState.kick - dt * 5)
+    vm.position.set(0.4 + (moving ? Math.cos(P.walkT * 0.5) * 0.02 : 0), -0.42 + (moving ? Math.abs(Math.sin(P.walkT * 0.5)) * -0.025 : Math.sin(S.t * 2) * 0.008) + vmState.kick * 0.05, -0.7 - vmState.kick * 0.18)
+    staffG.rotation.x = -0.25 - vmState.kick * 0.5
+    vmGlow.scale.setScalar(0.26 + Math.sin(S.t * 6) * 0.03 + vmState.kick * 0.35)
+    if (S.spell.rainbow) { const c = new THREE.Color().setHSL((S.t * 1.5) % 1, 1, 0.6); vmOrbMat.color.copy(c); vmGlow.material.color.copy(c) }
+    vm.visible = !P.dead
     renderer.render(scene, camera)
     if (S.t - S.lastHudT > 0.08) { S.lastHudT = S.t; hud() }
   }
   function hud() {
     const b = S.boss && !S.boss.dead ? { name: S.boss.def.name, hp: Math.max(0, S.boss.hp), max: S.boss.max } : null
-    onHud({ hp: P.hp, maxHp: stats.maxHp, mana: P.mana, maxMana: stats.maxMana, spell: S.spell, pending: S.pending, wave: S.wave + 1, waves: land.waves.length, boss: b, gold: S.gold, dash: P.dashCd <= 0, shield: P.shield, left: enemies.filter(e => !e.dead && e.kind !== 'dummy').length })
+    onHud({ hp: P.hp, maxHp: stats.maxHp, mana: P.mana, maxMana: stats.maxMana, spell: S.spell, pending: S.pending, wave: S.wave + 1, waves: land.waves.length, boss: b, gold: S.gold, dash: P.dashCd <= 0, shield: P.shield, left: enemies.filter(e => !e.dead && e.kind !== 'dummy').length,
+      hurt: P.hurtT > 0, dead: P.dead, locked: S.locked, chests: S.chestsOpen, chestsOf: chests.length, book: !!S.worldBook, bookEl: land.reward[0], bossDone: S.bossDone, fighting: !!(S.boss && !S.boss.dead), training,
+      map: { r: ARENA_R, px: P.x, pz: P.z, yaw: S.yaw, lair: world.lair && !S.bossDone ? [world.lair.x, world.lair.z] : null, e: enemies.filter(e => !e.dead && e.kind !== 'dummy').map(e => [e.x, e.z, e.boss ? 2 : e.aggro ? 1 : 0]), c: chests.filter(c => !c.open).map(c => [c.x, c.z]), b: S.worldBook ? [S.worldBook.x, S.worldBook.z] : null } })
   }
-  if (!training) S.waveT = 2.2
   if (opts.debug) dbg()
   raf = requestAnimationFrame(frame)
 
   return {
     choose, setSpell, state: S,
-    setPaused(p) { S.paused = p; lDown = rDown = false },
+    setPaused(p) { S.paused = p; lDown = rDown = false; if (p && document.pointerLockElement) document.exitPointerLock?.() },
+    lock,
     destroy() {
       cancelAnimationFrame(raf)
-      window.removeEventListener('keydown', kd); window.removeEventListener('keyup', ku); window.removeEventListener('mouseup', mu); window.removeEventListener('resize', onResize)
+      window.removeEventListener('keydown', kd); window.removeEventListener('keyup', ku); window.removeEventListener('mouseup', mu); window.removeEventListener('resize', onResize); document.removeEventListener('pointerlockchange', onLock); if (document.pointerLockElement) document.exitPointerLock?.()
       scene.traverse(o => { if (o.geometry) o.geometry.dispose() })
       renderer.dispose(); renderer.forceContextLoss?.(); if (renderer.domElement.parentNode) renderer.domElement.parentNode.removeChild(renderer.domElement)
       if (window.__ww === S) delete window.__ww
