@@ -1,10 +1,10 @@
 // ── Nobody Knows — the simulation (pure, no graphics) ─────────────────
 import {
   CHUNK, BUILD_R, WORLD_R, VILLAGE_R, FORMS, MONSTER_FORMS, GLITCH_EVERY, MONSTER_FOR, OBJ, REBUILD,
-  WELL, POND, BARN, WINDMILL, HEDGE, STAIRS, DOOR, SCARECROW, SUS_BOULDER, VOID_CHAIR, VILLAGERS, JOBS, GLITCHES, SECRETS, STRANGER_MEETS, VILLAGER_LINES as VILLAGER_LINES_REF,
+  WELL, POND, BARN, WINDMILL, HEDGE, STAIRS, DOOR, SCARECROW, SUS_BOULDER, VOID_CHAIR, VILLAGERS, JOBS, GLITCHES, SECRETS, STRANGER_MEETS, VILLAGER_LINES as VILLAGER_LINES_REF, REGIONS, REGION_FOLK, ALL_FOLK, PIXELS,
 } from './data.js'
 
-export const GRAV = 24, MAX_HP = 6, BAT_CEIL = 12
+export const GRAV = 24, MAX_HP = 6, BAT_CEIL = 16
 export function rng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296 } }
 const smooth = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t) }
 const rand = (a, b) => a + Math.random() * (b - a)
@@ -17,10 +17,16 @@ export function groundH(x, z) {
   let h = smooth(VILLAGE_R + 6, VILLAGE_R + 30, d) * smooth(WORLD_R + 10, WORLD_R - 15, d) * (1.1 * Math.sin(x * 0.045) * Math.cos(z * 0.05) + 0.6 * Math.sin(x * 0.11 + z * 0.07))
   const pd = Math.hypot(x - POND.x, z - POND.z)
   if (pd < POND.r + 3) h = Math.min(h, -0.9 + smooth(POND.r - 2, POND.r + 3, pd) * (h + 0.9))
+  // the other places, out in the void
+  const F = REGIONS.forest, fd = Math.hypot(x - F.x, z - F.z)
+  if (fd < F.r) h += smooth(F.r, F.r - 16, fd) * (1.3 * Math.sin(x * 0.08) * Math.cos(z * 0.07) + 0.6)
+  const G = REGIONS.glitch, gd = Math.hypot(x - G.x, z - G.z)
+  if (gd < G.r) h += smooth(G.r, G.r - 12, gd) * Math.max(0, Math.floor((Math.sin(x * 0.06) + Math.cos(z * 0.05) + 1) * 1.2)) * 0.5 // blocky steps
   return h
 }
+export function regionAt(x, z) { for (const [k, R] of Object.entries(REGIONS)) if (Math.hypot(x - R.x, z - R.z) < R.r) return k; return null }
 export const inPond = (x, z) => Math.hypot(x - POND.x, z - POND.z) < POND.r
-export const region = (x, z) => { const d = Math.hypot(x, z); return d < VILLAGE_R ? 'village' : d < WORLD_R ? 'fields' : 'void' }
+export const region = (x, z) => { const d = Math.hypot(x, z); return d < VILLAGE_R ? 'village' : d < WORLD_R ? 'fields' : regionAt(x, z) || 'void' }
 
 // ── everything in the world (made the same way every time) ──
 let OBJS = null
@@ -33,7 +39,7 @@ export function makeObjects() {
   if (OBJS) return OBJS.map(o => ({ ...o }))
   const r = rng(1234), out = []
   let id = 0
-  const add = (kind, x, z, extra = {}) => { const o = { id: id++, kind, x, z, y: groundH(x, z), yaw: extra.yaw ?? r() * Math.PI * 2, hp: OBJ[kind].hp, alive: true, t: 0, chunk: chunkKey(x, z), ...extra }; out.push(o); return o }
+  const add = (kind, x, z, extra = {}) => { const o = { id: id++, kind, x, z, y: groundH(x, z) + (extra.lift || 0), yaw: extra.yaw ?? r() * Math.PI * 2, hp: OBJ[kind].hp, alive: true, t: 0, chunk: chunkKey(x, z), ...extra }; out.push(o); return o }
   const free = (x, z, rr) => !out.some(o => Math.hypot(o.x - x, o.z - z) < (OBJ[o.kind].r + rr + 0.6))
   // the village: houses in a ring around the plaza, each with a mailbox
   const houses = []
@@ -78,10 +84,49 @@ export function makeObjects() {
     if (free(x, z, 1.5)) add(r() < 0.72 ? 'tree' : 'rock', x, z)
   }
   for (let k = 0; k < 10; k++) { const a = r() * Math.PI * 2, d = rand2(r, 20, VILLAGE_R - 4); const x = Math.cos(a) * d, z = Math.sin(a) * d; if (free(x, z, 1.5)) add('tree', x, z) }
+  // signposts at the edge of the fields, pointing out into the nothing
+  for (const [k, R] of Object.entries(REGIONS)) { const a = Math.atan2(R.z, R.x), x = Math.cos(a) * (WORLD_R - 6), z = Math.sin(a) * (WORLD_R - 6); add('sign', x, z, { yaw: Math.atan2(R.x - x, R.z - z), points: k }) }
+  // ── the upside-down forest ──
+  const F = REGIONS.forest
+  for (let i = 0; i < FOREST_PATH.length; i++) { const [x, z, top] = FOREST_PATH[i]; add('frock', x, z, { lift: top - OBJ.frock.top - groundH(x, z), yaw: i, pathRock: i }) }
+  add('frock', TOP_ROCK.x, TOP_ROCK.z, { lift: TOP_ROCK.top - OBJ.frock.top - groundH(TOP_ROCK.x, TOP_ROCK.z), yaw: 2 })
+  for (let k = 0; k < 9; k++) { const a = r() * 6.28, d = 20 + r() * 50, x = F.x + Math.cos(a) * d, z = F.z + Math.sin(a) * d; if (free(x, z, 3)) add('frock', x, z, { lift: 4 + r() * 12, yaw: k, scale: 0.6 + r() * 0.6 }) }
+  for (let k = 0; k < 34; k++) { const a = r() * 6.28, d = 6 + r() * (F.r - 10), x = F.x + Math.cos(a) * d, z = F.z + Math.sin(a) * d; if (free(x, z, 1.5)) add('utree', x, z, { hang: 5 + r() * 4, scale: 0.8 + r() * 0.6 }) }
+  add('utree', F.x - 26, F.z + 14, { hang: 6, swing: true, scale: 1.1 })
+  // ── the melted city ──
+  const C = REGIONS.city
+  add('mtower', C.x + 12, C.z - 14, { top: 22, color: 0, clock: true })
+  for (let i = -3; i <= 3; i++) for (let j = -3; j <= 3; j++) {
+    if (i === 0 || j === 0) continue // the streets
+    const x = C.x + i * 19 + (r() - 0.5) * 3, z = C.z + j * 19 + (r() - 0.5) * 3
+    if (Math.hypot(x - C.x, z - C.z) > C.r - 8 || !free(x, z, 5) || Math.hypot(x - (C.x + 30), z - (C.z + 30)) < 9) continue
+    add('mtower', x, z, { top: 9 + Math.floor(r() * 9), color: (i + j + 9) % 5 })
+  }
+  for (let k = 0; k < 4; k++) add('mcar', C.x - 14 + k * 9, C.z + (k % 2 ? 2 : -2), { job: 'cars', color: k })
+  for (let k = 0; k < 7; k++) { const along = r() < 0.5, t = (r() - 0.5) * 2 * (C.r - 12); const x = along ? C.x + t : C.x + (r() < 0.5 ? -3 : 3), z = along ? C.z + (r() < 0.5 ? -3 : 3) : C.z + t; if (free(x, z, 1.5)) add('mcar', x, z, { yaw: along ? Math.PI / 2 : 0, color: k + 4 }) }
+  for (let k = -4; k <= 4; k++) { if (!k) continue; add('bentlamp', C.x + k * 9, C.z + 5.5, { yaw: 0 }); add('bentlamp', C.x + 5.5, C.z + k * 9, { yaw: Math.PI / 2 }) }
+  for (let k = 0; k < 9; k++) { const a = r() * 6.28, d = 8 + r() * (C.r - 16), x = C.x + Math.cos(a) * d, z = C.z + Math.sin(a) * d; if (free(x, z, 2.5)) add('goo', x, z, { scale: 0.7 + r() * 0.7 }) }
+  for (let k = 0; k < 12; k++) { const a = k / 12 * Math.PI * 2; add('mwall', C.x + 30 + Math.cos(a) * 3.6, C.z + 30 + Math.sin(a) * 3.6, { yaw: -a }) }
+  // ── the glitch zone ──
+  const G = REGIONS.glitch
+  for (let i = 0; i < GLITCH_CUBES.length; i++) { const [x, z, top] = GLITCH_CUBES[i]; add('gcube', x, z, { lift: top - OBJ.gcube.top - groundH(x, z), yaw: 0, phase: i * 0.7 }) }
+  for (let k = 0; k < 7; k++) { const a = k * 0.9 + 0.4, d = 14 + (k % 3) * 16, x = G.x + Math.cos(a) * d, z = G.z + Math.sin(a) * d; if (free(x, z, 2.5)) add('static', x, z) }
+  add('missing', G.x + 28, G.z + 26, { secret: 'missingcube' })
+  for (let k = 0; k < 10; k++) { const a = r() * 6.28, d = 10 + r() * (G.r - 14), x = G.x + Math.cos(a) * d, z = G.z + Math.sin(a) * d; if (free(x, z, 1.5)) add(r() < 0.5 ? 'rock' : 'tree', x, z, { glitched: true }) }
   OBJS = out
   return out.map(o => ({ ...o }))
 }
 function rand2(r, a, b) { return a + r() * (b - a) }
+// the hopping path of floating rocks up to Wisp's lantern, and the Top Rock (too far to jump to)
+const FP = REGIONS.forest
+export const FOREST_PATH = Array.from({ length: 7 }, (_, i) => { const a = 2.4 - i * 0.3, R = 21; return [FP.x - 4 + Math.cos(a) * R, FP.z - 4 + Math.sin(a) * R, 2 + i * 2] })
+export const LANTERN = { x: FOREST_PATH[6][0], z: FOREST_PATH[6][1], y: FOREST_PATH[6][2] }
+export const TOP_ROCK = { x: FP.x + 19, z: FP.z + 1, top: 15.2 }
+// the blinking cubes of the glitch zone, and where Pixl's 5 pixels ended up
+const GP = REGIONS.glitch
+export const GLITCH_CUBES = [[GP.x + 8, GP.z + 4, 2.2], [GP.x + 14, GP.z + 9, 4], [GP.x + 19, GP.z + 15, 5.8], [GP.x + 24, GP.z + 11, 7.6], [GP.x - 14, GP.z - 4, 2.4], [GP.x - 19, GP.z - 9, 4.2], [GP.x - 25, GP.z - 6, 6], [GP.x + 2, GP.z + 34, 2.2], [GP.x - 3, GP.z + 39, 4], [GP.x - 40, GP.z + 10, 3], [GP.x + 36, GP.z - 20, 3.4], [GP.x - 8, GP.z - 40, 2.6]]
+export const PIXEL_SPOTS = [[GP.x + 24, GP.z + 11, 7.6], [GP.x - 25, GP.z - 6, 6], [GP.x - 3, GP.z + 39, 4], [GP.x + 40, GP.z + 30, groundH(GP.x + 40, GP.z + 30)], [GP.x - 46, GP.z - 26, groundH(GP.x - 46, GP.z - 26)]]
+export const gcubeOn = (o, t) => ((t + o.phase) % 5) < 3.6 // blinks out for a bit every 5 seconds
 
 // ── the people and creatures ──
 let NID = 0
@@ -101,6 +146,8 @@ function makeNpcs(objs, save) {
   // other glitches out in the fields
   const types = Object.keys(GLITCHES)
   for (let k = 0; k < 10; k++) { const a = r() * 6.28, d = 62 + r() * 80, type = types[k % types.length]; out.push(mkNpc('glitch', Math.cos(a) * d, Math.sin(a) * d, { gtype: type, hp: GLITCHES[type].hp, hostile: 0 })) }
+  for (const f of REGION_FOLK) out.push(mkNpc('villager', f.home[0], f.home[1], { vid: f.id, color: f.color, hat: f.hat, kid: !!f.kid, name: f.name, region: f.region }))
+  for (const [reg, n, type] of [['glitch', 7, null], ['forest', 3, 'polybird'], ['city', 3, 'doubledog']]) { const R = REGIONS[reg]; for (let k = 0; k < n; k++) { const a = r() * 6.28, d = 10 + r() * (R.r - 16), gt = type || types[k % types.length]; out.push(mkNpc('glitch', R.x + Math.cos(a) * d, R.z + Math.sin(a) * d, { gtype: gt, hp: GLITCHES[gt].hp, hostile: 0 })) } }
   // the mystery stranger (appears later)
   out.push(mkNpc('stranger', 9999, 9999, { hidden: true }))
   return out
@@ -108,10 +155,10 @@ function makeNpcs(objs, save) {
 
 // ── new game / save ──
 export function newSave() {
-  return { pos: { x: 0, z: 8 }, built: [], secrets: {}, jobs: {}, kind: 0, scary: 0, eaten: 0, smashed: 0, scares: 0, meets: 0, endings: {}, carry: null, hat: false, kite: false, intro: false, choiceReady: false }
+  return { pos: { x: 0, z: 8 }, built: [], secrets: {}, jobs: {}, kind: 0, scary: 0, eaten: 0, smashed: 0, scares: 0, meets: 0, endings: {}, carry: null, hat: false, kite: false, lantern: false, pixels: [], intro: false, choiceReady: false }
 }
 export function createWorld(save, { dev = false } = {}) {
-  save.built ||= []; save.secrets ||= {}; save.jobs ||= {}; save.endings ||= {}
+  save.built ||= []; save.secrets ||= {}; save.jobs ||= {}; save.endings ||= {}; save.pixels ||= []
   const objs = makeObjects()
   const w = {
     save, dev, t: 0, events: [],
@@ -124,6 +171,7 @@ export function createWorld(save, { dev = false } = {}) {
   w.npcs = makeNpcs(objs, save)
   if (save.jobs.boulder === 'done') objs.find(o => o.job === 'boulder').alive = false
   if (save.jobs.weeds === 'done') for (const o of objs) if (o.job === 'weeds') o.alive = false
+  if (save.jobs.cars === 'done') for (const o of objs) if (o.job === 'cars') o.alive = false
   if (save.kite || save.jobs.kite === 'done') objs.find(o => o.kiteTree).kiteGone = true
   buildAround(w)
   return w
@@ -132,9 +180,11 @@ const emit = (w, type, d = {}) => w.events.push({ type, ...d })
 function msg(w, text, force) { if (w.msgCd > 0 && !force) return; w.msgCd = 1.5; emit(w, 'msg', { text }) }
 export const rep = (s) => s.kind - s.scary
 export const isBuilt = (w, x, z) => w.built.has(chunkKey(x, z))
+const counts = (x, z) => Math.hypot(x, z) <= WORLD_R || !!regionAt(x, z)
 export function builtPct(w) {
   let n = 0, got = 0
-  for (let cx = -Math.ceil(WORLD_R / CHUNK); cx <= Math.ceil(WORLD_R / CHUNK); cx++) for (let cz = -Math.ceil(WORLD_R / CHUNK); cz <= Math.ceil(WORLD_R / CHUNK); cz++) { if (Math.hypot((cx + 0.5) * CHUNK, (cz + 0.5) * CHUNK) > WORLD_R) continue; n++; if (w.built.has(`${cx},${cz}`)) got++ }
+  const L = Math.ceil(400 / CHUNK)
+  for (let cx = -L; cx <= L; cx++) for (let cz = -L; cz <= L; cz++) { if (!counts((cx + 0.5) * CHUNK, (cz + 0.5) * CHUNK)) continue; n++; if (w.built.has(`${cx},${cz}`)) got++ }
   return got / n
 }
 
@@ -162,8 +212,9 @@ export function surfaceAt(w, x, z, y) {
   const st = stairTop(x, z); if (st > h && y >= st - 0.9) h = st
   for (const o of w.objs) {
     if (!o.alive || !OBJ[o.kind].top || !w.built.has(o.chunk)) continue
-    const d = Math.hypot(o.x - x, o.z - z), top = o.y + OBJ[o.kind].top
-    if (d < OBJ[o.kind].r * 0.95 && y >= top - 0.6 && top > h) h = top
+    if (OBJ[o.kind].flicker && !gcubeOn(o, w.t)) continue
+    const d = Math.hypot(o.x - x, o.z - z), top = o.y + (o.top ?? OBJ[o.kind].top), rr = OBJ[o.kind].r * (o.scale || 1)
+    if (d < rr + 0.3 && y >= top - 0.6 && top > h) h = top // you can stand right on the edge
   }
   return h
 }
@@ -213,9 +264,11 @@ function blockers(w, x, z, py) {
     const def = OBJ[o.kind]
     if (!o.alive || !def.solid || !w.built.has(o.chunk)) continue
     if (w.form === 'swarm' && def.small) continue
-    if (py >= o.y + def.top - 0.5) continue
+    if (def.flicker && !gcubeOn(o, w.t)) continue
+    if (py >= o.y + (o.top ?? def.top) - 0.5) continue
+    if (def.float && py + 1.6 < o.y) continue // it's floating above you
     const d = Math.hypot(o.x - x, o.z - z)
-    if (d < def.r + 0.45) out.push({ o, d })
+    if (d < def.r * (o.scale || 1) + 0.45) out.push({ o, d })
   }
   return out
 }
@@ -228,7 +281,10 @@ function stepPlayer(w, input, dt) {
   if (p.chargeCd > 0) p.chargeCd -= dt
   // spiky beast charge (shift)
   if (w.form === 'spiky' && input.sprint && p.chargeCd <= 0 && p.chargeT <= 0) { p.chargeT = 1.2; p.chargeCd = 3; emit(w, 'charge') }
+  const here = regionAt(p.x, p.z)
+  const grav = here === 'forest' ? GRAV * 0.45 : GRAV
   let speed = F.speed
+  if (here === 'city' && p.onGround && w.objs.some(o => o.kind === 'goo' && Math.hypot(o.x - p.x, o.z - p.z) < OBJ.goo.r * (o.scale || 1))) { speed *= 0.5; if (!w.gooMsg) { w.gooMsg = true; msg(w, '🫠 Sticky goo! It slows you down.') } }
   if (p.chargeT > 0) { p.chargeT -= dt; speed = 15 }
   if (p.dashT > 0) { p.dashT -= dt; speed = 22 }
   const fx = -Math.sin(p.yaw), fz = -Math.cos(p.yaw), rx = Math.cos(p.yaw), rz = -Math.sin(p.yaw)
@@ -245,9 +301,9 @@ function stepPlayer(w, input, dt) {
     for (const { o, d } of blockers(w, x, z, p.y)) {
       const def = OBJ[o.kind]
       if (p.chargeT > 0 && def.hp > 0) { damageObj(w, o, 30); continue }
-      if (w.form === 'tentacle' && def.top > 1 && ml > 0.1 && o.kind !== 'hedge') { p.climbing = true; p.y = Math.min(o.y + def.top + 0.05, p.y + 6 * dt / steps); if (!w.climbMsg) { w.climbMsg = true; emit(w, 'climb') } }
+      if (w.form === 'tentacle' && (o.top ?? def.top) > 1 && ml > 0.1 && o.kind !== 'hedge') { p.climbing = true; p.y = Math.min(o.y + (o.top ?? def.top) + 0.05, p.y + 6 * dt / steps); if (!w.climbMsg) { w.climbMsg = true; emit(w, 'climb') } }
       const dx = x - o.x, dz = z - o.z, dd = d || 0.01
-      x = o.x + dx / dd * (def.r + 0.45); z = o.z + dz / dd * (def.r + 0.45)
+      const rr = def.r * (o.scale || 1) + 0.45; x = o.x + dx / dd * rr; z = o.z + dz / dd * rr
     }
     p.x = x; p.z = z
   }
@@ -256,16 +312,22 @@ function stepPlayer(w, input, dt) {
   if (w.form === 'bat') {
     if (input.jumpHeld) p.vy = Math.min(6, p.vy + 30 * dt); else p.vy = Math.max(-3.2, p.vy - 9 * dt)
     p.y += p.vy * dt
-    if (p.y > surf + BAT_CEIL) { p.y = surf + BAT_CEIL; p.vy = Math.min(0, p.vy) }
+    const ceil = Math.max(groundH(p.x, p.z) + BAT_CEIL, surf + 2) // the bat can only fly so high
+    if (p.y > ceil) { p.y = ceil; p.vy = Math.min(0, p.vy) }
     if (p.y <= surf) { p.y = surf; p.vy = 0; p.onGround = true } else p.onGround = false
   } else if (p.climbing) { p.vy = 0; p.onGround = true }
   else {
     if (input.jump && p.onGround) { p.vy = F.jump; p.onGround = false; emit(w, 'jump') }
-    p.vy -= GRAV * dt; p.y += p.vy * dt
+    p.vy -= grav * dt; p.y += p.vy * dt
     if (p.y <= surf) { if (p.vy < -18) emit(w, 'thud'); p.y = surf; p.vy = 0; p.onGround = true } else p.onGround = p.y < surf + 0.05
   }
   p.x = Math.max(-400, Math.min(400, p.x)); p.z = Math.max(-400, Math.min(400, p.z))
   if (p.chargeT > 0) for (const n of w.npcs) if (!n.hidden && Math.hypot(n.x - p.x, n.z - p.z) < 2.2 && Math.abs(n.y - p.y) < 2.5) bonk(w, n, 18, 9)
+  // static patches teleport you somewhere else in the glitch zone
+  if (here === 'glitch' && p.onGround) {
+    if (p.tpCd > 0) p.tpCd -= dt
+    else { const st = w.objs.find(o => o.kind === 'static' && w.built.has(o.chunk) && Math.hypot(o.x - p.x, o.z - p.z) < OBJ.static.r); if (st) { const R = REGIONS.glitch, a = Math.random() * 6.28, d = 8 + Math.random() * (R.r - 20); p.x = R.x + Math.cos(a) * d; p.z = R.z + Math.sin(a) * d; p.y = groundH(p.x, p.z) + 3; p.vy = 0; p.tpCd = 2; emit(w, 'teleport') } }
+  }
   // actions
   if (input.use) useAction(w)
   if (input.alt) altAction(w)
@@ -326,7 +388,7 @@ function useAction(w) {
       const n = nearestInFront(w, liveNpcs(w), 3.4, 0.4, n => n.kind !== 'stranger' && Math.abs(n.y - p.y) < 3)
       if (n) { chompNpc(w, n); return }
       const o = nearestInFront(w, liveObjs(w), 3.2 + 1.2, 0.4, o => OBJ[o.kind].eat && Math.abs(o.y - p.y) < 3)
-      if (o) { o.alive = false; o.t = o.kind === 'house' ? REBUILD : REBUILD * 1.3; w.save.eaten++; emit(w, 'chomp', { kind: o.kind, x: o.x, y: o.y, z: o.z }); if (o.job === 'weeds' && w.save.jobs.weeds === 'asked' && !w.objs.some(x => x.job === 'weeds' && x.alive)) emit(w, 'jobReady', { job: 'weeds' }); if (o.job === 'boulder') emit(w, 'jobReady', { job: 'boulder' }) }
+      if (o) { o.alive = false; o.t = o.kind === 'house' ? REBUILD : REBUILD * 1.3; w.save.eaten++; emit(w, 'chomp', { kind: o.kind, x: o.x, y: o.y, z: o.z }); jobObjGone(w, o) }
       else emit(w, 'chompMiss')
       return
     }
@@ -364,18 +426,19 @@ export function damageObj(w, o, n) {
   o.hp -= n; o.shake = 0.3
   emit(w, 'hitObj', { kind: o.kind, x: o.x, y: o.y, z: o.z })
   if (o.hp <= 0) {
-    o.alive = false; o.t = o.kind === 'house' || o.kind === 'barn' || o.kind === 'windmill' ? REBUILD : REBUILD * 1.3
+    o.alive = false; o.t = o.kind === 'house' || o.kind === 'barn' || o.kind === 'windmill' || o.kind === 'mtower' ? REBUILD : REBUILD * 1.3
     w.save.smashed++
     emit(w, 'broke', { kind: o.kind, x: o.x, y: o.y, z: o.z })
-    if (o.kind === 'house' || o.kind === 'barn' || o.kind === 'windmill') {
+    if (o.kind === 'house' || o.kind === 'barn' || o.kind === 'windmill' || o.kind === 'mtower') {
       w.save.scary += 2
       const owner = o.owner && w.npcs.find(n => n.vid === o.owner)
       for (const n of w.npcs) if (n.kind === 'villager' && (n === owner || Math.hypot(n.x - o.x, n.z - o.z) < 30)) { n.mood = 'angry'; n.moodT = 30 }
       msg(w, o.kind === 'house' ? '💥 You smashed a house! The villagers are FURIOUS.' : '💥 CRASH! The villagers are angry!', true)
     }
-    if (o.job === 'boulder') emit(w, 'jobReady', { job: 'boulder' })
+    jobObjGone(w, o)
   }
 }
+function jobObjGone(w, o) { if (o.job && w.save.jobs[o.job] === 'asked' && jobDone(w, o.job)) emit(w, 'jobReady', { job: o.job }) }
 function stepObjects(w, dt) {
   for (const o of w.objs) {
     if (o.shake > 0) o.shake -= dt
@@ -574,7 +637,7 @@ function interact(w) {
   if (it.kind === 'talk') talk(w, it.n)
 }
 function talk(w, n) {
-  const s = w.save, v = VILLAGERS.find(v => v.id === n.vid), job = v.job && JOBS[v.job]
+  const s = w.save, v = ALL_FOLK().find(v => v.id === n.vid), job = v.job && JOBS[v.job]
   if (n.mood === 'angry') { emit(w, 'say', { name: n.name, text: pick(['Hmph! Go away!', 'I\'m NOT talking to you.', 'You know what you did.']) }); return }
   if (n.mood === 'scared') { emit(w, 'say', { name: n.name, text: pick(['AAAAH!', 'Eek!', 'P-please don\'t…']) }); return }
   if (w.form !== 'mystery' && rep(s) < 12) { scareNpc(w, n); emit(w, 'say', { name: n.name, text: 'A MONSTER!!' }); return }
@@ -591,7 +654,7 @@ function talk(w, n) {
     emit(w, 'say', { name: n.name, text: job.ask + (job.hint ? `  (${job.hint})` : '') }); return
   }
   const r0 = rep(s)
-  const pool = Math.random() < 0.3 ? 'where' : r0 >= 12 ? 'friendly' : 'wary'
+  const pool = n.region && Math.random() < 0.6 ? 'where_' + n.region : Math.random() < 0.3 ? 'where' : r0 >= 12 ? 'friendly' : 'wary'
   emit(w, 'say', { name: n.name, text: pick((VILLAGER_LINES_REF)[pool]) })
 }
 export function jobDone(w, job) {
@@ -603,6 +666,9 @@ export function jobDone(w, job) {
     case 'boulder': return !w.objs.find(o => o.job === 'boulder').alive
     case 'hat': return s.hat
     case 'sheep': return !w.npcs.some(m => m.lost && m.kind === 'sheep')
+    case 'lantern': return s.lantern
+    case 'cars': return !w.objs.some(o => o.job === 'cars' && o.alive)
+    case 'pixels': return s.pixels.length >= PIXELS
   }
   return false
 }
@@ -623,6 +689,8 @@ function checkSecrets(w) {
   const p = w.p, s = w.save
   // the kite at the top of the tree by the pond
   if (!s.kite && s.jobs.kite === 'asked' && Math.hypot(p.x - KITE_TREE.x, p.z - KITE_TREE.z) < 2.6 && p.y > groundH(KITE_TREE.x, KITE_TREE.z) + 5.5) { s.kite = true; w.objs.find(o => o.kiteTree).kiteGone = true; emit(w, 'gotItem', { item: 'kite' }); msg(w, '🪁 Got the kite! Take it back to Odda.', true) }
+  if (!s.lantern && s.jobs.lantern === 'asked' && Math.hypot(p.x - LANTERN.x, p.z - LANTERN.z) < 2.6 && p.y > LANTERN.y - 1) { s.lantern = true; emit(w, 'gotItem', { item: 'lantern' }); msg(w, '🏮 Got Wisp\'s lantern! Take it back to Wisp.', true) }
+  PIXEL_SPOTS.forEach(([x, z, y], i) => { if (!s.pixels.includes(i) && Math.hypot(p.x - x, p.z - z) < 1.8 && Math.abs(p.y - y) < 2.2) { s.pixels.push(i); emit(w, 'gotItem', { item: 'pixel' }); msg(w, `🟦 Found a lost pixel! (${s.pixels.length} / ${PIXELS})`, true); if (s.pixels.length >= PIXELS && s.jobs.pixels === 'asked') emit(w, 'jobReady', { job: 'pixels' }) } })
   for (const sec of SECRETS) {
     if (s.secrets[sec.id]) continue
     const dh = Math.hypot(sec.x - p.x, sec.z - p.z)
@@ -631,6 +699,7 @@ function checkSecrets(w) {
       case 'high': if (dh < 3.2 && p.y > sec.y - 0.6) findSecret(w, sec.id); break
       case 'bat': if (w.form === 'bat' && dh < 4 && Math.abs(p.y - sec.y) < 4) findSecret(w, sec.id); break
       case 'swarm': if (dh < HEDGE.r - 1.6) findSecret(w, sec.id); break
+      case 'inside': if (dh < sec.r - 1.6) findSecret(w, sec.id); break
       case 'break': { const o = w.objs.find(o => o.secret === sec.obj); if (o && !o.alive && dh < 3.4) findSecret(w, sec.id); break }
     }
   }

@@ -35,7 +35,7 @@ export const OBJ = {
   rock: { r: 1.1, top: 1.6, hp: 30, eat: true, solid: true },
   boulder: { r: 1.9, top: 3, hp: 45, eat: true, solid: true },
   fence: { r: 0.7, top: 1.1, hp: 8, eat: true, small: true, solid: true },
-  hedge: { r: 1.1, top: 14, hp: 0, small: true, solid: true },
+  hedge: { r: 1.1, top: 19, hp: 0, small: true, solid: true },
   haystack: { r: 1.3, top: 2, hp: 6, eat: true, small: true, solid: true },
   cart: { r: 1.3, top: 1.4, hp: 14, eat: true, small: true, solid: true },
   crop: { r: 0.4, top: 0.6, hp: 1, eat: true, small: true },
@@ -46,6 +46,27 @@ export const OBJ = {
   stairs: { r: 0, top: 0, hp: 0 },
   door: { r: 0.8, top: 2.6, hp: 0, solid: true },
   chair: { r: 0.5, top: 0.6, hp: 0 },
+  // the upside-down forest
+  utree: { r: 0, top: 0, hp: 0 },                                   // hangs from the sky (you walk underneath)
+  frock: { r: 2.4, top: 1.2, hp: 0, solid: true, float: true },      // floating rock: stand on it, hop between them
+  // the melted city
+  mtower: { r: 5.5, top: 16, hp: 140, solid: true },                 // a building drooping like wax
+  mcar: { r: 1.5, top: 1.3, hp: 14, eat: true, solid: true },        // a melty car
+  bentlamp: { r: 0.3, top: 3, hp: 6, eat: true, small: true, solid: true },
+  goo: { r: 3, top: 0, hp: 0 },                                       // sticky: slows you down
+  mwall: { r: 1.2, top: 8, hp: 0, small: true, solid: true },        // a cracked wall only the Pixel Swarm can buzz through
+  // the glitch zone
+  gcube: { r: 1.8, top: 1.4, hp: 0, solid: true, float: true, flicker: true }, // floating cubes that blink in and out
+  static: { r: 2.2, top: 0, hp: 0 },                                  // step on it and you get teleported
+  missing: { r: 1.1, top: 2.2, hp: 20, eat: true, solid: true },     // a cube with its texture missing
+  sign: { r: 0.3, top: 2.4, hp: 0, solid: true },                    // signposts at the edge of the fields
+}
+// ── the other places, out past the white nothing ──
+// You only find them by wandering out into the void. Nobody can explain them.
+export const REGIONS = {
+  forest: { name: 'An upside-down forest', x: 0, z: -300, r: 78 },   // north: trees hang from the sky, rocks float, jumps are floaty
+  city: { name: 'A melted city', x: 310, z: 18, r: 84 },            // east: buildings droop like wax, sticky goo puddles
+  glitch: { name: 'The glitch zone', x: -24, z: 310, r: 78 },        // south: flickering cubes, static that teleports you
 }
 export const REBUILD = 90 // smashed buildings put themselves back together after a while
 
@@ -61,7 +82,7 @@ export const STAIRS = { x: -112, z: 8, steps: 14 }     // a staircase that goes 
 export const DOOR = { x: 58, z: 112 }                  // a door to nowhere
 export const SCARECROW = { x: 40, z: -96 }
 export const SUS_BOULDER = { x: -42, z: 118 }
-export const VOID_CHAIR = { x: 6, z: -250 }            // way out in the void
+export const VOID_CHAIR = { x: -262, z: 128 }          // way out in the void (west, away from everything)
 
 export const VILLAGERS = [
   { id: 'pell', name: 'Pell', color: 0xe06a4a, hat: 'straw', job: 'cat' },
@@ -73,12 +94,24 @@ export const VILLAGERS = [
   { id: 'mabbet', name: 'Mabbet', color: 0xe0b84a, hat: 'bonnet', job: null },
   { id: 'fen', name: 'Little Fen', color: 0x4ad8c8, hat: 'none', job: null, kid: true },
 ]
+// folks who live out in the other places
+export const REGION_FOLK = [
+  { id: 'wisp', name: 'Wisp', color: 0x6ad8a8, hat: 'none', job: 'lantern', kid: true, region: 'forest', home: [REGIONS.forest.x - 8, REGIONS.forest.z + 30] },
+  { id: 'mayordrip', name: 'Mayor Drip', color: 0xd88a3a, hat: 'cap', job: 'cars', region: 'city', home: [REGIONS.city.x - 30, REGIONS.city.z - 4] },
+  { id: 'ooze', name: 'Ms. Ooze', color: 0xb84ad8, hat: 'bonnet', job: null, region: 'city', home: [REGIONS.city.x - 10, REGIONS.city.z + 10] },
+  { id: 'pixl', name: 'Pixl', color: 0x3ad8ff, hat: 'bow', job: 'pixels', region: 'glitch', home: [REGIONS.glitch.x - 6, REGIONS.glitch.z - 26] },
+]
+export const ALL_FOLK = () => [...VILLAGERS, ...REGION_FOLK]
+export const PIXELS = 5
 export const JOBS = {
   cat: { ask: 'My cat Whisk ran off into the fields and won\'t come back. Could you bring her home?', done: 'WHISK! Oh, thank you, you strange… whatever you are.' },
   kite: { ask: 'My kite is stuck at the very top of the big tree by the pond. I can\'t reach it!', hint: 'Climb the tree (Tentacle Blob) or fly up (Bat Thing).', done: 'My kite! You got it! You\'re not so scary after all.' },
   weeds: { ask: 'Weeds! Weeds everywhere in my garden! I wish something would just… EAT them.', hint: 'The Mega-Mouth could eat them all.', done: 'Every last weed, gone! Gobbled! Er… thank you?' },
   boulder: { ask: 'A huge boulder rolled onto the road east of the village. Nobody can move it.', hint: 'SMASH it (Spiky Beast) or EAT it (Mega-Mouth).', done: 'The road\'s clear! How did you DO that?' },
   hat: { ask: 'The wind blew my hat out into the white nothing past the fields. I\'m too scared to go out there.', done: 'My hat! You went out into the NOTHING for me?!' },
+  lantern: { ask: 'My lantern floated away and landed on a floating rock, way up high. Everything floats here. Could you hop up and get it?', hint: 'Jumps are floaty here! Hop from rock to rock.', done: 'My lantern! Now I can see the trees better. They\'re still upside down.' },
+  cars: { ask: 'Four melted cars are stuck in the middle of Main Street. Nobody can drive them. Nobody could drive them before, either.', hint: 'SMASH them (Spiky Beast) or EAT them (Mega-Mouth).', done: 'The street is clear! Well, it\'s still melty. But it\'s clear!' },
+  pixels: { ask: '*bzzt* I lost 5 of my pixels. They\'re floating around the glitch zone. Some are up on the blinky cubes. Without them I\'m… blurry.', hint: 'Touch the little glowing squares.', done: '*BZZT!* All my pixels! I can see in HD again!' },
   sheep: { ask: 'Three of my sheep wandered off. If you see any woolly ones, bring them back to my pen?', hint: 'Walk next to a lost sheep and it will follow you.', done: 'All three! Baaa-rilliant. That\'s a sheep joke.' },
 }
 export const VILLAGER_LINES = {
@@ -86,6 +119,9 @@ export const VILLAGER_LINES = {
   wary: ['Oh. It\'s you again.', 'You\'re… flickering.', 'Please don\'t eat my house.', 'Hello… thing.'],
   friendly: ['Oh hi! It\'s our weird friend!', 'Hey, glitchy! Good to see you!', 'Want some soup? Can you even eat soup?', 'The kids say you\'re cool.'],
   angry: ['GET IT!', 'You SMASHED my HOUSE!', 'Throw the tomatoes!', 'That\'s it, you\'re in trouble now!'],
+  where_forest: ['Everything here hangs down. Or is it up? Nobody knows.', 'Jump! It\'s fun here. You float.', 'The trees don\'t mind being upside down.'],
+  where_city: ['The buildings have always been a bit melty.', 'Mind the goo. It\'s sticky.', 'Some days the street is longer. Today it\'s long.'],
+  where_glitch: ['*bzzt* Don\'t step on the static. Or do! It\'s fun.', 'Th-th-this place is fine. F-f-fine.', 'Sometimes I flicker. Do you flicker?'],
   where: ['Where are we? I… don\'t actually know. Funny, I never thought about it.', 'How long have we been here? Always, I think.', 'Past the fields there\'s just white. Nobody goes there.', 'This place? It\'s just… here.'],
 }
 
@@ -111,6 +147,18 @@ export const SECRETS = [
   { id: 'scarecrow', name: 'The Blinking Scarecrow', x: SCARECROW.x, z: SCARECROW.z, y: 0, how: 'talk', text: 'The scarecrow blinks. "Don\'t tell anyone," it whispers. You don\'t know what you\'re not supposed to tell.' },
   { id: 'haystack', name: 'The Sleepy Glitch', x: 64, z: -44, y: 0, how: 'break', obj: 'sushay', text: 'Inside the haystack: a sleeping glitch creature, snoring in beeps. You let it sleep.' },
   { id: 'chair', name: 'A Chair in the Void', x: VOID_CHAIR.x, z: VOID_CHAIR.z, y: 0, how: 'touch', text: 'Way out in the white nothing, a single chair. You sit for a while. It\'s nice.' },
+  // the upside-down forest
+  { id: 'toprock', name: 'The Top Rock', x: REGIONS.forest.x + 19, z: REGIONS.forest.z + 1, y: 15.2, how: 'high', text: 'The highest floating rock. From up here the hanging trees look like they\'re growing UP. Maybe they are.' },
+  { id: 'swing', name: 'A Swing on Nothing', x: REGIONS.forest.x - 26, z: REGIONS.forest.z + 14, y: 0, how: 'touch', text: 'A swing hangs from an upside-down tree. You swing on it. Your feet point at the sky for a second.' },
+  { id: 'upfall', name: 'The Falling-Up Waterfall', x: REGIONS.forest.x + 30, z: REGIONS.forest.z + 26, y: 2, how: 'bat', text: 'Only your many eyes notice: the fish in the waterfall are swimming UP it. They wave at you.' },
+  // the melted city
+  { id: 'clock', name: 'The Clock That Melted', x: REGIONS.city.x + 12, z: REGIONS.city.z - 14, y: 22, how: 'high', text: 'On top of the tallest melty tower, a clock droops over the edge. It says it\'s "later". It\'s always later.' },
+  { id: 'puddle', name: 'A Puddle With a Different Sky', x: REGIONS.city.x - 22, z: REGIONS.city.z + 20, y: 0, how: 'bat', text: 'Only bat-eyes can see it: this puddle reflects a sky full of stars. Up here there aren\'t any.' },
+  { id: 'elevator', name: 'The Lost Elevator', x: REGIONS.city.x + 30, z: REGIONS.city.z + 30, y: 0, how: 'inside', r: 3.4, text: 'You buzz through the crack into a tiny room with an elevator. It only has one button: "?". You don\'t press it. Yet.' },
+  // the glitch zone
+  { id: 'error', name: 'The Error Message', x: REGIONS.glitch.x + 4, z: REGIONS.glitch.z - 6, y: 0, how: 'touch', text: 'A giant window floats here. It says: "ERROR: nobody knows". There\'s an OK button. You press it. Nothing happens. It feels OK.' },
+  { id: 'reflection', name: 'Your Reflection', x: REGIONS.glitch.x - 30, z: REGIONS.glitch.z + 22, y: 0, how: 'touch', text: 'There\'s another one of you standing here. It copies everything you do. Then, just once, it doesn\'t.' },
+  { id: 'missing', name: 'The Missing Texture', x: REGIONS.glitch.x + 28, z: REGIONS.glitch.z + 26, y: 0, how: 'break', obj: 'missingcube', text: 'You broke the cube with no texture. Inside: another cube with no texture. You decide to leave it.' },
 ]
 
 // ── the mystery stranger ── appears somewhere new each time you meet

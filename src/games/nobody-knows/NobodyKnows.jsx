@@ -9,9 +9,9 @@ import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import * as THREE from 'three'
 import styles from './NobodyKnows.module.css'
-import { SAVE_KEY, FORMS, MONSTER_FORMS, OBJ, SECRETS, JOBS, VILLAGERS, GLITCHES, STRANGER_LINES, STRANGER_MEETS, WELL, BARN, WINDMILL, HEDGE, STAIRS, POND, CHUNK } from './data.js'
-import { newSave, createWorld, step, interactTarget, builtPct, rep, choose, groundH, region, MAX_HP, HAT_SPOT, KITE_TREE, jobDone } from './world.js'
-import { makeGroundTile, makePond, makeStairs, makeObject, makeSecretProp, makePlayer, animatePlayer, makeNpc, animateNpc } from './models.js'
+import { SAVE_KEY, FORMS, OBJ, SECRETS, ALL_FOLK, REGIONS, PIXELS, GLITCHES, STRANGER_LINES, STRANGER_MEETS, WELL, BARN, WINDMILL, HEDGE, STAIRS, POND, CHUNK } from './data.js'
+import { newSave, createWorld, step, interactTarget, builtPct, rep, choose, groundH, region, MAX_HP, HAT_SPOT, jobDone, gcubeOn, LANTERN, PIXEL_SPOTS } from './world.js'
+import { makeGroundTile, makePond, makeStairs, makeObject, makeSecretProp, makePlayer, animatePlayer, makeNpc, animateNpc, staticTex2 } from './models.js'
 import { audio, sfx, setMuted, isMuted, voidHum } from './sound.js'
 import { earn } from '../../hub/coins.js'
 import { UNLOCK_ALL } from '../../shared/devUnlock.js'
@@ -28,8 +28,8 @@ const ENDINGS = {
   'break-meh': { title: 'Broken', icon: '📺', text: 'You chose to BREAK it. Static everywhere. Things flicker. The world is weird now. Weirder, anyway.' },
   'break-scary': { title: 'The Monstrosity King', icon: '👑', text: 'You chose to BREAK it. The sky cracks, the ground flickers, and everyone runs. Nobody knows what you are… but they know you\'re in charge now.' },
 }
-const JOB_ICON = { cat: '🐈', kite: '🪁', weeds: '🌿', boulder: '🪨', hat: '🎩', sheep: '🐑' }
-const JOB_SHORT = { cat: 'Bring Whisk the cat home to Pell', kite: 'Get Odda\'s kite from the tree by the pond', weeds: 'Eat the weeds in Bramwick\'s garden', boulder: 'Clear the boulder off the east road for Tuss', hat: 'Find Jinny\'s hat out in the white nothing', sheep: 'Bring Old Orrin\'s 3 lost sheep to his pen' }
+const JOB_ICON = { cat: '🐈', kite: '🪁', weeds: '🌿', boulder: '🪨', hat: '🎩', sheep: '🐑', lantern: '🏮', cars: '🚗', pixels: '🟦' }
+const JOB_SHORT = { cat: 'Bring Whisk the cat home to Pell', kite: 'Get Odda\'s kite from the tree by the pond', weeds: 'Eat the weeds in Bramwick\'s garden', boulder: 'Clear the boulder off the east road for Tuss', hat: 'Find Jinny\'s hat out in the white nothing', sheep: 'Bring Old Orrin\'s 3 lost sheep to his pen', lantern: 'Get Wisp\'s lantern from the highest floating rock', cars: 'Get rid of the 4 melted cars on Main Street', pixels: `Find Pixl\'s ${PIXELS} lost pixels in the glitch zone` }
 const DEV_KEYS = ['mystery', 'spiky', 'bat', 'swarm', 'tentacle', 'mouth']
 
 export default function NobodyKnows() {
@@ -44,7 +44,7 @@ export default function NobodyKnows() {
         <div className={styles.logo}><GlitchText text="NOBODY KNOWS" speed={90} /></div>
         <p className={styles.tagline}><GlitchText text="You are a glitching thing. Nobody knows what you are. Nobody knows where this is. Every so often you glitch into a monstrosity." speed={140} /></p>
         <div className={styles.row}>
-          {save && <button className={styles.bigBtn} onClick={() => start(false)}>Continue<small>{Math.round((save.built?.length || 0))} squares built · {Object.keys(save.secrets || {}).length}/12 secrets</small></button>}
+          {save && <button className={styles.bigBtn} onClick={() => start(false)}>Continue<small>{Math.round((save.built?.length || 0))} squares built · {Object.keys(save.secrets || {}).length}/{SECRETS.length} secrets</small></button>}
           <button className={styles.bigBtn} onClick={() => { if (!save || window.confirm('Start over? Everything you built and found will be forgotten.')) start(true) }}>{save ? 'New Game' : 'Begin'}</button>
         </div>
         <div className={styles.controls}>
@@ -89,9 +89,9 @@ function Game({ save, onQuit }) {
     scene.add(new THREE.HemisphereLight(0xffffff, 0xd8d8e0, 1.1))
     const sun = new THREE.DirectionalLight(0xffffff, 1.1); sun.position.set(30, 60, 20); scene.add(sun)
     // the void: an endless white floor
-    const voidFloor = new THREE.Mesh(new THREE.PlaneGeometry(800, 800), new THREE.MeshBasicMaterial({ color: 0xffffff })); voidFloor.rotation.x = -Math.PI / 2; voidFloor.position.y = -0.05; scene.add(voidFloor)
+    const voidFloor = new THREE.Mesh(new THREE.PlaneGeometry(800, 800), new THREE.MeshBasicMaterial({ color: 0xffffff })); voidFloor.rotation.x = -Math.PI / 2; voidFloor.position.y = -3; scene.add(voidFloor) // well below the land (hills dip below 0)
     // faint grid lines in the void, so you can tell you're moving
-    const grid = new THREE.GridHelper(200, 50, 0xe4e4ec, 0xeeeef4); grid.position.y = -0.03; scene.add(grid)
+    const grid = new THREE.GridHelper(200, 50, 0xe4e4ec, 0xeeeef4); grid.position.y = -2.97; scene.add(grid)
 
     const chunkMeshes = new Map(), objMeshes = new Map(), npcMeshes = new Map(), shotMeshes = new Map(), secretProps = {}
     let playerMesh = null, playerForm = null
@@ -107,6 +107,14 @@ function Game({ save, onQuit }) {
     addProp('boulder', -42, groundH(-42, 118), 118)
     addProp('haystack', 64, groundH(64, -44), -44)
     addProp('hat', HAT_SPOT.x, 0, HAT_SPOT.z)
+    const F = REGIONS.forest, C = REGIONS.city, G = REGIONS.glitch
+    addProp('waterfall', F.x + 30, groundH(F.x + 30, F.z + 26), F.z + 26).rotation.y = -0.6
+    addProp('puddle', C.x - 22, groundH(C.x - 22, C.z + 20), C.z + 20)
+    addProp('elevator', C.x + 30, groundH(C.x + 30, C.z + 30), C.z + 30)
+    addProp('error', G.x + 4, groundH(G.x + 4, G.z - 6), G.z - 6)
+    addProp('lantern', LANTERN.x, LANTERN.y, LANTERN.z)
+    const reflection = makePlayer('mystery'); reflection.position.set(G.x - 30, groundH(G.x - 30, G.z + 22), G.z + 22); scene.add(reflection); secretProps.reflection = reflection
+    const pixelProps = PIXEL_SPOTS.map(([x, z, y]) => addProp('pixel', x, y, z))
     const prints = addProp('prints', 0, 0, 0)
     prints.children.forEach((s, i) => { const t = i / (prints.children.length - 1), x = 22 + t * 96 + Math.sin(t * 12) * 4 + (i % 2 ? 0.4 : -0.4), z = -6 - t * 12 + Math.cos(t * 9) * 5; s.position.set(x, groundH(x, z) + 0.06, z) })
 
@@ -182,9 +190,10 @@ function Game({ save, onQuit }) {
           case 'friend': sfx.friend(); toast(`💛 ${GLITCHES[ev.gtype].name} is your friend now! It'll follow you around.`, 'good'); break
           case 'follow': sfx.friend(); break
           case 'sheepHome': sfx.baa(); toast('🐑 A sheep is home!', 'good'); break
-          case 'jobReady': toast(`✅ ${JOB_ICON[ev.job]} Done! Go tell ${VILLAGERS.find(v => v.job === ev.job).name}.`, 'good'); break
-          case 'jobDone': sfx.job(); toast(`💛 You helped ${VILLAGERS.find(v => v.job === ev.job).name}! The village likes you a bit more.`, 'good'); break
+          case 'jobReady': toast(`✅ ${JOB_ICON[ev.job]} Done! Go tell ${ALL_FOLK().find(v => v.job === ev.job).name}.`, 'good'); break
+          case 'jobDone': sfx.job(); toast(`💛 You helped ${ALL_FOLK().find(v => v.job === ev.job).name}! Everyone likes you a bit more.`, 'good'); break
           case 'gotItem': sfx.secret(); break
+          case 'teleport': sfx.glitch(); setFlash(f => f + 1); toast('📺 ZZZT! The static teleported you!', 'glitch'); break
           case 'msg': toast(ev.text, ''); break
           case 'secret': sfx.secret(); setSecret(ev); document.exitPointerLock?.(); if (ev.n >= SECRETS.length && !save.coinsSecrets) { save.coinsSecrets = true; earn('nobody-knows-secrets', 50) } break
           case 'strangerHere': sfx.stranger(); toast('👤 Someone is standing over there… watching you.', 'stranger'); break
@@ -246,6 +255,7 @@ function Game({ save, onQuit }) {
         m.scale.setScalar(Math.max(0.001, s * (o.kind === 'tree' ? 0.85 + ((o.id * 7) % 10) / 20 : 1)))
         m.rotation.z = live.shake > 0 ? Math.sin(t * 60) * 0.05 : 0
         if (o.kind === 'windmill') { const b = m.getObjectByName('blades'); if (b) b.rotation.z += dt * 0.8 }
+        if (o.kind === 'gcube') { const on = gcubeOn(o, w.t), soon = !gcubeOn(o, w.t + 0.6); m.visible = on && !(soon && Math.sin(t * 50) > 0) }
         if (live.kiteTree) { const k = m.getObjectByName('kite'); if (k) k.visible = live.alive && !live.kiteGone }
         if (o.kind === 'scarecrow') m.children.forEach(c => { if (c.name === 'scareEye') c.scale.y = Math.sin(t * 0.7) > 0.97 ? 0.1 : 1 })
       }
@@ -261,6 +271,16 @@ function Game({ save, onQuit }) {
       secretProps.boulder.visible = !w.objs.find(o => o.secret === 'susboulder').alive
       secretProps.haystack.visible = !w.objs.find(o => o.secret === 'sushay').alive
       secretProps.hat.visible = s0.jobs.hat === 'asked' && !s0.hat; secretProps.hat.rotation.y = t
+      const fish = secretProps.waterfall.getObjectByName('fish'); fish.visible = bat; fish.children.forEach((f, i) => { f.position.y = ((t * 2 + i * 3) % 15) }) // swimming UP
+      secretProps.waterfall.visible = isBuilt(w, F.x + 30, F.z + 26)
+      secretProps.puddle.visible = bat && isNear(w, C.x - 22, C.z + 20, 60)
+      secretProps.elevator.visible = isBuilt(w, C.x + 30, C.z + 30)
+      secretProps.error.visible = isBuilt(w, G.x + 4, G.z - 6); secretProps.error.position.y = groundH(G.x + 4, G.z - 6) + Math.sin(t * 1.3) * 0.3; secretProps.error.rotation.y = Math.atan2(p.x - G.x - 4, p.z - G.z + 6); secretProps.error.visible &&= Math.random() > 0.02
+      secretProps.lantern.visible = !s0.lantern && isBuilt(w, LANTERN.x, LANTERN.z)
+      pixelProps.forEach((m, i) => { m.visible = !s0.pixels.includes(i) && isBuilt(w, m.position.x, m.position.z); const px = m.getObjectByName('px'); px.rotation.set(t * 2, t * 3, 0); px.position.y = 0.9 + Math.sin(t * 3 + i) * 0.2 })
+      // your reflection copies you… mostly
+      reflection.visible = isBuilt(w, G.x - 30, G.z + 22); reflection.rotation.y = -p.yaw; animatePlayer(reflection, w, t + (Math.sin(t * 0.3) > 0.97 ? 0.8 : 0), dt)
+      staticTex2().offset.set(Math.random(), Math.random())
       // ── you ──
       if (playerForm !== w.form) { if (playerMesh) scene.remove(playerMesh); playerMesh = makePlayer(w.form); scene.add(playerMesh); playerForm = w.form; playerMesh.userData.pop = 0.35 }
       playerMesh.position.set(p.x, p.y, p.z); playerMesh.rotation.y = p.yaw + Math.PI
@@ -296,7 +316,10 @@ function Game({ save, onQuit }) {
       // ── the void gets closer the further you go ──
       const d = Math.hypot(p.x, p.z), reg = region(p.x, p.z)
       scene.fog.near = reg === 'void' ? 8 : 18; scene.fog.far = reg === 'void' ? 40 : 62
-      voidFloor.position.set(p.x, -0.05, p.z); grid.position.set(Math.round(p.x / 4) * 4, -0.03, Math.round(p.z / 4) * 4)
+      const tint = WHITE.clone()
+      for (const [k, R] of Object.entries(REGIONS)) { const rd = Math.hypot(p.x - R.x, p.z - R.z), k2 = Math.max(0, Math.min(1, (R.r + 20 - rd) / 30)); if (k2 > 0) tint.lerp(new THREE.Color(k === 'forest' ? 0xd8ecd8 : k === 'city' ? 0xffe0c4 : Math.random() < 0.03 ? 0xd0f8ff : 0xf0d8ff), k2) }
+      scene.background.copy(tint); scene.fog.color.copy(tint)
+      voidFloor.position.set(p.x, -3, p.z); grid.position.set(Math.round(p.x / 4) * 4, -2.97, Math.round(p.z / 4) * 4)
       voidHum(Math.max(0, Math.min(1, (d - 130) / 80)))
       // ── camera: behind and above you ──
       const dist = { mystery: 5.5, spiky: 9, bat: 6.5, swarm: 6, tentacle: 7.5, mouth: 7.5 }[w.form], cy = cam.current.yaw, cp = cam.current.pitch
@@ -407,7 +430,7 @@ function Hud({ w, locked }) {
         <div className={styles.stat}>🧱 World built: {Math.round(builtPct(w) * 100)}%</div>
         <div className={styles.stat}>🔍 Secrets: {Object.keys(s.secrets).length} / {SECRETS.length}</div>
         <div className={styles.stat}>👤 Stranger: {s.meets} / {STRANGER_MEETS}</div>
-        <div className={styles.stat}>📍 {region(p.x, p.z) === 'void' ? 'The white nothing' : region(p.x, p.z) === 'village' ? 'A village' : 'Some fields'} <small>(where? nobody knows)</small></div>
+        <div className={styles.stat}>📍 {{ void: 'The white nothing', village: 'A village', fields: 'Some fields' }[region(p.x, p.z)] || REGIONS[region(p.x, p.z)].name} <small>(where? nobody knows)</small></div>
         {jobs.length > 0 && <div className={styles.jobs}><b>Helping:</b>{jobs.map(([j]) => <span key={j} className={jobDone(w, j) ? styles.jobReady : ''}>{JOB_ICON[j]} {JOB_SHORT[j]}{jobDone(w, j) ? ' ✓' : ''}</span>)}</div>}
       </div>
       {it && <div className={styles.prompt}><kbd>E</kbd> {it.kind === 'talk' ? `talk to ${it.n.name}` : PROMPTS[it.kind]}</div>}

@@ -67,7 +67,7 @@ const READERS = {
     const s = json('nobody-knows-v1')
     if (!s || !s.built) return null
     const secrets = Object.keys(s.secrets || {}).length, endings = Object.keys(s.endings || {}).length
-    return { medal: endings >= 3 || secrets >= 12 ? 'gold' : endings || secrets >= 6 ? 'silver' : 'bronze', stats: [`🔍 ${secrets} / 12 secrets`, `🌀 ${endings} / 6 endings`] }
+    return { medal: endings >= 3 || secrets >= 21 ? 'gold' : endings || secrets >= 8 ? 'silver' : 'bronze', stats: [`🔍 ${secrets} / 21 secrets`, `🌀 ${endings} / 6 endings`] }
   },
   'island-escape': () => {
     const s = json('island-escape-v1')
