@@ -42,7 +42,7 @@ export default function NobodyKnows() {
     <div className={styles.page}>
       <div className={styles.title}>
         <div className={styles.logo}><GlitchText text="NOBODY KNOWS" speed={90} /></div>
-        <p className={styles.tagline}>You are a glitching thing. Nobody knows what you are. Nobody knows where this is. Every so often you <b>glitch</b> into a monstrosity.</p>
+        <p className={styles.tagline}><GlitchText text="You are a glitching thing. Nobody knows what you are. Nobody knows where this is. Every so often you glitch into a monstrosity." speed={140} /></p>
         <div className={styles.row}>
           {save && <button className={styles.bigBtn} onClick={() => start(false)}>Continue<small>{Math.round((save.built?.length || 0))} squares built · {Object.keys(save.secrets || {}).length}/12 secrets</small></button>}
           <button className={styles.bigBtn} onClick={() => { if (!save || window.confirm('Start over? Everything you built and found will be forgotten.')) start(true) }}>{save ? 'New Game' : 'Begin'}</button>
