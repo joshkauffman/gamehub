@@ -59,7 +59,8 @@ export const OBJ = {
   gcube: { r: 1.8, top: 1.4, hp: 0, solid: true, float: true, flicker: true }, // floating cubes that blink in and out
   static: { r: 2.2, top: 0, hp: 0 },                                  // step on it and you get teleported
   missing: { r: 1.1, top: 2.2, hp: 20, eat: true, solid: true },     // a cube with its texture missing
-  sign: { r: 0.3, top: 2.4, hp: 0, solid: true },                    // signposts at the edge of the fields
+  sign: { r: 0.3, top: 2.4, hp: 0, solid: true },
+  teleporter: { r: 1.8, top: 0.3, hp: 0 },                          // a pad you can stand on                    // signposts at the edge of the fields
 }
 // ── the other places, out past the white nothing ──
 // You only find them by wandering out into the void. Nobody can explain them.
@@ -67,6 +68,14 @@ export const REGIONS = {
   forest: { name: 'An upside-down forest', x: 0, z: -300, r: 78 },   // north: trees hang from the sky, rocks float, jumps are floaty
   city: { name: 'A melted city', x: 310, z: 18, r: 84 },            // east: buildings droop like wax, sticky goo puddles
   glitch: { name: 'The glitch zone', x: -24, z: 310, r: 78 },        // south: flickering cubes, static that teleports you
+}
+// ── teleporters: one in each place. Walk up, press E, pick where to go.
+// (A place shows up once you've found it on foot. Localhost: all of them.)
+export const TELEPORTERS = {
+  village: { name: 'The village', icon: '🏡', x: -8, z: -8 },
+  forest: { name: REGIONS.forest.name, icon: '🌲', x: REGIONS.forest.x + 6, z: REGIONS.forest.z + 40 },
+  city: { name: REGIONS.city.name, icon: '🏙️', x: REGIONS.city.x - 46, z: REGIONS.city.z + 9 },
+  glitch: { name: REGIONS.glitch.name, icon: '📺', x: REGIONS.glitch.x + 12, z: REGIONS.glitch.z - 42 },
 }
 export const REBUILD = 90 // smashed buildings put themselves back together after a while
 

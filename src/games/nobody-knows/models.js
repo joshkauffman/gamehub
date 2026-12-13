@@ -182,13 +182,22 @@ export function makeObject(o) {
     const board = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.9, 0.1), [M(0xc9a070), M(0xc9a070), M(0xc9a070), M(0xc9a070), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c) }), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c) })])
     board.position.y = 2.1; board.rotation.y = Math.PI / 2; g.add(board)
   }
+  else if (k === 'teleporter') {
+    // a glitchy teleporter: a glowing pad under an arch, with a spinning static cube
+    const pad = cyl(1.8, 2, 0.3, 0x2a2440, 20); pad.position.y = 0.15; g.add(pad)
+    const ring = new THREE.Mesh(new THREE.RingGeometry(1.2, 1.6, 28), new THREE.MeshBasicMaterial({ color: 0x3ad8ff, side: THREE.DoubleSide })); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.32; ring.name = 'tpRing'; g.add(ring)
+    for (const sd of [-1, 1]) { const pil = box(0.4, 4.2, 0.4, 0x3a3450); pil.position.set(sd * 1.9, 2.1, 0); g.add(pil); g.add(at(ball(0.28, B(0xff3a8a), 8), sd * 1.9, 4.4, 0)) }
+    const arch = box(4.2, 0.4, 0.4, 0x3a3450); arch.position.y = 4.2; g.add(arch)
+    const cube = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ map: staticTexture() })); cube.position.y = 2.4; cube.name = 'tpCube'; g.add(cube)
+    const beam = new THREE.Mesh(new THREE.CylinderGeometry(1.3, 1.3, 4, 16, 1, true), new THREE.MeshBasicMaterial({ color: 0x8affff, transparent: true, opacity: 0.18, side: THREE.DoubleSide, depthWrite: false })); beam.position.y = 2.2; beam.name = 'tpBeam'; g.add(beam)
+  }
   if (o.glitched) g.traverse(m => { if (m.isMesh) m.material = M([0xff4ab8, 0x3ad8ff, 0xb84aff][o.id % 3], { flatShading: true }) })
   // what's left when it's smashed or eaten
   const r = OBJ[k].r
   const rubble = new THREE.Group(); rubble.name = 'rubble'; rubble.visible = false
   if (OBJ[k].hp > 0 && r > 1) for (let i = 0; i < 6; i++) { const b = box(r * 0.4, r * 0.3, r * 0.4, i % 2 ? 0x9a948a : 0x8a6a4a); b.position.set(Math.cos(i * 2.2) * r * 0.5, r * 0.15, Math.sin(i * 2.2) * r * 0.5); b.rotation.y = i; rubble.add(b) }
   g.add(rubble)
-  if ((r > 1 || k === 'tree' || k === 'scarecrow' || k === 'door' || k === 'chair' || k === 'sign' || k === 'mcar') && k !== 'goo' && k !== 'static' && k !== 'gcube') addInkOutline(g)
+  if ((r > 1 || k === 'tree' || k === 'scarecrow' || k === 'door' || k === 'chair' || k === 'sign' || k === 'mcar') && k !== 'goo' && k !== 'static' && k !== 'gcube' && k !== 'teleporter') addInkOutline(g)
   if (o.kind === 'frock' || o.kind === 'mtower') g.userData.big = true
   return g
 }

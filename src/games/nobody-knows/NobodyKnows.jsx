@@ -9,8 +9,8 @@ import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import * as THREE from 'three'
 import styles from './NobodyKnows.module.css'
-import { SAVE_KEY, FORMS, OBJ, SECRETS, ALL_FOLK, REGIONS, PIXELS, GLITCHES, STRANGER_LINES, STRANGER_MEETS, WELL, BARN, WINDMILL, HEDGE, STAIRS, POND, CHUNK } from './data.js'
-import { newSave, createWorld, step, interactTarget, builtPct, rep, choose, groundH, region, MAX_HP, HAT_SPOT, jobDone, gcubeOn, LANTERN, PIXEL_SPOTS } from './world.js'
+import { SAVE_KEY, FORMS, OBJ, SECRETS, ALL_FOLK, REGIONS, PIXELS, GLITCHES, TELEPORTERS, STRANGER_LINES, STRANGER_MEETS, WELL, BARN, WINDMILL, HEDGE, STAIRS, POND, CHUNK } from './data.js'
+import { newSave, createWorld, step, interactTarget, builtPct, rep, choose, groundH, region, MAX_HP, HAT_SPOT, jobDone, gcubeOn, LANTERN, PIXEL_SPOTS, canTeleport, teleportTo } from './world.js'
 import { makeGroundTile, makePond, makeStairs, makeObject, makeSecretProp, makePlayer, animatePlayer, makeNpc, animateNpc, staticTex2 } from './models.js'
 import { audio, sfx, setMuted, isMuted, voidHum } from './sound.js'
 import { earn } from '../../hub/coins.js'
@@ -68,11 +68,13 @@ function Game({ save, onQuit }) {
   const [choice, setChoice] = useState(false)
   const [ending, setEnding] = useState(null)
   const [paused, setPaused] = useState(false)
+  const [teleMenu, setTeleMenu] = useState(null)
   const [flash, setFlash] = useState(0)
   const [locked, setLocked] = useState(false)
-  const modalRef = useRef(false); modalRef.current = !!(secret || choice || ending || paused)
+  const modalRef = useRef(false); modalRef.current = !!(secret || choice || ending || paused || teleMenu)
   const toast = (text, kind = '') => { const id = Math.random(); setToasts(t => [...t.slice(-3), { id, text, kind }]); setTimeout(() => setToasts(t => t.filter(x => x.id !== id)), 3400) }
   const sayRef = useRef(0)
+  const teleMenuRef = useRef(null); teleMenuRef.current = teleMenu
   const showSay = (name, text) => { setSay({ name, text }); clearTimeout(sayRef.current); sayRef.current = setTimeout(() => setSay(null), Math.max(3500, text.length * 55)) }
 
   useEffect(() => {
@@ -122,7 +124,7 @@ function Game({ save, onQuit }) {
     window.addEventListener('resize', onResize)
     const kd = (e) => {
       const k = e.key.toLowerCase()
-      if (k === 'escape') { setPaused(p => !p); return }
+      if (k === 'escape') { if (teleMenuRef.current) { setTeleMenu(null); return } setPaused(p => !p); return }
       if (modalRef.current) return
       if (k === ' ') { e.preventDefault(); keys.current.jumpPressed = true }
       if (k === 'e') keys.current.ePressed = true
@@ -193,6 +195,9 @@ function Game({ save, onQuit }) {
           case 'jobReady': toast(`✅ ${JOB_ICON[ev.job]} Done! Go tell ${ALL_FOLK().find(v => v.job === ev.job).name}.`, 'good'); break
           case 'jobDone': sfx.job(); toast(`💛 You helped ${ALL_FOLK().find(v => v.job === ev.job).name}! Everyone likes you a bit more.`, 'good'); break
           case 'gotItem': sfx.secret(); break
+          case 'teleMenu': sfx.stranger(); setTeleMenu({ at: ev.at }); document.exitPointerLock?.(); break
+          case 'teleported': sfx.glitch(); setFlash(f => f + 1); puff(p.x, p.y + 1, p.z, 0x3ad8ff, 20, 8, 0.3); toast(`🌀 Teleported to ${TELEPORTERS[ev.to].name.toLowerCase()}!`, 'glitch'); break
+          case 'found': if (TELEPORTERS[ev.region]) { sfx.secret(); toast(`📍 You found ${REGIONS[ev.region].name.toLowerCase()}! The teleporters can bring you here now.`, 'good') } break
           case 'teleport': sfx.glitch(); setFlash(f => f + 1); toast('📺 ZZZT! The static teleported you!', 'glitch'); break
           case 'msg': toast(ev.text, ''); break
           case 'secret': sfx.secret(); setSecret(ev); document.exitPointerLock?.(); if (ev.n >= SECRETS.length && !save.coinsSecrets) { save.coinsSecrets = true; earn('nobody-knows-secrets', 50) } break
@@ -255,6 +260,7 @@ function Game({ save, onQuit }) {
         m.scale.setScalar(Math.max(0.001, s * (o.kind === 'tree' ? 0.85 + ((o.id * 7) % 10) / 20 : 1)))
         m.rotation.z = live.shake > 0 ? Math.sin(t * 60) * 0.05 : 0
         if (o.kind === 'windmill') { const b = m.getObjectByName('blades'); if (b) b.rotation.z += dt * 0.8 }
+        if (o.kind === 'teleporter') { const c = m.getObjectByName('tpCube'); if (c) { c.rotation.set(t, t * 1.3, 0); c.position.y = 2.4 + Math.sin(t * 2) * 0.2 } const rg = m.getObjectByName('tpRing'); if (rg) rg.material.color.setHSL((t * 0.2) % 1, 0.9, 0.6); const bm = m.getObjectByName('tpBeam'); if (bm) bm.material.opacity = 0.12 + Math.sin(t * 4) * 0.06 }
         if (o.kind === 'gcube') { const on = gcubeOn(o, w.t), soon = !gcubeOn(o, w.t + 0.6); m.visible = on && !(soon && Math.sin(t * 50) > 0) }
         if (live.kiteTree) { const k = m.getObjectByName('kite'); if (k) k.visible = live.alive && !live.kiteGone }
         if (o.kind === 'scarecrow') m.children.forEach(c => { if (c.name === 'scareEye') c.scale.y = Math.sin(t * 0.7) > 0.97 ? 0.1 : 1 })
@@ -385,6 +391,24 @@ function Game({ save, onQuit }) {
           <button className={styles.bigBtn} onClick={() => setEnding(null)}>Keep wandering</button>
         </div></div>
       )}
+      {teleMenu && (
+        <div className={styles.overlay} onMouseDown={(e) => { if (e.target === e.currentTarget) setTeleMenu(null) }}><div className={styles.teleCard}>
+          <h2>🌀 Where to?</h2>
+          <div className={styles.teleList}>
+            {Object.entries(TELEPORTERS).map(([k, T]) => {
+              const open = canTeleport(w, k), here = teleMenu.at === k
+              return (
+                <button key={k} className={`${styles.teleBtn} ${styles['tele_' + k]}`} disabled={!open || here} onClick={() => { setTeleMenu(null); teleportTo(w, k) }}>
+                  <span className={styles.teleIcon}>{open ? T.icon : '❔'}</span>
+                  <b>{open ? T.name : <GlitchText text="somewhere you haven't been" />}</b>
+                  <small>{here ? 'you are here' : open ? 'teleport!' : '🔒 find it on foot first'}</small>
+                </button>
+              )
+            })}
+          </div>
+          <button className={styles.btn} onClick={() => setTeleMenu(null)}>Stay here</button>
+        </div></div>
+      )}
       {paused && (
         <div className={styles.overlay}><div className={styles.card}>
           <h2>Paused</h2>
@@ -401,7 +425,7 @@ function Game({ save, onQuit }) {
 const isBuilt = (w, x, z) => w.built.has(`${Math.floor(x / CHUNK)},${Math.floor(z / CHUNK)}`)
 const isNear = (w, x, z, r) => Math.hypot(w.p.x - x, w.p.z - z) < r
 
-const PROMPTS = { stranger: '👤 talk to the stranger', well: '🐙 reach down the well', scarecrow: 'talk to the scarecrow', hat: '🎩 pick up the hat', lead: 'lead it home', hangout: '💛 hang out', talk: 'talk' }
+const PROMPTS = { teleporter: '🌀 use the teleporter', stranger: '👤 talk to the stranger', well: '🐙 reach down the well', scarecrow: 'talk to the scarecrow', hat: '🎩 pick up the hat', lead: 'lead it home', hangout: '💛 hang out', talk: 'talk' }
 function Hud({ w, locked }) {
   const s = w.save, p = w.p, F = FORMS[w.form]
   const it = interactTarget(w)

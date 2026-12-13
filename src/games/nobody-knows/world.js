@@ -1,7 +1,7 @@
 // ── Nobody Knows — the simulation (pure, no graphics) ─────────────────
 import {
   CHUNK, BUILD_R, WORLD_R, VILLAGE_R, FORMS, MONSTER_FORMS, GLITCH_EVERY, MONSTER_FOR, OBJ, REBUILD,
-  WELL, POND, BARN, WINDMILL, HEDGE, STAIRS, DOOR, SCARECROW, SUS_BOULDER, VOID_CHAIR, VILLAGERS, JOBS, GLITCHES, SECRETS, STRANGER_MEETS, VILLAGER_LINES as VILLAGER_LINES_REF, REGIONS, REGION_FOLK, ALL_FOLK, PIXELS,
+  WELL, POND, BARN, WINDMILL, HEDGE, STAIRS, DOOR, SCARECROW, SUS_BOULDER, VOID_CHAIR, VILLAGERS, JOBS, GLITCHES, SECRETS, STRANGER_MEETS, VILLAGER_LINES as VILLAGER_LINES_REF, REGIONS, REGION_FOLK, ALL_FOLK, PIXELS, TELEPORTERS,
 } from './data.js'
 
 export const GRAV = 24, MAX_HP = 6, BAT_CEIL = 16
@@ -41,6 +41,7 @@ export function makeObjects() {
   let id = 0
   const add = (kind, x, z, extra = {}) => { const o = { id: id++, kind, x, z, y: groundH(x, z) + (extra.lift || 0), yaw: extra.yaw ?? r() * Math.PI * 2, hp: OBJ[kind].hp, alive: true, t: 0, chunk: chunkKey(x, z), ...extra }; out.push(o); return o }
   const free = (x, z, rr) => !out.some(o => Math.hypot(o.x - x, o.z - z) < (OBJ[o.kind].r + rr + 0.6))
+  for (const [k, T] of Object.entries(TELEPORTERS)) add('teleporter', T.x, T.z, { yaw: 0, tp: k })
   // the village: houses in a ring around the plaza, each with a mailbox
   const houses = []
   for (let k = 0; k < 11; k++) {
@@ -155,10 +156,10 @@ function makeNpcs(objs, save) {
 
 // ── new game / save ──
 export function newSave() {
-  return { pos: { x: 0, z: 8 }, built: [], secrets: {}, jobs: {}, kind: 0, scary: 0, eaten: 0, smashed: 0, scares: 0, meets: 0, endings: {}, carry: null, hat: false, kite: false, lantern: false, pixels: [], intro: false, choiceReady: false }
+  return { pos: { x: 0, z: 8 }, built: [], secrets: {}, jobs: {}, kind: 0, scary: 0, eaten: 0, smashed: 0, scares: 0, meets: 0, endings: {}, carry: null, hat: false, kite: false, lantern: false, pixels: [], visited: { village: true }, intro: false, choiceReady: false }
 }
 export function createWorld(save, { dev = false } = {}) {
-  save.built ||= []; save.secrets ||= {}; save.jobs ||= {}; save.endings ||= {}; save.pixels ||= []
+  save.built ||= []; save.secrets ||= {}; save.jobs ||= {}; save.endings ||= {}; save.pixels ||= []; save.visited ||= { village: true }
   const objs = makeObjects()
   const w = {
     save, dev, t: 0, events: [],
@@ -333,6 +334,8 @@ function stepPlayer(w, input, dt) {
   if (input.alt) altAction(w)
   if (input.boo) boo(w)
   if (input.interact) interact(w)
+  // remember the places you've found (for the teleporters)
+  if (here && !w.save.visited[here]) { w.save.visited[here] = true; emit(w, 'found', { region: here }) }
   if (p.held) { const h = p.held; const hx = p.x, hz = p.z, hy = p.y + 3.2; if (h.npc) { h.npc.x = hx; h.npc.z = hz; h.npc.y = hy } }
 }
 
@@ -606,6 +609,7 @@ export function interactTarget(w) {
   const near = (x, z, r) => Math.hypot(x - p.x, z - p.z) < r
   const str = w.npcs.find(n => n.kind === 'stranger' && !n.hidden)
   if (str && near(str.x, str.z, 3.2)) return { kind: 'stranger', n: str }
+  for (const [k, T] of Object.entries(TELEPORTERS)) if (near(T.x, T.z, 2.4) && w.built.has(chunkKey(T.x, T.z))) return { kind: 'teleporter', at: k }
   if (w.form === 'tentacle' && near(WELL.x, WELL.z, 3) && !s.secrets.well) return { kind: 'well' }
   if (near(SCARECROW.x, SCARECROW.z, 3) && !s.secrets.scarecrow) return { kind: 'scarecrow' }
   let best = null, bd = 3.4
@@ -622,6 +626,7 @@ function interact(w) {
   const it = interactTarget(w), s = w.save
   if (!it) return
   if (it.kind === 'stranger') return meetStranger(w, it.n)
+  if (it.kind === 'teleporter') { emit(w, 'teleMenu', { at: it.at }); return }
   if (it.kind === 'well') return findSecret(w, 'well')
   if (it.kind === 'scarecrow') return findSecret(w, 'scarecrow')
   if (it.kind === 'hat') { s.hat = true; emit(w, 'gotItem', { item: 'hat' }); msg(w, '🎩 You found Jinny\'s hat! Take it back to her.', true); return }
@@ -671,6 +676,21 @@ export function jobDone(w, job) {
     case 'pixels': return s.pixels.length >= PIXELS
   }
   return false
+}
+
+// ── teleporting ──
+export const canTeleport = (w, to) => w.dev || to === 'village' || !!w.save.visited[to]
+export function teleportTo(w, to) {
+  const T = TELEPORTERS[to], p = w.p
+  if (!T || !canTeleport(w, to)) return false
+  if (p.held) dropHeld(w)
+  const a = Math.random() * Math.PI * 2
+  p.x = T.x + Math.cos(a) * 3; p.z = T.z + Math.sin(a) * 3; p.y = groundH(p.x, p.z) + 0.5; p.vx = p.vz = p.vy = 0
+  // your glitch friends, and anything following you, come along
+  for (const n of w.npcs) if ((n.friend || n.follow) && !n.hidden) { n.x = p.x + (Math.random() - 0.5) * 4; n.z = p.z + (Math.random() - 0.5) * 4; n.y = groundH(n.x, n.z); n.flying = false }
+  buildAround(w)
+  emit(w, 'teleported', { to })
+  return true
 }
 
 // ── secrets ──

@@ -68,3 +68,16 @@ kbd { display: inline-block; background: #1e1a2a; color: #fff; border-radius: 6p
 .end_break { background: repeating-linear-gradient(90deg, rgba(255,42,106,0.25) 0 20px, rgba(42,216,255,0.25) 20px 40px); }
 .end_fix { background: radial-gradient(rgba(255,246,192,0.8), rgba(255,255,255,0.6)); }
 @keyframes warp { 0%, 100% { transform: none; } 20% { transform: skewX(-8deg) scaleY(1.1); } 21% { transform: none; } 55% { transform: translateX(6px) skewX(10deg); } 56% { transform: scaleX(0.94); } 57% { transform: none; } 80% { transform: skewY(3deg); } 81% { transform: none; } }
+.teleCard { background: #1e1a2a; color: #fff; border: 4px solid #3ad8ff; box-shadow: 0 8px 0 #ff2a6a; border-radius: 20px; padding: 18px 24px; text-align: center; display: flex; flex-direction: column; gap: 12px; align-items: center; max-width: 92vw; }
+.teleCard h2 { margin: 0; }
+.teleList { display: grid; grid-template-columns: repeat(2, minmax(200px, 1fr)); gap: 10px; }
+.teleBtn { font-family: inherit; cursor: pointer; border: 3px solid #fff; border-radius: 14px; padding: 10px 12px; display: flex; flex-direction: column; align-items: center; gap: 3px; color: #1e1a2a; box-shadow: 0 4px 0 rgba(0,0,0,0.5); transition: transform 0.1s; }
+.teleBtn:hover:not(:disabled) { transform: translateY(-3px) scale(1.03); }
+.teleBtn:disabled { opacity: 0.45; cursor: default; }
+.teleBtn b { font-size: 16px; }
+.teleBtn small { font-size: 12px; font-weight: 800; opacity: 0.8; }
+.teleIcon { font-size: 34px; }
+.tele_village { background: #c8f0b0; }
+.tele_forest { background: #b8e8c8; }
+.tele_city { background: #ffd8b8; }
+.tele_glitch { background: #e8c8ff; }
