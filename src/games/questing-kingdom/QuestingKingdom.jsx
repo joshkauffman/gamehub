@@ -1,14 +1,16 @@
-// ── The Questing Kingdom ───────────────────────────────────────────────
-// A medieval adventure: make a hero (18 races — including the Truedragon —
-// and 11 classes), then walk around the land doing quests, finding loot,
-// leveling up (stats AND a skill tree), learning spells, buying a horse…
-// Part 1: the village of Brightwater and the lands around it.
+// ── Dragonspire ────────────────────────────────────────────────────────
+// (It used to be called The Questing Kingdom.) A medieval adventure: make a
+// hero (18 races — including the Truedragon — and 11 classes), then walk
+// around the land doing quests, finding loot, leveling up, learning spells…
+// Part 1: Brightwater and the lands around it. Part 2: dungeons, the
+// blacksmith, weird mounts and the Grand Tournament.
 
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import * as THREE from 'three'
 import styles from './QuestingKingdom.module.css'
-import { SAVE_KEY, RACES, CLASSES, BREATHS, QUESTS, NPCS, SHOP, HORSES, HORSE_PRICE, RIDDLES, RARITY, SKILL_LEVEL, WEAPONS, ZONES, WORLD_R, riverX, newHero, xpFor } from './data.js'
+import { SAVE_KEY, RACES, CLASSES, BREATHS, QUESTS, NPCS, SHOP, HORSES, RIDDLES, RARITY, SKILL_LEVEL, WEAPONS, ZONES, WORLD_R, riverX, newHero, MATS, FORGE, upgradeCost, salvageOf, MAX_UPGRADE, MOUNTS, TOURNEY, MEDALS, TOURNEY_PRIZE } from './data.js'
+import { dungeonLayout, N as DN, T as DT } from './dungeon.js'
 import { createGame, derive } from './game.js'
 import { makeHero, heroLook } from './models.js'
 import { ROADS } from './world.js'
@@ -31,12 +33,12 @@ export default function QuestingKingdom() {
       <div className={styles.titleBg} />
       <div className={styles.title}>
         <div className={styles.crest}>🏰</div>
-        <h1 className={styles.logo}>The Questing Kingdom</h1>
-        <p className={styles.tag}>Pick a race. Pick a class. Go on quests. Find loot. Learn spells. Ride a horse. Become a LEGEND.</p>
+        <h1 className={styles.logo}>Dragonspire</h1>
+        <p className={styles.tag}>Pick a race. Pick a class. Go on quests. Raid dungeons. Forge legendary gear. Ride a giant chicken. Win the tournament. Become a LEGEND.</p>
         {hero && <button className={styles.bigBtn} onClick={() => { audio(); setScreen('play') }}>Continue: {hero.name} <small>(level {hero.level} {RACES[hero.race].name} {CLASSES[hero.cls].name})</small></button>}
         <button className={hero ? styles.btn : styles.bigBtn} onClick={() => { audio(); if (!hero || confirmNew()) setScreen('create') }}>{hero ? 'Make a new hero' : 'Make your hero'}</button>
         <div className={styles.row}><button className={styles.btn} onClick={() => { setMuted(!muted); setMute(!muted) }}>{muted ? '🔇 Sound off' : '🔊 Sound on'}</button><Link className={styles.back} to="/">← Back to GameHub</Link></div>
-        <p className={styles.small}>Part 1 of 3: the village of Brightwater and the lands around it. Dungeons, crafting, tournaments, castles and flying mounts are coming!</p>
+        <p className={styles.small}>Part 2 of 3: dungeons, the blacksmith, weird mounts and the Grand Tournament are here! Castles, flying mounts and the Dread King are coming.</p>
       </div>
     </div>
   )
@@ -128,6 +130,11 @@ function Play({ hero, onQuit }) {
         else if (ev.type === 'loot') toast(`🎒 ${ev.item.name}`, RARITY[ev.item.rarity].color)
         else if (ev.type === 'zone') showBanner({ big: ev.name, small: '' }, 1800)
         else if (ev.type === 'death') showBanner({ big: 'You fell!', small: `You'll wake up in Brightwater. (Lost ${ev.lost} gold.)`, bad: true }, 3000)
+        else if (ev.type === 'dungeonDone') { showBanner({ big: 'DUNGEON CLEARED!', small: `${ev.name} · open the boss treasure, then take the portal home`, gold: true }, 4000); if (ev.first) earn('dragonspire-' + ev.id, 15) }
+        else if (ev.type === 'tourStart') showBanner({ big: `${TOURNEY[ev.event].emoji} ${TOURNEY[ev.event].name}`, small: `${MEDALS[ev.round]} round · ${ev.event === 'archery' ? `hit ${TOURNEY.archery.rounds[ev.round].goal} targets!` : ev.event === 'duel' ? 'beat the champion in the ring!' : 'A/D to aim at their shield · SPACE to strike!'}` }, 3000)
+        else if (ev.type === 'tourEnd') showBanner(ev.win ? { big: ev.first ? `${MEDALS[ev.round]} MEDAL!` : 'YOU WIN!', small: `${ev.prize?.gold ? `+${ev.prize.gold} gold` : ''}${ev.prize?.item ? ` · ${ev.prize.item.name}` : ''}`, gold: true } : { big: 'Not this time!', small: ev.event === 'archery' ? `${ev.score} targets. Try again!` : 'Talk to the Herald to try again.', bad: true }, 3600)
+        else if (ev.type === 'champion') { showBanner({ big: '🏆 CHAMPION OF DRAGONSPIRE!', small: 'You won EVERY gold medal!', gold: true }, 5000); earn('dragonspire-champion', 30) }
+        else if (ev.type === 'story') showBanner({ big: '👑 The story continues…', small: ev.text }, 7000)
       },
     })
     gameRef.current = g
@@ -135,7 +142,7 @@ function Play({ hero, onQuit }) {
       const k = e.key.toLowerCase()
       if (k === 'escape') { setPanel(p => p ? null : 'pause'); return }
       if (panelRef.current && typeof panelRef.current === 'object') return
-      const map = { c: 'char', i: 'char', k: 'skills', j: 'quests', m: 'map' }
+      const map = { c: 'char', i: 'char', k: 'skills', j: 'quests', m: 'map', b: 'mats' }
       if (map[k]) setPanel(p => p === map[k] ? null : map[k])
     }
     window.addEventListener('keydown', keys)
@@ -160,6 +167,8 @@ function Play({ hero, onQuit }) {
           </div>
         </div>
         {(h.statPts > 0 || h.skillPts > 0) && <div className={styles.points}>{h.statPts > 0 && <button onClick={() => setPanel('char')}>⬆️ {h.statPts} stat points (C)</button>}{h.skillPts > 0 && <button onClick={() => setPanel('skills')}>⭐ {h.skillPts} skill point{h.skillPts > 1 ? 's' : ''} (K)</button>}</div>}
+        {h.tour && <TourHud t={h.tour} />}
+        {h.dun && <div className={styles.dunTag}>{h.dun.cleared ? '✅ Cleared! Take the portal home' : `⚔️ ${h.dun.name}`}</div>}
         {h.boss && <div className={styles.bossBar}><b>{h.boss.name} · level {h.boss.lvl}</b><div><i style={{ width: `${h.boss.hp / h.boss.max * 100}%` }} /></div></div>}
         <Minimap m={h.map} />
         <div className={styles.tracker}>
@@ -172,10 +181,10 @@ function Play({ hero, onQuit }) {
           <Slot k="F" emoji={h.racial.emoji} cd={h.racial.cd} max={h.racial.max} name={h.racial.name} racial />
           <Slot k="Q" emoji="🧪" count={h.potions.hp} name="Health potion" />
           <Slot k="Z" emoji="🔷" count={h.potions.mp} name="Mana potion" />
-          {h.riding && <div className={styles.riding}>🐴 Riding (R to get off)</div>}
+          {h.riding && <div className={styles.riding}>{h.riding.emoji} Riding your {h.riding.name.toLowerCase()} (R to get off){h.riding.jump ? ' · SPACE: big jump!' : h.riding.flap ? ' · SPACE in the air: flap!' : h.riding.ram ? ' · run into monsters to RAM them!' : ''}</div>}
         </div>
         {h.prompt && !panel && <div className={styles.prompt}><kbd>E</kbd> {h.prompt}</div>}
-        <div className={styles.keysHint}>C character · K skills · J quests · M map · R horse · ESC menu</div>
+        <div className={styles.keysHint}>C character · K skills · J quests · B materials · M map · R ride · ESC menu</div>
         {h.hurt && <div className={styles.hurt} />}
         {h.dead && <div className={styles.deadFx}>You fell… waking up in {Math.ceil(h.deadT)}</div>}
       </>}
@@ -218,7 +227,10 @@ function Panel({ panel, setPanel, close, g, h, refresh, onQuit, toast }) {
   if (panel === 'quests') return wrap('📜 Quests', <QuestPanel g={g} refresh={refresh} />, true)
   if (panel === 'map') return wrap('🗺️ The Kingdom', <BigMap m={h?.map} />, true)
   if (panel === 'shop') return wrap('🧪 Gilda\'s Goods', <ShopPanel g={g} refresh={refresh} />, true)
-  if (panel === 'stable') return wrap('🐴 Hal\'s Stable', <div className={styles.list}><p>{G.horse ? 'You already have a horse! Press R to ride (or whistle for it from far away).' : `Pick a horse — ${HORSE_PRICE} gold.`}</p>{!G.horse && <div className={styles.horses}>{Object.entries(HORSES).map(([c, n]) => <button key={c} className={styles.horseBtn} onClick={() => { if (g.buyHorse(Number(c))) { toast(`🐴 You got a ${n} horse! Press R to ride.`, '#ffd27a'); refresh() } else toast('Not enough gold!') }}><i style={{ background: hex(Number(c)) }} />{n}</button>)}</div>}</div>)
+  if (panel === 'stable') return wrap('🐴 Hal\'s Stable', <StablePanel g={g} refresh={refresh} toast={toast} />, true)
+  if (panel === 'smith') return wrap('⚒️ Dunk\'s Forge', <SmithPanel g={g} refresh={refresh} toast={toast} />, true)
+  if (panel === 'tourney') return wrap('🎺 The Grand Tournament', <TourneyPanel g={g} close={() => setPanel(null)} />, true)
+  if (panel === 'mats') return wrap('🎒 Materials', <MatsList G={G} />)
   if (panel === 'board') { const list = g.board(); return wrap('📜 The Quest Board', <div className={styles.list}><p>New notices go up whenever you finish one.</p>{list.map(q => <div key={q.id} className={styles.qCard}><b>{q.name}</b><small>{q.text}</small><span>Reward: {q.reward.xp} XP · {q.reward.gold} gold</span>{G.quests.active[q.id] ? (G.quests.active[q.id].ready ? <button className={styles.btn} onClick={() => { g.turnIn(q.id); refresh() }}>Claim reward</button> : <i>On it!</i>) : <button className={styles.btn} onClick={() => { g.takeBoard(q.id); refresh() }}>Take it</button>}</div>)}</div>) }
   if (panel.troll) return wrap('🧌 Grumbold the Troll', <Troll g={g} close={close} toast={toast} />)
   if (panel.quest) { const q = QUESTS[panel.quest]; return wrap(`📜 ${q.name}`, <div className={styles.list}><p className={styles.say}>{q.text}</p><span>Reward: {q.reward.xp} XP · {q.reward.gold} gold{q.reward.item ? ` · a ${q.reward.item} item` : ''}{q.reward.potions ? ` · ${q.reward.potions} potions` : ''}</span><div className={styles.row}><button className={styles.bigBtn} onClick={() => { g.accept(panel.quest); close() }}>Accept quest</button><button className={styles.btn} onClick={() => setPanel({ npc: q.giver })}>Not now</button></div></div>) }
@@ -234,7 +246,9 @@ function Panel({ panel, setPanel, close, g, h, refresh, onQuit, toast }) {
       {offers.map(q => <button key={q} className={styles.choice} onClick={() => setPanel({ quest: q })}>❗ {QUESTS[q].name}</button>)}
       {n.shop && <button className={styles.choice} onClick={() => setPanel('shop')}>🛒 Let's trade</button>}
       {n.inn && <button className={styles.choice} onClick={() => { g.rest(); toast('😴 You nap by the fire. All better!', '#7aff8a'); close() }}>🛏️ Rest (heal up, free!)</button>}
-      {n.stable && <button className={styles.choice} onClick={() => setPanel('stable')}>🐴 Horses</button>}
+      {n.stable && <button className={styles.choice} onClick={() => setPanel('stable')}>🐴 Horses… and weirder mounts</button>}
+      {n.smith && (G.quests.done.includes('forge1') || UNLOCK_ALL ? <button className={styles.choice} onClick={() => setPanel('smith')}>⚒️ Forge, upgrade & salvage</button> : !G.quests.active.forge1 && !offers.includes('forge1') ? null : <p className={styles.small}>(The forge opens once Dunk has his iron.)</p>)}
+      {n.herald && <button className={styles.choice} onClick={() => setPanel('tourney')}>🎺 Enter the tournament</button>}
       {id === 'rolf' && <button className={styles.choice} onClick={() => toast(pickRumor(), '#ffd27a')}>👂 Heard any rumors?</button>}
       <button className={styles.choice} onClick={close}>👋 Goodbye</button>
     </div>)
@@ -254,7 +268,7 @@ function Troll({ g, close, toast }) {
     <button className={styles.choice} onClick={close}>👋 Back away slowly</button></div>
 }
 
-function ItemTip({ it, children }) { const r = RARITY[it.rarity]; return <div className={styles.item} style={{ borderColor: r.color }}><b style={{ color: r.color }}>{it.name}</b><small>{r.name} {it.slot} · level {it.level}</small><small>{it.dmg ? `⚔️ ${it.dmg} damage` : `🛡️ ${it.armor} armor`}{Object.entries(it.bonus || {}).map(([k, v]) => ` · +${v}${k === 'crit' ? '% crit' : ' ' + k.toUpperCase()}`).join('')}</small>{children}</div> }
+function ItemTip({ it, children }) { const r = RARITY[it.rarity]; return <div className={styles.item} style={{ borderColor: r.color }}><b style={{ color: r.color }}>{it.name}{it.up ? ` +${it.up}` : ''}</b><small>{r.name} {it.slot} · level {it.level}</small><small>{it.dmg ? `⚔️ ${it.dmg} damage` : `🛡️ ${it.armor} armor`}{Object.entries(it.bonus || {}).map(([k, v]) => ` · +${v}${k === 'crit' ? '% crit' : ' ' + k.toUpperCase()}`).join('')}</small>{children}</div> }
 const SLOT_ICON = { weapon: '⚔️', armor: '👕', helm: '⛑️', ring: '💍' }
 function CharPanel({ g, refresh }) {
   const G = g.G, d = derive(G)
@@ -299,7 +313,19 @@ function ShopPanel({ g, refresh }) {
 }
 
 // ── maps ──
-const ZONE_COL = { village: '#e8d8a8', farm: '#c8e07a', woods: '#2a7a3a', road: '#c8a870', graveyard: '#6a7a6a', hills: '#a8b85a', ruins: '#b8b098' }
+const ZONE_COL = { tourney: '#e8c87a', village: '#e8d8a8', farm: '#c8e07a', woods: '#2a7a3a', road: '#c8a870', graveyard: '#6a7a6a', hills: '#a8b85a', ruins: '#b8b098' }
+function drawDungeon(x, S, m, zoom) {
+  const L = dungeonLayout(m.dun), k = S / (DN * DT) * zoom, whole = zoom <= 1, cx = whole ? S / 2 : S / 2 - (m.px - L.ox) * k, cz = whole ? S / 2 : S / 2 - (m.pz - L.oz) * k
+  x.fillStyle = '#0a0810'; x.fillRect(0, 0, S, S)
+  for (let ty = 0; ty < DN; ty++) for (let tx = 0; tx < DN; tx++) if (L.open[ty * DN + tx]) { x.fillStyle = '#6a5a4a'; x.fillRect(cx + (tx - DN / 2) * DT * k, cz + (ty - DN / 2) * DT * k, DT * k + 0.5, DT * k + 0.5) }
+  const P = (wx, wz) => [cx + (wx - L.ox) * k, cz + (wz - L.oz) * k]
+  x.font = `${Math.max(10, 14 * zoom / 2)}px sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle'
+  { const [a, b] = P(L.exit.x, L.exit.z); x.fillText('🌀', a, b) } { const [a, b] = P(L.bossSpot.x, L.bossSpot.z); x.fillText('💀', a, b) }
+  for (const c of L.chests) { const [a, b] = P(c.x, c.z); x.fillText('📦', a, b) }
+  for (const [ex, ez, t] of m.e) { const [a, b] = P(ex, ez); x.fillStyle = t === 2 ? '#ff2a2a' : '#ff6a4a'; x.beginPath(); x.arc(a, b, t === 2 ? 5 : 2.5, 0, 7); x.fill() }
+  const [ppx, ppz] = whole ? P(m.px, m.pz) : [S / 2, S / 2]
+  x.save(); x.translate(ppx, ppz); x.rotate(-m.yaw + Math.PI); x.fillStyle = '#fff'; x.strokeStyle = '#000'; x.lineWidth = 1.5; x.beginPath(); x.moveTo(0, -7); x.lineTo(5, 6); x.lineTo(0, 3); x.lineTo(-5, 6); x.closePath(); x.fill(); x.stroke(); x.restore()
+}
 function drawMap(x, S, m, big, u = 1) {
   const k = (S / 2 - 4) / WORLD_R, P = (wx, wz) => [S / 2 + wx * k, S / 2 + wz * k]
   x.fillStyle = '#5aa84a'; x.beginPath(); x.arc(S / 2, S / 2, S / 2 - 2, 0, 7); x.fill()
@@ -313,6 +339,7 @@ function drawMap(x, S, m, big, u = 1) {
   for (const [nx, nz, mk] of m.n) if (mk) { const [a, b] = P(nx, nz); x.fillText(mk, a, b) }
   for (const [tx, tz] of m.t) { const [a, b] = P(tx, tz); x.strokeStyle = '#ffd23a'; x.lineWidth = 2 * u; x.beginPath(); x.arc(a, b, (big ? 10 : 7) * u, 0, 7); x.stroke() }
   if (m.horse) { const [a, b] = P(...m.horse); x.fillText('🐴', a, b) }
+  for (const [dx, dz, em] of m.doors || []) { const [a, b] = P(dx, dz); x.fillText(em, a, b) }
   const [pa, pb] = P(m.px, m.pz); x.save(); x.translate(pa, pb); x.scale(u, u); x.rotate(-m.yaw + Math.PI); x.fillStyle = '#fff'; x.strokeStyle = '#000'; x.lineWidth = 1.5; x.beginPath(); x.moveTo(0, -7); x.lineTo(5, 6); x.lineTo(0, 3); x.lineTo(-5, 6); x.closePath(); x.fill(); x.stroke(); x.restore()
 }
 function Minimap({ m }) {
@@ -320,6 +347,7 @@ function Minimap({ m }) {
   useEffect(() => {
     const c = ref.current; if (!c || !m) return
     const x = c.getContext('2d'), S = c.width, zoom = 3.2
+    if (m.dun) { x.save(); x.beginPath(); x.arc(S / 2, S / 2, S / 2 - 2, 0, 7); x.clip(); drawDungeon(x, S, m, 2.4); x.restore(); x.strokeStyle = '#e8d8a8'; x.lineWidth = 3; x.beginPath(); x.arc(S / 2, S / 2, S / 2 - 2, 0, 7); x.stroke(); return }
     x.clearRect(0, 0, S, S); x.save(); x.beginPath(); x.arc(S / 2, S / 2, S / 2 - 2, 0, 7); x.clip()
     // zoomed in around you
     x.setTransform(zoom, 0, 0, zoom, S / 2 - (S / 2 + m.px * (S / 2 - 4) / WORLD_R) * zoom, S / 2 - (S / 2 + m.pz * (S / 2 - 4) / WORLD_R) * zoom)
@@ -330,6 +358,55 @@ function Minimap({ m }) {
 }
 function BigMap({ m }) {
   const ref = useRef(null)
-  useEffect(() => { const c = ref.current; if (!c) return; const x = c.getContext('2d'); x.clearRect(0, 0, c.width, c.height); drawMap(x, c.width, m, true) })
+  useEffect(() => { const c = ref.current; if (!c) return; const x = c.getContext('2d'); x.clearRect(0, 0, c.width, c.height); if (m?.dun) drawDungeon(x, c.width, m, 1); else drawMap(x, c.width, m, true) })
   return <canvas ref={ref} width={560} height={560} className={styles.bigMap} />
+}
+
+// ── part 2 panels ──
+function MatsList({ G }) {
+  return <div className={styles.mats}>{Object.entries(MATS).map(([k, m]) => <span key={k} className={m.trophy ? styles.trophy : ''}>{m.emoji} <b>{G.mats[k] || 0}</b> {m.name}</span>)}<small>Iron ore: mine ⛏️ rocks (E) in the Goblin Hills and Old Ruins. Leather: wolves, boars, bears. Bones: skeletons & ghosts. Gems: big monsters and treasure chests. Trophies: dungeon bosses!</small></div>
+}
+const needText = (need, G) => Object.entries(need).filter(([, n]) => n).map(([k, n]) => k === 'trophy' ? `🏆 1 boss trophy` : `${MATS[k].emoji}${G.mats[k] || 0}/${n}`).join(' · ')
+function SmithPanel({ g, refresh, toast }) {
+  const G = g.G, [slot, setSlot] = useState('weapon'), [tab, setTab] = useState('forge')
+  return <div className={styles.list}>
+    <div className={styles.tabs}>{[['forge', '🔨 Forge new gear'], ['upgrade', '⬆️ Upgrade'], ['salvage', '♻️ Salvage']].map(([k, n]) => <button key={k} className={tab === k ? styles.tabOn : ''} onClick={() => setTab(k)}>{n}</button>)}</div>
+    <MatsList G={G} />
+    {tab === 'forge' && <>
+      <p className={styles.say}>"Pick what to make, and how fancy. Better gear needs better stuff!"</p>
+      <div className={styles.tabs}>{['weapon', 'armor', 'helm', 'ring'].map(k => <button key={k} className={slot === k ? styles.tabOn : ''} onClick={() => setSlot(k)}>{SLOT_ICON[k]} {k}</button>)}</div>
+      {FORGE.map(f => { const ok = g.hasMats(f.need) && (G.gold >= f.gold || UNLOCK_ALL); return <div key={f.id} className={styles.shopRow}><span style={{ color: RARITY[f.rarity].color }}>◆</span><div><b style={{ color: RARITY[f.rarity].color }}>{f.name} {slot} ({RARITY[f.rarity].name})</b><small>{f.desc} Needs {needText(f.need, G)} · 🪙{UNLOCK_ALL ? 0 : f.gold}</small></div><button className={styles.btn} disabled={!ok} onClick={() => { const it = g.forge(slot, f.id); if (it) { toast(`⚒️ CLANG! You got ${it.name}!`, RARITY[it.rarity].color); refresh() } }}>Forge</button></div> })}
+    </>}
+    {tab === 'upgrade' && <>
+      <p className={styles.say}>"Bring me your gear and I'll make it stronger. Up to +{MAX_UPGRADE}!"</p>
+      {['weapon', 'armor', 'helm', 'ring'].map(k => { const it = G.eq[k]; if (!it) return <div key={k} className={styles.eqRow}><span>{SLOT_ICON[k]}</span><i>nothing equipped</i></div>; const n = it.up || 0, c = upgradeCost(n), ok = n < MAX_UPGRADE && g.hasMats({ iron: c.iron, gem: c.gem }) && (G.gold >= c.gold || UNLOCK_ALL); return <div key={k} className={styles.eqRow}><span>{SLOT_ICON[k]}</span><ItemTip it={it}>{n < MAX_UPGRADE ? <div className={styles.row}><small>Next: +{n + 1} · ⛏️{c.iron}{c.gem ? ` 💎${c.gem}` : ''} · 🪙{UNLOCK_ALL ? 0 : c.gold}</small><button className={styles.mini} disabled={!ok} onClick={() => { if (g.upgrade(k)) { toast(`⬆️ ${it.name} is now +${it.up}!`, '#ffd27a'); refresh() } }}>Upgrade</button></div> : <small>MAXED OUT! ✨</small>}</ItemTip></div> })}
+    </>}
+    {tab === 'salvage' && <>
+      <p className={styles.say}>"Got junk? I'll melt it down into materials."</p>
+      <div className={styles.inv}>{G.inv.length === 0 && <small>Your bag is empty.</small>}{G.inv.map((it, i) => <ItemTip key={it.id} it={it}><button className={styles.mini} onClick={() => { const got = g.salvage(i); if (got) { toast(`♻️ Got ${Object.entries(got).map(([k, n]) => `${MATS[k].emoji}${n}`).join(' ')}`, '#ffd27a'); refresh() } }}>Salvage → {Object.entries(salvageOf(it)).map(([k, n]) => `${MATS[k].emoji}${n}`).join(' ')}</button></ItemTip>)}</div>
+    </>}
+  </div>
+}
+function StablePanel({ g, refresh, toast }) {
+  const G = g.G, [color, setColor] = useState(Number(Object.keys(HORSES)[0]))
+  return <div className={styles.list}>
+    <p className={styles.say}>"Horses, boars, goats… and one VERY big chicken. Pick your ride! Press R to ride it."</p>
+    {Object.entries(MOUNTS).map(([k, M0]) => { const own = !!G.mounts[k], active = G.mount === k, lock = G.level < M0.level && !UNLOCK_ALL; return <div key={k} className={styles.shopRow}><span>{M0.emoji}</span><div><b>{M0.name}{active ? ' ✅ (riding this one)' : ''}</b><small>{M0.desc} Speed ×{M0.speed}{lock ? ` · level ${M0.level}+` : ''}</small>{k === 'horse' && !own && <div className={styles.horses}>{Object.entries(HORSES).map(([c, n]) => <button key={c} className={`${styles.horseBtn} ${color === Number(c) ? styles.tabOn : ''}`} onClick={() => setColor(Number(c))}><i style={{ background: hex(Number(c)) }} />{n}</button>)}</div>}</div>{own ? <button className={styles.btn} disabled={active} onClick={() => { g.setMount(k); refresh() }}>{active ? 'Yours!' : 'Ride this one'}</button> : <button className={styles.btn} disabled={lock} onClick={() => { if (g.buyMount(k, k === 'horse' ? color : undefined)) { toast(`${M0.emoji} You got a ${M0.name}! Press R to ride.`, '#ffd27a'); refresh() } else toast('Not enough gold!') }}>🪙 {UNLOCK_ALL ? 0 : M0.price}</button>}</div> })}
+  </div>
+}
+function TourneyPanel({ g, close }) {
+  const G = g.G
+  return <div className={styles.list}>
+    <p className={styles.say}>"HEAR YE! Three contests, three rounds each. Win bronze to try silver, win silver to try GOLD. Win every gold and you'll be CHAMPION OF DRAGONSPIRE!"</p>
+    {Object.entries(TOURNEY).map(([k, T]) => { const have = G.tourney[k] || 0; return <div key={k} className={styles.qCard}><b>{T.emoji} {T.name} <span className={styles.medals}>{[0, 1, 2].map(r => <i key={r} className={r < have ? styles.medalOn : ''}>{MEDALS[r].split(' ')[0]}</i>)}</span></b><small>{T.desc}</small><div className={styles.row}>{[0, 1, 2].map(r => <button key={r} className={styles.mini} disabled={r > have && !UNLOCK_ALL} onClick={() => { if (g.startTourney(k, r)) close() }}>{MEDALS[r]}{r < have ? ' ✓' : ''} · prize 🪙{TOURNEY_PRIZE[r].gold}</button>)}</div></div> })}
+    {G.flags.champion && <p>🏆 You are the CHAMPION OF DRAGONSPIRE!</p>}
+  </div>
+}
+function TourHud({ t }) {
+  if (t.event === 'archery') return <div className={styles.tourHud}><b>🎯 {Math.max(0, Math.ceil(t.time))}s</b><span>Targets: {t.score} / {t.goal}</span><small>Click to shoot · aim with the mouse</small></div>
+  if (t.event === 'duel') return <div className={styles.tourHud}><b>⚔️ Sword Fight</b>{t.foe && <><span>{t.foe.name}</span><div className={styles.tourBar}><i style={{ width: `${Math.max(0, t.foe.hp / t.foe.max * 100)}%` }} /></div></>}<small>Make them yield! (If your health runs out, you lose the round.)</small></div>
+  const pos = (v) => `${50 + v * 40}%`
+  return <div className={styles.tourHud}><b>🐴 Joust · pass {Math.min(3, (t.pass || 0) + 1)} · You {t.you >= 10 ? 'WIN' : t.you} – {t.them} Them</b>
+    <div className={styles.aimBar}><i className={styles.shieldMark} style={{ left: pos(t.shield || 0), width: `${t.tol * 40}%` }} /><i className={styles.lanceMark} style={{ left: pos(t.aim || 0) }} /></div>
+    <small>{t.strike ? '⚔️ LANCE DOWN!' : 'A/D: move your lance (gold) onto their shield (red) · SPACE to strike as you meet!'}</small></div>
 }

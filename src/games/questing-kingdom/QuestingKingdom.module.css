@@ -145,3 +145,23 @@ kbd { background: #fff8e0; color: #3a1a0a; border-radius: 5px; padding: 0 6px; f
 .horseBtn { font-family: inherit; font-weight: 800; display: flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 10px; border: 2px solid #c8a060; background: rgba(0, 0, 0, 0.3); color: #fff; cursor: pointer; }
 .horseBtn i { width: 22px; height: 22px; border-radius: 50%; border: 2px solid #fff; }
 .bigMap { width: min(560px, 80vh); height: min(560px, 80vh); align-self: center; }
+
+/* ── part 2 ── */
+.tabs { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; }
+.tabs button { font-family: inherit; font-weight: 800; font-size: 13px; padding: 5px 12px; border-radius: 9px; border: 2px solid #c8a060; background: rgba(0, 0, 0, 0.3); color: #fff; cursor: pointer; text-transform: capitalize; }
+.tabOn { background: #c8a060 !important; color: #3a1a0a !important; }
+.mats { display: flex; flex-wrap: wrap; gap: 6px 14px; justify-content: center; font-size: 14px; }
+.mats small { width: 100%; text-align: center; opacity: 0.75; font-size: 12px; }
+.trophy { color: #ffd86a; }
+.medals { margin-left: 8px; }
+.medals i { font-style: normal; opacity: 0.25; margin-right: 2px; }
+.medals .medalOn { opacity: 1; }
+.dunTag { position: absolute; left: 50%; top: 12px; transform: translateX(-50%); background: rgba(20, 12, 4, 0.75); border: 2px solid #c8a060; color: #ffe8a0; padding: 4px 14px; border-radius: 10px; font-weight: 800; pointer-events: none; }
+.tourHud { position: absolute; left: 50%; top: 56px; transform: translateX(-50%); background: rgba(20, 12, 4, 0.8); border: 3px solid #ffd86a; border-radius: 14px; padding: 8px 18px; display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 300px; color: #fff; pointer-events: none; }
+.tourHud b { color: #ffd86a; font-size: 20px; font-family: Georgia, serif; }
+.tourHud small { opacity: 0.85; font-size: 12px; }
+.tourBar { width: 260px; height: 12px; background: #1a1a1a; border-radius: 6px; overflow: hidden; }
+.tourBar i { display: block; height: 100%; background: #e84a5a; }
+.aimBar { position: relative; width: 300px; height: 22px; background: rgba(255, 255, 255, 0.15); border-radius: 11px; }
+.shieldMark { position: absolute; top: 2px; height: 18px; transform: translateX(-50%); background: #d83a3a; border-radius: 9px; }
+.lanceMark { position: absolute; top: -4px; width: 8px; height: 30px; transform: translateX(-50%); background: #ffd86a; border-radius: 4px; box-shadow: 0 0 8px #ffd86a; }

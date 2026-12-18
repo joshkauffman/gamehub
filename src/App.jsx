@@ -1,5 +1,5 @@
 import { lazy, Suspense } from 'react'
-import { Routes, Route } from 'react-router-dom'
+import { Routes, Route, Navigate } from 'react-router-dom'
 import { HorrorModeProvider } from './HorrorMode.jsx'
 import Home from './pages/Home.jsx'
 import { usePlayTracker } from './hub/usePlayTracker.js'
@@ -136,7 +136,8 @@ export default function App() {
         <Route path="/rabbit-hole" element={<RabbitHole />} />
         <Route path="/the-game" element={<TheGame />} />
         <Route path="/wizard-wars" element={<WizardWars />} />
-        <Route path="/questing-kingdom" element={<QuestingKingdom />} />
+        <Route path="/dragonspire" element={<QuestingKingdom />} />
+        <Route path="/questing-kingdom" element={<Navigate to="/dragonspire" replace />} />
         {CharacterLab && <Route path="/dev/characters" element={<Suspense fallback={null}><CharacterLab /></Suspense>} />}
         <Route path="/school-prep/print" element={<PrintWorksheet />} />
         <Route path="/hudson-school-practice" element={<HudsonSchoolPractice />} />

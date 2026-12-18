@@ -1,7 +1,8 @@
 // ── The Questing Kingdom: the land (terrain, river, roads, village, decor) ──
 import * as THREE from 'three'
 import { toonMat } from '../shared/charKit.js'
-import { WORLD_R, riverX, RIVER_W, BRIDGE, VILLAGE, ZONES, MILL, XSPOT, NPCS } from './data.js'
+import { WORLD_R, riverX, RIVER_W, BRIDGE, VILLAGE, ZONES, MILL, XSPOT, NPCS, DUNGEONS, TF } from './data.js'
+import { makeTarget } from './models.js'
 
 const smooth = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t) }
 const M = (c, e) => toonMat(c, e)
@@ -16,6 +17,7 @@ export const ROADS = [
   [[BRIDGE.x + 6, 0], [104, 40], [125, 80]],
   [[0, 0], [15, 35], [30, 72], [0, 98], [-40, 108]],
   [[0, 0], [25, -30], [MILL.x - 4, MILL.z + 4]],
+  [[0, 0], [8, -40], [15, -62]],
 ]
 function distSeg(px, pz, ax, az, bx, bz) { const dx = bx - ax, dz = bz - az, l2 = dx * dx + dz * dz; let t = l2 ? ((px - ax) * dx + (pz - az) * dz) / l2 : 0; t = Math.max(0, Math.min(1, t)); return Math.hypot(px - ax - dx * t, pz - az - dz * t) }
 export function roadDist(x, z) { let d = 1e9; for (const r of ROADS) for (let i = 0; i < r.length - 1; i++) d = Math.min(d, distSeg(x, z, r[i][0], r[i][1], r[i + 1][0], r[i + 1][1])); return d }
@@ -24,6 +26,7 @@ export const inRiver = (x, z) => Math.abs(x - riverX(z)) < RIVER_W / 2 + 0.3 && 
 
 // height of the ground
 export function groundH(x, z) {
+  if (x > 700) return 0 // the dungeons (far away) have flat floors
   if (onBridge(x, z)) return 0.55
   const vd = Math.hypot(x - VILLAGE.x, z - VILLAGE.z)
   let h = smooth(VILLAGE.r, VILLAGE.r + 25, vd) * (1.4 * Math.sin(x * 0.04) * Math.cos(z * 0.035) + 0.8 * Math.sin(x * 0.09 + z * 0.06) + 0.4 * Math.cos(z * 0.13 - x * 0.05))
@@ -155,7 +158,7 @@ export function buildWorld(scene) {
   for (const [x, z, col] of [[-10, -8, 0xd83a3a], [10, -6, 0x3a6ad8], [-8, 10, 0xe8c83a]]) { const s = new THREE.Group(); s.position.set(x, groundH(x, z), z); for (const a of [[-1, -0.6], [1, -0.6], [-1, 0.6], [1, 0.6]]) s.add(mesh(new THREE.BoxGeometry(0.12, 2.2, 0.12), M(0x6a4020), a[0], 1.1, a[1])); s.add(mesh(new THREE.BoxGeometry(2.3, 0.8, 1.4), M(0x9a6a3a), 0, 0.5, 0)); const aw = mesh(new THREE.BoxGeometry(2.6, 0.1, 1.8), M(col), 0, 2.25, 0); aw.rotation.x = 0.15; s.add(aw); for (let i = 0; i < 4; i++) s.add(mesh(new THREE.SphereGeometry(0.15, 8, 6), M([0xff5a3a, 0xffd23a, 0x5ac05a, 0xff8a3a][i]), -0.7 + i * 0.45, 1, 0)); g.add(s); circles.push({ x, z, r: 1.4 }) }
   // the graveyard fence, the goblin camp, the ruins
   const placed = {}, add = (k, x, z, s = 1, ry = rand() * 6.28) => { (placed[k] ||= []).push({ x, z, s, ry }); const r = DECOR[k].r * s; if (r) circles.push({ x, z, r }) }
-  const clearOf = (x, z, r) => Math.hypot(x, z) > VILLAGE.r + 4 + r && roadDist(x, z) > 3.5 + r && Math.abs(x - riverX(z)) > RIVER_W / 2 + 3 + r && Math.hypot(x - MILL.x, z - MILL.z) > 9 && Math.hypot(x + 62, z - 16) > 10 && Math.hypot(x, z) < WORLD_R - 4
+  const clearOf = (x, z, r) => Math.hypot(x - TF.c.x, z - TF.c.z) > ZONES.tourney.r + 2 + r && Object.values(DUNGEONS).every(D => Math.hypot(x - D.door.x, z - D.door.z) > 7 + r) && Math.hypot(x, z) > VILLAGE.r + 4 + r && roadDist(x, z) > 3.5 + r && Math.abs(x - riverX(z)) > RIVER_W / 2 + 3 + r && Math.hypot(x - MILL.x, z - MILL.z) > 9 && Math.hypot(x + 62, z - 16) > 10 && Math.hypot(x, z) < WORLD_R - 4
   const zoneOf = (x, z) => Object.entries(ZONES).find(([k, Z]) => k !== 'village' && Math.hypot(x - Z.x, z - Z.z) < Z.r)?.[0]
   for (let i = 0; i < 1400; i++) {
     const a = rand() * 6.28, d = Math.sqrt(rand()) * (WORLD_R + 6), x = Math.cos(a) * d, z = Math.sin(a) * d, zn = zoneOf(x, z)
@@ -179,7 +182,63 @@ export function buildWorld(scene) {
   for (const [k, spots] of Object.entries(placed)) place(g, k, spots)
   // glowmoss in the woods
   for (let i = 0; i < 14; i++) { const a = rand() * 6.28, d = 8 + rand() * (ZONES.woods.r - 10), x = ZONES.woods.x + Math.cos(a) * d, z = ZONES.woods.z + Math.sin(a) * d; const m = new THREE.Group(); m.position.set(x, groundH(x, z), z); for (let k = 0; k < 5; k++) { const b = mesh(new THREE.SphereGeometry(0.16, 8, 6), new THREE.MeshBasicMaterial({ color: 0x6ae0ff }), Math.cos(k * 1.3) * 0.3, 0.12, Math.sin(k * 1.3) * 0.3); m.add(b) } const gl = emojiSprite('✨', 0.8); gl.position.y = 0.8; m.add(gl); g.add(m); gatherSpots.push({ id: 'glowmoss' + i, node: 'glowmoss', x, z, mesh: m }) }
+  // ── part 2: iron ore rocks (press E to mine) ──
+  const ore = [[118, -40], [140, -70], [125, -75], [150, -50], [112, 92], [138, 78], [120, 70], [44, 82], [-30, 60], [100, -15], [160, -20], [-120, 20]]
+  ore.forEach(([x, z], i) => { const m = new THREE.Group(); m.position.set(x, groundH(x, z), z); const rk = mesh(new THREE.IcosahedronGeometry(1, 0), M(0x6a6460, { flatShading: true }), 0, 0.5, 0); rk.scale.set(1.2, 0.9, 1); m.add(rk); for (let k = 0; k < 5; k++) { const fl = mesh(new THREE.OctahedronGeometry(0.16), new THREE.MeshBasicMaterial({ color: k % 2 ? 0xd8d8e0 : 0xe08a4a }), Math.cos(k * 1.3) * 0.8, 0.5 + Math.sin(k) * 0.35, Math.sin(k * 1.3) * 0.7); m.add(fl) } const sp = emojiSprite('⛏️', 0.8); sp.position.y = 1.9; m.add(sp); g.add(m); circles.push({ x, z, r: 1.1 }); gatherSpots.push({ id: 'ore' + i, node: 'ore', x, z, mesh: m }) })
+  // ── part 2: dungeon doorways ──
+  const doors = {}
+  for (const [id, D] of Object.entries(DUNGEONS)) {
+    const d = new THREE.Group(), x = D.door.x, z = D.door.z; d.position.set(x, groundH(x, z), z); d.rotation.y = Math.atan2(-x, -z)
+    const stone = id === 'crypt' ? 0x7a7a88 : id === 'nest' ? 0x5a5a4a : 0x8a7a5a
+    for (const s of [-1, 1]) d.add(mesh(new THREE.BoxGeometry(1.1, 4.2, 1.1), M(stone, { flatShading: true }), s * 2, 2.1, 0))
+    d.add(mesh(new THREE.BoxGeometry(5.4, 1, 1.3), M(stone, { flatShading: true }), 0, 4.6, 0))
+    d.add(mesh(new THREE.ConeGeometry(2.4, 2, 4), M(stone, { flatShading: true }), 0, 3.8, -1.4))
+    const dark = mesh(new THREE.PlaneGeometry(2.9, 4.1), new THREE.MeshBasicMaterial({ color: 0x050308 }), 0, 2.05, 0.05); d.add(dark)
+    for (let k = 0; k < 4; k++) d.add(mesh(new THREE.BoxGeometry(3, 0.3, 0.6), M(stone), 0, 0.15 - k * 0.0, 0.6 + k * 0.5))
+    for (const s of [-1, 1]) { const t = new THREE.Group(); t.add(mesh(new THREE.CylinderGeometry(0.07, 0.07, 1, 6), M(0x5a3a1a))); t.add(mesh(new THREE.ConeGeometry(0.18, 0.45, 6), new THREE.MeshBasicMaterial({ color: 0xffa040 }), 0, 0.7, 0)); t.position.set(s * 2.9, 2.2, 0.6); d.add(t) }
+    if (id === 'nest') for (let k = 0; k < 6; k++) { const w = mesh(new THREE.TorusGeometry(0.6 + k * 0.2, 0.03, 4, 10), new THREE.MeshBasicMaterial({ color: 0xf0f0f0 }), (k - 2.5) * 0.6, 3 + (k % 2) * 0.6, 0.6); d.add(w) }
+    if (id === 'crypt') for (const s of [-1, 1]) d.add(mesh(new THREE.SphereGeometry(0.4, 10, 8), M(0xf0ecd8), s * 2, 5.3, 0))
+    const sp = emojiSprite(D.emoji, 1.8); sp.position.y = 6.4; d.add(sp)
+    g.add(d); for (const s of [-1, 1]) circles.push({ x: x + Math.cos(d.rotation.y) * s * 2, z: z - Math.sin(d.rotation.y) * s * 2, r: 0.8 })
+    doors[id] = { x, z, group: d }
+  }
+  // ── part 2: the Tourney Field ──
+  const C = TF.c
+  { // fence around it
+    const fence = new THREE.Group(); for (let a = 0; a < Math.PI * 2; a += 0.09) { if (Math.abs(a - Math.PI * 0.5) < 0.18) continue; const x = C.x + Math.cos(a) * 23, z = C.z + Math.sin(a) * 23; fence.add(mesh(new THREE.BoxGeometry(0.18, 1.2, 0.18), M(0x8a5a2a), x, groundH(x, z) + 0.6, z)); const x2 = C.x + Math.cos(a + 0.09) * 23, z2 = C.z + Math.sin(a + 0.09) * 23; const rail = mesh(new THREE.BoxGeometry(0.1, 0.12, Math.hypot(x2 - x, z2 - z)), M(0x9a6a3a), (x + x2) / 2, groundH(x, z) + 0.9, (z + z2) / 2); rail.rotation.y = Math.atan2(x2 - x, z2 - z); fence.add(rail) } g.add(fence)
+    // banners on poles
+    const cols = [0xd83a3a, 0x3a6ad8, 0xe8c83a, 0x3ac06a, 0xa83ad8]
+    for (let k = 0; k < 10; k++) { const a = k / 10 * Math.PI * 2 + 0.3, x = C.x + Math.cos(a) * 23.5, z = C.z + Math.sin(a) * 23.5, gy = groundH(x, z); g.add(mesh(new THREE.CylinderGeometry(0.08, 0.08, 5, 6), M(0x6a4020), x, gy + 2.5, z)); const fl = mesh(new THREE.PlaneGeometry(1.2, 0.8), M(cols[k % 5], { side: THREE.DoubleSide }), x + 0.6, gy + 4.5, z); g.add(fl) }
+    // the grandstand
+    const st = new THREE.Group(); st.position.set(C.x - 9, groundH(C.x - 9, C.z + 17), C.z + 17)
+    for (let r = 0; r < 3; r++) st.add(mesh(new THREE.BoxGeometry(12, 0.5, 1.4), M(0x9a6a3a), 0, 0.5 + r * 0.7, r * 1.2))
+    st.add(mesh(new THREE.BoxGeometry(12.6, 0.2, 4.4), M(0xd83a3a), 0, 4.2, 1.2)); for (const sx of [-6, 6]) for (const sz of [-0.6, 3]) st.add(mesh(new THREE.BoxGeometry(0.2, 4.2, 0.2), M(0x6a4020), sx, 2.1, sz))
+    const skins = [0xf2c8a0, 0xd8a07a, 0x9a6a4a, 0x6a9a4a, 0xf0a04a]
+    for (let r = 0; r < 3; r++) for (let k = 0; k < 9; k++) { if ((k + r) % 3 === 0) continue; const p = new THREE.Group(); p.position.set(-5 + k * 1.25, 1 + r * 0.7, r * 1.2); p.add(mesh(new THREE.CylinderGeometry(0.25, 0.3, 0.6, 8), M(cols[(k + r) % 5]), 0, 0.3, 0)); p.add(mesh(new THREE.SphereGeometry(0.24, 10, 8), M(skins[(k * 3 + r) % 5]), 0, 0.8, 0)); p.userData.cheer = k + r; st.add(p) }
+    g.add(st); boxes.push({ x: st.position.x, z: st.position.z + 1.2, hw: 6.3, hd: 2.2 })
+    // striped tents
+    for (const [tx, tz, c1] of [[C.x - 19, C.z + 6, 0xd83a3a], [C.x + 19, C.z - 4, 0x3a6ad8]]) { const t = new THREE.Group(); t.position.set(tx, groundH(tx, tz), tz); for (let k = 0; k < 8; k++) { const seg = mesh(new THREE.CylinderGeometry(0.01, 2.6, 3, 8, 1, true, k / 8 * Math.PI * 2, Math.PI / 4), M(k % 2 ? 0xffffff : c1, { side: THREE.DoubleSide }), 0, 1.5, 0); t.add(seg) } t.add(mesh(new THREE.CylinderGeometry(0.06, 0.06, 1.2, 6), M(0x6a4020), 0, 3.4, 0)); t.add(mesh(new THREE.PlaneGeometry(0.7, 0.45), M(c1, { side: THREE.DoubleSide }), 0.35, 3.8, 0)); g.add(t); circles.push({ x: tx, z: tz, r: 2.4 }) }
+    // archery: the shooting line and the target boards
+    const line = mesh(new THREE.BoxGeometry(6, 0.04, 0.3), new THREE.MeshBasicMaterial({ color: 0xffffff }), TF.archery.x, groundH(TF.archery.x, TF.archery.z) + 0.05, TF.archery.z - 1.5); g.add(line)
+    const sign = emojiSprite('🎯', 1.4); sign.position.set(TF.archery.x - 4, groundH(TF.archery.x, TF.archery.z) + 3, TF.archery.z); g.add(sign)
+    // the dueling ring
+    const R0 = TF.ring, rg = new THREE.Group(); rg.position.set(R0.x, groundH(R0.x, R0.z), R0.z)
+    rg.add(mesh(new THREE.CylinderGeometry(R0.r, R0.r + 0.3, 0.25, 40), M(0xd8c890), 0, 0.12, 0))
+    for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2; rg.add(mesh(new THREE.CylinderGeometry(0.12, 0.12, 1.5, 6), M(0x8a5a2a), Math.cos(a) * R0.r, 0.75, Math.sin(a) * R0.r)) }
+    const rope = mesh(new THREE.TorusGeometry(R0.r, 0.05, 6, 48), M(0xd83a3a), 0, 1.2, 0); rope.rotation.x = Math.PI / 2; rg.add(rope)
+    const sw = emojiSprite('⚔️', 1.4); sw.position.y = 3; rg.add(sw); g.add(rg)
+    // the jousting lists: a long barrier with two lanes
+    const L0 = TF.lane, lx = (L0.x0 + L0.x1) / 2, lg = new THREE.Group(); lg.position.set(lx, groundH(lx, L0.z), L0.z)
+    lg.add(mesh(new THREE.BoxGeometry(L0.x1 - L0.x0, 0.2, 0.15), M(0xffffff), 0, 1.1, 0))
+    for (let k = 0; k <= 10; k++) { const x = -(L0.x1 - L0.x0) / 2 + k * (L0.x1 - L0.x0) / 10; lg.add(mesh(new THREE.BoxGeometry(0.15, 1.2, 0.15), M(k % 2 ? 0xd83a3a : 0x3a6ad8), x, 0.6, 0)) }
+    lg.add(mesh(new THREE.BoxGeometry(L0.x1 - L0.x0, 0.03, 5.6), M(0xc8b080), 0, 0.03, 0))
+    const js = emojiSprite('🐴', 1.4); js.position.set(-(L0.x1 - L0.x0) / 2 - 1, 3, 0); lg.add(js); g.add(lg)
+    boxes.push({ x: lx, z: L0.z, hw: (L0.x1 - L0.x0) / 2, hd: 0.15 })
+  }
+  // practice targets (the real ones pop up during the contest)
+  const decoTargets = []
+  for (let k = 0; k < 3; k++) { const t = makeTarget(); const x = TF.targets.x0 + 2 + k * 4.5, z = TF.targets.z0 + 2 + (k % 2) * 3; t.position.set(x, groundH(x, z), z); t.rotation.y = Math.atan2(TF.archery.x - x, TF.archery.z - z); g.add(t); decoTargets.push(t) }
   // the treasure X in the ruins
   const X = new THREE.Group(); X.position.set(XSPOT.x, groundH(XSPOT.x, XSPOT.z) + 0.06, XSPOT.z); for (const s of [-1, 1]) { const b = mesh(new THREE.BoxGeometry(2.6, 0.04, 0.4), new THREE.MeshBasicMaterial({ color: 0xd82a2a })); b.rotation.y = s * Math.PI / 4; X.add(b) } g.add(X)
-  return { group: g, boxes, circles, gatherSpots, wheel, X }
+  return { group: g, boxes, circles, gatherSpots, wheel, X, doors, decoTargets }
 }

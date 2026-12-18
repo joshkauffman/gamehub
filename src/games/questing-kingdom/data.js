@@ -1,7 +1,8 @@
-// ── The Questing Kingdom: the data ─────────────────────────────────────
+// ── Dragonspire: the data ────────────────────────────────────────────────
 // A medieval world: pick a race and a class, walk around doing quests,
 // get loot, level up (stat points AND a skill tree), learn spells, buy a
 // horse… Part 1: the village of Brightwater and the lands around it.
+// Part 2: dungeons, the blacksmith & crafting, weird mounts, tournaments.
 
 export const SAVE_KEY = 'questing-kingdom-v1'
 export const MAX_LEVEL = 30
@@ -107,6 +108,12 @@ export const ENEMIES = {
   // bosses
   troll: { name: 'Grumbold the Bridge Troll', model: 'troll', color: 0x7a9a7a, hp: 700, dmg: 18, speed: 3.6, range: 3.6, ai: 'boss', xp: 250, gold: [60, 60], size: 1.5, boss: true, moves: ['slam', 'slam', 'stomp', 'throw'] },
   goblinchief: { name: 'Gnashgut the Goblin Chief', model: 'chief', color: 0x5a9a3a, hp: 900, dmg: 20, speed: 4, range: 3, ai: 'boss', xp: 350, gold: [80, 80], size: 1.6, boss: true, moves: ['slam', 'summon', 'throw', 'stomp'], minion: 'goblin' },
+  // ── part 2: dungeon bosses, and tournament folk ──
+  spiderqueen: { name: 'Skittera the Spider Queen', model: 'spider', color: 0x6a2a8a, hp: 900, dmg: 18, speed: 5, range: 3.4, ai: 'boss', xp: 380, gold: [90, 90], size: 2.6, boss: true, moves: ['slam', 'summon', 'throw', 'charge'], minion: 'spider', shot: 'poison' },
+  gobking: { name: 'Grubbok the Goblin King', model: 'chief', color: 0x3a8a5a, hp: 1300, dmg: 24, speed: 4.2, range: 3.2, ai: 'boss', xp: 520, gold: [130, 130], size: 1.9, boss: true, moves: ['slam', 'summon', 'stomp', 'throw', 'charge'], minion: 'goblin' },
+  bonedragon: { name: 'Ossyrax the Bone Dragon', model: 'ww:dragon', color: 0xe8e0c8, hp: 1700, dmg: 28, speed: 4, range: 3.6, ai: 'boss', xp: 700, gold: [180, 180], size: 1.7, boss: true, moves: ['slam', 'throw', 'stomp', 'summon', 'charge'], minion: 'skeleton', shot: 'shadow' },
+  target: { name: 'Target', model: 'target', color: 0xd83a3a, hp: 1, dmg: 0, speed: 0, range: 0, ai: 'target', xp: 0, gold: [0, 0], target: true },
+  champion: { name: 'Tourney Champion', model: 'champion', color: 0x3a5ad0, hp: 150, dmg: 9, speed: 4.8, range: 2.2, ai: 'melee', xp: 0, gold: [0, 0], duel: true },
   ghostknight: { name: 'Sir Rattlebones the Ghost Knight', model: 'ghostknight', color: 0xd8e8ff, hp: 1000, dmg: 22, speed: 4.4, range: 3, ai: 'boss', xp: 400, gold: [90, 90], size: 1.4, boss: true, moves: ['slam', 'charge', 'summon', 'throw'], minion: 'skeleton', shot: 'shadow' },
 }
 export const enemyStats = (def, lvl) => ({ hp: Math.round(def.hp * (1 + 0.28 * (lvl - 1))), dmg: def.dmg * (1 + 0.18 * (lvl - 1)), xp: Math.round(def.xp * (1 + 0.2 * (lvl - 1))) })
@@ -125,7 +132,47 @@ export const ZONES = {
   graveyard: { name: 'The Old Graveyard', x: -45, z: 110, r: 28, spawns: [['skeleton', 6, 6, 8], ['ghost', 3, 6, 8]], boss: ['ghostknight', 9, -45, 122] },
   hills: { name: 'Goblin Hills', x: 130, z: -55, r: 42, spawns: [['goblin', 7, 5, 7], ['goblinshaman', 3, 5, 7], ['boar', 2, 5, 6]], boss: ['goblinchief', 8, 145, -75], east: true },
   ruins: { name: 'The Old Ruins', x: 128, z: 85, r: 32, spawns: [['ogre', 3, 10, 12], ['skeleton', 4, 9, 11]], east: true },
+  tourney: { name: 'The Tourney Field', x: 15, z: -88, r: 24, safe: true },
 }
+// ── part 2: dungeons ── each is a separate place far to the east; you go in through a doorway
+export const DUNGEONS = {
+  nest: { name: 'The Spider Queen\'s Nest', emoji: '🕸️', door: { x: -108, z: -60 }, minLevel: 4, lvl: [4, 6], seed: 11, monsters: ['spider', 'spider', 'wolf'], boss: 'spiderqueen', trophy: 'queensilk', floor: 0x3a3428, wall: 0x5a4a38, light: 0x9a7aff, quest: 'nest' },
+  warrens: { name: 'The Goblin Warrens', emoji: '⛏️', door: { x: 152, z: -32 }, minLevel: 6, lvl: [6, 8], seed: 23, monsters: ['goblin', 'goblin', 'goblinshaman', 'boar'], boss: 'gobking', trophy: 'gobsteel', floor: 0x4a3a28, wall: 0x6a5a40, light: 0xffa04a, east: true, quest: 'warrens' },
+  crypt: { name: 'The Crypt of Bones', emoji: '⚰️', door: { x: -62, z: 128 }, minLevel: 8, lvl: [8, 10], seed: 37, monsters: ['skeleton', 'skeleton', 'ghost'], boss: 'bonedragon', trophy: 'soulshard', floor: 0x34343c, wall: 0x50505c, light: 0x6ae0ff, quest: 'story3' },
+}
+export const DUNGEON_X = 1000 // dungeons live at x ≥ this
+export const inDungeonArea = (x) => x > 700
+// ── part 2: crafting materials ──
+export const MATS = {
+  iron: { name: 'Iron Ore', emoji: '⛏️' }, leather: { name: 'Leather', emoji: '🟫' }, bone: { name: 'Bones', emoji: '🦴' }, gem: { name: 'Gems', emoji: '💎' },
+  queensilk: { name: 'Queen\'s Silk', emoji: '🕸️', trophy: true }, gobsteel: { name: 'Goblin King\'s Steel', emoji: '⚙️', trophy: true }, soulshard: { name: 'Soul Shard', emoji: '🔮', trophy: true },
+}
+export const MAT_DROPS = { wolf: ['leather', 0.5], boar: ['leather', 0.6], bear: ['leather', 1], spider: ['leather', 0.3], skeleton: ['bone', 0.5], ghost: ['bone', 0.4], bandit: ['iron', 0.3], banditarcher: ['iron', 0.3], goblin: ['iron', 0.35], goblinshaman: ['gem', 0.1], ogre: ['iron', 0.8] }
+export const FORGE = [
+  { id: 'sturdy', name: 'Sturdy', rarity: 'rare', need: { iron: 6, leather: 3 }, gold: 40, desc: 'A solid rare piece of gear.' },
+  { id: 'master', name: 'Masterwork', rarity: 'epic', need: { iron: 10, leather: 5, gem: 2 }, gold: 120, desc: 'Epic gear, made with gems.' },
+  { id: 'legend', name: 'Dragonforged', rarity: 'legendary', need: { iron: 15, gem: 5, trophy: 1 }, gold: 300, desc: 'LEGENDARY gear. Needs a boss trophy!' },
+]
+export const MAX_UPGRADE = 5
+export const upgradeCost = (n) => ({ iron: 2 + n * 2, gem: n >= 3 ? n - 2 : 0, gold: 25 * (n + 1) })
+export function salvageOf(it) { return { common: { iron: 1 }, uncommon: { iron: 2, leather: 1 }, rare: { iron: 3, leather: 1 }, epic: { iron: 4, gem: 1 }, legendary: { iron: 6, gem: 2 } }[it.rarity] }
+// ── part 2: mounts ──
+export const MOUNTS = {
+  horse: { name: 'Horse', emoji: '🐴', price: 60, level: 1, speed: 2.1, seat: 1.45, desc: 'Fast and trusty.' },
+  boar: { name: 'War Boar', emoji: '🐗', price: 150, level: 4, speed: 1.9, seat: 1.25, ram: true, desc: 'RAMS monsters out of the way as you ride!' },
+  goat: { name: 'War Goat', emoji: '🐐', price: 200, level: 6, speed: 1.95, seat: 1.55, jump: 16, desc: 'Jumps SUPER high (SPACE).' },
+  chicken: { name: 'Giant Chicken', emoji: '🐔', price: 300, level: 8, speed: 2.45, seat: 1.85, flap: true, desc: 'The fastest! Press SPACE in the air to flap, hold to glide.' },
+}
+// ── part 2: the tournament ──
+export const TOURNEY = {
+  archery: { name: 'Archery Contest', emoji: '🎯', desc: 'Hit as many targets as you can before time runs out. Everyone gets a bow!', rounds: [{ goal: 6, time: 30, move: 0 }, { goal: 9, time: 30, move: 2.5 }, { goal: 12, time: 30, move: 4.5 }] },
+  duel: { name: 'Sword Fight', emoji: '⚔️', desc: 'Fight a champion in the ring. Don\'t worry: nobody really gets hurt.', rounds: [{ lvl: -1, hp: 1 }, { lvl: 1, hp: 1.4 }, { lvl: 3, hp: 1.9 }] },
+  joust: { name: 'Jousting', emoji: '🐴', desc: 'Charge at each other on horseback! Line up your lance with their shield (A/D) and press SPACE to strike.', rounds: [{ tol: 0.75, foe: 0.3, wobble: 0.5 }, { tol: 0.55, foe: 0.45, wobble: 0.8 }, { tol: 0.4, foe: 0.6, wobble: 1.1 }] },
+}
+// where things are on the Tourney Field
+export const TF = { c: { x: 15, z: -88 }, archery: { x: 1, z: -79 }, targets: { x0: -5, x1: 8, z0: -99, z1: -90 }, ring: { x: 27, z: -80, r: 6 }, lane: { z: -104, x0: 7, x1: 35, off: 1.3 } }
+export const MEDALS = ['🥉 Bronze', '🥈 Silver', '🥇 Gold']
+export const TOURNEY_PRIZE = [{ gold: 30, item: 'rare' }, { gold: 70, item: 'epic' }, { gold: 150, item: 'legendary' }]
 export const MILL = { x: 58, z: -62 }
 export const XSPOT = { x: 136, z: 96 }
 export const GOAT_SPOT = { x: -110, z: -105 }
@@ -142,7 +189,8 @@ export const NPCS = {
   bess: { name: 'Farmer Bess', x: -60, z: 24, look: { race: 'human', skin: 0xd8a07a, robe: 0x8a6aa8, hat: 'wide' }, greet: 'Wolves keep sneaking into my sheep field!' },
   mo: { name: 'Miller Mo', x: MILL.x - 6, z: MILL.z + 6, look: { race: 'catfolk', skin: 0xf0a04a, robe: 0xe8e0c8, hat: 'none' }, greet: 'The mill is broken. Purrrr-oblem.' },
   troll: { name: 'Grumbold the Troll', x: BRIDGE.x, z: BRIDGE.z, troll: true, greet: 'NOBODY CROSSES GRUMBOLD\'S BRIDGE!' },
-  smith: { name: 'Blacksmith Dunk', x: 20, z: -2, look: { race: 'minotaur', skin: 0x6a4a2a, robe: 0x3a3a3a, hat: 'none' }, greet: 'My forge is cold until the coal shipment arrives. Come back later! (The blacksmith opens in Part 2.)' },
+  smith: { name: 'Blacksmith Dunk', x: 20, z: -2, look: { race: 'minotaur', skin: 0x6a4a2a, robe: 0x3a3a3a, hat: 'none' }, greet: 'CLANG! CLANG! Need something forged, hero?', smith: true },
+  herald: { name: 'Herald Trumpington', x: 15, z: -64, look: { race: 'human', skin: 0xf2c8a0, robe: 0xd8a02a, hat: 'feather' }, greet: 'HEAR YE, HEAR YE! The Grand Tournament is open to ALL heroes!', herald: true },
   board: { name: 'Quest Board', x: -4, z: 4, board: true, greet: 'Notices from all over the kingdom.' },
 }
 
@@ -161,7 +209,13 @@ export const QUESTS = {
   goblins: { name: 'Prove Yourself', giver: 'brannoc', needs: 'trollq', text: 'The goblins in the eastern hills have a new chief: Gnashgut. Defeat him and the King himself will hear of it!', steps: [{ type: 'kill', target: 'goblinchief', n: 1, label: 'Defeat Gnashgut the Goblin Chief' }], reward: { xp: 350, gold: 100, item: 'epic' } },
   spooky: { name: 'Something Spooky', giver: 'rolf', minLevel: 6, text: 'My customers keep seeing a ghost in a suit of armor at the old graveyard (south). Bad for business! Please make it go away.', steps: [{ type: 'kill', target: 'ghostknight', n: 1, label: 'Defeat the Ghost Knight' }], reward: { xp: 380, gold: 90, item: 'epic' } },
   treasure: { name: 'X Marks the Spot', giver: 'gilda', minLevel: 8, text: 'I bought this old treasure map, but I\'m too busy (and too scared) to go. The X is in the Old Ruins, east across the river. Ogres live there. Split the treasure?', steps: [{ type: 'dig', label: 'Dig at the X in the Old Ruins (press E)' }], reward: { xp: 300, gold: 150, item: 'legendary' } },
-  story2: { name: 'A Message from the King', giver: 'mayor', story: true, needs: 'goblins', text: 'A royal messenger came while you were away! The King thanks you for defeating Gnashgut… and warns: "Morgrath the Dread King has woken in the north. Darkness is coming." (The story continues in Part 2!)', steps: [{ type: 'level', n: 8, label: 'Reach level 8' }], reward: { xp: 200, gold: 100, item: 'epic' } },
+  story2: { name: 'A Message from the King', giver: 'mayor', story: true, needs: 'goblins', text: 'A royal messenger came while you were away! The King thanks you for defeating Gnashgut… and warns: "Morgrath the Dread King has woken in the north. Darkness is coming." Get stronger, hero. You will be needed.', steps: [{ type: 'level', n: 8, label: 'Reach level 8' }], reward: { xp: 200, gold: 100, item: 'epic' } },
+  // ── part 2 ──
+  story3: { name: 'Whispers in the Crypt', giver: 'mayor', story: true, needs: 'story2', text: 'Morgrath\'s spies were seen sneaking into the Crypt of Bones under the old graveyard. Something huge is stirring down there. Go into the crypt and find out what the Dread King is up to!', steps: [{ type: 'kill', target: 'bonedragon', n: 1, label: 'Defeat what waits at the bottom of the Crypt of Bones' }], reward: { xp: 600, gold: 200, item: 'legendary' }, after: 'Under the Bone Dragon you found a letter with Morgrath\'s seal: "Raise the dragon. Then take the castles, one by one." The Dread King wants the whole kingdom… (The story continues in Part 3!)' },
+  forge1: { name: 'Fire Up the Forge', giver: 'smith', text: 'The coal finally came! But I\'m out of iron. Bring me 5 Iron Ore — there are ore rocks in the Goblin Hills and the Old Ruins (and bandits and goblins carry some). Then I\'ll forge you ANYTHING.', steps: [{ type: 'mat', mat: 'iron', n: 5, label: 'Collect iron ore (press E on ore rocks)' }], reward: { xp: 120, gold: 20, item: 'rare' } },
+  nest: { name: 'The Spider Queen', giver: 'willow', needs: 'silk', minLevel: 4, text: 'All those giant spiders come from somewhere: a nest under the Whispering Woods, ruled by Skittera the Spider Queen. Clear the nest and stop the spiders for good!', steps: [{ type: 'kill', target: 'spiderqueen', n: 1, label: 'Defeat Skittera in the Spider Queen\'s Nest' }], reward: { xp: 400, gold: 100, item: 'epic' } },
+  warrens: { name: 'Gnashgut\'s Big Brother', giver: 'brannoc', needs: 'goblins', minLevel: 6, text: 'Gnashgut had a BIGGER brother: Grubbok, the Goblin King. He lives in the Goblin Warrens, deep under the eastern hills. Go down there and show him who\'s boss!', steps: [{ type: 'kill', target: 'gobking', n: 1, label: 'Defeat Grubbok in the Goblin Warrens' }], reward: { xp: 550, gold: 140, item: 'epic' } },
+  tourney1: { name: 'The Grand Tournament', giver: 'herald', text: 'Every hero in the kingdom wants a medal! Win ANY bronze medal in the archery contest, the sword fight or the joust to prove yourself.', steps: [{ type: 'medal', n: 1, label: 'Win a medal at the Tourney Field' }], reward: { xp: 150, gold: 40, item: 'uncommon' } },
 }
 export const RIDDLES = [
   { q: 'What has to be broken before you can use it?', a: ['An egg', 'A bridge', 'A troll'], ok: 0 },
@@ -236,5 +290,6 @@ export function newHero({ name, race, cls, skin, breath, hair }) {
     v: 1, name, race, cls, skin, hair, breath: breath || 'fire', level: 1, xp: 0, statPts: 0, skillPts: 0, stats: st, skills: { [CLASSES[cls].skills[0].id]: 1 }, passives: {},
     gold: 15, inv: [], eq: { weapon: null, armor: null, helm: null, ring: null }, potions: { hp: 3, mp: 2 },
     quests: { active: { story1: { step: 0, count: 0 } }, done: [] }, board: [], flags: {}, helped: 0, kills: 0, pos: null, horse: null, created: Date.now(), reassembleAt: 0,
+    mats: {}, mounts: {}, mount: null, tourney: {}, cleared: {},
   }
 }

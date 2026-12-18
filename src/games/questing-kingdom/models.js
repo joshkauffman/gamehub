@@ -162,6 +162,9 @@ export function makeMonster(kind, def) {
   const m = def.model
   if (['wolf', 'goblin', 'archer', 'skeleton', 'ghost', 'orc'].includes(m)) { const g = wwEnemy(m, { ...def, size: 1 }); if (def.size) g.scale.setScalar(def.size); return g }
   if (m === 'troll') { const g = wwBoss('troll', { color: def.color, size: 1 }); g.scale.setScalar(def.size || 1); return g }
+  if (m.startsWith('ww:')) { const g = wwBoss(m.slice(3), { color: def.color, size: 1 }); g.scale.setScalar(def.size || 1); return g }
+  if (m === 'target') return makeTarget()
+  if (m === 'champion') { const h = makeHero({ race: 'human', skin: 0xd8a07a, armor: 0xa8b0c0, trim: def.color, style: 'plate', helm: 'knight', helmColor: def.color, weapon: 'sword' }); return h }
   const g = new THREE.Group(), body = new THREE.Group(); g.add(body)
   let head = new THREE.Group(), armL = null, armR = null, height = 1.6
   if (m === 'boar') {
@@ -232,3 +235,59 @@ export function makeTurret() {
   g.userData = { top, height: 1 }
   return finish(g, 0.4)
 }
+
+// ── part 2: mounts ──
+function saddle(body, y, z = 0, w = 0.4) { const sd = cyl(w, w, 0.12, 0x6a2a1a, 0, y, z, 14); sd.scale.z = 1.2; body.add(sd); body.add(box(w * 2.1, 0.06, 0.08, 0xffd23a, 0, y - 0.05, z)) }
+export function makeChicken() {
+  const g = new THREE.Group(), body = new THREE.Group(); g.add(body)
+  const t = sph(0.75, 0xf8f4ec, 0, 1.75, 0); t.scale.set(0.9, 0.85, 1.15); body.add(t)
+  const head = new THREE.Group(); head.position.set(0, 2.65, 0.6); body.add(head)
+  head.add(sph(0.38, 0xf8f4ec, 0, 0, 0)); eyes(head, 0.08, 0.08, 0.3, 0.17, 0x1a1a1a)
+  const beak = cone(0.12, 0.35, 0xffa020, 0, -0.02, 0.45, 6); beak.rotation.x = Math.PI / 2; head.add(beak)
+  for (let i = 0; i < 3; i++) head.add(sph(0.12, 0xe02a2a, 0, 0.38, -0.1 + i * 0.12))
+  head.add(sph(0.1, 0xe02a2a, 0, -0.3, 0.32))
+  const neck = cyl(0.25, 0.35, 0.7, 0xf8f4ec, 0, 2.25, 0.4); neck.rotation.x = 0.4; body.add(neck)
+  const wings = []; for (const s of [-1, 1]) { const w = new THREE.Group(); w.position.set(s * 0.65, 1.85, 0); const wm = sph(0.5, 0xece6d8, s * 0.15, 0, -0.1); wm.scale.set(0.3, 0.7, 1.1); w.add(wm); body.add(w); wings.push(w) }
+  const tail = cone(0.35, 0.8, 0xf8f4ec, 0, 2.1, -0.85, 6); tail.rotation.x = -0.8; body.add(tail)
+  const legs = []; for (const s of [-1, 1]) { const L = new THREE.Group(); L.position.set(s * 0.28, 1.15, 0.05); body.add(L); L.add(cyl(0.07, 0.06, 1.1, 0xffa020, 0, -0.55, 0)); L.add(box(0.35, 0.05, 0.4, 0xffa020, 0, -1.1, 0.12)); legs.push(L) }
+  saddle(body, 2.45, -0.1, 0.42)
+  g.userData = { body, head, legs, wings, height: 3 }
+  return finish(g, 0.7)
+}
+export function makeMount(kind, color) {
+  if (kind === 'chicken') return makeChicken()
+  if (kind === 'goat') { const g = makeGoat(); const b = g.userData.body; saddle(b, 0.88, -0.05, 0.28); for (const s of [-1, 1]) { const h = cone(0.06, 0.45, 0x8a7a6a, s * 0.1, 0.3, -0.15); h.rotation.x = -1; g.userData.head.add(h) } g.scale.setScalar(2.1); g.userData.height = 2.4; return g }
+  if (kind === 'boar') {
+    const g = new THREE.Group(), body = new THREE.Group(), c = color ?? 0x5a3a2a; g.add(body)
+    const t = sph(0.55, c, 0, 0.7, 0); t.scale.set(0.85, 0.8, 1.3); body.add(t)
+    const head = new THREE.Group(); head.position.set(0, 0.75, 0.7); body.add(head); head.add(sph(0.36, c, 0, 0, 0)); const sn = cyl(0.16, 0.18, 0.2, 0xd8a0a0, 0, -0.05, 0.38); sn.rotation.x = Math.PI / 2; head.add(sn)
+    eyes(head, 0.07, 0.12, 0.28, 0.15, 0x1a1a1a); for (const s of [-1, 1]) { const tk = cone(0.05, 0.3, 0xfff6e0, s * 0.18, -0.12, 0.36); tk.rotation.x = -0.7; head.add(tk) }
+    const legs = []; for (const [x, z] of [[-0.25, 0.35], [0.25, 0.35], [-0.25, -0.35], [0.25, -0.35]]) { const L = new THREE.Group(); L.position.set(x, 0.42, z); body.add(L); L.add(cyl(0.08, 0.07, 0.42, darken(c, 0.3), 0, -0.21, 0)); legs.push(L) }
+    for (let i = 0; i < 5; i++) body.add(cone(0.05, 0.2, 0x3a2a1a, 0, 1.12, 0.3 - i * 0.18, 4))
+    body.add(box(0.95, 0.5, 0.9, 0x8a2a2a, 0, 0.95, -0.1)) // a little armor blanket
+    saddle(body, 1.22, -0.1, 0.36)
+    g.userData = { body, head, legs, height: 1.4 }
+    finish(g, 0.6); g.scale.setScalar(1.25); return g
+  }
+  return makeHorse(color)
+}
+// ── part 2: the tournament ──
+export function makeTarget() {
+  const g = new THREE.Group(), body = new THREE.Group(); g.add(body)
+  for (const s of [-1, 1]) body.add(cyl(0.06, 0.06, 2.2, 0x7a4a2a, s * 0.5, 1.1, -0.1, 6))
+  const rings = [[0.8, 0xffffff], [0.62, 0xd83a3a], [0.44, 0xffffff], [0.26, 0xd83a3a], [0.1, 0xffd23a]]
+  rings.forEach(([r, c], i) => { const d = mesh(new THREE.CylinderGeometry(r, r, 0.08, 24), M(c), 0, 1.9, 0.02 * i); d.rotation.x = Math.PI / 2; body.add(d) })
+  g.userData = { body, height: 2.8 }
+  return finish(g, 0.4)
+}
+export function makeJouster(color) {
+  const g = new THREE.Group()
+  const horse = makeHorse(0xf0ecd8); g.add(horse)
+  const rider = makeHero({ race: 'human', skin: 0xd8a07a, armor: 0xa8b0c0, trim: color, style: 'plate', helm: 'knight', helmColor: color, weapon: 'none' }); rider.position.y = 1.45; g.add(rider)
+  const lance = new THREE.Group(); lance.add(cone(0.12, 4, 0xf0f0f0, 0, 2, 0, 8)); lance.add(cyl(0.22, 0.22, 0.3, color, 0, 0.1, 0)); lance.rotation.x = Math.PI / 2; lance.position.set(0.45, 2.6, 0.3); g.add(lance)
+  const shield = box(0.08, 0.8, 0.6, color, -0.55, 2.6, 0.1); g.add(shield)
+  g.userData = { horse, rider, lance, legs: horse.userData.legs }
+  return g
+}
+export function makeLance(color = 0x3a5ad0) { const l = new THREE.Group(); l.add(cone(0.12, 4, 0xf0f0f0, 0, 2, 0, 8)); l.add(cyl(0.22, 0.22, 0.3, color, 0, 0.1, 0)); return l }
+

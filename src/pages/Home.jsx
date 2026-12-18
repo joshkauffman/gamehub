@@ -226,10 +226,10 @@ export const CATEGORIES = [
       },
       {
         id: 'questing-kingdom',
-        title: 'The Questing Kingdom',
-        description: "Make your hero: 18 races (humans, elves, dwarves, orcs, goblins, cat folk, wolf folk, lizard folk, bird folk, kobolds, minotaurs, treefolk, frogfolk, skeletons, gnomes, stone golems… and the Truedragon, who walks on all fours, breathes its element, and EXPLODES when it falls) and 11 classes, from knights and wizards to bards and necromancers. Then explore the land around Brightwater in 3D: help villagers, hunt monsters, find loot, level up your stats and skill tree, out-riddle a bridge troll, and buy a horse. Part 1 of 3!",
+        title: 'Dragonspire',
+        description: "Make your hero: 18 races (humans, elves, dwarves, orcs, goblins, cat folk, wolf folk, lizard folk, bird folk, kobolds, minotaurs, treefolk, frogfolk, skeletons, gnomes, stone golems… and the Truedragon, who walks on all fours, breathes its element, and EXPLODES when it falls) and 11 classes. Explore the land around Brightwater in 3D, help villagers, out-riddle a bridge troll and level up your skill tree. Part 2: raid three dungeons (spike traps, treasure, and bosses like the Spider Queen and a Bone Dragon), forge legendary gear at the blacksmith, ride a War Boar, a War Goat or a Giant Chicken, and win gold medals in archery, sword fighting and JOUSTING at the Grand Tournament.",
         emoji: '🏰',
-        path: '/questing-kingdom',
+        path: '/dragonspire',
       },
       {
         id: 'wizard-wars',
