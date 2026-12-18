@@ -4,7 +4,7 @@
 // look, its weather, its animals, its fresh water, its danger zone and its
 // boss (who guards the Heart Stone you need for the ship's compass).
 // Griffin Peak, Serpent Lagoon, the storm, the Kraken and home are shared.
-import { MOUNTAIN, POND, SWAMP, ISLANDS } from './data.js'
+import { MOUNTAIN, POND, SWAMP, ISLANDS, CAVE_IN, CAVE_ROOMS } from './data.js'
 
 export const ISLAND_DEFS = {
   driftwood: {
@@ -20,6 +20,8 @@ export const ISLAND_DEFS = {
       { type: 'crab', where: 'beach', n: 7, respawn: 60 },
       { type: 'boar', where: 'inland', n: 6, respawn: 120 },
       { type: 'snake', where: 'zone', n: 5, respawn: 90 },
+      { type: 'chicken', where: 'inland', n: 4, respawn: 90 },
+      { type: 'fox', where: 'inland', n: 3, respawn: 120 },
     ],
   },
   frost: {
@@ -36,6 +38,7 @@ export const ISLAND_DEFS = {
       { type: 'polarbear', where: 'zone', n: 3, respawn: 160 },
       { type: 'boar', where: 'inland', n: 3, respawn: 140 },
       { type: 'wolf', where: 'inland', n: 2, respawn: 120 },
+      { type: 'fox', where: 'inland', n: 3, respawn: 120 },
     ],
   },
   ember: {
@@ -51,6 +54,7 @@ export const ISLAND_DEFS = {
       { type: 'crab', where: 'beach', n: 6, respawn: 60 },
       { type: 'salamander', where: 'zone', n: 5, respawn: 100 },
       { type: 'boar', where: 'inland', n: 4, respawn: 130 },
+      { type: 'chicken', where: 'inland', n: 3, respawn: 90 },
     ],
   },
   jungle: {
@@ -67,6 +71,25 @@ export const ISLAND_DEFS = {
       { type: 'monkey', where: 'inland', n: 5, respawn: 90 },
       { type: 'boar', where: 'inland', n: 4, respawn: 120 },
       { type: 'snake', where: 'zone', n: 6, respawn: 90 },
+      { type: 'chicken', where: 'inland', n: 4, respawn: 90 },
+      { type: 'fox', where: 'inland', n: 2, respawn: 120 },
+    ],
+  },
+  desert: {
+    pack: 'packDesert', name: 'Sunscorch Dunes', icon: '🏜️', difficulty: 'Hard: hot days, cold nights',
+    desc: 'A desert island of golden dunes and red rock. Days are HOT (you get thirsty fast) and nights are freezing. Camels wander the dunes, scorpions hide in the sand, and the oasis is the only fresh water. The Scorpion King rules the red mesa.',
+    peak: { x: 40, z: -50, r: 54, h: 30, summit: 14 },
+    water: { x: -45, z: 35, r: 11, y: 1.2, name: 'the oasis', kind: 'pond' },
+    zone: { x: -90, z: -25, r: 34, name: 'the scorpion dunes', hazard: null },
+    climate: { day: 100, night: 8, thirst: 0.5, rainEvery: 3 },
+    weather: 'sand',
+    boss: 'scorpking', night: 'scorpion', nightMax: 4,
+    spawns: [
+      { type: 'crab', where: 'beach', n: 5, respawn: 60 },
+      { type: 'camel', where: 'inland', n: 5, respawn: 120 },
+      { type: 'scorpion', where: 'zone', n: 5, respawn: 90 },
+      { type: 'chicken', where: 'inland', n: 3, respawn: 90 },
+      { type: 'fox', where: 'inland', n: 2, respawn: 120 },
     ],
   },
 }
@@ -97,5 +120,11 @@ export function pillars() {
   if (ISLE.boss !== 'minotaur') return []
   const p = ISLE.peak, out = []
   for (let k = 0; k < 6; k++) { const a = k / 6 * Math.PI * 2 + 0.3; out.push({ x: p.x + Math.cos(a) * p.summit * 0.62, z: p.z + Math.sin(a) * p.summit * 0.62, r: 1.1 }) }
+  return out
+}
+// stalagmites in the Troll King's cave room (he charges into them, just like the Minotaur)
+export function cavePillars() {
+  const b = CAVE_ROOMS.find(r => r.id === 'boss'), out = []
+  for (let k = 0; k < 6; k++) { const a = k / 6 * Math.PI * 2 + 0.5; out.push({ x: CAVE_IN.x + b.x + Math.cos(a) * b.r * 0.58, z: CAVE_IN.z + b.z + Math.sin(a) * b.r * 0.58, r: 1.3, stalagmite: true }) }
   return out
 }

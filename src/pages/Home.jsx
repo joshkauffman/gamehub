@@ -263,7 +263,7 @@ export const CATEGORIES = [
       {
         id: 'island-escape',
         title: 'Island Escape',
-        description: "A 3D survival game. You wash up on Driftwood Isle with NOTHING. Chop trees, mine rock, forage, fish and hunt, and craft your way from a stone axe to iron tools. Keep yourself fed, watered and warm. Nights are freezing and the wolves come out, storms roll in, and boars, crabs and snakes guard the jungle. Every skill levels up as you use it. Sail your raft to Griffin Peak and Serpent Lagoon, beat the Stone Guardian on the mountain, build a ship… then STEER it home through the storm, the rocks and the Kraken.",
+        description: "A 3D survival game. You wash up on Driftwood Isle with NOTHING. Chop trees, mine rock, forage, fish and hunt, and craft your way from a stone axe to iron tools. Keep yourself fed, watered and warm. Nights are freezing and the wolves come out, storms roll in, and boars, crabs and snakes guard the jungle. Every skill levels up as you use it. Farm, tame sheep and foxes, build real houses, and welcome crash survivors into your colony (then give them jobs!). Explore the cave inside the mountain, dive for pearls at the Coral Reef, trade with the trader, and fight pirates. THRIVE on the island… or escape by ship, by rescue boat, or in a plane you built yourself.",
         emoji: '🏝️',
         path: '/island-escape',
       },

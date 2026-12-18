@@ -4,6 +4,7 @@ import { toonMat, addInkOutline, cartoonEye, contactShadow } from '../shared/cha
 import { ISLANDS, MOUNTAIN, POND, SWAMP, SHIPYARD, HOME, SHIP_PARTS } from './data.js'
 import { terrainH, NODE } from './world.js'
 import { ISLE, lavaPools, pillars } from './islands.js'
+import { NEW_TYPES, makeCreature2, animateCreature2, makeStructure2, makeHeld2 } from './models2.js'
 
 const M = (c, extra) => toonMat(c, extra)
 const box = (w, h, d, c) => new THREE.Mesh(new THREE.BoxGeometry(w, h, d), M(c))
@@ -14,19 +15,21 @@ const at = (m, x, y, z) => { m.position.set(x, y, z); return m }
 
 // ── terrain: one mesh per island, coloured by height ──
 const C_SAND = new THREE.Color(0xe8d49a), C_WETSAND = new THREE.Color(0xc9b27a), C_GRASS = new THREE.Color(0x5fae4a), C_JUNGLE = new THREE.Color(0x3f8a3a)
+const C_MEADOW = new THREE.Color(0x8ad05a)
 const C_ROCK = new THREE.Color(0x8a8378), C_DARKROCK = new THREE.Color(0x5e5a55), C_SNOW = new THREE.Color(0xf2f4f6), C_SWAMP = new THREE.Color(0x4f5e32), C_SEABED = new THREE.Color(0xb8a77a)
 const PALETTES = {
   driftwood: null,
   frost: { sand: 0xd8dee6, wet: 0xa8b4c0, grass: 0xf2f6fa, jungle: 0xe6eef4, rock: 0x8a96a4, dark: 0x6a7684, top: 0xd8f0ff, zone: 0xdfe8f2, bed: 0x8a9aa8 },
   ember: { sand: 0x3a3534, wet: 0x2a2626, grass: 0x6a7a3a, jungle: 0x4e5a2e, rock: 0x4a4240, dark: 0x2e2a2a, top: 0x5a2a1a, zone: 0x2a2424, bed: 0x4a4038 },
   jungle: { sand: 0xe0cc8a, wet: 0xb8a46a, grass: 0x3e9a32, jungle: 0x2a7a2a, rock: 0x7a8a6a, dark: 0x5e6a52, top: 0xb8ac8a, zone: 0x4a6a3a, bed: 0xa89a6a },
+  desert: { sand: 0xf0d090, wet: 0xd0b070, grass: 0xe8c47a, jungle: 0xdcb46a, rock: 0xb8603a, dark: 0x9a4a2a, top: 0xc8703a, zone: 0xf4d898, bed: 0xc8b07a },
 }
 export function buildTerrain() {
   const g = new THREE.Group()
   const pal = PALETTES[ISLE.id]
   const C = pal ? Object.fromEntries(Object.entries(pal).map(([k, v]) => [k, new THREE.Color(v)])) : { sand: C_SAND, wet: C_WETSAND, grass: C_GRASS, jungle: C_JUNGLE, rock: C_ROCK, dark: C_DARKROCK, top: C_SNOW, zone: C_SWAMP, bed: C_SEABED }
   for (const [id, isl] of Object.entries(ISLANDS)) {
-    const size = isl.r * 2.9, res = id === 'main' ? 300 : 120
+    const size = isl.r * (isl.ext ? isl.ext * 2 : 2.9), res = id === 'main' ? 300 : id === 'reef' ? 160 : 120
     const geo = new THREE.PlaneGeometry(size, size, res, res)
     geo.rotateX(-Math.PI / 2)
     const pos = geo.attributes.position, col = new Float32Array(pos.count * 3)
@@ -44,6 +47,8 @@ export function buildTerrain() {
       else if (h < 1.6) c.copy(main ? C.sand : C_SAND)
       else if (main && md < MOUNTAIN.r && h > 7) c.copy(md < MOUNTAIN.summit + 1 ? C.top : h > MOUNTAIN.h * 0.85 ? (ISLE.id === 'jungle' ? C.top : C.top) : h > MOUNTAIN.h * 0.55 ? C.dark : C.rock)
       else if (id === 'griffin' && h > 9) c.copy(h > 24 ? C_SNOW : C_ROCK)
+      else if (id === 'reef') c.copy(h < -0.5 ? C_SEABED : C_SAND)
+      else if (id === 'meadow') c.copy(C_MEADOW).lerp(C_GRASS, Math.max(0, Math.min(1, (Math.sin(x * 0.2) + Math.cos(z * 0.17)) * 0.5)))
       else c.copy(main ? (h > 3.5 ? C.jungle : C.grass) : C_GRASS)
       const n = (Math.sin(x * 1.7) * Math.cos(z * 1.3)) * 0.04
       col[i * 3] = c.r + n; col[i * 3 + 1] = c.g + n; col[i * 3 + 2] = c.b + n
@@ -115,11 +120,22 @@ export function buildNodes(nodes) {
   const st = { driftwood: { trunk: 0x7a5232, leaf: 0x3c8f3a, leaf2: 0x4fa846, frond: 0x55a83c, berry: 0x4a4ed8, bush: 0x3f9a3a, grass: [0x7cc45a, 0x6bb84a, 0x8ad064] },
     frost: { trunk: 0x5a4030, leaf: 0x2a5a3a, leaf2: 0xf2f6fa, frond: 0x2e6a42, berry: 0xd02a4a, bush: 0x3a6a4a, grass: [0xc8d8c0, 0xb8c8b8, 0xd8e4d0], pine: true },
     ember: { trunk: 0x2a2220, leaf: 0x6a3a2a, leaf2: 0xa04a2a, frond: 0x5a6a2a, berry: 0xff8a1a, bush: 0x5a5a2a, grass: [0x8a8a4a, 0x7a6a3a, 0x9a8a4a] },
-    jungle: { trunk: 0x6a4a2a, leaf: 0x1e7a2a, leaf2: 0x3aa83a, frond: 0x3aa83a, berry: 0xd84ac0, bush: 0x2a8a2a, grass: [0x5ac44a, 0x4ab83a, 0x6ad05a] } }[ISLE.id]
-  // trees: trunk + two blobs of leaves (pines on Frostbite Isle)
+    jungle: { trunk: 0x6a4a2a, leaf: 0x1e7a2a, leaf2: 0x3aa83a, frond: 0x3aa83a, berry: 0xd84ac0, bush: 0x2a8a2a, grass: [0x5ac44a, 0x4ab83a, 0x6ad05a] },
+    desert: { trunk: 0x4a9a4a, leaf: 0x3a8a3a, leaf2: 0x4a9a4a, frond: 0x6a9a3a, berry: 0xd83a6a, bush: 0x7a8a4a, grass: [0xc8b46a, 0xb8a45a, 0xd8c47a], cactus: true } }[ISLE.id]
+  // trees: trunk + two blobs of leaves (pines on Frostbite Isle, cactuses in the desert)
+  if (st.cactus) {
+    // cactuses grow on the desert island; everywhere else (Woolly Meadows etc.) still has trees
+    const cact = (n) => Math.hypot(n.x, n.z) < 230
+    add('tree', new THREE.CylinderGeometry(0.45, 0.5, 5, 8).translate(0, 2.5, 0), M(0x4a9a4a), (n) => { tmp.scale.setScalar(cact(n) ? 0.85 + seeded(n) * 0.5 : 0.0001) })
+    add('tree', new THREE.CylinderGeometry(0.28, 0.28, 1.6, 6).translate(0, 0.8, 0).rotateZ(-0.0).translate(1.1, 2.2, 0), M(0x4a9a4a), (n) => { tmp.scale.setScalar(cact(n) ? 0.85 + seeded(n) * 0.5 : 0.0001); tmp.rotation.y = seeded(n) * 6 })
+    add('tree', new THREE.CylinderGeometry(0.25, 0.25, 0.9, 6).rotateZ(Math.PI / 2).translate(0.7, 2.2, 0), M(0x4a9a4a), (n) => { tmp.scale.setScalar(cact(n) ? 0.85 + seeded(n) * 0.5 : 0.0001); tmp.rotation.y = seeded(n) * 6 })
+    add('tree', new THREE.CylinderGeometry(0.28, 0.42, 4, 6).translate(0, 2, 0), M(0x7a5232), (n) => { tmp.scale.setScalar(!cact(n) ? 0.85 + seeded(n) * 0.5 : 0.0001) })
+    add('tree', new THREE.IcosahedronGeometry(2.2, 0).translate(0, 4.8, 0), M(0x3c8f3a), (n) => { tmp.scale.setScalar(!cact(n) ? 0.85 + seeded(n) * 0.5 : 0.0001) })
+  } else {
   add('tree', new THREE.CylinderGeometry(0.28, 0.42, 4, 6).translate(0, 2, 0), M(st.trunk), (n) => { tmp.scale.setScalar(0.85 + seeded(n) * 0.5) })
   add('tree', st.pine ? new THREE.ConeGeometry(2.4, 4.5, 7).translate(0, 5, 0) : new THREE.IcosahedronGeometry(2.2, 0).translate(0, 4.8, 0), M(st.leaf), (n) => { tmp.scale.setScalar(0.85 + seeded(n) * 0.5); tmp.rotation.y = seeded(n) * 6 })
   add('tree', st.pine ? new THREE.ConeGeometry(1.6, 2.6, 7).translate(0, 7.4, 0) : new THREE.IcosahedronGeometry(1.5, 0).translate(0.6, 6.3, 0.3), M(st.leaf2), (n) => { tmp.scale.setScalar(0.85 + seeded(n) * 0.5) })
+  }
   // palms: a leaning trunk + fronds + coconuts
   add('palm', new THREE.CylinderGeometry(0.18, 0.3, 5.5, 6).translate(0, 2.75, 0), M(0x9b7448), (n) => { tmp.rotation.set(0.12, seeded(n) * 6, 0.1); tmp.scale.setScalar(0.9 + seeded(n) * 0.3) })
   const frond = new THREE.BufferGeometry()
@@ -151,6 +167,18 @@ export function buildNodes(nodes) {
   add('shell', new THREE.ConeGeometry(0.2, 0.28, 7).rotateX(Math.PI / 2).translate(0, 0.1, 0), M(0xf6c6b2), (n) => { tmp.rotation.y = seeded(n) * 6 })
   add('driftwood', new THREE.CylinderGeometry(0.16, 0.2, 1.8, 6).rotateZ(Math.PI / 2).translate(0, 0.16, 0), M(0xb7a58a), (n) => { tmp.rotation.y = seeded(n) * 6 })
   add('nest', new THREE.TorusGeometry(0.5, 0.2, 5, 10).rotateX(Math.PI / 2).translate(0, 0.2, 0), M(0x8a6a3a), () => {})
+  // gold & crystals in the cave
+  add('gold', rockGeo, M(0x5a5048), (n) => { tmp.rotation.y = seeded(n) * 6 })
+  add('gold', new THREE.OctahedronGeometry(0.34).translate(0.5, 1.0, 0.3), M(0xffd040, { emissive: 0x4a3200 }), (n) => { tmp.rotation.y = seeded(n) * 6 })
+  add('gold', new THREE.OctahedronGeometry(0.28).translate(-0.5, 0.8, -0.3), M(0xffd040, { emissive: 0x4a3200 }), (n) => { tmp.rotation.y = seeded(n) * 6 })
+  add('crystal', new THREE.OctahedronGeometry(0.7).scale(0.7, 1.8, 0.7).translate(0, 1.1, 0), new THREE.MeshBasicMaterial({ color: 0x66e0ff }), (n) => { tmp.rotation.set(0.2, seeded(n) * 6, 0.1) })
+  add('crystal', new THREE.OctahedronGeometry(0.45).scale(0.7, 1.8, 0.7).translate(0.7, 0.7, 0.2), new THREE.MeshBasicMaterial({ color: 0xb04ae0 }), (n) => { tmp.rotation.set(0, seeded(n) * 6, -0.4) })
+  // coral & clams under the sea at the reef
+  add('coral', new THREE.ConeGeometry(0.35, 1.4, 5).translate(0, 0.7, 0), M(0xff6a8a), (n) => { tmp.rotation.y = seeded(n) * 6; tmp.scale.setScalar(0.8 + seeded(n) * 0.6) })
+  add('coral', new THREE.ConeGeometry(0.25, 1.0, 5).rotateZ(0.5).translate(0.4, 0.5, 0.1), M(0xffa04a), (n) => { tmp.rotation.y = seeded(n) * 6; tmp.scale.setScalar(0.8 + seeded(n) * 0.6) })
+  add('coral', new THREE.SphereGeometry(0.35, 7, 5).translate(-0.3, 0.3, 0.2), M(0xb04ae0), (n) => { tmp.rotation.y = seeded(n) * 6 })
+  add('clam', new THREE.SphereGeometry(0.35, 8, 4, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.5, 1), M(0xd8c0d8), (n) => { tmp.rotation.y = seeded(n) * 6 })
+  add('clam', new THREE.SphereGeometry(0.35, 8, 4, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.4, 1).rotateX(-0.6).translate(0, 0.05, -0.15), M(0xe8d0e8), (n) => { tmp.rotation.y = seeded(n) * 6 })
   add('nest', new THREE.ConeGeometry(0.08, 0.9, 4).rotateZ(0.7).translate(0.1, 0.5, 0), M(0xf0c45a), () => {})
   const update = (nodes2, shake) => {
     for (const p of parts) {
@@ -158,6 +186,7 @@ export function buildNodes(nodes) {
         const n = nodes2[n0.id] || n0
         tmp.position.set(n.x, n.y, n.z); tmp.rotation.set(0, 0, 0); tmp.scale.setScalar(1)
         p.fn(n)
+        if (n.grow != null && n.grow < 1) tmp.scale.multiplyScalar(0.15 + 0.85 * n.grow)
         if (!n.alive) tmp.scale.setScalar(0.0001)
         else if (shake && shake.id === n.id && shake.t > 0) { tmp.rotation.z += Math.sin(shake.t * 60) * 0.06 * shake.t * 4 }
         tmp.updateMatrix(); p.mesh.setMatrixAt(i, tmp.matrix)
@@ -171,6 +200,7 @@ export function buildNodes(nodes) {
 
 // ── structures ──
 export function makeStructure(kind) {
+  if (kind === 'farmplot' || kind === 'cookstand' || kind === 'plane') return makeStructure2(kind)
   const g = new THREE.Group()
   if (kind === 'campfire') {
     for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2; g.add(at(new THREE.Mesh(new THREE.DodecahedronGeometry(0.22, 0), M(0x7d776e)), Math.cos(a) * 0.6, 0.12, Math.sin(a) * 0.6)) }
@@ -288,6 +318,7 @@ export function makeBag() {
 // ── creatures ──
 function eyes(g, x, y, z, r = 0.1) { const a = cartoonEye(r), b = cartoonEye(r); a.position.set(-x, y, z); b.position.set(x, y, z); g.add(a, b) }
 export function makeCreature(type) {
+  if (NEW_TYPES.has(type)) return makeCreature2(type)
   const g = new THREE.Group(), body = new THREE.Group(); g.add(body)
   const legs = []
   const leg = (x, y, z, h, c, r = 0.09) => { const l = new THREE.Group(); const m = cyl(r, r * 0.8, h, c, 6); m.position.y = -h / 2; l.add(m); l.position.set(x, y, z); body.add(l); legs.push(l); return l }
@@ -445,6 +476,7 @@ export function animateCreature(g, c, t, dt) {
     body.children.forEach(o => { if (o.name === 'arm') o.rotation.x = raise ? -Math.PI * 0.9 * Math.min(1, (1.4 - c.st) * 1.8) : kneel ? -0.3 : Math.sin(t * 2) * 0.1; if (o.name === 'core') { o.rotation.y += dt * 3; o.scale.setScalar(kneel ? 1.4 + Math.sin(t * 10) * 0.2 : 0.8) } })
     if (c.sleeping) { body.position.y = -1.6; body.rotation.x = 0.35 }
   }
+  if (NEW_TYPES.has(type)) animateCreature2(g, c, t, dt)
   // flash red when hit
   const flash = c.flash > 0
   if (flash !== g.userData.flashing) { g.userData.flashing = flash; body.traverse(o => { if (o.isMesh && o.material?.emissive) { if (!o.userData.mat0) o.userData.mat0 = o.material; o.material = flash ? hitMat(o.userData.mat0) : o.userData.mat0 } }) }
@@ -457,6 +489,7 @@ export function makeHeld(id) {
   const g = new THREE.Group()
   const handle = (l = 0.55) => at(cyl(0.025, 0.03, l, 0x7a5232, 5), 0, 0, 0)
   if (!id) { const hand = ball(0.08, 0xf0c8a0, 8); hand.scale.set(1, 0.7, 1.3); hand.position.set(0.05, -0.05, 0.1); g.add(hand); return g }
+  if (makeHeld2(id, g)) { addInkOutline(g, { width: 0.003 }); return g }
   if (/axe$/.test(id)) { g.add(handle()); const c = id.startsWith('iron') ? 0xb9c2cc : id.startsWith('copper') ? 0xe07a32 : 0x8a8378; g.add(at(box(0.18, 0.12, 0.04, c), 0.08, 0.24, 0)) }
   else if (/pick$/.test(id)) { g.add(handle()); const c = id.startsWith('iron') ? 0xb9c2cc : id.startsWith('copper') ? 0xe07a32 : 0x8a8378; const h = box(0.36, 0.05, 0.05, c); h.position.y = 0.26; g.add(h) }
   else if (id === 'spear') { g.add(at(cyl(0.02, 0.02, 1, 0x7a5232, 5), 0, 0.2, 0)); g.add(at(cone(0.04, 0.14, 0x3a3030, 4), 0, 0.76, 0)) }

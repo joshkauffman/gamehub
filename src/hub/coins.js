@@ -188,6 +188,12 @@ export const SHOP = [
     contents: ['🏛️ Temple ruins with pillars and arches', '🐒 Cheeky monkeys that steal your stuff (catch them!)', '🍄 Spore mushrooms that puff poison clouds, and 🕷️ giant spiders at night', '🐂 Boss: the Minotaur (make it charge into a pillar!)'],
   },
   {
+    id: 'pack:isle-desert', kind: 'pack', game: 'island-escape', gameName: 'Island Escape', path: '/island-escape',
+    flag: 'packDesert', name: 'Sunscorch Dunes', icon: '🏜️', price: 120,
+    desc: 'A new island to shipwreck on: a desert of golden dunes, cactuses and a red rock mesa.',
+    contents: ['🏜️ Dunes, cactuses and an oasis', '🐪 Camels you can tame, and 🦂 scorpions that come out at night', '🥵 HOT days (drink lots!) and freezing nights', '🦂 Boss: the Scorpion King on the red mesa'],
+  },
+  {
     id: 'pack:noah-percy', kind: 'pack', game: 'five-nights-at-noahs', gameName: "5 Nights at Noah's", path: '/five-nights-at-noahs',
     flag: 'packPercy', name: 'Percy Jackson Night', icon: '🔱', price: 90,
     desc: 'A bonus night at a camp for Greek heroes, with marble temples and a glowing sea.',
