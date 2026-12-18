@@ -63,6 +63,11 @@ const READERS = {
     if (!kinds) return null
     return { medal: medal(kinds / 60), stats: [`🍪 ${kinds} different cards`, `🪙 ${s.coins} coins`] }
   },
+  'questing-kingdom': () => {
+    const s = json('questing-kingdom-v1')
+    if (!s || !s.level) return null
+    return { medal: s.level >= 10 ? 'gold' : s.level >= 5 ? 'silver' : 'bronze', stats: [`⚔️ level ${s.level} ${s.name}`, `📜 ${(s.quests?.done || []).length} quests done`] }
+  },
   'wizard-wars': () => {
     const s = json('wizard-wars-v1')
     if (!s || !s.found || !Object.keys(s.found).length) return null
