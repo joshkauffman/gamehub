@@ -83,11 +83,12 @@ export function createGame(mount, G, { onHud, onEvent, debug }) {
   if (debug) { window.__qk = S; S.G = G }
   const D = () => derive(G)
   let stats = D()
+  if (G.pos && (inDungeonArea(G.pos.x) || !(Math.hypot(G.pos.x, G.pos.z) < WORLD_R))) G.pos = null // saved inside a dungeon (or lost)? start back in the village
   const P = { x: G.pos?.x ?? 0, z: G.pos?.z ?? 6, y: 0, vy: 0, vx: 0, vz: 0, face: Math.PI, hp: stats.maxHp, mana: stats.maxMana, dashT: 0, dashCd: 0, inv: 0, walkT: 0, atkT: 0, atkCd: 0, riding: false, glide: false, invis: 0 }
   P.y = groundH(P.x, P.z)
   S.P = P
   const bump = () => { S.ver++; stats = D(); P.hp = Math.min(P.hp, stats.maxHp); P.mana = Math.min(P.mana, stats.maxMana) }
-  function saveNow() { G.pos = { x: Math.round(P.x), z: Math.round(P.z) }; try { localStorage.setItem(SAVE_KEY, JSON.stringify(G)) } catch { /* full */ } }
+  function saveNow() { const at = S.dun ? S.dun.D.door : S.tour ? TF.c : P; G.pos = S.dun?.D.sky || onSky(P.x, P.z, P.y) ? null : { x: Math.round(at.x), z: Math.round(at.z) }; try { localStorage.setItem(SAVE_KEY, JSON.stringify(G)) } catch { /* full */ } }
 
   // ── you ──
   let hero = makeHero(heroLook(G)); scene.add(hero)
@@ -987,6 +988,7 @@ export function createGame(mount, G, { onHud, onEvent, debug }) {
       const chickGlide = P.riding && horse?.def.flap && keys[' '] && P.vy < 0
       if (flyer()) { const want = ((keys[' '] ? 1 : 0) - (keys.shift ? 1 : 0)) * 12; P.vy += (want - P.vy) * Math.min(1, dt * 4); P.y = Math.min(80, P.y + P.vy * dt); if (P.y <= gh) { P.y = gh; P.vy = Math.max(0, P.vy) } }
       else if (!P.leap) { P.vy -= ((P.glide || chickGlide) && P.vy < 0 ? 4 : 24) * dt; if ((P.glide || chickGlide) && P.vy < -3) P.vy = -3; P.y += P.vy * dt; if (P.y <= gh) { P.y = gh; P.vy = 0; P.glide = false; if (horse) horse.flaps = 0 } }
+      if (inDungeonArea(P.x) && !S.dun) { P.x = 0; P.z = 6; P.y = groundH(0, 6); P.vx = P.vz = P.vy = 0 } // safety net: never get stuck off the map
       stepTourney(dt); stepDungeon(dt); stepEvents(dt)
       for (const id of Object.keys(CASTLES)) { const c = G.castles[id]; if (c?.owned) c.tax = Math.min(TAX_CAP, (c.tax || 0) + TAX_RATE * dt) }
       if (!castleOwned('highcrest') && (G.flags.legend || G.flags.champion) && !S.dun && !S.tour) { claimCastle('highcrest'); onEvent({ type: 'toast', text: '📜 A royal messenger: "For your great deeds, the King grants you HIGHCREST CASTLE!"' }) }
