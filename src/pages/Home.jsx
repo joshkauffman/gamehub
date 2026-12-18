@@ -227,7 +227,7 @@ export const CATEGORIES = [
       {
         id: 'questing-kingdom',
         title: 'Dragonspire',
-        description: "Make your hero: 18 races (humans, elves, dwarves, orcs, goblins, cat folk, wolf folk, lizard folk, bird folk, kobolds, minotaurs, treefolk, frogfolk, skeletons, gnomes, stone golems… and the Truedragon, who walks on all fours, breathes its element, and EXPLODES when it falls) and 11 classes. Explore the land around Brightwater in 3D, help villagers, out-riddle a bridge troll and level up your skill tree. Part 2: raid three dungeons (spike traps, treasure, and bosses like the Spider Queen and a Bone Dragon), forge legendary gear at the blacksmith, ride a War Boar, a War Goat or a Giant Chicken, and win gold medals in archery, sword fighting and JOUSTING at the Grand Tournament.",
+        description: "Make your hero: 18 races (from elves and orcs to frogfolk, skeletons and the Truedragon, who EXPLODES when it falls) and 11 classes. Quest around Brightwater in 3D, raid dungeons for the Spider Queen and the Bone Dragon, forge legendary gear, ride a War Boar or a Giant Chicken, and win gold medals at jousting. Then earn a GRIFFIN, fly up to Morgrath the Dread King's floating fortress and end him for good, free his dragon and ride it, take, build or earn three castles to become Ruler of Dragonspire, and defend the village in surprise invasions, festivals and arena events.",
         emoji: '🏰',
         path: '/dragonspire',
       },

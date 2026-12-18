@@ -58,6 +58,11 @@ function addHelm(head, kind, color, trim, r) {
 // ── a hero (or villager) ──
 // opts: race, skin, hair, armor (colour), trim, style (plate/robe/leather/fur/fancy/gi), helm, weapon, beard, breath
 export function makeHero(o) {
+  const g = makeHero0(o)
+  if (o.crown) { const hd = g.userData.head, cr = new THREE.Group(); cr.position.y = g.userData.quad ? 0.42 : 0.55; hd.add(cr); cr.add(cyl(0.3, 0.32, 0.14, 0xffd23a, 0, 0, 0)); for (let i = 0; i < 5; i++) { const a = i / 5 * Math.PI * 2; cr.add(cone(0.06, 0.24, 0xffd23a, Math.cos(a) * 0.28, 0.17, Math.sin(a) * 0.28)); cr.add(sph(0.045, [0xd83a3a, 0x3a6ad8, 0x3ac06a][i % 3], Math.cos(a) * 0.3, 0.02, Math.sin(a) * 0.3)) } }
+  return g
+}
+function makeHero0(o) {
   const race = RACES[o.race] || RACES.human, P = race.parts || {}
   if (race.quad) return makeDragon(o)
   const g = new THREE.Group(), body = new THREE.Group(); g.add(body)
@@ -149,7 +154,7 @@ export function makeDragon(o) {
 // build a hero from a save
 export function heroLook(h) {
   const C = CLASSES[h.cls]
-  return { race: h.race, skin: h.skin, hair: h.hair, armor: C.armor, trim: C.trim, style: ARMOR_STYLE[h.cls], helm: C.helm, weapon: h.race === 'truedragon' ? 'claws' : C.weapon, breath: h.breath }
+  return { crown: !!h.flags?.ruler, race: h.race, skin: h.skin, hair: h.hair, armor: C.armor, trim: C.trim, style: ARMOR_STYLE[h.cls], helm: C.helm, weapon: h.race === 'truedragon' ? 'claws' : C.weapon, breath: h.breath }
 }
 
 // ── villagers ──
@@ -164,6 +169,8 @@ export function makeMonster(kind, def) {
   if (m === 'troll') { const g = wwBoss('troll', { color: def.color, size: 1 }); g.scale.setScalar(def.size || 1); return g }
   if (m.startsWith('ww:')) { const g = wwBoss(m.slice(3), { color: def.color, size: 1 }); g.scale.setScalar(def.size || 1); return g }
   if (m === 'target') return makeTarget()
+  if (m === 'harpy') return makeHarpy(def.color)
+  if (m === 'morgrath') return makeMorgrath()
   if (m === 'champion') { const h = makeHero({ race: 'human', skin: 0xd8a07a, armor: 0xa8b0c0, trim: def.color, style: 'plate', helm: 'knight', helmColor: def.color, weapon: 'sword' }); return h }
   const g = new THREE.Group(), body = new THREE.Group(); g.add(body)
   let head = new THREE.Group(), armL = null, armR = null, height = 1.6
@@ -256,6 +263,8 @@ export function makeChicken() {
 }
 export function makeMount(kind, color) {
   if (kind === 'chicken') return makeChicken()
+  if (kind === 'griffin') return makeGriffin()
+  if (kind === 'dragon') { const g = wwBoss('dragon', { color: 0xc8301a, size: 1 }); g.scale.setScalar(1.25); g.userData.wings = []; g.userData.body.children.forEach(c => { if (c.userData.wing) g.userData.wings.push(c) }); const b = g.userData.body; const sd = cyl(0.45, 0.45, 0.14, 0x6a2a1a, 0, 1.95, -0.1, 14); sd.scale.z = 1.2; b.add(sd); return g }
   if (kind === 'goat') { const g = makeGoat(); const b = g.userData.body; saddle(b, 0.88, -0.05, 0.28); for (const s of [-1, 1]) { const h = cone(0.06, 0.45, 0x8a7a6a, s * 0.1, 0.3, -0.15); h.rotation.x = -1; g.userData.head.add(h) } g.scale.setScalar(2.1); g.userData.height = 2.4; return g }
   if (kind === 'boar') {
     const g = new THREE.Group(), body = new THREE.Group(), c = color ?? 0x5a3a2a; g.add(body)
@@ -290,4 +299,42 @@ export function makeJouster(color) {
   return g
 }
 export function makeLance(color = 0x3a5ad0) { const l = new THREE.Group(); l.add(cone(0.12, 4, 0xf0f0f0, 0, 2, 0, 8)); l.add(cyl(0.22, 0.22, 0.3, color, 0, 0.1, 0)); return l }
+
+// ── part 3: flying mounts, harpies and the Dread King ──
+export function makeGriffin() {
+  const g = new THREE.Group(), body = new THREE.Group(); g.add(body)
+  const fur = 0xc8963a, feath = 0xf4f0e6
+  const t = sph(0.75, fur, 0, 1.4, -0.1); t.scale.set(0.85, 0.8, 1.4); body.add(t)
+  const chest = sph(0.6, feath, 0, 1.6, 0.55); body.add(chest)
+  const head = new THREE.Group(); head.position.set(0, 2.35, 0.95); body.add(head)
+  head.add(sph(0.42, feath, 0, 0, 0)); eyes(head, 0.08, 0.1, 0.33, 0.17, 0xd0a000, { angry: true })
+  const beak = cone(0.16, 0.5, 0xffc030, 0, -0.08, 0.45, 6); beak.rotation.x = Math.PI / 2 + 0.4; head.add(beak)
+  for (const s of [-1, 1]) { const tuft = cone(0.08, 0.35, feath, s * 0.2, 0.4, -0.15, 4); tuft.rotation.x = -0.6; head.add(tuft) }
+  const wings = []; for (const s of [-1, 1]) { const w = new THREE.Group(); w.position.set(s * 0.6, 1.85, 0); const wm = box(2.6, 0.08, 1.1, feath, s * 1.3, 0, 0); w.add(wm); w.add(box(1.1, 0.06, 0.8, 0xd8c090, s * 2.8, 0, -0.1)); w.rotation.z = s * 0.3; body.add(w); wings.push(w) }
+  const legs = []; for (const [x, z] of [[-0.3, 0.6], [0.3, 0.6], [-0.3, -0.6], [0.3, -0.6]]) { const L = new THREE.Group(); L.position.set(x, 1.0, z); body.add(L); L.add(cyl(0.1, 0.08, 1, z > 0 ? 0xffc030 : fur, 0, -0.5, 0)); legs.push(L) }
+  const tail = cone(0.14, 1.3, fur, 0, 1.4, -1.3, 6); tail.rotation.x = -2.0; body.add(tail)
+  const sd = cyl(0.42, 0.42, 0.12, 0x3a5ad0, 0, 2.15, -0.15, 14); sd.scale.z = 1.2; body.add(sd)
+  g.userData = { body, head, legs, wings, height: 2.8 }
+  return finish(g, 0.8)
+}
+function makeHarpy(color) {
+  const g = new THREE.Group(), body = new THREE.Group(); g.add(body)
+  body.add(sph(0.45, color, 0, 1.2, 0)); const head = new THREE.Group(); head.position.set(0, 1.8, 0.1); body.add(head)
+  head.add(sph(0.3, 0xd8b8a0, 0, 0, 0)); eyes(head, 0.06, 0.05, 0.25, 0.12, 0xffe14a, { angry: true }); for (let i = 0; i < 5; i++) head.add(cone(0.06, 0.4, 0x3a3a5a, (i - 2) * 0.1, 0.25, -0.15)); head.add(cone(0.06, 0.15, 0xffc030, 0, -0.05, 0.32))
+  const armL = new THREE.Group(), armR = new THREE.Group(); armL.position.set(-0.4, 1.4, 0); armR.position.set(0.4, 1.4, 0); body.add(armL, armR)
+  for (const [a, s] of [[armL, -1], [armR, 1]]) { a.add(box(1.4, 0.06, 0.7, color, s * 0.7, 0, 0)); a.add(box(0.7, 0.05, 0.5, 0xd8e0ff, s * 1.5, 0, -0.1)) }
+  for (const s of [-1, 1]) body.add(cyl(0.05, 0.04, 0.6, 0xffc030, s * 0.15, 0.6, 0))
+  g.userData = { body, head, armL, armR, height: 2.2, flies: true }
+  return finish(g, 0.5)
+}
+function makeMorgrath() {
+  const g = makeHero0({ race: 'human', skin: 0x6a5a7a, armor: 0x1a1a22, trim: 0xa02a2a, style: 'plate', helm: 'knight', helmColor: 0x1a1a22, weapon: 'sword', glow: 0xa02aff })
+  const hd = g.userData.head, b = g.userData.body
+  const cr = new THREE.Group(); cr.position.y = 0.58; hd.add(cr); for (let i = 0; i < 7; i++) { const a = i / 7 * Math.PI * 2; cr.add(cone(0.05, 0.4 + (i % 2) * 0.2, 0x2a2a2a, Math.cos(a) * 0.3, 0.2, Math.sin(a) * 0.3)) }
+  for (const s of [-1, 1]) { const e = mesh(new THREE.SphereGeometry(0.06, 8, 6), basic(0xff2a2a), s * 0.12, 0.05, 0.36); e.userData.noOutline = true; hd.add(e) }
+  const cape = mesh(new THREE.PlaneGeometry(1, 1.5), M(0x5a0a1a, { side: THREE.DoubleSide }), 0, 0.85, -0.32); cape.rotation.x = 0.12; b.add(cape)
+  for (const s of [-1, 1]) b.add(cone(0.1, 0.4, 0x2a2a2a, s * 0.42, 1.45, 0))
+  const aura = mesh(new THREE.SphereGeometry(1.2, 18, 12), new THREE.MeshBasicMaterial({ color: 0x8a2aff, transparent: true, opacity: 0.16, depthWrite: false }), 0, 1.1, 0); aura.userData.noOutline = true; g.add(aura)
+  return g
+}
 

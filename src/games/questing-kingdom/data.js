@@ -3,6 +3,8 @@
 // get loot, level up (stat points AND a skill tree), learn spells, buy a
 // horse… Part 1: the village of Brightwater and the lands around it.
 // Part 2: dungeons, the blacksmith & crafting, weird mounts, tournaments.
+// Part 3: flying mounts, castles (take, build or earn one), world events,
+// and the final battle with Morgrath the Dread King in the sky fortress.
 
 export const SAVE_KEY = 'questing-kingdom-v1'
 export const MAX_LEVEL = 30
@@ -112,6 +114,12 @@ export const ENEMIES = {
   spiderqueen: { name: 'Skittera the Spider Queen', model: 'spider', color: 0x6a2a8a, hp: 900, dmg: 18, speed: 5, range: 3.4, ai: 'boss', xp: 380, gold: [90, 90], size: 2.6, boss: true, moves: ['slam', 'summon', 'throw', 'charge'], minion: 'spider', shot: 'poison' },
   gobking: { name: 'Grubbok the Goblin King', model: 'chief', color: 0x3a8a5a, hp: 1300, dmg: 24, speed: 4.2, range: 3.2, ai: 'boss', xp: 520, gold: [130, 130], size: 1.9, boss: true, moves: ['slam', 'summon', 'stomp', 'throw', 'charge'], minion: 'goblin' },
   bonedragon: { name: 'Ossyrax the Bone Dragon', model: 'ww:dragon', color: 0xe8e0c8, hp: 1700, dmg: 28, speed: 4, range: 3.6, ai: 'boss', xp: 700, gold: [180, 180], size: 1.7, boss: true, moves: ['slam', 'throw', 'stomp', 'summon', 'charge'], minion: 'skeleton', shot: 'shadow' },
+  // ── part 3 ──
+  harpy: { name: 'Storm Harpy', model: 'harpy', color: 0x6a7aa8, hp: 90, dmg: 14, speed: 6, range: 12, ai: 'ranged', shot: 'shadow', xp: 45, gold: [6, 12], flies: true },
+  dreadknight: { name: 'Dread Knight', model: 'ghostknight', color: 0x3a2a4a, hp: 140, dmg: 18, speed: 4.8, range: 2.2, ai: 'melee', xp: 55, gold: [8, 14] },
+  dreadarcher: { name: 'Dread Archer', model: 'skeleton', color: 0x8a7a9a, hp: 90, dmg: 15, speed: 4.4, range: 14, ai: 'ranged', shot: 'shadow', xp: 50, gold: [8, 14] },
+  banditlord: { name: 'Rook the Bandit Lord', model: 'bandit', color: 0x8a2a2a, hp: 1500, dmg: 26, speed: 4.6, range: 3, ai: 'boss', xp: 650, gold: [200, 200], size: 1.6, boss: true, moves: ['slam', 'summon', 'charge', 'throw'], minion: 'bandit', shot: 'arrow' },
+  morgrath: { name: 'MORGRATH THE DREAD KING', model: 'morgrath', color: 0x1a1a22, hp: 3200, dmg: 32, speed: 4.4, range: 3.6, ai: 'boss', xp: 1500, gold: [500, 500], size: 2.1, boss: true, moves: ['slam', 'throw', 'stomp', 'summon', 'charge'], minion: 'dreadknight', shot: 'shadow', final: true },
   target: { name: 'Target', model: 'target', color: 0xd83a3a, hp: 1, dmg: 0, speed: 0, range: 0, ai: 'target', xp: 0, gold: [0, 0], target: true },
   champion: { name: 'Tourney Champion', model: 'champion', color: 0x3a5ad0, hp: 150, dmg: 9, speed: 4.8, range: 2.2, ai: 'melee', xp: 0, gold: [0, 0], duel: true },
   ghostknight: { name: 'Sir Rattlebones the Ghost Knight', model: 'ghostknight', color: 0xd8e8ff, hp: 1000, dmg: 22, speed: 4.4, range: 3, ai: 'boss', xp: 400, gold: [90, 90], size: 1.4, boss: true, moves: ['slam', 'charge', 'summon', 'throw'], minion: 'skeleton', shot: 'shadow' },
@@ -133,11 +141,49 @@ export const ZONES = {
   hills: { name: 'Goblin Hills', x: 130, z: -55, r: 42, spawns: [['goblin', 7, 5, 7], ['goblinshaman', 3, 5, 7], ['boar', 2, 5, 6]], boss: ['goblinchief', 8, 145, -75], east: true },
   ruins: { name: 'The Old Ruins', x: 128, z: 85, r: 32, spawns: [['ogre', 3, 10, 12], ['skeleton', 4, 9, 11]], east: true },
   tourney: { name: 'The Tourney Field', x: 15, z: -88, r: 24, safe: true },
+  // part 3
+  roost: { name: 'Griffin\'s Roost', x: -145, z: -35, r: 22, spawns: [['harpy', 5, 11, 13]] },
+  ravenhold: { name: 'Ravenhold Fortress', x: 45, z: 128, r: 20, spawns: [['bandit', 4, 11, 13], ['banditarcher', 3, 11, 13]], boss: ['banditlord', 13, 45, 128], castle: 'ravenhold' },
+  sunspire: { name: 'Sunspire Hill', x: -112, z: 72, r: 16, safe: true },
+  highcrest: { name: 'Highcrest', x: 60, z: -122, r: 16, safe: true },
 }
+// ── part 3: the sky fortress of Morgrath (you need a flying mount to get there) ──
+export const SKY_ISLE = { x: -30, z: -150, y: 46, r: 13 }
+// ── part 3: castles ──
+export const CASTLES = {
+  ravenhold: { name: 'Ravenhold Fortress', x: 45, z: 128, how: 'take', emoji: '🏴', desc: 'Taken over by Rook the Bandit Lord. Beat him and it\'s YOURS.' },
+  sunspire: { name: 'Sunspire Keep', x: -112, z: 72, how: 'build', emoji: '🔨', desc: 'An empty hill with a great view. Build a castle here yourself!' },
+  highcrest: { name: 'Highcrest Castle', x: 60, z: -122, how: 'earn', emoji: '👑', desc: 'The King\'s own castle. He will give it to a true hero: beat Morgrath, or become Champion of the Tournament.' },
+}
+export const CASTLE_STAGES = [
+  { name: 'Foundations & walls', need: { iron: 20 }, gold: 300 },
+  { name: 'Towers & gate', need: { iron: 30, gem: 5 }, gold: 500 },
+  { name: 'The great keep', need: { iron: 40, gem: 10, trophy: 1 }, gold: 800 },
+]
+export const BANNERS = { 0xd83a3a: 'Red', 0x3a6ad8: 'Blue', 0x3ac06a: 'Green', 0xffd23a: 'Gold', 0xa83ad8: 'Purple', 0xf0f0f0: 'White', 0x2a2a2a: 'Black' }
+export const TAX_RATE = 0.4 // gold per second per castle (it piles up, up to the cap)
+export const TAX_CAP = 400
+// ── part 3: limited-time events ──
+export const EVENTS = {
+  invasion: { name: 'INVASION!', emoji: '⚔️', desc: 'Morgrath\'s Dread Legion is attacking Brightwater! Defend the village!', dur: 210 },
+  merchant: { name: 'The Traveling Merchant', emoji: '🐫', desc: 'Zanzibar the Wanderer is in the village square with RARE goods. Hurry, he won\'t stay long!', dur: 180 },
+  festival: { name: 'Harvest Festival', emoji: '🎉', desc: 'A festival in the square! +25% XP while it lasts, free treats, and the Great Chicken Chase.', dur: 200 },
+  arena: { name: 'The Arena Is Open!', emoji: '🏟️', desc: 'The Tourney Field turns into an ARENA: survive 5 waves of monsters for big prizes. Talk to the Herald!', dur: 210 },
+}
+export const MERCHANT = [
+  { id: 'legbox', name: 'Legendary Gear Box', emoji: '🌟', price: 900, desc: 'A random LEGENDARY item for your level!' },
+  { id: 'epicbox', name: 'Epic Gear Box', emoji: '🎁', price: 300, desc: 'A random epic item.' },
+  { id: 'gems', name: 'Bag of Gems', emoji: '💎', price: 120, desc: '5 gems for the blacksmith.' },
+  { id: 'iron', name: 'Crate of Iron', emoji: '⛏️', price: 90, desc: '15 iron ore.' },
+  { id: 'trophy', name: 'Mysterious Trophy', emoji: '🏆', price: 500, desc: 'A random boss trophy (for legendary forging and castle building).' },
+  { id: 'elixir', name: 'Elixir of Giants', emoji: '🧃', price: 60, desc: 'Grow HUGE: +50% damage and toughness for 60 seconds.' },
+  { id: 'potions', name: 'Potion Bundle', emoji: '🧪', price: 40, desc: '5 health potions and 3 mana potions.' },
+]
 // ── part 2: dungeons ── each is a separate place far to the east; you go in through a doorway
 export const DUNGEONS = {
   nest: { name: 'The Spider Queen\'s Nest', emoji: '🕸️', door: { x: -108, z: -60 }, minLevel: 4, lvl: [4, 6], seed: 11, monsters: ['spider', 'spider', 'wolf'], boss: 'spiderqueen', trophy: 'queensilk', floor: 0x3a3428, wall: 0x5a4a38, light: 0x9a7aff, quest: 'nest' },
   warrens: { name: 'The Goblin Warrens', emoji: '⛏️', door: { x: 152, z: -32 }, minLevel: 6, lvl: [6, 8], seed: 23, monsters: ['goblin', 'goblin', 'goblinshaman', 'boar'], boss: 'gobking', trophy: 'gobsteel', floor: 0x4a3a28, wall: 0x6a5a40, light: 0xffa04a, east: true, quest: 'warrens' },
+  keep: { name: 'Dreadspire Keep', emoji: '🏰', door: { x: SKY_ISLE.x, z: SKY_ISLE.z + 6 }, sky: true, minLevel: 12, lvl: [12, 14], seed: 53, monsters: ['dreadknight', 'dreadarcher', 'ghost'], boss: 'morgrath', trophy: 'soulshard', floor: 0x2a2030, wall: 0x3a2a4a, light: 0xc04aff, quest: 'story5' },
   crypt: { name: 'The Crypt of Bones', emoji: '⚰️', door: { x: -62, z: 128 }, minLevel: 8, lvl: [8, 10], seed: 37, monsters: ['skeleton', 'skeleton', 'ghost'], boss: 'bonedragon', trophy: 'soulshard', floor: 0x34343c, wall: 0x50505c, light: 0x6ae0ff, quest: 'story3' },
 }
 export const DUNGEON_X = 1000 // dungeons live at x ≥ this
@@ -161,7 +207,9 @@ export const MOUNTS = {
   horse: { name: 'Horse', emoji: '🐴', price: 60, level: 1, speed: 2.1, seat: 1.45, desc: 'Fast and trusty.' },
   boar: { name: 'War Boar', emoji: '🐗', price: 150, level: 4, speed: 1.9, seat: 1.25, ram: true, desc: 'RAMS monsters out of the way as you ride!' },
   goat: { name: 'War Goat', emoji: '🐐', price: 200, level: 6, speed: 1.95, seat: 1.55, jump: 16, desc: 'Jumps SUPER high (SPACE).' },
-  chicken: { name: 'Giant Chicken', emoji: '🐔', price: 300, level: 8, speed: 2.45, seat: 1.85, flap: true, desc: 'The fastest! Press SPACE in the air to flap, hold to glide.' },
+  chicken: { name: 'Giant Chicken', emoji: '🐔', price: 300, level: 8, speed: 2.45, seat: 1.85, flap: true, desc: 'The fastest on the ground! Press SPACE in the air to flap, hold to glide.' },
+  griffin: { name: 'Griffin', emoji: '🦅', price: null, quest: 'griffinq', level: 11, speed: 2.7, seat: 1.9, flies: true, desc: 'It FLIES! Hold SPACE to go up, SHIFT to go down. Earn one at Griffin\'s Roost.' },
+  dragon: { name: 'Dragon', emoji: '🐉', price: null, quest: 'story5', level: 12, speed: 3.1, seat: 2.5, flies: true, breath: true, desc: 'A real DRAGON. Flies, and breathes fireballs when you attack. Free it from Morgrath!' },
 }
 // ── part 2: the tournament ──
 export const TOURNEY = {
@@ -190,6 +238,7 @@ export const NPCS = {
   mo: { name: 'Miller Mo', x: MILL.x - 6, z: MILL.z + 6, look: { race: 'catfolk', skin: 0xf0a04a, robe: 0xe8e0c8, hat: 'none' }, greet: 'The mill is broken. Purrrr-oblem.' },
   troll: { name: 'Grumbold the Troll', x: BRIDGE.x, z: BRIDGE.z, troll: true, greet: 'NOBODY CROSSES GRUMBOLD\'S BRIDGE!' },
   smith: { name: 'Blacksmith Dunk', x: 20, z: -2, look: { race: 'minotaur', skin: 0x6a4a2a, robe: 0x3a3a3a, hat: 'none' }, greet: 'CLANG! CLANG! Need something forged, hero?', smith: true },
+  aeris: { name: 'Sky Warden Aeris', x: -138, z: -24, look: { race: 'birdfolk', skin: 0x3a6ad0, robe: 0xe8e0d0, hat: 'none' }, greet: 'Welcome to the Roost, traveler. Mind the griffins — they bite.' },
   herald: { name: 'Herald Trumpington', x: 15, z: -64, look: { race: 'human', skin: 0xf2c8a0, robe: 0xd8a02a, hat: 'feather' }, greet: 'HEAR YE, HEAR YE! The Grand Tournament is open to ALL heroes!', herald: true },
   board: { name: 'Quest Board', x: -4, z: 4, board: true, greet: 'Notices from all over the kingdom.' },
 }
@@ -215,6 +264,11 @@ export const QUESTS = {
   forge1: { name: 'Fire Up the Forge', giver: 'smith', text: 'The coal finally came! But I\'m out of iron. Bring me 5 Iron Ore — there are ore rocks in the Goblin Hills and the Old Ruins (and bandits and goblins carry some). Then I\'ll forge you ANYTHING.', steps: [{ type: 'mat', mat: 'iron', n: 5, label: 'Collect iron ore (press E on ore rocks)' }], reward: { xp: 120, gold: 20, item: 'rare' } },
   nest: { name: 'The Spider Queen', giver: 'willow', needs: 'silk', minLevel: 4, text: 'All those giant spiders come from somewhere: a nest under the Whispering Woods, ruled by Skittera the Spider Queen. Clear the nest and stop the spiders for good!', steps: [{ type: 'kill', target: 'spiderqueen', n: 1, label: 'Defeat Skittera in the Spider Queen\'s Nest' }], reward: { xp: 400, gold: 100, item: 'epic' } },
   warrens: { name: 'Gnashgut\'s Big Brother', giver: 'brannoc', needs: 'goblins', minLevel: 6, text: 'Gnashgut had a BIGGER brother: Grubbok, the Goblin King. He lives in the Goblin Warrens, deep under the eastern hills. Go down there and show him who\'s boss!', steps: [{ type: 'kill', target: 'gobking', n: 1, label: 'Defeat Grubbok in the Goblin Warrens' }], reward: { xp: 550, gold: 140, item: 'epic' } },
+  // ── part 3 ──
+  story4: { name: 'Wings of the Griffin', giver: 'mayor', story: true, needs: 'story3', text: 'Look north, hero. See that black tower floating in the sky? That is DREADSPIRE, Morgrath\'s fortress. Nobody can walk there… but a griffin could fly there. Go to Griffin\'s Roost, far to the west, and find Sky Warden Aeris.', steps: [{ type: 'talk', npc: 'aeris', label: 'Find Sky Warden Aeris at Griffin\'s Roost (west)' }], reward: { xp: 200, gold: 60 }, autoTurnIn: true },
+  griffinq: { name: 'Storm over the Roost', giver: 'aeris', needs: 'story4', text: 'Storm Harpies are attacking my griffins\' nests! Drive away 6 of them, and the griffins will trust you. One might even let you ride it…', steps: [{ type: 'kill', target: 'harpy', n: 6, label: 'Defeat Storm Harpies at Griffin\'s Roost' }], reward: { xp: 500, gold: 120, mount: 'griffin' } },
+  story5: { name: 'The Dread King', giver: 'aeris', story: true, needs: 'griffinq', text: 'Your griffin is ready. Fly up to Dreadspire (hold SPACE to fly up), land on the floating rock, and go through the dark door. Morgrath is waiting at the top of his keep. End this, hero!', steps: [{ type: 'kill', target: 'morgrath', n: 1, label: 'Fly to Dreadspire and defeat Morgrath the Dread King' }], reward: { xp: 2000, gold: 500, item: 'legendary', mount: 'dragon' }, autoTurnIn: true, after: 'Morgrath falls… and his chained dragon breaks free! It bows its head to you. The whole kingdom cheers: you are a LEGEND of Dragonspire! (Keep questing, raid dungeons, win tournaments… and maybe rule a castle or three.)' },
+  takecastle: { name: 'The Bandit Lord', giver: 'brannoc', needs: 'bandits', minLevel: 11, text: 'Rook the Bandit Lord has taken Ravenhold Fortress, south of the graveyard road. Throw him out — and the King says whoever takes Ravenhold gets to KEEP it!', steps: [{ type: 'kill', target: 'banditlord', n: 1, label: 'Defeat Rook the Bandit Lord at Ravenhold' }], reward: { xp: 600, gold: 150, item: 'epic' } },
   tourney1: { name: 'The Grand Tournament', giver: 'herald', text: 'Every hero in the kingdom wants a medal! Win ANY bronze medal in the archery contest, the sword fight or the joust to prove yourself.', steps: [{ type: 'medal', n: 1, label: 'Win a medal at the Tourney Field' }], reward: { xp: 150, gold: 40, item: 'uncommon' } },
 }
 export const RIDDLES = [
@@ -290,6 +344,6 @@ export function newHero({ name, race, cls, skin, breath, hair }) {
     v: 1, name, race, cls, skin, hair, breath: breath || 'fire', level: 1, xp: 0, statPts: 0, skillPts: 0, stats: st, skills: { [CLASSES[cls].skills[0].id]: 1 }, passives: {},
     gold: 15, inv: [], eq: { weapon: null, armor: null, helm: null, ring: null }, potions: { hp: 3, mp: 2 },
     quests: { active: { story1: { step: 0, count: 0 } }, done: [] }, board: [], flags: {}, helped: 0, kills: 0, pos: null, horse: null, created: Date.now(), reassembleAt: 0,
-    mats: {}, mounts: {}, mount: null, tourney: {}, cleared: {},
+    mats: {}, mounts: {}, mount: null, tourney: {}, cleared: {}, castles: {},
   }
 }

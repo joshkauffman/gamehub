@@ -2,8 +2,9 @@
 // You (your race + class), the village of Brightwater and the lands around
 // it, monsters, loot, quests, leveling, skills, and your horse.
 import * as THREE from 'three'
-import { RACES, CLASSES, WEAPONS, BREATHS, ENEMIES, enemyStats, ZONES, NPCS, QUESTS, GOAT_SPOT, XSPOT, BRIDGE, WORLD_R, SKILL_LEVEL, genItem, rollRarity, xpFor, makeBoardQuest, SHOP, HORSE_PRICE, MAX_LEVEL, SAVE_KEY, DUNGEONS, MATS, MAT_DROPS, FORGE, upgradeCost, salvageOf, MAX_UPGRADE, MOUNTS, TOURNEY, TOURNEY_PRIZE, TF, inDungeonArea } from './data.js'
-import { makeHero, heroLook, makeNpc, makeMonster, makeMount, makeGoat, makeTurret, makeWeapon, makeJouster, makeLance } from './models.js'
+import { RACES, CLASSES, WEAPONS, BREATHS, ENEMIES, enemyStats, ZONES, NPCS, QUESTS, GOAT_SPOT, XSPOT, BRIDGE, WORLD_R, SKILL_LEVEL, genItem, rollRarity, xpFor, makeBoardQuest, SHOP, HORSE_PRICE, MAX_LEVEL, SAVE_KEY, DUNGEONS, MATS, MAT_DROPS, FORGE, upgradeCost, salvageOf, MAX_UPGRADE, MOUNTS, TOURNEY, TOURNEY_PRIZE, TF, inDungeonArea, SKY_ISLE, CASTLES, CASTLE_STAGES, TAX_RATE, TAX_CAP, EVENTS, MERCHANT } from './data.js'
+import { makeCastle, castleBoxes, stewardSpot } from './castles.js'
+import { makeHero, heroLook, makeNpc, makeMonster, makeMount, makeGoat, makeTurret, makeWeapon, makeJouster, makeLance, makeChicken } from './models.js'
 import { dungeonLayout, buildDungeon, dungeonPush, dungeonBlocked, whichDungeon, makeChest } from './dungeon.js'
 import { buildWorld, groundH, inRiver, onBridge, emojiSprite } from './world.js'
 import { makeBoss as wwBoss, glowSprite, glowTexture, makeShot } from '../wizard-wars/models.js'
@@ -36,9 +37,10 @@ export function derive(G) {
   const sum = (k) => pas.reduce((a, p) => a + (p[k] || 0), 0)
   const race = RACES[G.race]
   const weapon = G.eq.weapon
+  const royal = Object.values(G.castles || {}).filter(c => c.owned).length * 0.05 // each castle you own: +5% damage
   return {
     st, maxHp: Math.round((70 + st.vit * 12 + G.level * 12) * (1 + sum('hp'))), maxMana: Math.round(35 + st.mag * 7 + G.level * 4),
-    atk: weapon ? weapon.dmg : 5 + G.level * 1.6, phys: 1 + st.str * 0.045 + sum('dmg'), spell: 1 + st.mag * 0.055 + sum('spell'),
+    atk: weapon ? weapon.dmg : 5 + G.level * 1.6, phys: 1 + st.str * 0.045 + sum('dmg') + royal, spell: 1 + st.mag * 0.055 + sum('spell') + royal,
     crit: Math.min(0.75, 0.05 + st.agi * 0.006 + critB / 100 + sum('crit')), speed: 6.4 * (1 + Math.max(-0.2, st.agi * 0.01) + sum('speed')) * (race.quad ? 1.12 : 1),
     dr: Math.min(0.7, armor / (armor + 60) + sum('dr')), regen: (2 + st.mag * 0.25) * (1 + sum('regen')), healing: 1 + sum('healing'), pet: 1 + sum('pet'), shop: sum('shop'),
   }
@@ -48,7 +50,7 @@ export function heroWeapon(G) { return G.race === 'truedragon' ? 'claws' : CLASS
 export function createGame(mount, G, { onHud, onEvent, debug }) {
   audio()
   // older saves: part 2 things
-  G.mats ||= {}; G.mounts ||= {}; G.tourney ||= {}; G.cleared ||= {}
+  G.mats ||= {}; G.mounts ||= {}; G.tourney ||= {}; G.cleared ||= {}; G.castles ||= {}; G.banner ??= 0x3a6ad8
   if (G.horse && !G.mounts.horse) G.mounts.horse = { color: G.horse.color }
   if (G.mount === undefined || (G.mount && !G.mounts[G.mount])) G.mount = Object.keys(G.mounts)[0] || null
   const W0 = mount.clientWidth, H0 = mount.clientHeight
@@ -99,6 +101,9 @@ export function createGame(mount, G, { onHud, onEvent, debug }) {
     horse = { kind: k, def: MOUNTS[k], model: makeMount(k, G.mounts[k].color), x, z, face: 0, flaps: 0 }; horse.y = groundH(horse.x, horse.z); scene.add(horse.model)
   }
   ensureHorse()
+  const onSky = (x, z, y) => Math.hypot(x - SKY_ISLE.x, z - SKY_ISLE.z) < SKY_ISLE.r - 0.4 && y >= SKY_ISLE.y - 1.6
+  const standH = (x, z, y) => onSky(x, z, y) ? SKY_ISLE.y : groundH(x, z)
+  const flyer = () => P.riding && horse?.def.flies && !S.tour
   const seat = () => S.tour?.event === 'joust' ? 1.45 : P.riding && horse ? horse.def.seat : 0
 
   // ── villagers ──
@@ -143,6 +148,7 @@ export function createGame(mount, G, { onHud, onEvent, debug }) {
       const zd = Math.hypot(P.x - sp.Z.x, P.z - sp.Z.z) - sp.Z.r
       // monsters only exist in lands near you (it keeps the game fast)
       if (sp.alive && !sp.alive.dead && zd > 95 && !sp.alive.aggro) { const e = sp.alive; e.dead = true; e.deadT = 0; scene.remove(e.model); scene.remove(e.bar.holder); sp.alive = null; sp.wait = 0; continue }
+      if (sp.Z.castle && castleOwned(sp.Z.castle)) { if (sp.alive && !sp.alive.dead) { const e = sp.alive; e.dead = true; e.deadT = 0; scene.remove(e.model); scene.remove(e.bar.holder) } sp.alive = null; continue }
       if (sp.alive && !sp.alive.dead) continue
       if (zd > 80) continue
       if (sp.alive?.dead) { sp.alive = null; sp.wait = sp.boss ? 120 : R(25, 45) }
@@ -224,6 +230,8 @@ export function createGame(mount, G, { onHud, onEvent, debug }) {
     if (e.def.elite && Math.random() < 0.25) addMat('gem', 1, e)
     if (e.boss) { addMat('iron', 4, e); addMat('gem', 2, e) }
     if (e.dun && e.boss) dungeonCleared(e)
+    if (e.kind === 'banditlord') claimCastle('ravenhold')
+    if (e.kind === 'morgrath' && !G.flags.legend) { G.flags.legend = true; if (!G.quests.done.includes('story5') && !G.quests.active.story5) { G.mounts.dragon ||= {}; onEvent({ type: 'story', text: QUESTS.story5.after }) } onEvent({ type: 'legend' }); for (const o of enemies) if (o.dun && !o.dead && o !== e) { o.dead = true; o.deadT = 0.3; scene.remove(o.bar.holder) } }
     // quests
     questKill(e.kind)
     const drop = e.def.drop, qd = drop && Object.entries(G.quests.active).find(([id, q]) => { const s = questDef(id)?.steps[q.step]; return s?.type === 'collect' && s.item === drop })
@@ -241,7 +249,7 @@ export function createGame(mount, G, { onHud, onEvent, debug }) {
   function hurtPlayer(dmg, from) {
     if (S.dead || P.inv > 0 || P.dashT > 0 || buffSum('invuln') > 0) return
     dmg = dmg * (1 - stats.dr) * (1 - buffSum('dr'))
-    if (S.tour?.event === 'duel' && P.hp - dmg <= 0) { P.hp = 1; sfx.hurt(); endTourney(false); return } // in a duel you just lose the round
+    if ((S.tour?.event === 'duel' || S.tour?.event === 'arena') && P.hp - dmg <= 0) { P.hp = 1; sfx.hurt(); endTourney(false); return } // in a duel you just lose the round
     P.hp -= dmg; P.inv = 0.35; S.hurtT = 0.3; sfx.hurt()
     floatText('-' + Math.round(dmg), P.x, P.y + 2.6, P.z, '#ff5a5a', 0.6)
     if (from) { const dx = P.x - from.x, dz = P.z - from.z, l = Math.hypot(dx, dz) || 1; P.vx += dx / l * 4; P.vz += dz / l * 4 }
@@ -263,11 +271,12 @@ export function createGame(mount, G, { onHud, onEvent, debug }) {
     if (G.flags.troll == null && trollNpc && !npcs.troll) { /* troll fight resets */ }
     for (const e of enemies) if (e.kind === 'troll' && !e.dead) { e.dead = true; scene.remove(e.model); scene.remove(e.bar.holder); placeTroll() }
   }
-  function respawn() { if (S.dun) leaveDungeon(false); if (S.tour) endTourney(false, true); S.dead = false; P.x = 0; P.z = 6; P.hp = stats.maxHp; P.mana = stats.maxMana; P.inv = 2; P.riding = false; for (const e of enemies) e.aggro = false }
+  function respawn() { if (S.dun) leaveDungeon(false); if (S.tour) endTourney(false, true); S.dead = false; const home = G.home && castleOwned(G.home) ? stewardSpot(G.home) : { x: 0, z: 6 }; P.x = home.x; P.z = home.z; P.y = groundH(P.x, P.z); P.hp = stats.maxHp; P.mana = stats.maxMana; P.inv = 2; P.riding = false; for (const e of enemies) e.aggro = false }
 
   // ── leveling ──
   function gainXp(n) {
     if (G.level >= MAX_LEVEL) return
+    if (S.ev?.kind === 'festival') n = Math.round(n * 1.25) // festival bonus!
     G.xp += n; floatText(`+${n} XP`, P.x, P.y + 3, P.z, '#9ae0ff', 0.5)
     while (G.level < MAX_LEVEL && G.xp >= xpFor(G.level)) { G.xp -= xpFor(G.level); G.level++; G.statPts += 3; G.skillPts += 1; bump(); P.hp = stats.maxHp; P.mana = stats.maxMana; sfx.level(); burst(P.x, P.y + 1, P.z, 0xffd23a, 80, 7, 1.2); onEvent({ type: 'level', level: G.level }); questLevel() }
   }
@@ -296,7 +305,9 @@ export function createGame(mount, G, { onHud, onEvent, debug }) {
     // the story moves on
     if (id === 'goblins' && !G.quests.done.includes('story2') && !G.quests.active.story2) { G.quests.active.story2 = { step: 0, count: 0 }; questLevel(); onEvent({ type: 'quest', text: '👑 A royal messenger has arrived! Talk to the Mayor.' }) }
     if (id === 'goat' && goat) { scene.remove(goat.model); goat = null }
-    if (id === 'story2' && !G.quests.done.includes('story3') && !G.quests.active.story3) { G.quests.active.story3 = { step: 0, count: 0 }; onEvent({ type: 'quest', text: '👑 New story quest: Whispers in the Crypt! (Talk to the Mayor.)' }) }
+    const next = { story2: 'story3', story3: 'story4', griffinq: 'story5' }[id]
+    if (next && !G.quests.done.includes(next) && !G.quests.active[next]) { G.quests.active[next] = { step: 0, count: 0 }; onEvent({ type: 'quest', text: `👑 New story quest: ${QUESTS[next].name}!` }) }
+    if (rw.mount) { G.mounts[rw.mount] ||= {}; setMount(rw.mount); onEvent({ type: 'mount', kind: rw.mount }) }
     if (def.after) onEvent({ type: 'story', text: def.after })
     bump(); saveNow()
   }
@@ -356,7 +367,7 @@ export function createGame(mount, G, { onHud, onEvent, debug }) {
     const D = DUNGEONS[id]
     if (G.level < D.minLevel && !UNLOCK_ALL) { onEvent({ type: 'toast', text: `${D.emoji} ${D.name} is too dangerous! Come back at level ${D.minLevel}.` }); return }
     const L = dungeonLayout(id)
-    if (P.riding) { P.riding = false; if (horse) { horse.x = P.x + 2; horse.z = P.z } }
+    if (P.riding) { P.riding = false; if (horse) { horse.x = P.x + 2; horse.z = P.z; horse.yy = onSky(P.x, P.z, P.y) ? SKY_ISLE.y : null } }
     if (!dunMeshes[id]) dunMeshes[id] = buildDungeon(L)
     const dm = dunMeshes[id]; scene.add(dm.group)
     dm.chestMeshes.forEach(c => { c.lid.rotation.x = 0; c.shine.visible = true })
@@ -380,7 +391,7 @@ export function createGame(mount, G, { onHud, onEvent, debug }) {
     scene.remove(dn.dm.group); if (dn.bossChest) scene.remove(dn.bossChest.g); if (dn.portal) scene.remove(dn.portal)
     for (let i = loot.length - 1; i >= 0; i--) if (inDungeonArea(loot[i].x)) { scene.remove(loot[i].g); addItem(loot[i].item); loot.splice(i, 1) } // leftover dungeon loot goes into your bag
     S.dun = null; setDungeonLook(null)
-    if (toDoor) { const d = dn.D.door, l = Math.hypot(d.x, d.z) || 1; P.x = d.x - d.x / l * 4; P.z = d.z - d.z / l * 4; P.y = groundH(P.x, P.z); S.yaw = Math.atan2(d.x, d.z) }
+    if (toDoor) { const d = dn.D.door, l = Math.hypot(d.x, d.z) || 1; if (dn.D.sky) { P.x = d.x; P.z = d.z - 4; P.y = SKY_ISLE.y } else { P.x = d.x - d.x / l * 4; P.z = d.z - d.z / l * 4; P.y = groundH(P.x, P.z) } S.yaw = Math.atan2(d.x, d.z) }
   }
   function dungeonCleared(e) {
     const dn = S.dun; if (!dn) return
@@ -422,7 +433,7 @@ export function createGame(mount, G, { onHud, onEvent, debug }) {
   const CHAMPS = ['Sir Clanksalot', 'Dame Pokesworth', 'Sir Wobbleknees', 'Lady Ironbottom', 'Sir Prancealot', 'The Mysterious Purple Knight']
   function tourClear() {
     const T = S.tour; if (!T) return
-    for (const e of enemies) if ((e.tour || e.duel) && !e.dead) { e.dead = true; e.deadT = 0; scene.remove(e.model); scene.remove(e.bar.holder) }
+    for (const e of enemies) if ((e.tour || e.duel || e.arena) && !e.dead) { e.dead = true; e.deadT = 0; scene.remove(e.model); scene.remove(e.bar.holder) }
     if (T.foe) scene.remove(T.foe); if (T.myHorse) scene.remove(T.myHorse); if (T.lance) T.lance.parent?.remove(T.lance)
     world.decoTargets.forEach(t => { t.visible = true })
   }
@@ -430,6 +441,7 @@ export function createGame(mount, G, { onHud, onEvent, debug }) {
     if (S.dead || S.dun) return false
     if (round > (G.tourney[event] || 0) && !UNLOCK_ALL) { onEvent({ type: 'toast', text: 'Win the round before it first!' }); return false }
     if (P.riding) { P.riding = false; if (horse) { horse.x = P.x + 2; horse.z = P.z } }
+    if (event === 'arena') { if (S.ev?.kind !== 'arena' && !UNLOCK_ALL) return false; S.tour = { event, round: 0, rd: {}, t: 0, score: 0, over: false, wave: 0, gap: 2 }; P.hp = stats.maxHp; P.mana = stats.maxMana; P.x = TF.c.x; P.z = TF.c.z + 6; sfx.roar(); onEvent({ type: 'tourStart', event, round: 0 }); return true }
     const def = TOURNEY[event], rd = def.rounds[round]
     S.tour = { event, round, rd, t: 0, score: 0, over: false }
     P.hp = stats.maxHp; P.mana = stats.maxMana; P.vx = P.vz = 0
@@ -465,6 +477,10 @@ export function createGame(mount, G, { onHud, onEvent, debug }) {
     P.x = TF.c.x; P.z = TF.c.z + 10; P.hp = stats.maxHp; S.yaw = 0
     if (quiet) return
     let first = false, prize = null
+    if (T.event === 'arena') {
+      if (win) { const gold = 120 + G.level * 15; G.gold += gold; const it = genItem(pick(['weapon', 'armor', 'helm', 'ring']), G.level, Math.random() < 0.4 ? 'legendary' : 'epic', G.cls, G.race); addItem(it); gainXp(300 + G.level * 30); prize = { gold, item: it }; sfx.epic(); G.flags.arenaWins = (G.flags.arenaWins || 0) + 1; if (S.ev?.kind === 'arena') endEvent(true) } else sfx.hurt()
+      onEvent({ type: 'tourEnd', win, event: 'arena', round: 0, first: false, prize, score: T.wave }); bump(); saveNow(); return
+    }
     if (win) {
       const have = G.tourney[T.event] || 0
       if (T.round >= have) { G.tourney[T.event] = T.round + 1; first = true; const pz = TOURNEY_PRIZE[T.round]; G.gold += pz.gold; const it = genItem(pick(['weapon', 'armor', 'helm', 'ring']), G.level, pz.item, G.cls, G.race); addItem(it); prize = { gold: pz.gold, item: it } }
@@ -481,7 +497,12 @@ export function createGame(mount, G, { onHud, onEvent, debug }) {
   function stepTourney(dt) {
     const T = S.tour; if (!T) return
     T.t += dt
-    if (T.event === 'archery') {
+    if (T.event === 'arena') {
+      const dx = P.x - TF.c.x, dz = P.z - TF.c.z, l = Math.hypot(dx, dz); if (l > 20) { P.x = TF.c.x + dx / l * 20; P.z = TF.c.z + dz / l * 20 }
+      const left = enemies.filter(e => e.arena && !e.dead); T.left = left.length
+      for (const e of left) { e.aggro = true; const ex = e.x - TF.c.x, ez = e.z - TF.c.z, el = Math.hypot(ex, ez); if (el > 20) { e.x = TF.c.x + ex / el * 20; e.z = TF.c.z + ez / el * 20 } }
+      if (!left.length) { T.gap -= dt; if (T.gap <= 0) { if (T.wave >= 5) { endTourney(true); return } T.wave++; T.gap = 3; const pools = [['wolf', 'boar'], ['bandit', 'banditarcher', 'goblin'], ['skeleton', 'ghost', 'goblinshaman'], ['ogre', 'skeleton', 'spider'], ['bear', 'ogre', 'dreadknight']]; const n = 2 + T.wave; for (let k = 0; k < n; k++) { const a = k / n * Math.PI * 2, x = TF.c.x + Math.cos(a) * 14, z = TF.c.z + Math.sin(a) * 14, e = spawnEnemy(pick(pools[T.wave - 1]), Math.max(1, G.level - 1 + (T.wave >= 4 ? 1 : 0)), x, z, { x: TF.c.x, z: TF.c.z }); e.arena = true; e.aggro = true } onEvent({ type: 'toast', text: `🏟️ WAVE ${T.wave} of 5!` }); sfx.roar() } }
+    } else if (T.event === 'archery') {
       T.time -= dt
       const dx = P.x - TF.archery.x, dz = P.z - TF.archery.z, l = Math.hypot(dx, dz); if (l > 3.5) { P.x = TF.archery.x + dx / l * 3.5; P.z = TF.archery.z + dz / l * 3.5 }
       for (const e of enemies) if (e.tour && !e.dead && T.rd.move) { e.x = e.sx0 + Math.sin(S.t * T.rd.move * 0.5 + e.sw) * 3 }
@@ -561,6 +582,116 @@ export function createGame(mount, G, { onHud, onEvent, debug }) {
     G.mount = kind; ensureHorse(); if (horse) { horse.x = P.x + 2; horse.z = P.z }
     if (wasRiding) P.riding = true
   }
+
+  // ══ PART 3 ══════════════════════════════════════════════════════════
+  // ── castles ──
+  const castleMeshes = {}, stewards = {}
+  function castleOwned(id) { return !!G.castles[id]?.owned }
+  function castleStage(id) { return id === 'sunspire' ? (G.castles.sunspire?.stage || 0) : 3 }
+  function rebuildCastle(id) {
+    if (castleMeshes[id]) scene.remove(castleMeshes[id])
+    const color = castleOwned(id) ? G.banner : id === 'ravenhold' ? 0x1a1a1a : id === 'highcrest' ? 0x3a5ad0 : 0xc8a060
+    castleMeshes[id] = makeCastle(id, castleStage(id), color, groundH); scene.add(castleMeshes[id])
+    world.boxes = world.boxes.filter(b => b.castle !== id).concat(castleBoxes(id, castleStage(id)).map(b => ({ ...b, castle: id })))
+    // the steward who looks after your castle
+    if (stewards[id]) { scene.remove(stewards[id]); delete stewards[id] }
+    if (castleOwned(id)) { const sp = stewardSpot(id), m = makeNpc({ race: 'human', skin: 0xd8a07a, robe: G.banner, hat: 'feather' }); m.position.set(sp.x, groundH(sp.x, sp.z), sp.z); m.rotation.y = Math.atan2(-CASTLES[id].x, -CASTLES[id].z); scene.add(m); stewards[id] = m; const mk = emojiSprite('👑', 0.9); mk.position.y = 2.9; m.add(mk) }
+  }
+  for (const id of Object.keys(CASTLES)) rebuildCastle(id)
+  function claimCastle(id) {
+    if (castleOwned(id)) return
+    G.castles[id] = { ...(G.castles[id] || {}), owned: true, tax: 0 }
+    if (id === 'sunspire') G.castles.sunspire.stage = 3
+    rebuildCastle(id); bump(); sfx.epic()
+    onEvent({ type: 'castleWon', id, name: CASTLES[id].name })
+    if (Object.keys(CASTLES).every(castleOwned) && !G.flags.ruler) { G.flags.ruler = true; rebuildHero(); burst(P.x, P.y + 2, P.z, 0xffd23a, 150, 9, 1.6); onEvent({ type: 'ruler' }) }
+    saveNow()
+  }
+  function buildCastleStage() {
+    const st = castleStage('sunspire'); if (st >= 3) return false
+    const need = CASTLE_STAGES[st]
+    if (!hasMats(need.need) || (G.gold < need.gold && !UNLOCK_ALL)) return false
+    payMats(need.need); if (!UNLOCK_ALL) G.gold -= need.gold
+    G.castles.sunspire = { ...(G.castles.sunspire || {}), stage: st + 1 }
+    burst(CASTLES.sunspire.x, groundH(CASTLES.sunspire.x, CASTLES.sunspire.z) + 4, CASTLES.sunspire.z, 0xd8c890, 120, 10, 1.4); sfx.boom(); sfx.quest()
+    if (st + 1 >= 3) { claimCastle('sunspire'); return true }
+    rebuildCastle('sunspire'); bump(); saveNow(); return true
+  }
+  function collectTax(id) { const c = G.castles[id]; if (!c?.owned) return 0; const n = Math.floor(c.tax || 0); c.tax = 0; G.gold += n; if (n) { sfx.coin(); floatText(`+${n} 🪙 taxes`, P.x, P.y + 3, P.z, '#ffd23a', 0.7) } bump(); return n }
+  function setBanner(color) { G.banner = color; for (const id of Object.keys(CASTLES)) if (castleOwned(id)) rebuildCastle(id); saveNow() }
+  function feast() { if (G.gold < 100 && !UNLOCK_ALL) return false; if (!UNLOCK_ALL) G.gold -= 100; addBuff('Royal Feast', '🍗', { dmg: 0.25, regen: 0.01 }, 180); healPlayer(stats.maxHp); sfx.music(); bump(); return true }
+  function setHome(id) { G.home = castleOwned(id) ? id : null; saveNow() }
+
+  // ── world events (they come and go) ──
+  S.evNext = 70
+  const evOrder = ['merchant', 'invasion', 'festival', 'arena']
+  function startEvent(kind) {
+    if (S.ev) endEvent(true)
+    const E = EVENTS[kind]; S.ev = { kind, t: E.dur, max: E.dur }
+    if (kind === 'invasion') { S.ev.wave = 0; S.ev.waves = 3; S.ev.gap = 1 }
+    if (kind === 'merchant' || kind === 'festival') {
+      const at = kind === 'merchant' ? { x: 11, z: 3 } : { x: 5, z: -4 }
+      const m = kind === 'merchant' ? makeNpc({ race: 'human', skin: 0x9a6a4a, robe: 0x6a2a9a, hat: 'wide', beard: 0x3a3a3a }) : makeNpc({ race: 'halfling', skin: 0xf2c8a0, robe: 0xe8803a, hat: 'feather' })
+      m.position.set(at.x, groundH(at.x, at.z), at.z); scene.add(m)
+      const deco = new THREE.Group(); scene.add(deco)
+      if (kind === 'merchant') { const wg = new THREE.Group(); wg.position.set(at.x + 2.5, groundH(at.x, at.z), at.z - 1); wg.add(new THREE.Mesh(new THREE.BoxGeometry(2.6, 1.2, 1.6), new THREE.MeshToonMaterial({ color: 0x8a5a2a }))); wg.children[0].position.y = 1.1; const top = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 2.6, 12, 1, false, 0, Math.PI), new THREE.MeshToonMaterial({ color: 0x6a2a9a, side: THREE.DoubleSide })); top.rotation.z = Math.PI / 2; top.position.y = 1.7; wg.add(top); for (const s2 of [-1, 1]) { const wh = new THREE.Mesh(new THREE.TorusGeometry(0.45, 0.08, 6, 12), new THREE.MeshToonMaterial({ color: 0x3a2a1a })); wh.position.set(s2 * 0.9, 0.45, 0.85); wg.add(wh) } deco.add(wg); const cam = emojiSprite('🐫', 1.8); cam.position.set(at.x + 5.5, groundH(at.x, at.z) + 1.4, at.z - 1); deco.add(cam) }
+      else { const cols = [0xd83a3a, 0xffd23a, 0x3a6ad8, 0x3ac06a, 0xff6ac8]; for (let k = 0; k < 6; k++) { const a = k / 6 * Math.PI * 2; for (let j = 0; j < 12; j++) { const t2 = j / 12, x = Math.cos(a) * 14 * t2, z = Math.sin(a) * 14 * t2, y = 6.5 - Math.sin(t2 * Math.PI) * 1.2; const f = new THREE.Mesh(new THREE.ConeGeometry(0.25, 0.5, 3), new THREE.MeshBasicMaterial({ color: cols[(j + k) % 5] })); f.rotation.x = Math.PI; f.position.set(x, groundH(x, z) + y, z); deco.add(f) } const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 6.5, 6), new THREE.MeshToonMaterial({ color: 0x8a5a2a })); pole.position.set(Math.cos(a) * 14, groundH(Math.cos(a) * 14, Math.sin(a) * 14) + 3.25, Math.sin(a) * 14); deco.add(pole); const lan = new THREE.Mesh(new THREE.SphereGeometry(0.35, 10, 8), new THREE.MeshBasicMaterial({ color: 0xffb84a })); lan.position.set(pole.position.x, pole.position.y + 3.4, pole.position.z); deco.add(lan) } }
+      S.ev.npc = { x: at.x, z: at.z, model: m, deco }
+    }
+    sfx.roar(); onEvent({ type: 'eventStart', kind })
+  }
+  function endEvent(quiet, won) {
+    const ev = S.ev; if (!ev) return
+    if (ev.npc) { scene.remove(ev.npc.model); scene.remove(ev.npc.deco) }
+    for (const c of ev.chicks || []) scene.remove(c.model)
+    if (ev.kind === 'invasion') for (const e of enemies) if (e.invader && !e.dead) { e.dead = true; e.deadT = 0; scene.remove(e.model); scene.remove(e.bar.holder); burst(e.x, e.y + 1, e.z, 0x8a4aff, 20, 4, 0.6) }
+    if (ev.kind === 'arena' && S.tour?.event === 'arena') endTourney(false, true)
+    S.ev = null; S.evNext = R(150, 240)
+    if (!quiet) onEvent({ type: 'eventEnd', kind: ev.kind, won })
+  }
+  function spawnInvaders() {
+    const ev = S.ev, n = 4 + ev.wave * 2, lvl = Math.max(1, G.level - 1)
+    const pool = G.level >= 10 ? ['dreadknight', 'dreadknight', 'dreadarcher'] : G.level >= 5 ? ['skeleton', 'skeleton', 'ghost'] : ['bandit', 'banditarcher', 'wolf']
+    const a0 = Math.atan2(SKY_ISLE.x, SKY_ISLE.z)
+    for (let k = 0; k < n; k++) { const a = a0 + (k / n - 0.5) * 1.2, x = Math.sin(a) * 38, z = Math.cos(a) * 38; const e = spawnEnemy(pick(pool), lvl, x, z, { x: 0, z: 0 }); e.invader = true; e.aggro = true }
+    ev.wave++; onEvent({ type: 'toast', text: `⚔️ Invasion: wave ${ev.wave} of ${ev.waves}! They're coming from the north!` }); sfx.roar()
+  }
+  function startChickenChase() {
+    const ev = S.ev; if (!ev || ev.kind !== 'festival' || ev.chase) return false
+    ev.chase = { t: 60, caught: 0, n: 10 }; ev.chicks = []
+    for (let k = 0; k < 10; k++) { const m = makeChicken(); m.scale.setScalar(0.32); const a = R(0, 6.28), d = R(6, 20), x = Math.cos(a) * d, z = Math.sin(a) * d; m.position.set(x, groundH(x, z), z); scene.add(m); ev.chicks.push({ model: m, x, z, face: R(0, 6) }) }
+    sfx.goat(); return true
+  }
+  function stepEvents(dt) {
+    if (!S.ev) { if (S.dun || S.tour || S.dead || G.level < 2) return; S.evNext -= dt; if (S.evNext <= 0) { S.evI = ((S.evI ?? -1) + 1) % evOrder.length; startEvent(evOrder[S.evI]) } return }
+    const ev = S.ev; ev.t -= dt
+    if (ev.kind === 'invasion') {
+      const left = enemies.filter(e => e.invader && !e.dead).length; ev.left = left
+      if (!left) { ev.gap -= dt; if (ev.gap <= 0) { if (ev.wave >= ev.waves) { const gold = 60 + G.level * 12; G.gold += gold; const it = genItem(pick(['weapon', 'armor', 'helm', 'ring']), G.level, 'epic', G.cls, G.race); addItem(it); gainXp(150 + G.level * 30); sfx.epic(); onEvent({ type: 'toast', text: `🛡️ You saved Brightwater! +${gold} gold and ${it.name}!` }); endEvent(false, true); return } ev.gap = 4; spawnInvaders() } }
+    }
+    if (ev.kind === 'festival') {
+      if (Math.random() < dt * 0.6) { const x = R(-20, 20), z = R(-20, 20); burst(x, 22 + R(0, 8), z, pick([0xff4a4a, 0xffd23a, 0x4a9aff, 0x6aff6a, 0xff6ac8]), 60, 9, 1.2, 3); if (Math.hypot(P.x, P.z) < 60) sfx.boom() }
+      const ch = ev.chase
+      if (ch) {
+        ch.t -= dt
+        for (const c of ev.chicks) { if (c.caught) continue; const dx = c.x - P.x, dz = c.z - P.z, l = Math.hypot(dx, dz) || 1; if (l < 1.4) { c.caught = true; scene.remove(c.model); ch.caught++; burst(c.x, groundH(c.x, c.z) + 0.6, c.z, 0xffffff, 30, 4, 0.6); sfx.goat(); floatText(`🐔 ${ch.caught}/${ch.n}`, P.x, P.y + 3, P.z, '#fff', 0.7); continue } const flee = l < 7, sp = flee ? 6.2 : 1.5; if (flee) c.face = Math.atan2(dx, dz) + Math.sin(S.t * 3 + c.x) * 0.6; else if (Math.random() < dt) c.face += R(-1.5, 1.5); c.x += Math.sin(c.face) * sp * dt; c.z += Math.cos(c.face) * sp * dt; const r = Math.hypot(c.x, c.z); if (r > 26) { c.x *= 26 / r; c.z *= 26 / r; c.face += Math.PI } c.model.position.set(c.x, groundH(c.x, c.z), c.z); c.model.rotation.y = c.face; c.model.userData.legs?.forEach((L, i) => { L.rotation.x = Math.sin(S.t * 18 + i * 3) * 0.7 }) }
+        if (ch.caught >= ch.n || ch.t <= 0) { const n = ch.caught; let msg = `🐔 You caught ${n} chickens!`; if (n >= 10) { const it = genItem(pick(['weapon', 'armor', 'helm', 'ring']), G.level, 'epic', G.cls, G.race); addItem(it); G.gold += 100; msg += ` ALL OF THEM! +100 gold and ${it.name}!` } else if (n >= 6) { const it = genItem(pick(['weapon', 'armor', 'helm', 'ring']), G.level, 'rare', G.cls, G.race); addItem(it); G.gold += 50; msg += ` +50 gold and ${it.name}!` } else { G.gold += 20; msg += ' +20 gold. Try again next festival!' } sfx.epic(); onEvent({ type: 'toast', text: msg }); for (const c of ev.chicks) scene.remove(c.model); ev.chicks = []; ev.chase = null; ev.chaseDone = true; bump() }
+      }
+    }
+    if (ev.npc) { const m = ev.npc.model; m.rotation.y += angDiff(Math.atan2(P.x - ev.npc.x, P.z - ev.npc.z), m.rotation.y) * Math.min(1, dt * 3); if (m.userData.body) m.userData.body.position.y = ev.kind === 'festival' ? Math.abs(Math.sin(S.t * 6)) * 0.25 : 0 }
+    if (ev.t <= 0) endEvent(false, false)
+  }
+  function buyMerchant(id) {
+    const it = MERCHANT.find(m => m.id === id); if (!it || S.ev?.kind !== 'merchant') return false
+    const price = Math.round(it.price * (1 - stats.shop)); if (G.gold < price && !UNLOCK_ALL) return false; if (!UNLOCK_ALL) G.gold -= price
+    if (id === 'legbox' || id === 'epicbox') { const x = genItem(pick(['weapon', 'armor', 'helm', 'ring']), G.level, id === 'legbox' ? 'legendary' : 'epic', G.cls, G.race); addItem(x); onEvent({ type: 'loot', item: x }) }
+    else if (id === 'gems') addMat('gem', 5); else if (id === 'iron') addMat('iron', 15)
+    else if (id === 'trophy') addMat(pick(['queensilk', 'gobsteel', 'soulshard']), 1)
+    else if (id === 'elixir') { addBuff('Elixir of Giants', '🧃', { dmg: 0.5, dr: 0.3 }, 60); S.giantT = 60 }
+    else if (id === 'potions') { G.potions.hp += 5; G.potions.mp += 3 }
+    sfx.coin(); bump(); return true
+  }
+  function festivalTreat() { const ev = S.ev; if (!ev || ev.kind !== 'festival' || ev.treat) return false; ev.treat = true; G.potions.hp += 2; healPlayer(stats.maxHp); bump(); return true }
 
   // ── buffs ──
   function buffSum(k) { return S.buffs.reduce((a, b) => a + (b.t > 0 ? (b.buff[k] || 0) : 0), 0) }
@@ -655,7 +786,7 @@ export function createGame(mount, G, { onHud, onEvent, debug }) {
   const classSkills = () => CLASSES[G.cls].skills
   const hotbar = () => classSkills().map((sk, i) => ({ ...sk, learned: !!G.skills[sk.id], rank: G.skills[sk.id] || 0, need: SKILL_LEVEL[i] }))
   const racial = () => RACES[G.race].ability
-  const basicAttack = () => { const w = WEAPONS[S.tour?.event === 'archery' ? 'bow' : heroWeapon(G)]; return { ...w, id: '_basic', cost: 0, color: w.color } }
+  const basicAttack = () => { if (P.riding && horse?.def.breath && !S.tour) return { type: 'proj', speed: 28, dmg: 1.5, aoe: 3, fx: { burn: 3 }, visual: 'orb', size: 1.6, color: 0xff6a1a, cd: 0.55, magic: true, id: '_basic', cost: 0 }; const w = WEAPONS[S.tour?.event === 'archery' ? 'bow' : heroWeapon(G)]; return { ...w, id: '_basic', cost: 0, color: w.color } }
 
   // ── input ──
   const keys = {}; let lDown = false, rDown = false
@@ -666,7 +797,8 @@ export function createGame(mount, G, { onHud, onEvent, debug }) {
     if (S.tour?.event === 'joust') { if (k === ' ') { if (S.tour.strike <= 0) { S.tour.strike = 0.7; sfx.swing() } } return }
     if (k === ' ') {
       const onGround = P.y <= groundH(P.x, P.z) + 0.05
-      if (!P.riding) { if (onGround) { P.vy = 8; sfx.jump() } }
+      if (flyer()) { /* hold SPACE to fly up */ }
+      else if (!P.riding) { if (P.y <= standH(P.x, P.z, P.y) + 0.05) { P.vy = 8; sfx.jump() } }
       else if (onGround) { P.vy = horse?.def.jump || 7; if (horse) horse.flaps = 0; sfx.jump() }
       else if (horse?.def.flap && horse.flaps < 3) { horse.flaps++; P.vy = Math.max(P.vy, 7); sfx.jump(); burst(P.x, P.y + 1.5, P.z, 0xffffff, 14, 3, 0.5) } // the chicken flaps!
     }
@@ -696,9 +828,9 @@ export function createGame(mount, G, { onHud, onEvent, debug }) {
     if (!G.mount) { onEvent({ type: 'toast', text: '🐴 You don\'t have a mount yet. Stable Master Hal sells them!' }); return }
     if (S.dun) { onEvent({ type: 'toast', text: `${MOUNTS[G.mount].emoji} Your ${MOUNTS[G.mount].name.toLowerCase()} won't fit in the dungeon! It waits outside.` }); return }
     if (G.race === 'truedragon' && G.mount === 'horse') { onEvent({ type: 'toast', text: '🐴 The horse takes one look at you… and faints. (Try a war boar, war goat or giant chicken — they\'re braver!)' }); return }
-    if (P.riding) { P.riding = false; horse.x = P.x + 1.5; horse.z = P.z; sfx.horse(); return }
+    if (P.riding) { if (horse.def.flies && P.y > standH(P.x, P.z, P.y) + 1) { onEvent({ type: 'toast', text: '🪂 Land first! (SHIFT to fly down)' }); return } P.riding = false; horse.x = P.x + 1.5; horse.z = P.z; horse.yy = onSky(P.x, P.z, P.y) ? SKY_ISLE.y : null; sfx.horse(); return }
     const d = Math.hypot(horse.x - P.x, horse.z - P.z)
-    if (d > 4) { horse.called = true; sfx.neigh(); onEvent({ type: 'toast', text: `🎵 *whistle* Your ${horse.def.name.toLowerCase()} is coming!` }); return }
+    if (d > 4) { horse.called = true; horse.yy = null; sfx.neigh(); onEvent({ type: 'toast', text: `🎵 *whistle* Your ${horse.def.name.toLowerCase()} is coming!` }); return }
     P.riding = true; sfx.neigh()
   }
 
@@ -712,7 +844,9 @@ export function createGame(mount, G, { onHud, onEvent, debug }) {
     if (G.quests.active.treasure && !G.quests.active.treasure.ready) t({ kind: 'dig', name: 'Dig here!' }, Math.hypot(XSPOT.x - P.x, XSPOT.z - P.z) - 0.5)
     if (horse && !P.riding && !S.dun && !(G.race === 'truedragon' && horse.kind === 'horse')) t({ kind: 'horse', name: `Ride your ${horse.def.name.toLowerCase()} (R)` }, Math.hypot(horse.x - P.x, horse.z - P.z))
     for (const sp of world.gatherSpots) if (sp.node === 'ore' && !sp.picked) t({ kind: 'ore', s: sp, name: 'Mine iron ore' }, Math.hypot(sp.x - P.x, sp.z - P.z) - 0.6)
-    if (!S.dun) for (const [id, D] of Object.entries(DUNGEONS)) t({ kind: 'door', id, name: `Enter ${D.name} ${D.emoji} (level ${D.minLevel}+)` }, Math.hypot(D.door.x - P.x, D.door.z - P.z) - 0.5)
+    if (!S.dun) for (const [id, D] of Object.entries(DUNGEONS)) { if (D.sky ? P.y < SKY_ISLE.y - 2 : P.y > groundH(D.door.x, D.door.z) + 3) continue; t({ kind: 'door', id, name: `Enter ${D.name} ${D.emoji} (level ${D.minLevel}+)` }, Math.hypot(D.door.x - P.x, D.door.z - P.z) - 0.5) }
+    for (const id of Object.keys(CASTLES)) { const sp = stewardSpot(id), c = CASTLES[id]; if (castleOwned(id) || (id === 'sunspire' && castleStage(id) >= 3)) t({ kind: 'castle', id, name: `Your castle: ${c.name}` }, Math.hypot(sp.x - P.x, sp.z - P.z)); else if (id === 'sunspire') t({ kind: 'castle', id, name: 'Build Sunspire Keep' }, Math.hypot(c.x - P.x, c.z - P.z) - 1); else if (id === 'highcrest') t({ kind: 'castle', id, name: 'Highcrest Castle (the King\'s)' }, Math.hypot(c.x + (sp.x - c.x) * 1.9 - P.x, c.z + (sp.z - c.z) * 1.9 - P.z)) }
+    if (S.ev?.npc) t({ kind: 'evnpc', name: S.ev.kind === 'merchant' ? 'Trade with Zanzibar the Wanderer' : 'Talk to Festival Fran' }, Math.hypot(S.ev.npc.x - P.x, S.ev.npc.z - P.z))
     if (S.dun) {
       const dn = S.dun
       t({ kind: 'exit', name: 'Leave the dungeon' }, Math.hypot(dn.L.exit.x - P.x, dn.L.exit.z - P.z) - 0.5)
@@ -731,6 +865,8 @@ export function createGame(mount, G, { onHud, onEvent, debug }) {
     else if (n.kind === 'horse') toggleRide()
     else if (n.kind === 'ore') { n.s.picked = true; n.s.mesh.visible = false; setTimeout(() => { n.s.picked = false; n.s.mesh.visible = true }, 45000); sfx.dig(); burst(n.s.x, groundH(n.s.x, n.s.z) + 0.8, n.s.z, 0xb8b0a8, 30, 5, 0.6, 8); addMat('iron', 2 + (Math.random() < 0.4 ? 1 : 0), n.s); if (Math.random() < 0.1) addMat('gem', 1, n.s) }
     else if (n.kind === 'door') enterDungeon(n.id)
+    else if (n.kind === 'castle') onEvent({ type: 'castle', id: n.id })
+    else if (n.kind === 'evnpc') onEvent({ type: S.ev.kind === 'merchant' ? 'merchant' : 'fran' })
     else if (n.kind === 'exit') { leaveDungeon(true); onEvent({ type: 'zone', name: 'Back outside!' }) }
     else if (n.kind === 'chest') { S.dun.opened.add(n.c.id); openChest(n.c, false) }
     else if (n.kind === 'bossChest') { S.dun.opened.add('boss'); openChest({ x: S.dun.L.bossSpot.x, z: S.dun.L.bossSpot.z }, true) }
@@ -793,6 +929,12 @@ export function createGame(mount, G, { onHud, onEvent, debug }) {
     if (l < e.def.range + 0.3 && e.cd <= 0) { e.cd = 1.4; e.wind = 0.45 }
   }
   function bossThink(e, dt, sp) {
+    if (e.def.final && !e.phase2 && e.hp < e.max * 0.5) {
+      e.phase2 = true; e.def = { ...e.def, speed: e.def.speed * 1.35, size: 2.6 }; e.dmg *= 1.2; e.move = null; e.cd = 1.5
+      for (let i = 0; i < 4; i++) { const a = i / 4 * Math.PI * 2, mn = spawnEnemy('dreadknight', Math.max(1, e.lvl - 2), e.x + Math.cos(a) * 6, e.z + Math.sin(a) * 6, e.home); mn.aggro = true; mn.minion = true; mn.dun = e.dun }
+      burst(e.x, e.y + 3, e.z, 0x8a2aff, 150, 12, 1.4); sfx.roar(); sfx.boom(); S.shake = 1.2
+      onEvent({ type: 'toast', text: '👑 MORGRATH: "ENOUGH! Feel the TRUE power of the Dread King!"' })
+    }
     if (e.move) return bossMove(e, dt)
     const l = Math.hypot(P.x - e.x, P.z - e.z)
     if (l > e.r + 2) { e.x += (P.x - e.x) / l * sp * dt; e.z += (P.z - e.z) / l * sp * dt; e.walking = true } else e.walking = false
@@ -839,11 +981,17 @@ export function createGame(mount, G, { onHud, onEvent, debug }) {
         else { P.vx *= Math.pow(0.001, dt); P.vz *= Math.pow(0.001, dt) }
         P.x += P.vx * dt; P.z += P.vz * dt
       }
-      pushOut(P, 0.5); riverBlock(P, ox, oz)
-      const gh = groundH(P.x, P.z)
+      const high = flyer() && P.y - groundH(P.x, P.z) > 3.5 // flying over things
+      if (!high) { pushOut(P, 0.5); riverBlock(P, ox, oz) } else { const l = Math.hypot(P.x, P.z); if (l > WORLD_R + 20 && !inDungeonArea(P.x)) { P.x *= (WORLD_R + 20) / l; P.z *= (WORLD_R + 20) / l } }
+      const gh = standH(P.x, P.z, P.y)
       const chickGlide = P.riding && horse?.def.flap && keys[' '] && P.vy < 0
-      if (!P.leap) { P.vy -= ((P.glide || chickGlide) && P.vy < 0 ? 4 : 24) * dt; if ((P.glide || chickGlide) && P.vy < -3) P.vy = -3; P.y += P.vy * dt; if (P.y <= gh) { P.y = gh; P.vy = 0; P.glide = false; if (horse) horse.flaps = 0 } }
-      stepTourney(dt); stepDungeon(dt)
+      if (flyer()) { const want = ((keys[' '] ? 1 : 0) - (keys.shift ? 1 : 0)) * 12; P.vy += (want - P.vy) * Math.min(1, dt * 4); P.y = Math.min(80, P.y + P.vy * dt); if (P.y <= gh) { P.y = gh; P.vy = Math.max(0, P.vy) } }
+      else if (!P.leap) { P.vy -= ((P.glide || chickGlide) && P.vy < 0 ? 4 : 24) * dt; if ((P.glide || chickGlide) && P.vy < -3) P.vy = -3; P.y += P.vy * dt; if (P.y <= gh) { P.y = gh; P.vy = 0; P.glide = false; if (horse) horse.flaps = 0 } }
+      stepTourney(dt); stepDungeon(dt); stepEvents(dt)
+      for (const id of Object.keys(CASTLES)) { const c = G.castles[id]; if (c?.owned) c.tax = Math.min(TAX_CAP, (c.tax || 0) + TAX_RATE * dt) }
+      if (!castleOwned('highcrest') && (G.flags.legend || G.flags.champion) && !S.dun && !S.tour) { claimCastle('highcrest'); onEvent({ type: 'toast', text: '📜 A royal messenger: "For your great deeds, the King grants you HIGHCREST CASTLE!"' }) }
+      if (S.giantT > 0) S.giantT -= dt
+      world.sky.getObjectByName('gem').rotation.y += dt
       // the war boar RAMS monsters
       if (P.riding && horse?.def.ram && Math.hypot(P.vx, P.vz) > 4) for (const e of enemies) { if (e.dead || e.def.target || (e.ramT || 0) > S.t) continue; if (Math.hypot(e.x - P.x, e.z - P.z) < e.r + 1.7) { e.ramT = S.t + 1; hurtEnemy(e, stats.atk * 1.3, { fx: { knock: 12, stun: 0.7 }, from: P }); burst(e.x, e.y + 1, e.z, 0xb8945a, 20, 5, 0.5); S.shake = 0.3 } }
       P.dashCd -= dt; P.inv -= dt; P.atkT -= dt; P.atkCd -= dt
@@ -855,11 +1003,11 @@ export function createGame(mount, G, { onHud, onEvent, debug }) {
         horse.model.visible = !(S.dun || S.tour?.event === 'joust')
         if (P.riding && S.tour?.event !== 'joust') { horse.x = P.x; horse.z = P.z; horse.face = P.face }
         else if (horse.called) { const dx = P.x - horse.x, dz = P.z - horse.z, l = Math.hypot(dx, dz); if (l > 2.5) { horse.x += dx / l * 16 * dt; horse.z += dz / l * 16 * dt; horse.face = Math.atan2(dx, dz); if (Math.random() < dt * 4) sfx.horse() } else horse.called = false }
-        const hy = groundH(horse.x, horse.z), hm = horse.model, riding = P.riding && S.tour?.event !== 'joust'; hm.position.set(horse.x, riding ? P.y : hy, horse.z); hm.rotation.y = horse.face
+        const hy = horse.yy ?? groundH(horse.x, horse.z), hm = horse.model, riding = P.riding && S.tour?.event !== 'joust'; hm.position.set(horse.x, riding ? P.y : hy, horse.z); hm.rotation.y = horse.face
         const mv = riding ? Math.hypot(P.vx, P.vz) > 1 : horse.called; hm.userData.legs?.forEach((L, i) => L.rotation.x = mv ? Math.sin(S.t * 14 + (i % 2 ? Math.PI : 0) + (i > 1 ? 1 : 0)) * 0.7 : 0)
         hm.userData.wings?.forEach((w, i) => { w.rotation.z = (i ? -1 : 1) * (riding && P.y > hy + 0.3 ? 0.4 + Math.sin(S.t * 22) * 0.6 : 0) })
       }
-      if (P.riding && !S.tour && Math.hypot(P.vx, P.vz) > 3 && Math.random() < dt * 5) sfx.horse()
+      if (P.riding && !S.tour && !flyer() && Math.hypot(P.vx, P.vz) > 3 && Math.random() < dt * 5) sfx.horse()
     }
     // the goat follows you (when she's found)
     if (goat) {
@@ -872,7 +1020,7 @@ export function createGame(mount, G, { onHud, onEvent, debug }) {
       }
     }
     // animate you
-    hero.position.set(P.x, P.y + seat(), P.z); hero.rotation.y = P.face
+    hero.position.set(P.x, P.y + seat(), P.z); hero.rotation.y = P.face; hero.scale.setScalar((RACES[G.race].size || 1) * (S.giantT > 0 ? 1.5 : 1))
     const ud = hero.userData, moving = Math.hypot(P.vx, P.vz) > 0.8 && !P.riding
     P.walkT += dt * (moving ? 11 : 2)
     if (ud.quad) {
@@ -890,7 +1038,7 @@ export function createGame(mount, G, { onHud, onEvent, debug }) {
     hero.visible = !(P.inv > 0 && !S.dead && Math.floor(S.t * 20) % 2 === 0) && !S.dead
     if (buffSum('invis') > 0) hero.traverse(o => { if (o.material && !o.userData.isInkLine) { o.material.transparent = true; o.material.opacity = 0.35 } }), hero.userData.wasInvis = true
     else if (hero.userData.wasInvis) { hero.traverse(o => { if (o.material) { o.material.opacity = 1; o.material.transparent = false } }); hero.userData.wasInvis = false }
-    if (ud.shadow) ud.shadow.position.y = -seat() - (P.y - groundH(P.x, P.z)) + 0.02
+    if (ud.shadow) ud.shadow.position.y = -seat() - (P.y - standH(P.x, P.z, P.y)) + 0.02
 
     // ── allies, monsters ──
     for (let i = allies.length - 1; i >= 0; i--) if (!allyThink(allies[i], dt)) allies.splice(i, 1)
@@ -989,9 +1137,12 @@ export function createGame(mount, G, { onHud, onEvent, debug }) {
       zone: S.zone, quests: tracked, boss: boss ? { name: boss.def.name, hp: Math.max(0, boss.hp), max: boss.max, lvl: boss.lvl } : null,
       riding: P.riding && !S.tour ? (horse?.def || MOUNTS.horse) : null, dead: S.dead,
       mats: { ...G.mats },
+      flying: flyer() ? Math.round(P.y - groundH(P.x, P.z)) : null,
+      event: S.ev ? { kind: S.ev.kind, t: S.ev.t, wave: S.ev.wave, waves: S.ev.waves, left: S.ev.left, chase: S.ev.chase ? { t: S.ev.chase.t, caught: S.ev.chase.caught, n: S.ev.chase.n } : null } : null,
+      castles: Object.fromEntries(Object.keys(CASTLES).map(id => [id, { owned: castleOwned(id), stage: castleStage(id), tax: Math.floor(G.castles[id]?.tax || 0) }])),
       dun: S.dun ? { id: S.dun.id, name: S.dun.D.name, cleared: S.dun.cleared } : null,
-      tour: S.tour ? (() => { const T = S.tour; return { event: T.event, round: T.round, time: T.time, score: T.score, goal: T.rd.goal, pass: T.pass, you: T.you, them: T.them, aim: T.aim, shield: T.shield, tol: T.rd.tol, strike: T.strike > 0, foe: enemies.find(e => e.duel && !e.dead) ? (() => { const e = enemies.find(o => o.duel && !o.dead); return { name: e.def.name, hp: e.hp, max: e.max } })() : null } })() : null, deadT: S.deadT, hurt: (S.hurtT = (S.hurtT || 0) - 0.09) > 0, statPts: G.statPts, skillPts: G.skillPts, ver: S.ver, locked: S.locked,
-      map: { dun: S.dun?.id || null, doors: Object.entries(DUNGEONS).map(([, D]) => [D.door.x, D.door.z, D.emoji]), px: P.x, pz: P.z, yaw: S.yaw, e: enemies.filter(e => !e.dead && Math.abs(e.x - P.x) < 70 && Math.abs(e.z - P.z) < 70).map(e => [e.x, e.z, e.boss ? 2 : e.aggro ? 1 : 0]), n: Object.values(npcs).map(n => [n.x, n.z, npcMark(n.id)]), t: tracked.map(q => q.target).filter(Boolean), horse: horse && !P.riding ? [horse.x, horse.z] : null },
+      tour: S.tour ? (() => { const T = S.tour; return { wave: T.wave, left: T.left, event: T.event, round: T.round, time: T.time, score: T.score, goal: T.rd.goal, pass: T.pass, you: T.you, them: T.them, aim: T.aim, shield: T.shield, tol: T.rd.tol, strike: T.strike > 0, foe: enemies.find(e => e.duel && !e.dead) ? (() => { const e = enemies.find(o => o.duel && !o.dead); return { name: e.def.name, hp: e.hp, max: e.max } })() : null } })() : null, deadT: S.deadT, hurt: (S.hurtT = (S.hurtT || 0) - 0.09) > 0, statPts: G.statPts, skillPts: G.skillPts, ver: S.ver, locked: S.locked,
+      map: { castles: Object.entries(CASTLES).map(([id, c]) => [c.x, c.z, castleOwned(id) ? '🏰' : c.emoji]), sky: [SKY_ISLE.x, SKY_ISLE.z], dun: S.dun?.id || null, doors: Object.entries(DUNGEONS).map(([, D]) => [D.door.x, D.door.z, D.emoji]), px: P.x, pz: P.z, yaw: S.yaw, e: enemies.filter(e => !e.dead && Math.abs(e.x - P.x) < 70 && Math.abs(e.z - P.z) < 70).map(e => [e.x, e.z, e.boss ? 2 : e.aggro ? 1 : 0]), n: Object.values(npcs).map(n => [n.x, n.z, npcMark(n.id)]), t: tracked.map(q => q.target).filter(Boolean), horse: horse && !P.riding ? [horse.x, horse.z] : null },
     })
   }
   raf = requestAnimationFrame(frame)
@@ -1025,6 +1176,8 @@ export function createGame(mount, G, { onHud, onEvent, debug }) {
     respawnNow() { if (S.dead) { S.deadT = 0 } },
     // part 2
     startTourney, forge, upgrade, salvage, buyMount, setMount, hasMats, leaveDungeon,
+    // part 3
+    castleOwned, castleStage, buildCastleStage, collectTax, setBanner, feast, setHome, startEvent, buyMerchant, festivalTreat, startChickenChase, claimCastle,
     save: saveNow,
     destroy() {
       saveNow(); cancelAnimationFrame(raf)
@@ -1034,6 +1187,6 @@ export function createGame(mount, G, { onHud, onEvent, debug }) {
       if (window.__qk === S) delete window.__qk
     },
   }
-  if (debug) { S.renderer = renderer; S.api = api; S.enemies = enemies; S.spawnEnemy = spawnEnemy; S.useSkill = useSkill; S.hotbar = hotbar; S.enterDungeon = enterDungeon; S.world = world; S.keys = keys; S.addMat = addMat }
+  if (debug) { S.claimCastle = claimCastle; S.startEvent = startEvent; S.renderer = renderer; S.api = api; S.enemies = enemies; S.spawnEnemy = spawnEnemy; S.useSkill = useSkill; S.hotbar = hotbar; S.enterDungeon = enterDungeon; S.world = world; S.keys = keys; S.addMat = addMat }
   return api
 }

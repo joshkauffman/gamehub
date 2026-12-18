@@ -165,3 +165,10 @@ kbd { background: #fff8e0; color: #3a1a0a; border-radius: 5px; padding: 0 6px; f
 .aimBar { position: relative; width: 300px; height: 22px; background: rgba(255, 255, 255, 0.15); border-radius: 11px; }
 .shieldMark { position: absolute; top: 2px; height: 18px; transform: translateX(-50%); background: #d83a3a; border-radius: 9px; }
 .lanceMark { position: absolute; top: -4px; width: 8px; height: 30px; transform: translateX(-50%); background: #ffd86a; border-radius: 4px; box-shadow: 0 0 8px #ffd86a; }
+
+/* ── part 3 ── */
+.eventHud { position: absolute; left: 50%; top: 50px; transform: translateX(-50%); background: rgba(40, 10, 50, 0.8); border: 3px solid #c08aff; border-radius: 14px; padding: 6px 16px; display: flex; flex-direction: column; align-items: center; color: #fff; pointer-events: none; }
+.eventHud b { color: #e8c8ff; font-family: Georgia, serif; font-size: 17px; }
+.eventHud small { font-size: 12px; opacity: 0.9; }
+.flyTag { position: absolute; left: 50%; bottom: 100px; transform: translateX(-50%); background: rgba(20, 30, 60, 0.75); border: 2px solid #9ad8ff; color: #d8f0ff; padding: 4px 14px; border-radius: 10px; font-weight: 800; font-size: 13px; pointer-events: none; white-space: nowrap; }
+.stages { display: flex; flex-direction: column; gap: 3px; }

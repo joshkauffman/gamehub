@@ -1,7 +1,7 @@
 // ── The Questing Kingdom: the land (terrain, river, roads, village, decor) ──
 import * as THREE from 'three'
 import { toonMat } from '../shared/charKit.js'
-import { WORLD_R, riverX, RIVER_W, BRIDGE, VILLAGE, ZONES, MILL, XSPOT, NPCS, DUNGEONS, TF } from './data.js'
+import { WORLD_R, riverX, RIVER_W, BRIDGE, VILLAGE, ZONES, MILL, XSPOT, NPCS, DUNGEONS, TF, CASTLES, SKY_ISLE } from './data.js'
 import { makeTarget } from './models.js'
 
 const smooth = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t) }
@@ -18,6 +18,9 @@ export const ROADS = [
   [[0, 0], [15, 35], [30, 72], [0, 98], [-40, 108]],
   [[0, 0], [25, -30], [MILL.x - 4, MILL.z + 4]],
   [[0, 0], [8, -40], [15, -62]],
+  [[30, 72], [40, 112]],
+  [[-60, 26], [-98, 66]],
+  [[25, -30], [44, -96], [60, -108]],
 ]
 function distSeg(px, pz, ax, az, bx, bz) { const dx = bx - ax, dz = bz - az, l2 = dx * dx + dz * dz; let t = l2 ? ((px - ax) * dx + (pz - az) * dz) / l2 : 0; t = Math.max(0, Math.min(1, t)); return Math.hypot(px - ax - dx * t, pz - az - dz * t) }
 export function roadDist(x, z) { let d = 1e9; for (const r of ROADS) for (let i = 0; i < r.length - 1; i++) d = Math.min(d, distSeg(x, z, r[i][0], r[i][1], r[i + 1][0], r[i + 1][1])); return d }
@@ -158,7 +161,7 @@ export function buildWorld(scene) {
   for (const [x, z, col] of [[-10, -8, 0xd83a3a], [10, -6, 0x3a6ad8], [-8, 10, 0xe8c83a]]) { const s = new THREE.Group(); s.position.set(x, groundH(x, z), z); for (const a of [[-1, -0.6], [1, -0.6], [-1, 0.6], [1, 0.6]]) s.add(mesh(new THREE.BoxGeometry(0.12, 2.2, 0.12), M(0x6a4020), a[0], 1.1, a[1])); s.add(mesh(new THREE.BoxGeometry(2.3, 0.8, 1.4), M(0x9a6a3a), 0, 0.5, 0)); const aw = mesh(new THREE.BoxGeometry(2.6, 0.1, 1.8), M(col), 0, 2.25, 0); aw.rotation.x = 0.15; s.add(aw); for (let i = 0; i < 4; i++) s.add(mesh(new THREE.SphereGeometry(0.15, 8, 6), M([0xff5a3a, 0xffd23a, 0x5ac05a, 0xff8a3a][i]), -0.7 + i * 0.45, 1, 0)); g.add(s); circles.push({ x, z, r: 1.4 }) }
   // the graveyard fence, the goblin camp, the ruins
   const placed = {}, add = (k, x, z, s = 1, ry = rand() * 6.28) => { (placed[k] ||= []).push({ x, z, s, ry }); const r = DECOR[k].r * s; if (r) circles.push({ x, z, r }) }
-  const clearOf = (x, z, r) => Math.hypot(x - TF.c.x, z - TF.c.z) > ZONES.tourney.r + 2 + r && Object.values(DUNGEONS).every(D => Math.hypot(x - D.door.x, z - D.door.z) > 7 + r) && Math.hypot(x, z) > VILLAGE.r + 4 + r && roadDist(x, z) > 3.5 + r && Math.abs(x - riverX(z)) > RIVER_W / 2 + 3 + r && Math.hypot(x - MILL.x, z - MILL.z) > 9 && Math.hypot(x + 62, z - 16) > 10 && Math.hypot(x, z) < WORLD_R - 4
+  const clearOf = (x, z, r) => Object.values(CASTLES).every(c => Math.abs(x - c.x) > 16 + r || Math.abs(z - c.z) > 16 + r) && Math.hypot(x - ZONES.roost.x, z - ZONES.roost.z) > 10 + r && Math.hypot(x - TF.c.x, z - TF.c.z) > ZONES.tourney.r + 2 + r && Object.values(DUNGEONS).every(D => Math.hypot(x - D.door.x, z - D.door.z) > 7 + r) && Math.hypot(x, z) > VILLAGE.r + 4 + r && roadDist(x, z) > 3.5 + r && Math.abs(x - riverX(z)) > RIVER_W / 2 + 3 + r && Math.hypot(x - MILL.x, z - MILL.z) > 9 && Math.hypot(x + 62, z - 16) > 10 && Math.hypot(x, z) < WORLD_R - 4
   const zoneOf = (x, z) => Object.entries(ZONES).find(([k, Z]) => k !== 'village' && Math.hypot(x - Z.x, z - Z.z) < Z.r)?.[0]
   for (let i = 0; i < 1400; i++) {
     const a = rand() * 6.28, d = Math.sqrt(rand()) * (WORLD_R + 6), x = Math.cos(a) * d, z = Math.sin(a) * d, zn = zoneOf(x, z)
@@ -188,6 +191,7 @@ export function buildWorld(scene) {
   // ── part 2: dungeon doorways ──
   const doors = {}
   for (const [id, D] of Object.entries(DUNGEONS)) {
+    if (D.sky) continue // Dreadspire's door is up on the floating rock (below)
     const d = new THREE.Group(), x = D.door.x, z = D.door.z; d.position.set(x, groundH(x, z), z); d.rotation.y = Math.atan2(-x, -z)
     const stone = id === 'crypt' ? 0x7a7a88 : id === 'nest' ? 0x5a5a4a : 0x8a7a5a
     for (const s of [-1, 1]) d.add(mesh(new THREE.BoxGeometry(1.1, 4.2, 1.1), M(stone, { flatShading: true }), s * 2, 2.1, 0))
@@ -202,6 +206,21 @@ export function buildWorld(scene) {
     g.add(d); for (const s of [-1, 1]) circles.push({ x: x + Math.cos(d.rotation.y) * s * 2, z: z - Math.sin(d.rotation.y) * s * 2, r: 0.8 })
     doors[id] = { x, z, group: d }
   }
+  // ── part 3: Griffin's Roost (tall rocks with nests) ──
+  { const Z = ZONES.roost; for (let k = 0; k < 7; k++) { const a = k / 7 * Math.PI * 2 + 0.4, d = 9 + (k % 3) * 4, x = Z.x + Math.cos(a) * d, z = Z.z + Math.sin(a) * d, h = 5 + (k % 3) * 3; const p = new THREE.Group(); p.position.set(x, groundH(x, z), z); p.add(mesh(new THREE.CylinderGeometry(1.2, 2.2, h, 7), M(0x8a8478, { flatShading: true }), 0, h / 2, 0)); const nest = mesh(new THREE.TorusGeometry(1, 0.35, 6, 12), M(0x8a6a3a), 0, h + 0.2, 0); nest.rotation.x = Math.PI / 2; p.add(nest); for (let e = 0; e < 2; e++) p.add(mesh(new THREE.SphereGeometry(0.25, 8, 6), M(0xf0e8d8), (e - 0.5) * 0.4, h + 0.3, 0)); g.add(p); circles.push({ x, z, r: 2 }) } }
+  // ── part 3: DREADSPIRE, Morgrath's fortress floating in the sky ──
+  const sky = new THREE.Group(); sky.position.set(SKY_ISLE.x, SKY_ISLE.y, SKY_ISLE.z)
+  { const rock = mesh(new THREE.ConeGeometry(SKY_ISLE.r, 22, 9), M(0x3a3440, { flatShading: true }), 0, -11, 0); rock.rotation.x = Math.PI; sky.add(rock)
+    sky.add(mesh(new THREE.CylinderGeometry(SKY_ISLE.r, SKY_ISLE.r, 1, 9), M(0x4a4250, { flatShading: true }), 0, -0.5, 0))
+    for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2 + 0.6; sky.add(mesh(new THREE.ConeGeometry(1.3, 9 + k * 2, 6), M(0x1a1420, { flatShading: true }), Math.cos(a) * 9, 4 + k, Math.sin(a) * 9)) }
+    const tower = mesh(new THREE.CylinderGeometry(2.4, 4, 26, 8), M(0x1a1420, { flatShading: true }), 0, 13, -4); sky.add(tower)
+    sky.add(mesh(new THREE.ConeGeometry(3.2, 9, 8), M(0x2a1a30, { flatShading: true }), 0, 30.5, -4))
+    const gem = mesh(new THREE.OctahedronGeometry(1.6), new THREE.MeshBasicMaterial({ color: 0xc04aff }), 0, 37, -4); gem.name = 'gem'; sky.add(gem)
+    const door = new THREE.Group(); door.position.set(0, 0, 6 - 0); for (const s of [-1, 1]) door.add(mesh(new THREE.BoxGeometry(1, 4.5, 1), M(0x2a1a30, { flatShading: true }), s * 1.9, 2.25, 0)); door.add(mesh(new THREE.BoxGeometry(4.8, 1, 1.2), M(0x2a1a30), 0, 4.8, 0)); door.add(mesh(new THREE.PlaneGeometry(2.8, 4.4), new THREE.MeshBasicMaterial({ color: 0x3a0a4a }), 0, 2.2, 0.05)); const ds = emojiSprite('🏰', 1.6); ds.position.y = 6.5; door.add(ds); sky.add(door)
+    for (let k = 0; k < 8; k++) { const cl = mesh(new THREE.SphereGeometry(5 + (k % 3) * 2, 10, 8), new THREE.MeshBasicMaterial({ color: 0x3a2a4a, transparent: true, opacity: 0.35, depthWrite: false, fog: false }), Math.cos(k) * 16, -6 + (k % 3) * 3, Math.sin(k) * 16); sky.add(cl) }
+    const gl = new THREE.PointLight(0xc04aff, 3, 60); gl.position.y = 20; sky.add(gl)
+  }
+  g.add(sky)
   // ── part 2: the Tourney Field ──
   const C = TF.c
   { // fence around it
@@ -240,5 +259,5 @@ export function buildWorld(scene) {
   for (let k = 0; k < 3; k++) { const t = makeTarget(); const x = TF.targets.x0 + 2 + k * 4.5, z = TF.targets.z0 + 2 + (k % 2) * 3; t.position.set(x, groundH(x, z), z); t.rotation.y = Math.atan2(TF.archery.x - x, TF.archery.z - z); g.add(t); decoTargets.push(t) }
   // the treasure X in the ruins
   const X = new THREE.Group(); X.position.set(XSPOT.x, groundH(XSPOT.x, XSPOT.z) + 0.06, XSPOT.z); for (const s of [-1, 1]) { const b = mesh(new THREE.BoxGeometry(2.6, 0.04, 0.4), new THREE.MeshBasicMaterial({ color: 0xd82a2a })); b.rotation.y = s * Math.PI / 4; X.add(b) } g.add(X)
-  return { group: g, boxes, circles, gatherSpots, wheel, X, doors, decoTargets }
+  return { group: g, boxes, circles, gatherSpots, wheel, X, doors, decoTargets, sky }
 }
