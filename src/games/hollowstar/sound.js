@@ -108,6 +108,14 @@ export const sfx = {
   door: () => { noise(0.8, 0.2, 300, 1, 0, 200); tone(80, 0.7, 'sawtooth', 0.06, 30) },
   swap: () => { tone(500, 0.2, 'triangle', 0.08, 500); tone(1000, 0.2, 'triangle', 0.08, -500, 0.15) },
   place: () => { noise(0.1, 0.12, 500, 1); tone(600, 0.1, 'triangle', 0.06) },
+  dreamOrb: () => { tone(300, 0.6, 'sine', 0.08, 600); tone(303, 0.6, 'sine', 0.06, 590) },
+  eyeBurn: () => noise(0.15, 0.05, 3000, 3),
+  eyePop: () => { noise(0.3, 0.3, 1500, 1, 0, -1200); tone(600, 0.4, 'square', 0.08, -500) },
+  wake: () => { tone(60, 3, 'sawtooth', 0.2, 40); tone(90, 3, 'sawtooth', 0.12, 30); noise(2.5, 0.2, 200, 0.6, 0, 400) },
+  lightsOut: () => { tone(400, 1.2, 'sine', 0.12, -350); noise(1, 0.15, 800, 1, 0, -700) },
+  blinkTp: () => { tone(900, 0.15, 'sine', 0.06, -700); noise(0.15, 0.08, 4000, 3) },
+  starHit: () => [1319, 1568, 1976].forEach((f, i) => tone(f, 0.3, 'triangle', 0.07, 0, i * 0.04)),
+  ending: () => [262, 330, 392, 523, 659, 784, 1047].forEach((f, i) => tone(f, 1.6, 'sine', 0.06, 0, i * 0.22)),
 }
 
 // ── music: a little generator per place ──
@@ -166,6 +174,21 @@ const SONGS = {
     if (i % 8 === 0) pad(N(34), 10, 0.06, 'sawtooth', 0, -8)
     if (Math.random() < 0.3) tone(2000 + Math.random() * 1500, 0.08, 'sine', 0.03, -800, 0, musicBus)
     if (i % 16 === 8) { tone(N(55), 3, 'sine', 0.04, 0, 0, musicBus); tone(N(55) * 2.76, 1.5, 'sine', 0.01, 0, 0, musicBus) }
+  } },
+  // the Dreaming Deep: a music box that's slightly out of tune, played backwards-ish
+  deep: { bpm: 66, beat(i) {
+    const mel = [76, 74, 71, 74, 72, 69, 67, 69, 71, 72, 74, 76, 79, 76, 74, null], m = mel[i % 16]
+    if (m) pad(N(m) * (1 + Math.sin(i * 0.7) * 0.006), 1.3, 0.04, 'sine')
+    if (i % 8 === 0) { pad(N(40), 9, 0.05, 'sine', 0, -10); pad(N(47), 9, 0.03, 'sine', 0, 10) }
+    if (Math.random() < 0.2) tone(N(88 + Math.floor(Math.random() * 6)), 1.2, 'sine', 0.012, -40, 0, musicBus)
+  } },
+  // the final fight
+  finale: { bpm: 140, beat(i) {
+    const b = [40, 40, 43, 40, 45, 44, 43, 41][Math.floor(i / 4) % 8]
+    if (i % 2 === 0) tone(N(b - 12), 0.2, 'sawtooth', 0.09, 0, 0, musicBus)
+    tone(N([64, 67, 71, 67, 72, 71, 67, 64][i % 8] + (Math.floor(i / 32) % 2) * 2), 0.14, 'square', 0.022, 0, 0, musicBus)
+    if (i % 16 === 0) pad(N(52), 7, 0.04, 'sawtooth')
+    if (i % 4 === 0) noise(0.12, 0.07, 150, 1, 0, 0, musicBus)
   } },
   // locked islands: just a cold hum
   locked: { bpm: 40, beat(i) { if (i % 8 === 0) { pad(N(36), 12, 0.06, 'sawtooth'); pad(N(37), 12, 0.04, 'sawtooth') } } },

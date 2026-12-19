@@ -6,7 +6,7 @@
 import { useEffect, useRef, useState, useCallback } from 'react'
 import { Link } from 'react-router-dom'
 import styles from './Hollowstar.module.css'
-import { SAVE_KEY, DIFFICULTY, HEROES, PETS, MONSTERS, BOSSES, INGREDIENTS, ITEMS, RECIPES, CHARMS, SHOP, SPELLS, SKILLS, ISLANDS, MAIN_ISLANDS, SEAL_NAMES, SPIRITS, SECRETS_TOTAL, DECOR, sealsOpen, newSave } from './data.js'
+import { SAVE_KEY, DIFFICULTY, HEROES, PETS, MONSTERS, BOSSES, INGREDIENTS, ITEMS, RECIPES, CHARMS, SHOP, SPELLS, SKILLS, ISLANDS, MAIN_ISLANDS, SEAL_NAMES, SPIRITS, SECRETS_TOTAL, DECOR, ENDINGS, REKINDLE_SECRETS, sealsOpen, deepOpen, newSave } from './data.js'
 import { createGame } from './game.js'
 import { audio, sfx, setMuted, isMuted, stopMusic } from './sound.js'
 import { earn } from '../../hub/coins.js'
@@ -31,14 +31,14 @@ export default function Hollowstar() {
         <div className={styles.logoStar}>✦</div>
         <h1 className={styles.logo}>HOLLOWSTAR</h1>
         <p className={styles.tag}>The night the stars went out, a curse tore the town apart. Now its islands float in a starry void, full of things that shouldn't be. Light your lantern. Break the five seals.</p>
-        {save && <button className={styles.bigBtn} onClick={() => { audio(); setScreen('play') }}>Continue: {save.name} <small>({H.emoji} level {save.level} {H.name} · {DIFFICULTY[save.diff].name} · {save.seals.filter(Boolean).length}/5 seals)</small></button>}
+        {save && <button className={styles.bigBtn} onClick={() => { audio(); setScreen('play') }}>Continue: {save.name} <small>({H.emoji} level {save.level} {H.name} · {DIFFICULTY[save.diff].name} · {save.seals.filter(Boolean).length}/5 seals{save.endings && Object.keys(save.endings).length ? ` · endings ${Object.keys(save.endings).length}/3` : ''})</small></button>}
         {!confirmNew ? <button className={save ? styles.btn : styles.bigBtn} onClick={() => { audio(); sfx.click(); if (save) setConfirmNew(true); else setScreen('setup') }}>{save ? 'Start a new game' : 'Begin'}</button>
           : <div className={styles.row}><span>Start over? Your current game will be replaced.</span><button className={styles.btn} onClick={() => { setConfirmNew(false); setScreen('setup') }}>Yes, start over</button><button className={styles.btn} onClick={() => setConfirmNew(false)}>No, keep it</button></div>}
         <div className={styles.row}>
           <button className={styles.btn} onClick={() => { setMuted(!muted); setMute(!muted) }}>{muted ? '🔇 Sound off' : '🔊 Sound on'}</button>
           <Link className={styles.back} to="/">← Back to GameHub</Link>
         </div>
-        <p className={styles.small}>Parts 1 &amp; 2 of 3: Hearthstone, Gloomwick, Whisperwood, Grimhold Castle, the Emberdeep and the Under-Vault… 8 heroes, a buddy, and secret islands hidden out in the void. ⚠️ This game is pretty scary!</p>
+        <p className={styles.small}>The complete adventure: nine islands, eight heroes, a buddy, nine secrets, the Dreamer… and three different endings. ⚠️ This game is pretty scary!</p>
       </div>
     </div>
   )
@@ -93,6 +93,9 @@ function Play({ save, onQuit }) {
   const [talk, setTalk] = useState(null)
   const [dead, setDead] = useState(null)
   const [sleep, setSleep] = useState(null)
+  const [finale, setFinale] = useState(null)
+  const [ending, setEnding] = useState(null)
+  const [altar, setAltar] = useState(false)
   const [msgs, setMsgs] = useState([])
   const [banner, setBanner] = useState(null)
   const [floats, setFloats] = useState([])
@@ -102,7 +105,7 @@ function Play({ save, onQuit }) {
   const [pixel, setPixel] = useState(() => +(localStorage.getItem('hollowstar-pixel') || 3))
   const [, force] = useState(0)
   const rerender = useCallback(() => force(n => n + 1), [])
-  const overlay = !!(menu || talk || dead || sleep)
+  const overlay = !!(menu || talk || dead || sleep || finale || ending || altar)
   const timers = useRef([])
   const later = (fn, ms) => { const t = setTimeout(fn, ms); timers.current.push(t) }
 
@@ -135,8 +138,10 @@ function Play({ save, onQuit }) {
       else if (ev.type === 'boss') { showBanner({ big: `${ev.name} IS DEFEATED!`, small: `The seal of ${SEAL_NAMES[BOSSES[ev.id].seal]} is broken! +300 XP · +150 gold`, gold: true }, 6000); earn('hollowstar-' + ev.id, 25) }
       else if (ev.type === 'part1') { showBanner({ big: 'TWO SEALS BROKEN!', small: 'The curse barriers around Grimhold Castle, the Emberdeep and the Under-Vault SHATTER! Fly there and break the last three seals.', gold: true }, 9000); earn('hollowstar-part1', 40) }
       else if (ev.type === 'time') addMsg(ev.night ? '🌙 Night has fallen.' : '🌅 Morning.')
+      else if (ev.type === 'finale') setFinale({ secrets: ev.secrets, need: ev.need, line: 0 })
+      else if (ev.type === 'altar') setAltar(true)
       else if (ev.type === 'swap') showBanner({ big: `${HEROES[ev.hero].emoji} ${HEROES[ev.hero].name.toUpperCase()}`, small: 'You swapped! Press B to swap back.', quiet: true }, 2500)
-      else if (ev.type === 'allSeals') { showBanner({ big: 'ALL FIVE SEALS ARE BROKEN!', small: 'The ground shakes. Far below the Under-Vault, something opens its eyes… (Part 3 is coming!)', gold: true }, 10000); earn('hollowstar-part2', 60) }
+      else if (ev.type === 'allSeals') { showBanner({ big: 'ALL FIVE SEALS ARE BROKEN!', small: 'The ground shakes. Far below and beyond the Under-Vault, a new island rises out of the dark: THE DREAMING DEEP. Something there is dreaming…', gold: true }, 10000); earn('hollowstar-part2', 60) }
     })
     g.setPixel(pixel)
     gameRef.current = g; window.__hollowstar = g
@@ -153,7 +158,7 @@ function Play({ save, onQuit }) {
     }
     window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k)
   })
-  const closeAll = () => { setMenu(null); setTalk(null); setSleep(null); gameRef.current?.lock() }
+  const closeAll = () => { setMenu(null); setTalk(null); setSleep(null); setAltar(false); gameRef.current?.lock() }
   const g = gameRef.current, S = save
   const pct = (a, b) => `${Math.max(0, Math.min(100, a / b * 100))}%`
 
@@ -224,12 +229,62 @@ function Play({ save, onQuit }) {
         <h2>Your bed</h2><p>{sleep.night ? 'Sleep until morning? The night monsters will go back to hiding.' : 'Sleep until night? Night is scarier… but scarecrows walk, and some secrets only happen at night.'}</p>
         <div className={styles.row}><button className={styles.bigBtn} onClick={() => { g.sleep(); setSleep(null); gameRef.current?.lock() }}>💤 Sleep</button><button className={styles.btn} onClick={closeAll}>Not now</button></div>
       </div></div>}
+      {finale && g && <Finale finale={finale} setFinale={setFinale} onChoose={(id) => { if (g.chooseEnding(id)) { setFinale(null); setEnding({ id, page: 0 }); earn('hollowstar-ending-' + id, 50) } }} />}
+      {ending && g && <EndingScreen ending={ending} setEnding={setEnding} save={S} onDone={() => { setEnding(null); gameRef.current?.lock() }} />}
+      {altar && g && <div className={styles.modalWrap}><div className={`${styles.modal} ${styles.talk}`}>
+        <h3>The Dream Altar</h3>
+        <p className={styles.speech}>The altar hums. If you close your eyes here, the Dreamer will dream again… and you can face it one more time and choose a different ending.</p>
+        <p className={styles.dim}>Endings found: {Object.keys(S.endings || {}).length} / 3 {Object.keys(ENDINGS).map(id => S.endings?.[id] ? ENDINGS[id].emoji : '❔').join(' ')}</p>
+        <div className={styles.row}><button className={styles.bigBtn} onClick={() => { g.dreamAgain(); setAltar(false); gameRef.current?.lock() }}>💤 Dream again</button><button className={styles.btn} onClick={closeAll}>Not now</button></div>
+      </div></div>}
       {dead && <div className={styles.modalWrap}><div className={`${styles.modal} ${styles.deadBox}`}>
         <h2>The darkness got you…</h2><p>{dead.lost || 'Nothing was lost.'}</p><p className={styles.dim}>You wake up by your last lantern post.</p>
         <button className={styles.bigBtn} onClick={() => { g.respawn(); setDead(null); gameRef.current?.lock() }}>🏮 Wake up</button>
       </div></div>}
     </div>
   )
+}
+
+// ── the finale: the Dreamer speaks, and you choose ──
+const DREAMER_LINES = ['…ow…', 'Why… why do you hurt me? I was only dreaming.', 'It is so dark down here. So cold. Nobody looks up any more. Nobody remembers me.', 'I dreamed I was back in the sky… and the dreams went wrong. I am sorry. I am so sorry.', 'What will you do with me, little light?']
+function Finale({ finale, setFinale, onChoose }) {
+  const atEnd = finale.line >= DREAMER_LINES.length - 1, canRekindle = finale.secrets >= finale.need
+  return <div className={styles.modalWrap}><div className={`${styles.modal} ${styles.finale}`}>
+    <h3>✦ The Dreamer ✦</h3>
+    <p className={styles.speech}>“{DREAMER_LINES[finale.line]}”</p>
+    {!atEnd ? <div className={styles.row}><button className={styles.bigBtn} onClick={() => { sfx.click(); setFinale({ ...finale, line: finale.line + 1 }) }}>Next…</button></div>
+      : <div className={styles.choices}>{Object.entries(ENDINGS).map(([id, e]) => {
+        const locked = id === 'rekindled' && !canRekindle
+        return <button key={id} className={`${styles.card} ${locked ? styles.cardLocked : ''}`} disabled={locked} onClick={() => onChoose(id)}>
+          <span className={styles.cardEmoji}>{locked ? '🔒' : e.emoji}</span><b>{e.choice}</b>
+          {locked && <small>You don't know the whole story yet. Find at least {finale.need} secrets (you have {finale.secrets}). You can come back and dream again!</small>}
+        </button>
+      })}</div>}
+  </div></div>
+}
+function EndingScreen({ ending, setEnding, save, onDone }) {
+  const E = ENDINGS[ending.id], last = ending.page >= E.pages.length
+  const found = Object.keys(save.endings || {}).length
+  return <div className={`${styles.ending} ${styles['end_' + ending.id]}`}>
+    <div className={styles.endSky}><div className={styles.starsBg} />
+      {ending.id === 'daybreak' && <div className={styles.endSun} />}
+      {ending.id === 'sleep' && <div className={styles.endMoon} />}
+      {ending.id === 'rekindled' && <div className={styles.endStar}>✦</div>}
+      <div className={styles.endIslands}><i /><i /><i /><i /><i /></div>
+    </div>
+    <div className={styles.endText}>
+      <div className={styles.endTitle}>{E.emoji} {E.name}</div>
+      {!last ? <><p>{E.pages[ending.page]}</p><button className={styles.bigBtn} onClick={() => setEnding({ ...ending, page: ending.page + 1 })}>{ending.page === E.pages.length - 1 ? 'The End…' : 'Next…'}</button></>
+        : <>
+          <div className={styles.endTheEnd}>THE END</div>
+          <p>You found ending {found} of 3: {Object.keys(ENDINGS).map(id => save.endings?.[id] ? ENDINGS[id].emoji : '❔').join(' ')}</p>
+          <p className={styles.dim}>Secrets: {Object.keys(save.secrets).length} / {SECRETS_TOTAL} · Level {save.level} · Fell {save.deaths} time{save.deaths === 1 ? '' : 's'} · Played {Math.round((save.played || 0) / 60)} minutes</p>
+          {found < 3 && <p>Want to see a different ending? Go back to the Dream Altar in the Dreaming Deep and dream again.</p>}
+          <p className={styles.credits}>HOLLOWSTAR<br />designed by a very brave kid game designer<br />built with Claude</p>
+          <button className={styles.bigBtn} onClick={onDone}>Keep exploring Hollowstar ✦</button>
+        </>}
+    </div>
+  </div>
 }
 
 function Bar({ label, v, max, cls, title }) {
@@ -281,7 +336,7 @@ function Bag({ g, save, rerender }) {
         <span>⚔️ {HEROES[save.hero].melee.name}</span><b>{Math.round((HEROES[save.hero].melee.dmg + save.sharpen * 2) * st.meleeMul)} dmg</b>
         <span>🏹 {HEROES[save.hero].shot.name}</span><b>{Math.round((HEROES[save.hero].shot.dmg + save.sharpen) * st.shotMul)} dmg</b>
         <span>🏮 Light reach</span><b>{Math.round(st.lightR)}m</b><span>✦ Secrets</span><b>{Object.keys(save.secrets).length} / {SECRETS_TOTAL}</b>
-        <span>🔮 Seals broken</span><b>{save.seals.filter(Boolean).length} / 5</b><span>💀 Times fallen</span><b>{save.deaths}</b>
+        <span>🔮 Seals broken</span><b>{save.seals.filter(Boolean).length} / 5</b><span>✦ Endings</span><b>{Object.keys(save.endings || {}).length} / 3</b><span>💀 Times fallen</span><b>{save.deaths}</b>
       </div>
       {save.spells.length > 0 && <><h3>Spells</h3>{save.spells.map(id => <div key={id} className={styles.lineItem}><span>{SPELLS[id].emoji} {SPELLS[id].name} ({SPELLS[id].key})</span><small>{SPELLS[id].desc} {SPELLS[id].cost} mana.</small></div>)}</>}
     </div>
@@ -329,6 +384,7 @@ function StarMap({ save, g }) {
     for (const id in ISLANDS) {
       const d = ISLANDS[id], found = save.found[id]
       if (!found && d.secret) continue
+      if (d.dream && !deepOpen(save)) continue
       const px = ox + d.x * s, py = oz + d.z * s
       x.beginPath(); x.arc(px, py, Math.max(4, d.r * s), 0, 7)
       const locked = d.sealed && !sealsOpen(save)

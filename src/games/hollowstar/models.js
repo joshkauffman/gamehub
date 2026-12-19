@@ -121,6 +121,13 @@ export function makeMonster(type) {
     P.skull.add(at(box(0.3, 0.1, 0.1, glow(0x200800)), 0, -0.13, 0.2))
     P.flame = at(cone(0.3, 0.9, mat(0xff6a10, { basic: true, opacity: 0.8 }), 6), 0, 1.65, -0.4); P.flame.rotation.x = -1.3; g.add(P.flame)
     g.add(at(sph(0.55, mat(0xff8a20, { basic: true, opacity: 0.2, add: true }), 7, 5), 0, 1.6, 0))
+  } else if (type === 'shade') {
+    P.body = mat(0x05040a, { opacity: 0.2, unique: true })
+    g.add(at(cyl(0.25, 0.5, 1.7, P.body, 7), 0, 0.85, 0)); g.add(at(sph(0.3, P.body, 7, 5), 0, 1.9, 0))
+    for (let i = 0; i < 4; i++) { const w = at(cone(0.12, 0.6, P.body, 4), Math.cos(i * 1.6) * 0.35, 0.25, Math.sin(i * 1.6) * 0.35); w.rotation.x = Math.PI; g.add(w) }
+    P.eyes = mat(0xffffff, { basic: true, unique: true })
+    g.add(at(sph(0.05, P.eyes, 4, 3), -0.1, 1.95, 0.27)); g.add(at(sph(0.05, P.eyes, 4, 3), 0.1, 1.95, 0.27))
+    P.armL = at(box(0.1, 1.1, 0.1, P.body), -0.4, 1.0, 0.2); P.armR = at(box(0.1, 1.1, 0.1, P.body), 0.4, 1.0, 0.2); P.armL.rotation.x = P.armR.rotation.x = -0.6; g.add(P.armL, P.armR)
   } else if (type === 'mimic') {
     const wood = mat(0x5a3a1e), band = mat(0xb08a3a)
     g.add(at(box(1.0, 0.55, 0.65, wood), 0, 0.28, 0))
@@ -505,6 +512,66 @@ export function makeDecor(id) {
   else if (id === 'statue') { add(at(box(0.8, 0.5, 0.8, mat(0x5a5a62)), 0, 0.25, 0)); add(at(box(0.5, 0.7, 0.5, mat(0x6a6a72)), 0, 0.85, 0)); add(at(box(0.45, 0.4, 0.45, mat(0x6a6a72)), 0, 1.4, 0.05)); add(at(cone(0.1, 0.3, mat(0x6a6a72), 4), -0.15, 1.7, 0)); add(at(cone(0.1, 0.3, mat(0x6a6a72), 4), 0.15, 1.7, 0)); for (const s of [-1, 1]) { const w = add(at(box(0.6, 0.5, 0.06, mat(0x5a5a62)), s * 0.5, 1.0, -0.15)); w.rotation.z = s * 0.5 } }
   else if (id === 'fountain') { add(at(cyl(1.1, 1.2, 0.5, mat(0x5a5a68), 12), 0, 0.25, 0)); const w = new THREE.Mesh(new THREE.CircleGeometry(0.95, 12), G(0x8affe0)); w.rotation.x = -Math.PI / 2; w.position.y = 0.52; add(w); add(at(cyl(0.15, 0.2, 1.2, mat(0x5a5a68), 6), 0, 1.0, 0)); add(at(sph(0.3, mat(0x8affe0, { opacity: 0.6, emissive: 0x3a8a7a }), 6, 5), 0, 1.75, 0)) }
   else if (id === 'telescope') { for (let i = 0; i < 3; i++) { const l = add(at(box(0.06, 1.2, 0.06, mat(0x3a2818)), Math.cos(i * 2.1) * 0.25, 0.55, Math.sin(i * 2.1) * 0.25)); l.rotation.z = Math.cos(i * 2.1) * 0.25; l.rotation.x = -Math.sin(i * 2.1) * 0.25 } const t = add(at(cyl(0.09, 0.14, 1.2, mat(0xb08a3a), 8), 0, 1.25, 0.1)); t.rotation.x = -0.9 }
+  else if (id === 'starlamp') { add(at(cyl(0.08, 0.12, 1.6, mat(0x2a2224), 6), 0, 0.8, 0)); add(at(sph(0.35, G(0xfff2b0), 8, 6), 0, 1.85, 0)); add(at(sph(0.7, mat(0xfff2b0, { basic: true, opacity: 0.2, add: true }), 8, 6), 0, 1.85, 0)); for (let i = 0; i < 5; i++) { const sp = add(at(cone(0.08, 0.4, G(0xffe080), 4), Math.cos(i * 1.256) * 0.42, 1.85 + Math.sin(i * 1.256) * 0.42, 0)); sp.rotation.z = i * 1.256 - Math.PI / 2 } }
+  else if (id === 'dreamdoor') add(makeDoor(true))
   else if (id === 'throne') { add(at(box(1, 0.5, 0.9, mat(0x6a1a3a)), 0, 0.25, 0)); add(at(box(1, 1.6, 0.2, mat(0xb08a3a, { emissive: 0x3a2a08 })), 0, 1.1, -0.4)); add(at(box(0.8, 0.2, 0.7, mat(0x8a2a4a)), 0, 0.55, 0.05)) }
+  return g
+}
+
+// ── part 3: the Dreaming Deep ──
+export function makeDoor(gold) {
+  const g = new THREE.Group(), frame = mat(0x3a2a4a), door = mat(gold ? 0x5a2a8a : 0x2a2038)
+  g.add(at(box(0.25, 2.6, 0.3, frame), -0.75, 1.3, 0)); g.add(at(box(0.25, 2.6, 0.3, frame), 0.75, 1.3, 0)); g.add(at(box(1.75, 0.25, 0.3, frame), 0, 2.65, 0))
+  g.add(at(box(1.25, 2.4, 0.08, door), 0, 1.2, 0))
+  g.add(at(sph(0.07, gold ? glow(0xffd84a) : mat(0x6a6a70), 5, 4), 0.42, 1.2, 0.08))
+  if (gold) g.add(at(box(1.1, 2.2, 0.02, mat(0xffd84a, { basic: true, opacity: 0.25, add: true })), 0, 1.2, 0.06))
+  return g
+}
+export function makeDreamLamp() {
+  const g = new THREE.Group(), stone = mat(0x3a2a5a)
+  g.add(at(cyl(0.5, 0.7, 0.4, stone, 6), 0, 0.2, 0)); g.add(at(cyl(0.18, 0.22, 3.2, stone, 6), 0, 1.8, 0))
+  const glass = mat(0x2a2040, { basic: true, unique: true }); g.userData.glass = glass
+  g.add(at(sph(0.45, glass, 8, 6), 0, 3.7, 0))
+  const halo = mat(0xc08aff, { basic: true, opacity: 0, add: true, unique: true }); g.userData.halo = halo
+  g.add(at(sph(1.4, halo, 8, 6), 0, 3.7, 0))
+  return g
+}
+export function makeDreamEye() {
+  const g = new THREE.Group()
+  g.add(at(sph(0.85, mat(0xf0e8ff, { emissive: 0x3a2a5a }), 10, 8), 0, 0, 0))
+  const iris = mat(0xb03aff, { basic: true, unique: true }); g.userData.iris = iris
+  g.add(at(sph(0.42, iris, 8, 6), 0, 0, 0.6)); g.add(at(sph(0.2, glow(0x000000), 6, 5), 0, 0, 0.88))
+  const burn = mat(0xffd070, { basic: true, opacity: 0, add: true, unique: true }); g.userData.burn = burn
+  g.add(at(sph(1.2, burn, 8, 6), 0, 0, 0))
+  return g
+}
+export function makeDreamer() {
+  const g = new THREE.Group(), P = {}
+  // a giant sleeping head made of night sky
+  const sky = mat(0x1a1440, { emissive: 0x0a0820, unique: true }); P.sky = sky
+  P.head = at(sph(5, sky, 14, 10), 0, 7, 0); g.add(P.head)
+  const specks = mat(0xe8e0ff, { basic: true })
+  for (let i = 0; i < 60; i++) { const u = Math.random() * 2 - 1, a = Math.random() * 6.28, r = Math.sqrt(1 - u * u); if (u < -0.6) continue; P.head.add(at(sph(0.06 + Math.random() * 0.06, specks, 4, 3), Math.cos(a) * r * 5.02, u * 5.02, Math.sin(a) * r * 5.02)) }
+  // closed eyes (sleeping) and open ones (awake)
+  P.lids = new THREE.Group(); P.head.add(P.lids)
+  for (const sx of [-1, 1]) { const l = at(box(1.6, 0.18, 0.2, mat(0x8a7ab8)), sx * 1.7, 0.6, 4.75); l.rotation.z = sx * -0.12; P.lids.add(l) }
+  P.open = new THREE.Group(); P.open.visible = false; P.head.add(P.open)
+  for (const sx of [-1, 1]) { P.open.add(at(sph(0.9, mat(0xf0e8ff, { emissive: 0x3a2a5a }), 8, 6), sx * 1.7, 0.6, 4.4)); P.open.add(at(sph(0.45, glow(0xb03aff), 6, 5), sx * 1.7, 0.6, 5.2)) }
+  P.mouth = at(box(1.8, 0.2, 0.2, mat(0x6a5a98)), 0, -1.6, 4.75); P.head.add(P.mouth)
+  // the star on its forehead: its heart
+  const starM = mat(0x6a6a80, { basic: true, unique: true }); P.starM = starM
+  P.star = new THREE.Group(); P.star.position.set(0, 3.3, 4.2); P.head.add(P.star)
+  P.star.add(at(sph(0.6, starM, 8, 6), 0, 0, 0))
+  for (let i = 0; i < 5; i++) { const sp = at(cone(0.25, 1.0, starM, 4), Math.cos(i * 1.256 + Math.PI / 2) * 0.8, Math.sin(i * 1.256 + Math.PI / 2) * 0.8, 0); sp.rotation.z = i * 1.256; P.star.add(sp) }
+  P.starGlow = mat(0xfff2b0, { basic: true, opacity: 0, add: true, unique: true }); P.star.add(at(sph(1.6, P.starGlow, 8, 6), 0, 0, 0))
+  // a crown of broken star points
+  for (let i = 0; i < 7; i++) { const a = -0.9 + i * 0.3, c = at(cone(0.35, 1.8 + (i % 2) * 0.8, mat(0x5a4a8a), 4), Math.sin(a) * 4.2, 4.6 + Math.cos(a) * 0.3, Math.cos(a) * 1.8); c.rotation.z = -a * 0.6; P.head.add(c) }
+  // huge floating hands
+  P.hands = []
+  for (const sx of [-1, 1]) { const h = new THREE.Group(); h.position.set(sx * 8, 3, 2); h.add(at(box(2.2, 0.7, 2.6, sky), 0, 0, 0)); for (let i = 0; i < 4; i++) h.add(at(box(0.4, 0.4, 1.6, sky), -0.8 + i * 0.53, 0, 1.9)); g.add(h); P.hands.push(h) }
+  // the dream-shield
+  P.shield = mat(0xc08aff, { basic: true, opacity: 0.16, add: true, side: THREE.DoubleSide, unique: true })
+  P.shieldMesh = at(sph(9, P.shield, 18, 12), 0, 6, 0); g.add(P.shieldMesh)
+  g.userData.parts = P
   return g
 }

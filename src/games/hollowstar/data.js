@@ -117,6 +117,8 @@ export const MONSTERS = {
     weak: 'It can\'t SEE. It HEARS. Running, jumping and fighting wake it up. Sneak (C), and hit it from BEHIND for double damage.', lore: 'Empty suits of armour, still guarding a king who isn\'t there.' },
   fireskull: { name: 'Fire Skull', emoji: '🔥', hp: 18, dmg: 14, speed: 7, sight: 26, r: 0.4, xp: 12, fly: true, drops: ['glowdust'], explodes: true,
     weak: 'Flies straight at you and EXPLODES. Shoot it from far away, or jump sideways at the last second.', lore: 'Born in the lava of the Emberdeep. They giggle when they burn.' },
+  shade: { name: 'Shade', emoji: '🌑', hp: 35, dmg: 11, speed: 5, sight: 30, r: 0.45, xp: 20, drops: ['ghostbloom', 'glowdust'], shade: true,
+    weak: 'Almost invisible in the dark, and it can BLINK right behind you. In your lantern light you can see it… and it\'s weaker. Its touch steals your courage.', lore: 'A bad dream that got loose. The Dreamer has thousands of them.' },
   mimic: { name: 'Mimic', emoji: '📦', hp: 55, dmg: 16, speed: 5.5, sight: 3.2, r: 0.6, xp: 25, drops: ['silk', 'bone'], mimic: true,
     weak: 'Looks EXACTLY like a treasure chest… until you get close. Real chests glow softly gold. Mimics don\'t glow.', lore: 'It\'s hungry. It\'s always hungry.' },
 }
@@ -134,6 +136,9 @@ export const BOSSES = {
   golem: { name: 'The Cinder Golem', island: 'caves', hp: 460, seal: 3,
     hint: 'He\'s red-hot: nothing hurts him. Lure him next to a WATER URN, then smash the urn to cool him down!',
     weak: 'Lead him right next to one of the three water urns, then break it. The splash cools him and cracks his stone skin for a while.' },
+  dreamer: { name: 'The Dreamer', island: 'deep', hp: 600, seal: null,
+    hint: 'It\'s asleep behind a dream-shield. Light all FIVE dream-lamps around it (hold E) to wake it up!',
+    weak: 'Wake it by lighting the five dream-lamps. Then burn away its floating eyes: point your LANTERN right at one and hold it there (or hit them). Then strike the star on its forehead, even when the lights go out.' },
   warden: { name: 'The Bell Warden', island: 'vault', hp: 420, seal: 4,
     hint: 'His armour is too thick. When he rings his bells, REMEMBER the order, then ring them back the same way (hit them or press E).',
     weak: 'Watch the order the four bells glow in, then ring them in that same order. He gets dizzy and his helmet falls off. Then hit him!' },
@@ -196,6 +201,8 @@ export const DECOR = {
   fountain: { name: 'Ghost Fountain', emoji: '⛲', price: 90, glow: 0x8affe0 },
   telescope: { name: 'Star Telescope', emoji: '🔭', price: 80 },
   throne: { name: 'Tiny Throne', emoji: '🪑', price: 120, found: true },
+  starlamp: { name: 'Fallen Star Lamp', emoji: '🌟', price: 200, glow: 0xfff2b0, found: true },
+  dreamdoor: { name: 'Door to Nowhere', emoji: '🚪', price: 150, found: true },
 }
 export const SHOP = [
   { kind: 'item', id: 'potion' }, { kind: 'item', id: 'oil' }, { kind: 'item', id: 'tea' }, { kind: 'item', id: 'mana' }, { kind: 'item', id: 'bomb' },
@@ -237,13 +244,17 @@ export const ISLANDS = {
   forest: { name: 'Whisperwood', sub: 'the dark forest', x: -190, y: -12, z: -150, r: 78, bump: 2.2, music: 'forest', beacon: 0x4aff8a, ground: [0x1e2a1e, 0x2a3a24] },
   castle: { name: 'Grimhold Castle', sub: 'the ruined castle', x: 70, y: 70, z: -300, r: 60, bump: 1.2, music: 'castle', beacon: 0xff4a6a, ground: [0x34303a, 0x403a48], sealed: true },
   caves: { name: 'The Emberdeep', sub: 'lava caves & ancient ruins', x: -100, y: -55, z: 240, r: 60, bump: 2.5, music: 'caves', beacon: 0xff8a3a, ground: [0x3a2a22, 0x4a3428], sealed: true },
+  deep: { name: 'The Dreaming Deep', sub: 'where the curse is dreaming', x: 350, y: -230, z: 330, r: 52, bump: 0.9, music: 'deep', beacon: 0x9a3aff, ground: [0x1a1438, 0x261c4a], dream: true },
   vault: { name: 'The Under-Vault', sub: 'the deepest dungeon', x: 250, y: -45, z: 210, r: 55, bump: 1, music: 'vault', beacon: 0x3ad8ff, ground: [0x22282e, 0x2c343a], sealed: true },
   lighthouse: { name: 'The Lost Lighthouse', sub: 'a secret island!', x: -400, y: 95, z: 170, r: 20, bump: 0.6, music: 'secret', ground: [0x2a3a3a, 0x344646], secret: true },
   tearock: { name: 'Tiny Tea Rock', sub: 'a secret island!', x: 40, y: -130, z: 95, r: 9, bump: 0.2, music: 'secret', ground: [0x3a4a3a, 0x4a5a44], secret: true },
 }
 export const MAIN_ISLANDS = ['town', 'forest', 'castle', 'caves', 'vault']
 export const SEAL_NAMES = ['Gloomwick', 'Whisperwood', 'Grimhold', 'Emberdeep', 'Under-Vault']
-export const SECRETS_TOTAL = 7 // parts 1 + 2
+export const SECRETS_TOTAL = 9 // parts 1, 2 and 3
+export const REKINDLE_SECRETS = 7 // secrets needed for the true ending
+// the Dreaming Deep only exists once all five seals are broken
+export const deepOpen = (save) => save.seals.every(Boolean)
 export const SEALED = ['castle', 'caves', 'vault']
 // the sealed islands open once the first two seals are broken
 export const sealsOpen = (save) => !!(save.seals[0] && save.seals[1])
@@ -279,11 +290,24 @@ SPIRITS.dot = { name: 'Miner Dot', island: 'caves',
 SPIRITS.prisoner = { name: 'The Prisoner', island: 'vault', key: true,
   lines: ['So. Someone finally came down here.', 'The Warden rings his bells in an order. Ring them back the same way and he forgets who he is, just for a moment.', 'The thing that made the curse is still below us. Sleeping. Dreaming. When the last seal breaks… it will wake up. Be ready.', 'Here: a rusty key. There\'s a locked cell on the west side. I hid something in there, long ago.'],
   ghostKid: 'You can hear it too, can\'t you? The dreaming. Under the floor.' }
+SPIRITS.lamplighter = { name: 'The Last Lamplighter', island: 'deep',
+  lines: ['You came all this way down… into its dream.', 'Long ago I lit the lamps of Gloomwick, and above them all shone one star: the Hollow Star. It watched over us.', 'One night it fell. It fell all the way down here, and it was so lonely in the dark that its dreams turned bad. Its bad dreams became the curse.', 'Light the five dream-lamps to wake it. Burn away its nightmare eyes with your lantern. Then… you will have to choose.'],
+  ghostKid: 'I know you, little ghost. I lit the lamp on your street every night. Old Wisp? Yes… that was me, before. Part of me stayed above to help you.' }
 export const QUEST_ITEMS = { locket: SPIRITS.moll.quest, axe: SPIRITS.fennick.quest, helmet: SPIRITS.pell.quest, pickaxe: SPIRITS.dot.quest }
+
+// The endings. rekindled needs REKINDLE_SECRETS secrets.
+export const ENDINGS = {
+  daybreak: { name: 'Daybreak', emoji: '🌅', choice: 'Destroy the Dreamer. End the curse forever.',
+    pages: ['You strike the star one last time. The Dreamer lets out a long, sad sigh… and breaks into a thousand pieces of light.', 'Up above, the curse cracks like ice. One by one, the islands drift home and lock together like puzzle pieces. Gloomwick\'s lamps flicker on. Real people step out of the houses, blinking, like they\'ve woken from a very long nap.', 'The sun comes up over the town for the first time in a hundred years.', 'But if you look up at night, there\'s a little dark gap in the sky where one star used to be.'] },
+  sleep: { name: 'The Long Sleep', emoji: '🌙', choice: 'Sing it a lullaby. Let it sleep peacefully forever.',
+    pages: ['You put down your weapon. You hum the old lullaby the Lamplighter used to hum while lighting lamps.', 'The Dreamer\'s eyes grow heavy. Its bad dreams soften… and turn into GOOD dreams. The monsters stop growling. Some of them even wag their tails.', 'The islands stay floating in the starry void, but the void isn\'t scary any more. It\'s beautiful.', 'Hollowstar becomes a peaceful floating kingdom, and everyone agrees who should be its guardian: you, the Lantern Keeper.'] },
+  rekindled: { name: 'Hollowstar Rekindled', emoji: '✦', choice: 'Catch the star in your lantern and carry it home to the sky.', secret: true,
+    pages: ['You found the whole story. You know what the Dreamer really is: the Hollow Star, the town\'s lost guardian, dreaming bad dreams because it was alone in the dark.', 'You open your lantern. The star shrinks smaller… smaller… and floats inside, warm and bright as a sunrise.', 'You fly up through the void, higher than anyone has ever flown, past every island, and you let it go. The Hollow Star rises back into its place in the sky… and EVERY star comes back on at once.', 'The islands become a bridge of light. The spirits finally go home: Moll finds her mum, Fennick goes fishing, Sir Pell salutes you. Old Wisp glows golden and says thank you.', 'And every night after, when the town looks up, the brightest star in the sky blinks twice. Just for you.'] },
+}
 
 // older saves get the new part-2 fields
 export function upgradeSave(s) {
-  s.buddy ??= null; s.decor ||= []; s.decorOwned ||= { pumpkin: 1, candles: 1 }; s.keys ||= {}
+  s.buddy ??= null; s.decor ||= []; s.decorOwned ||= { pumpkin: 1, candles: 1 }; s.keys ||= {}; s.endings ||= {}; s.ending ??= null
   return s
 }
 

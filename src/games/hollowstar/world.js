@@ -3,7 +3,7 @@
 // groundAt() is pure math (no THREE), so it can be tested headless.
 import * as THREE from 'three'
 import { ISLANDS } from './data.js'
-import { mat, makeHouse, makeTree, makeGrave, makeLampPost, makeCheckpoint, makeChest, makeSpirit, makePickup, makeQuestItem, makeSpellBook, makeBigFrame, makeUrn, makeBell, makeLava } from './models.js'
+import { mat, makeHouse, makeTree, makeGrave, makeLampPost, makeCheckpoint, makeChest, makeSpirit, makePickup, makeQuestItem, makeSpellBook, makeBigFrame, makeUrn, makeBell, makeLava, makeDoor, makeDreamLamp } from './models.js'
 
 // ── tiny seeded noise ──
 function hash(x, z, s) { let h = (Math.imul(x | 0, 374761393) + Math.imul(z | 0, 668265263) + Math.imul(s, 1103515245)) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); h ^= h >>> 16; return (h >>> 0) / 4294967296 }
@@ -24,9 +24,10 @@ const FLATS = {
   forest: [[0, -3, 20], [0, 46, 14], [52, 40, 8]],
   lighthouse: [[0, 0, 10]],
   tearock: [[0, 0, 8]],
+  deep: [[0, 0, 24], [30, -10, 10], [-30, -26, 6], [-38, 22, 6], [14, 26, 8]],
   castle: [[0, 0, 32]], caves: [[0, 0, 19], [0, 36, 10], [32, -24, 8], [-24, 14, 6], [44, 24, 6]], vault: [[0, 0, 44]],
 }
-const SEEDS = { home: 11, town: 23, forest: 37, castle: 41, caves: 53, vault: 67, lighthouse: 71, tearock: 83 }
+const SEEDS = { deep: 97, home: 11, town: 23, forest: 37, castle: 41, caves: 53, vault: 67, lighthouse: 71, tearock: 83 }
 
 // local height above the island's base y
 export function localHeight(id, lx, lz) {
@@ -429,6 +430,50 @@ export function buildWorld(scene) {
     for (const [lx, lz] of [[0, 26], [-26, 0], [26, -12]]) spawn(id, 'armor', lx, lz)
     for (let i = 0; i < 4; i++) { const a = R() * 6.28, r = 22 + R() * 25; spawn(id, 'bat', Math.cos(a) * r, Math.sin(a) * r, { night: true }) }
     ingredientsAt(id, 14, ['bone', 'ghostbloom', 'silk', 'bone'], R, 50, [[0, 0, 19]])
+  }
+  // ── The Dreaming Deep (part 3): it only appears once all five seals are broken ──
+  {
+    const id = 'deep', R = rng(4711), isl = islands[id]
+    // a checkerboard path to the middle
+    for (let i = 0; i < 18; i++) { const t = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), mat(i % 2 ? 0xe8e0ff : 0x1a1438)); t.rotation.x = -Math.PI / 2; put(id, t, -30 + i * 1.6, 18 - i * 0.6); t.position.y += 0.04 }
+    // upside-down trees hanging from nothing
+    for (let i = 0; i < 14; i++) { const a = R() * 6.28, r = 22 + R() * 26, t = makeTree(R() < 0.5 ? 'dead' : 'pine', R); t.rotation.x = Math.PI; put(id, t, Math.cos(a) * r, Math.sin(a) * r); t.position.y += 14 + R() * 6 }
+    // floating doors (one of them is real)
+    for (let i = 0; i < 9; i++) { const a = R() * 6.28, r = 26 + R() * 20, d = makeDoor(false); put(id, d, Math.cos(a) * r, Math.sin(a) * r, R() * 6); d.position.y += 1 + R() * 7; d.rotation.z = (R() - 0.5) * 0.8 }
+    const gold = makeDoor(true); const gp = put(id, gold, -30, -26, Math.PI / 4); circle(id, -30 - 0.53, -26 + 0.53, 0.3); circle(id, -30 + 0.53, -26 - 0.53, 0.3)
+    isl.goldDoor = { x: gp.x, z: gp.z, rot: Math.PI / 4 }
+    const doorChest = chest(id, 'deep-door', -32.5, -28.5, { secret: 'dream-door', rot: Math.PI / 4, loot: { gold: 150, decor: 'dreamdoor' } }); doorChest.visible = false
+    isl.doorChest = doorChest
+    // the stairs to nowhere
+    const stepM = mat(0x4a3a6a)
+    let topY = 0
+    for (let i = 0; i < 16; i++) {
+      const lz = -4 - i * 0.9, h = 0.45 * (i + 1), p = W(id, 30, lz), top = p.y + h
+      const m = new THREE.Mesh(new THREE.BoxGeometry(2.4, h + 1, 0.9), stepM); m.position.set(30, p.y - ISLANDS[id].y + h / 2 - 0.5, lz); isl.group.add(m)
+      isl.colliders.push({ x: p.x, z: p.z, hw: 1.2, hd: 0.45, rot: 0, top, step: true }); topY = top
+    }
+    isl.stairsTop = { ...W(id, 30, -4 - 15 * 0.9), y: topY }
+    isl.hasSteps = true
+    const stairChest = chest(id, 'deep-stairs', 30, -4 - 15 * 0.9, { secret: 'dream-stairs', loot: { gold: 150, decor: 'starlamp', charm: 'wing' } })
+    stairChest.position.y = topY - ISLANDS[id].y; isl.chests[isl.chests.length - 1].y = topY
+    // moon fragments
+    for (let i = 0; i < 6; i++) { const m = new THREE.Mesh(new THREE.DodecahedronGeometry(2 + R() * 3, 0), mat(0xd8d0f0, { emissive: 0x2a2440 })); const a = R() * 6.28, r = 35 + R() * 30; m.position.set(Math.cos(a) * r, 10 + R() * 20, Math.sin(a) * r); isl.group.add(m) }
+    // the arena: five dream-lamps around the sleeping Dreamer
+    isl.arena = { ...W(id, 0, 0), r: 21 }
+    isl.bossSpot = W(id, 0, -8)
+    isl.dreamLamps = []
+    for (let i = 0; i < 5; i++) { const a = Math.PI / 2 + i * Math.PI * 2 / 5, lx = Math.cos(a) * 16, lz = Math.sin(a) * 16, l = makeDreamLamp(); const p = put(id, l, lx, lz); circle(id, lx, lz, 0.6); isl.dreamLamps.push({ i, x: p.x, y: p.y, z: p.z, mesh: l, lit: false }) }
+    const altar = new THREE.Group(); altar.add(M3(new THREE.CylinderGeometry(1.2, 1.5, 1, 8), mat(0x3a2a5a), 0, 0.5, 0)); altar.add(M3(new THREE.OctahedronGeometry(0.5), mat(0xc08aff, { basic: true }), 0, 1.6, 0))
+    thing(id, 'altar', 6, 27, altar, { label: 'The Dream Altar' }); circle(id, 6, 27, 1.3)
+    spirit(id, 'lamplighter', -8, 27)
+    checkpoint(id, 'deep-edge', -38, 22); checkpoint(id, 'deep-altar', 14, 26)
+    chest(id, 'deep-1', -40, -6); chest(id, 'deep-2', 40, 20, { locked: true }); chest(id, 'deep-3', 0, -42)
+    for (let i = 0; i < 8; i++) { const a = R() * 6.28, r = 25 + R() * 20; spawn(id, 'shade', Math.cos(a) * r, Math.sin(a) * r) }
+    for (let i = 0; i < 3; i++) { const a = R() * 6.28, r = 25 + R() * 20; spawn(id, 'ghost', Math.cos(a) * r, Math.sin(a) * r) }
+    for (const [lx, lz] of [[-44, 4], [36, 34], [-20, -40]]) spawn(id, 'doll', lx, lz)
+    for (let k = 0; k < 3; k++) spawn(id, 'wolf', 38 + k * 2, -30)
+    for (const [lx, lz] of [[-25, 34], [42, -6]]) spawn(id, 'armor', lx, lz)
+    ingredientsAt(id, 16, ['ghostbloom', 'glowdust', 'mushroom', 'silk', 'bone'], R, 48, [[0, 0, 21]])
   }
   for (const id of ['castle', 'caves', 'vault']) {
     const d = ISLANDS[id], b = new THREE.Mesh(new THREE.SphereGeometry(d.r + 14, 20, 14), new THREE.MeshBasicMaterial({ color: 0x8a2aff, transparent: true, opacity: 0.12, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending }))

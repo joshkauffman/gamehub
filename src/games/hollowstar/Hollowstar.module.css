@@ -157,3 +157,28 @@ kbd { background: #2a2248; color: #ffd84a; border: 2px solid #6a5aa8; padding: 0
 .talk h3 { color: #8affe0; font-size: 20px }
 .speech { font-size: 18px; line-height: 1.5; margin: 0 }
 @media (max-width: 700px) { .journal { grid-template-columns: 1fr } .bars { width: 190px } }
+
+/* part 3: the finale + endings */
+.finale { border-color: #c08aff; width: min(720px, 94vw) }
+.finale h3 { color: #e0b0ff; font-size: 22px; letter-spacing: 3px }
+.choices { display: grid; gap: 10px }
+.ending { position: absolute; inset: 0; z-index: 8; display: grid; grid-template-rows: 1fr auto; background: #07060f; animation: endIn 2s }
+@keyframes endIn { from { opacity: 0 } }
+.endSky { position: relative; overflow: hidden }
+.end_daybreak .endSky { background: linear-gradient(#2a1a4a 0%, #a84a6a 45%, #ffb060 75%, #ffe0a0 100%) }
+.end_sleep .endSky { background: linear-gradient(#07061a 0%, #1a1a4a 60%, #2a3a6a 100%) }
+.end_rekindled .endSky { background: radial-gradient(ellipse at 50% 30%, #4a5aaa 0%, #1a2a5a 45%, #07061a 100%) }
+.endSun { position: absolute; left: 50%; bottom: 8%; width: 220px; height: 220px; margin-left: -110px; border-radius: 50%; background: radial-gradient(#fff8d0, #ffb040 60%, transparent 70%); animation: rise 6s ease-out forwards }
+@keyframes rise { from { transform: translateY(160px) } to { transform: translateY(0) } }
+.endMoon { position: absolute; right: 14%; top: 12%; width: 120px; height: 120px; border-radius: 50%; background: #e8e0ff; box-shadow: 0 0 60px #8a8aff, inset -24px -10px 0 #b8b0e8 }
+.endStar { position: absolute; left: 50%; top: 12%; transform: translateX(-50%); font-size: 140px; color: #fff2b0; text-shadow: 0 0 30px #ffd84a, 0 0 90px #fff; animation: twinkle 1.5s ease-in-out infinite alternate }
+.endIslands { position: absolute; left: 0; right: 0; bottom: 6%; display: flex; justify-content: space-around; align-items: flex-end }
+.endIslands i { display: block; width: 14vw; height: 4vw; background: #120e22; clip-path: polygon(0 0, 100% 0, 60% 100%, 40% 100%); animation: bob 4s ease-in-out infinite alternate }
+.endIslands i:nth-child(2) { width: 9vw; animation-delay: -1s; margin-bottom: 6vh } .endIslands i:nth-child(4) { width: 11vw; animation-delay: -2s; margin-bottom: 10vh }
+.end_rekindled .endIslands i { background: #fff2b0; box-shadow: 0 0 20px #ffd84a }
+@keyframes bob { to { transform: translateY(-14px) } }
+.endText { background: rgba(7, 6, 15, 0.92); border-top: 3px solid #6a5aa8; padding: 20px max(16px, 6vw) 26px; display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center; min-height: 34vh }
+.endText p { margin: 0; font-size: 19px; line-height: 1.55; max-width: 62ch }
+.endTitle { font-size: 30px; font-weight: 900; letter-spacing: 3px; color: #ffd84a; text-shadow: 3px 3px 0 #000 }
+.endTheEnd { font-size: 44px; font-weight: 900; letter-spacing: 10px; color: #e8e0ff; text-shadow: 4px 4px 0 #3a1a6a }
+.credits { color: #b0a8d0; font-size: 14px !important; letter-spacing: 2px }

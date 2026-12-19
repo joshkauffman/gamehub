@@ -3,9 +3,9 @@
 // islands, float through the void between them, light your lantern, fight
 // (or hide from) the monsters, and beat the puzzle bosses to break the seals.
 import * as THREE from 'three'
-import { HEROES, PETS, MONSTERS, BOSSES, DIFFICULTY, INGREDIENTS, ITEMS, CHARMS, SPELLS, ISLANDS, SPIRITS, QUEST_ITEMS, SECRETS_TOTAL, SEALED, DECOR, sealsOpen, upgradeSave, xpNext } from './data.js'
+import { HEROES, PETS, MONSTERS, BOSSES, DIFFICULTY, INGREDIENTS, ITEMS, CHARMS, SPELLS, ISLANDS, SPIRITS, QUEST_ITEMS, SECRETS_TOTAL, SEALED, DECOR, sealsOpen, deepOpen, ENDINGS, REKINDLE_SECRETS, upgradeSave, xpNext } from './data.js'
 import { buildWorld, groundAt, rockDepth, islandAt } from './world.js'
-import { makeMonster, makeMayor, makeRootmother, makeHeartRoot, makePet, makeViewModel, makePickup, makeShadowFigure, mat, makeKing, makeGolem, makeUrn, makeWarden, makeBuddy, makeDecor, makeTrap, BELL_COLORS } from './models.js'
+import { makeMonster, makeMayor, makeRootmother, makeHeartRoot, makePet, makeViewModel, makePickup, makeShadowFigure, mat, makeKing, makeGolem, makeUrn, makeWarden, makeBuddy, makeDecor, makeTrap, BELL_COLORS, makeDreamer, makeDreamEye } from './models.js'
 import { sfx, setMusic, audio } from './sound.js'
 
 const EYE = 1.62, CROUCH_EYE = 1.0, PR = 0.38 // player radius
@@ -112,7 +112,18 @@ export function createGame(mount, save, onEvent) {
     for (const id of SEALED) I[id].barrier.mesh.visible = !sealsOpen(save)
     if (save.keys.cellOpen && I.vault.cellBars.mesh.visible) { I.vault.cellBars.mesh.visible = false; I.vault.colliders = I.vault.colliders.filter(c => c !== I.vault.cellBars.collider) }
     if (save.bosses.warden) I.vault.bells.forEach(b => { b.mesh.userData.halo.opacity = 0.25 })
+    I.deep.group.visible = deepOpen(save)
+    if (save.secrets['dream-door']) I.deep.doorChest.visible = true
+    I.deep.dreamLamps.forEach(l => setDreamLamp(l, !!save.bosses.dreamer))
+    applyEnding()
     renderDecor()
+  }
+  function setDreamLamp(l, on) { l.lit = on; l.dream = true; l.mesh.userData.glass.color.set(on ? 0xe0b0ff : 0x2a2040); l.mesh.userData.halo.opacity = on ? 0.25 : 0 }
+  // ── endings change the world ──
+  const bigStar = new THREE.Group(); { const m = new THREE.MeshBasicMaterial({ color: 0xfff2b0, fog: false }); bigStar.add(new THREE.Mesh(new THREE.SphereGeometry(14, 12, 8), m)); for (let i = 0; i < 5; i++) { const c = new THREE.Mesh(new THREE.ConeGeometry(6, 26, 4), m); c.position.set(Math.cos(i * 1.2566 + Math.PI / 2) * 20, Math.sin(i * 1.2566 + Math.PI / 2) * 20, 0); c.rotation.z = i * 1.2566; bigStar.add(c) } bigStar.add(new THREE.Mesh(new THREE.SphereGeometry(40, 12, 8), new THREE.MeshBasicMaterial({ color: 0xfff2b0, transparent: true, opacity: 0.15, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }))); bigStar.visible = false; scene.add(bigStar) }
+  function applyEnding() {
+    bigStar.visible = save.ending === 'rekindled'
+    world.stars.material.size = save.ending === 'rekindled' ? 1.6 : 1
   }
   // ── decorations on Hearthstone ──
   let decorMeshes = []
@@ -168,6 +179,7 @@ export function createGame(mount, save, onEvent) {
   const eyeY = () => P.y + (P.crouch && P.mode === 'ground' ? CROUCH_EYE : EYE)
   const isNight = () => isNightAt(save.time)
   const isWolf = () => save.hero === 'werewolf' && (isNight() || P.buff.wolf > 0)
+  const islandOpen = (id) => (!ISLANDS[id].sealed || sealsOpen(save)) && (!ISLANDS[id].dream || deepOpen(save))
   const lightR = () => stat.lightR * (P.fuel < 15 ? 0.6 : 1)
   // is this point lit (by your lantern, a flare, a lit lantern post or a burning lamp)?
   function isLit(x, y, z) {
@@ -191,13 +203,18 @@ export function createGame(mount, save, onEvent) {
     return isLit(P.x, P.y + 1, P.z) || zone === 'home'
   }
 
+  function floorAt(id, x, z, y) {
+    let g = groundAt(id, x, z); if (g == null || !I[id].hasSteps) return g
+    for (const c of I[id].colliders) if (c.step && y >= c.top - 0.6 && Math.abs(x - c.x) < c.hw && Math.abs(z - c.z) < c.hd) g = Math.max(g, c.top)
+    return g
+  }
   function collide(isl, x, z, r, footY) {
     if (!isl) return [x, z]
     for (const c of isl.colliders) {
       if (c.r != null) {
         const dx = x - c.x, dz = z - c.z, d = Math.hypot(dx, dz), m = c.r + r
         if (d < m && d > 0.0001) { x = c.x + dx / d * m; z = c.z + dz / d * m }
-      } else if (footY < c.top) {
+      } else if (footY < c.top - (c.step ? 0.25 : 0)) {
         const cs = Math.cos(c.rot), sn = Math.sin(c.rot), dx = x - c.x, dz = z - c.z
         const lx = dx * cs - dz * sn, lz = dx * sn + dz * cs, hw = c.hw + r, hd = c.hd + r
         if (Math.abs(lx) < hw && Math.abs(lz) < hd) {
@@ -220,6 +237,7 @@ export function createGame(mount, save, onEvent) {
     isl.spawns.forEach((s, i) => {
       if (s.night && !isNight()) return
       if (killed[id][i] && now - killed[id][i] < 150) return
+      if (id !== 'deep' && (save.ending === 'daybreak' && i % 5 < 2 || save.ending === 'rekindled' && i % 5 < 3)) return // the curse is gone: far fewer monsters
       spawnMonster(s.type, s.x, s.z, { island: id, idx: i })
     })
     takenPickups[id] = takenPickups[id] || {}
@@ -265,7 +283,120 @@ export function createGame(mount, save, onEvent) {
     }
   }
   // part 2 bosses: the Painted King, the Cinder Golem, the Bell Warden
+  // ── the Dreamer ──
+  let dreamKeep = null // fight progress survives falling
+  function setupBoss3() {
+    if (save.bosses.dreamer || !deepOpen(save)) return
+    const s0 = I.deep.bossSpot, mesh = makeDreamer(); mesh.position.set(s0.x, s0.y, s0.z); scene.add(mesh)
+    const max = Math.round(BOSSES.dreamer.hp * D.hp)
+    boss = { id: 'dreamer', mesh, hp: dreamKeep?.hp ?? max, max, state: 'idle', phase: dreamKeep?.phase ?? 'sleep', x: s0.x, y: s0.y, z: s0.z, orbT: 3, waveT: 5, shadeT: 8, lightsOut: 0, didLightsOut: !!dreamKeep?.didLightsOut, t: 0, eyes: [], downT: 0 }
+    I.deep.dreamLamps.forEach((l, i) => setDreamLamp(l, boss.phase !== 'sleep' || !!dreamKeep?.lamps?.[i]))
+    if (boss.phase !== 'sleep') wakeDreamer(true, dreamKeep?.eyesDead)
+  }
+  function wakeDreamer(quiet, eyesDead = []) {
+    const M = boss.mesh.userData.parts
+    M.shieldMesh.visible = false; M.lids.visible = false; M.open.visible = true
+    if (!quiet) { sfx.wake(); emit({ type: 'shake' }); msg('ALL FIVE DREAM-LAMPS ARE LIT! The Dreamer WAKES UP! Burn its eyes with your lantern light!') }
+    if (boss.phase === 'sleep') boss.phase = 'eyes'
+    boss.eyes = [0, 1, 2, 3, 4].map(i => { const m = makeDreamEye(); scene.add(m); const dead = eyesDead.includes(i); m.visible = !dead; return { i, mesh: m, burn: 0, dead, ang: i * Math.PI * 2 / 5, shotT: 2 + i, x: 0, y: 0, z: 0 } })
+    if (boss.phase === 'heart') { M.starM.color.set(0xfff2b0); M.starGlow.opacity = 0.35; boss.eyes.forEach(e => { e.dead = true; e.mesh.visible = false }) }
+  }
+  function keepDream() { if (boss?.id === 'dreamer') dreamKeep = { hp: boss.hp, phase: boss.phase === 'down' ? 'heart' : boss.phase, didLightsOut: boss.didLightsOut, lamps: I.deep.dreamLamps.map(l => l.lit), eyesDead: boss.eyes.filter(e => e.dead).map(e => e.i) } }
+  function starPos() { const v = new THREE.Vector3(); boss.mesh.userData.parts.star.getWorldPosition(v); return v }
+  function hitEye(e, o) { e.burn += o.melee ? 0.45 : 0.3; sfx.eyeBurn(); burst(e.x, e.y, e.z, 0xb03aff, 5, 3); if (e.burn >= 1.6) popEye(e) }
+  function popEye(e) {
+    e.dead = true; e.mesh.visible = false; sfx.eyePop(); burst(e.x, e.y, e.z, 0xffd070, 26, 7); emit({ type: 'shake' })
+    const left = boss.eyes.filter(x => !x.dead).length
+    if (left) msg(`An eye burst into light! ${left} left.`)
+    else { boss.phase = 'heart'; const M = boss.mesh.userData.parts; M.starM.color.set(0xfff2b0); M.starGlow.opacity = 0.35; sfx.roar(); msg('All its eyes are gone! The STAR on its forehead is glowing: that\'s its heart. HIT IT!') }
+  }
+  function hitDreamer(dmg) {
+    if (boss.phase !== 'heart') return
+    boss.hp -= Math.round(dmg); sfx.starHit(); const p = starPos(); burst(p.x, p.y, p.z, 0xfff2b0, 10, 5)
+    if (!boss.didLightsOut && boss.hp < boss.max * 0.5) {
+      boss.didLightsOut = true; boss.lightsOut = 8; P.lanternOn = false; sfx.lightsOut(); emit({ type: 'shake' })
+      msg('The Dreamer SWALLOWED ALL THE LIGHT! Your lantern won\'t light! Hit the glowing star!')
+      for (let k = 0; k < 3; k++) spawnMonster('shade', boss.x + rand(-10, 10), boss.z + 10 + rand(0, 6), { island: 'deep', add: true }).chasing = true
+    }
+    if (boss.hp <= 0) bossDefeated('dreamer')
+  }
+  function dreamerDown() {
+    boss.phase = 'down'; boss.hp = 0; boss.downT = 2.5; sfx.seal()
+    for (const m of monsters) if (m.add) { m.state = 'dead'; scene.remove(m.mesh) }
+    for (const p of projs) scene.remove(p.mesh); projs.length = 0
+    boss.lightsOut = 0; P.lanternOn = P.fuel > 0 && !isWolf(); emit({ type: 'bossEnd' })
+  }
+  // an eye only burns when your lantern beam is pointed right at it (or a Flare is near it)
+  function inBeam(x, y, z) {
+    if (flares.some(f => f.t > 0 && Math.hypot(x - f.x, y - f.y, z - f.z) < 14)) return true
+    if (!(P.lanternOn && P.fuel > 0)) return false
+    const dx = x - P.x, dy = y - eyeY(), dz = z - P.z, d = Math.hypot(dx, dy, dz), f = fwd()
+    return d < lightR() * 1.1 && (dx * f.x + dy * f.y + dz * f.z) / d > 0.93
+  }
+  function updateDreamer(dt) {
+    if (!boss || boss.id !== 'dreamer') return
+    const now = performance.now() / 1000, a = I.deep.arena, M = boss.mesh.userData.parts, pd = Math.hypot(P.x - a.x, P.z - a.z)
+    boss.t += dt
+    M.hands.forEach((h, i) => { h.position.y = 3 + Math.sin(now * 1.2 + i * 2) * 0.8 })
+    if (boss.phase === 'down') {
+      M.head.position.y = lerp(M.head.position.y, 3.5, dt); M.head.rotation.x = lerp(M.head.rotation.x, 0.4, dt); M.starGlow.opacity = 0.3 + Math.sin(now * 3) * 0.15
+      if (boss.downT > 0) { boss.downT -= dt; if (boss.downT <= 0) { if (document.pointerLockElement) document.exitPointerLock?.(); emit({ type: 'finale', secrets: Object.keys(save.secrets).length, need: REKINDLE_SECRETS }) } }
+      return
+    }
+    if (boss.state === 'idle') {
+      M.head.position.y = 7 + Math.sin(now * 0.6) * 0.3
+      if (pd < a.r && P.mode === 'ground' && P.isl === 'deep') { boss.state = 'fight'; sfx.roar(); emit({ type: 'bossStart', name: BOSSES.dreamer.name, hint: boss.phase === 'sleep' ? BOSSES.dreamer.hint : 'You\'re back. It remembers you.' }); seenJournal('dreamer') }
+      return
+    }
+    if (pd > a.r + 18 || P.mode !== 'ground') { boss.state = 'idle'; boss.lightsOut = 0; emit({ type: 'bossEnd' }); keepDream(); for (const m of monsters) if (m.add) { m.state = 'dead'; scene.remove(m.mesh) } return }
+    fightTimer += dt
+    boss.mesh.rotation.y = Math.atan2(P.x - boss.x, P.z - boss.z)
+    const head = new THREE.Vector3(boss.x, boss.y + M.head.position.y, boss.z)
+    const orb = (n = 1, spd = 10) => { sfx.dreamOrb(); for (let k = 0; k < n; k++) { const dx = P.x - head.x + (k - (n - 1) / 2) * 3, dy = eyeY() - head.y, dz = P.z - head.z, d = Math.hypot(dx, dy, dz) || 1; addProj({ x: head.x, y: head.y, z: head.z, vx: dx / d * spd, vy: dy / d * spd, vz: dz / d * spd, color: 0xb03aff, size: 0.4, from: 'enemy', dmg: 10, life: 5, homing: n === 1 ? 0.6 : 0 }) } }
+    // shades keep coming
+    boss.shadeT -= dt
+    if (boss.shadeT <= 0) { boss.shadeT = boss.phase === 'heart' ? 13 : 15; if (monsters.filter(m => m.add && m.state === 'ok').length < 4) { for (let k = 0; k < 2; k++) spawnMonster('shade', boss.x + rand(-12, 12), boss.z + rand(8, 18), { island: 'deep', add: true }).chasing = true; msg('Bad dreams crawl out of the Dreamer…', 'shades', 8) } }
+    if (boss.phase === 'sleep') {
+      M.head.position.y = 7 + Math.sin(now * 0.6) * 0.3; M.shield.opacity = 0.14 + Math.sin(now * 2) * 0.05
+      boss.orbT -= dt; if (boss.orbT <= 0) { boss.orbT = save.diff === 'easy' ? 4.5 : 3.4; orb(1, 8) }
+      if (I.deep.dreamLamps.every(l => l.lit)) wakeDreamer()
+      const sd = Math.hypot(P.x - boss.x, P.z - boss.z); if (sd < 9.5) { P.x = boss.x + (P.x - boss.x) / sd * 9.5; P.z = boss.z + (P.z - boss.z) / sd * 9.5 }
+    } else if (boss.phase === 'eyes') {
+      M.head.position.y = lerp(M.head.position.y, 7, dt)
+      for (const e of boss.eyes) {
+        if (e.dead) continue
+        e.ang += dt * 0.35
+        e.x = boss.x + Math.cos(e.ang) * 9; e.z = boss.z + Math.sin(e.ang) * 9; e.y = boss.y + 3.2 + Math.sin(now * 1.5 + e.i) * 0.8
+        e.mesh.position.set(e.x, e.y, e.z); e.mesh.lookAt(P.x, eyeY(), P.z)
+        if (inBeam(e.x, e.y, e.z)) { e.burn += dt * (save.diff === 'easy' ? 1.5 : 1) * (save.hero === 'witch' ? 1.3 : 1); if (Math.random() < dt * 4) sfx.eyeBurn(); if (e.burn >= 1.6) { popEye(e); continue } }
+        else e.burn = Math.max(0, e.burn - dt * 0.15)
+        e.mesh.userData.burn.opacity = Math.min(0.7, e.burn / 1.6 * 0.7)
+        e.shotT -= dt; if (e.shotT <= 0) { e.shotT = save.diff === 'easy' ? 7 : 5; sfx.dreamOrb(); const dx = P.x - e.x, dy = eyeY() - e.y, dz = P.z - e.z, d = Math.hypot(dx, dy, dz) || 1; addProj({ x: e.x, y: e.y, z: e.z, vx: dx / d * 12, vy: dy / d * 12, vz: dz / d * 12, color: 0xb03aff, size: 0.3, from: 'enemy', dmg: 8, life: 4 }) }
+      }
+      const sd = Math.hypot(P.x - boss.x, P.z - boss.z); if (sd < 6) { P.x = boss.x + (P.x - boss.x) / sd * 6; P.z = boss.z + (P.z - boss.z) / sd * 6 }
+    } else if (boss.phase === 'heart') {
+      M.head.position.y = lerp(M.head.position.y, 3.5, dt * 1.5); M.head.rotation.x = lerp(M.head.rotation.x, 0.6, dt * 1.5)
+      M.starGlow.opacity = 0.3 + Math.sin(now * 6) * 0.15
+      boss.orbT -= dt; if (boss.orbT <= 0) { boss.orbT = save.diff === 'easy' ? 4.5 : 3; orb(3, 11) }
+      boss.waveT -= dt
+      if (boss.waveT <= 0) {
+        boss.waveT = save.diff === 'easy' ? 7 : 5; sfx.stomp(); emit({ type: 'shake' }); M.hands.forEach(h => { h.position.y = 0.5 })
+        const m = new THREE.Mesh(new THREE.RingGeometry(0.85, 1, 40), mat(0xb03aff, { basic: true, opacity: 0.8, side: THREE.DoubleSide, unique: true })); m.rotation.x = -Math.PI / 2; m.position.set(boss.x, boss.y + 0.3, boss.z); scene.add(m)
+        rings.push({ m, r: 1, max: 24, speed: 12, hurt: 14, hit: false, x: boss.x, z: boss.z })
+      }
+      if (boss.lightsOut > 0) { boss.lightsOut -= dt; P.lanternOn = false; if (boss.lightsOut <= 0) { P.lanternOn = P.fuel > 0; msg('The light comes back!') } }
+      const sd = Math.hypot(P.x - boss.x, P.z - boss.z); if (sd < 6.5) { P.x = boss.x + (P.x - boss.x) / sd * 6.5; P.z = boss.z + (P.z - boss.z) / sd * 6.5 }
+    }
+  }
+  function chooseEnding(id) {
+    if (id === 'rekindled' && Object.keys(save.secrets).length < REKINDLE_SECRETS) return false
+    save.bosses.dreamer = true; save.ending = id; save.endings[id] = true; dreamKeep = null
+    if (boss?.id === 'dreamer') { scene.remove(boss.mesh); boss.eyes.forEach(e => scene.remove(e.mesh)); boss = null }
+    refreshWorldFromSave(); sfx.ending(); writeSave()
+    return true
+  }
   function setupBoss2(id) {
+    if (id === 'deep') return setupBoss3()
     const hp = (n) => Math.round(n * D.hp)
     if (id === 'castle' && !save.bosses.painter) {
       const a = I.castle.arena, mesh = makeKing(); mesh.visible = false; scene.add(mesh)
@@ -281,7 +412,8 @@ export function createGame(mount, save, onEvent) {
   }
   function teardownBoss() {
     if (!boss) return
-    scene.remove(boss.mesh); if (boss.roots) boss.roots.forEach(r => scene.remove(r.mesh)); if (boss.urns) boss.urns.forEach(u => scene.remove(u.mesh))
+    if (boss.id === 'dreamer') keepDream()
+    scene.remove(boss.mesh); if (boss.roots) boss.roots.forEach(r => scene.remove(r.mesh)); if (boss.urns) boss.urns.forEach(u => scene.remove(u.mesh)); if (boss.eyes) boss.eyes.forEach(e => scene.remove(e.mesh))
     if (I.castle.frames) I.castle.frames.forEach(f => f.mesh.userData.eyes.color.set(0x1a1420))
     if (boss.id === 'warden') I.vault.bells.forEach(b => { b.mesh.userData.halo.opacity = save.bosses.warden ? 0.25 : 0 })
     boss = null; fightTimer = 0
@@ -304,6 +436,7 @@ export function createGame(mount, save, onEvent) {
       if (boss.id === 'rootmother') { for (const r of boss.roots) if (!r.dead) list.push({ x: r.x, y: r.y, z: r.z, r: 1.1, root: r }); if (boss.exposed) list.push({ x: boss.x, y: boss.y + 2.6, z: boss.z + 2.6, r: 1.4, boss: 'rootmother' }) }
       if (boss.id === 'painter' && boss.state !== 'idle') { if (boss.state === 'hidden') for (const f of I.castle.frames) list.push({ x: f.x, y: f.y + 2.6, z: f.z, r: 1.8, frame: f }); if (boss.state === 'out') list.push({ x: boss.x, y: boss.y + 2, z: boss.z, r: 1.3, boss: 'painter' }) }
       if (boss.id === 'golem' && boss.state !== 'idle') { list.push({ x: boss.x, y: boss.y + 3, z: boss.z, r: 2.2, boss: 'golem' }); for (const u of boss.urns) if (!u.broken) list.push({ x: u.x, y: u.y + 0.7, z: u.z, r: 0.8, urn: u }) }
+      if (boss.id === 'dreamer' && boss.state !== 'idle') { if (boss.phase === 'eyes') for (const e of boss.eyes) if (!e.dead) list.push({ x: e.x, y: e.y, z: e.z, r: 1.1, eye: e }); if (boss.phase === 'heart') { const p = starPos(); list.push({ x: p.x, y: p.y, z: p.z, r: 1.4, boss: 'dreamer' }) } }
       if (boss.id === 'warden' && boss.state !== 'idle') { list.push({ x: boss.x, y: boss.y + 3, z: boss.z, r: 1.8, boss: 'warden' }); for (const b of I.vault.bells) list.push({ x: b.x, y: b.y + 2.4, z: b.z, r: 1.0, bell: b }) }
     }
     const isl = I[zone]
@@ -312,6 +445,8 @@ export function createGame(mount, save, onEvent) {
   }
   function damage(t, dmg, o = {}) {
     if ((t.frame || t.urn || t.bell || t.chest) && o.aoe) return // puzzles need a real hit
+    if (t.eye) return hitEye(t.eye, o)
+    if (t.boss === 'dreamer') return hitDreamer(dmg)
     if (t.frame) return hitFrame(t.frame, o)
     if (t.urn) return hitUrn(t.urn)
     if (t.bell) return ringBell(t.bell.i)
@@ -329,7 +464,7 @@ export function createGame(mount, save, onEvent) {
     if (def.hearing && o.melee && !o.buddy) { const fx = Math.sin(m.yaw), fz = Math.cos(m.yaw), dx = P.x - m.x, dz = P.z - m.z, dd = Math.hypot(dx, dz) || 1; if ((fx * dx + fz * dz) / dd < -0.2) { d *= 2; crit = true; critText = 'HIT FROM BEHIND! x2' } }
     if (lit && def.ghostly) crit = crit || false
     d = Math.round(d)
-    m.hp -= d; m.chasing = true; m.hitT = 0.15
+    m.hp -= d; m.chasing = true; m.angry = true; m.hitT = 0.15
     const kx = m.x - P.x, kz = m.z - P.z, kd = Math.hypot(kx, kz) || 1
     m.x += kx / kd * (o.melee ? 0.8 : 0.4); m.z += kz / kd * (o.melee ? 0.8 : 0.4)
     sfx.hit(crit); burst(m.x, m.y + (def.fly ? 0 : 1), m.z, def.ghostly ? 0x9affe8 : def.undead ? 0xe8e0c8 : 0x8a2a3a, crit ? 12 : 6)
@@ -355,7 +490,7 @@ export function createGame(mount, save, onEvent) {
     const y = groundAt(zone, x, z) ?? P.y, mesh = makePickup(INGREDIENTS[kind].color); mesh.position.set(x, y, z); scene.add(mesh)
     isl.pickupMeshes = isl.pickupMeshes || []; isl.pickupMeshes.push({ kind, x, y, z, mesh, idx: null })
   }
-  function noise(r) { for (const m of monsters) if (m.state === 'ok' && Math.hypot(m.x - P.x, m.z - P.z) < r && P.buff.vanish <= 0 && P.buff.phase <= 0) m.chasing = true }
+  function noise(r) { if (save.ending === 'sleep') return; for (const m of monsters) if (m.state === 'ok' && Math.hypot(m.x - P.x, m.z - P.z) < r && P.buff.vanish <= 0 && P.buff.phase <= 0) m.chasing = true }
   function hurtPlayer(dmg, src, o = {}) {
     if (P.inv > 0 || P.buff.phase > 0 || dead) return
     if (P.blocking && src && !o.unblockable) {
@@ -448,7 +583,7 @@ export function createGame(mount, save, onEvent) {
       const x = ex + f.x * t, y = ey + f.y * t, z = ez + f.z * t
       const hitM = monsters.find(m => m.state === 'ok' && Math.hypot(m.x - x, m.y + 1 - y, m.z - z) < m.def.r + 0.6)
       if (hitM) { hitM.stun = 1.2; P.grapple = { x: hitM.x - f.x * 1.6, y: hitM.y, z: hitM.z - f.z * 1.6, t: 2 }; break }
-      const isl = islandAt(x, z); if (isl && !(ISLANDS[isl].sealed && !sealsOpen(save))) { const g = groundAt(isl, x, z); if (g != null && y <= g + 0.2 && y > g - 3) { P.grapple = { x, y: g, z, t: 3 }; break } }
+      const isl = islandAt(x, z); if (isl && islandOpen(isl)) { const g = groundAt(isl, x, z); if (g != null && y <= g + 0.2 && y > g - 3) { P.grapple = { x, y: g, z, t: 3 }; break } }
       if (P.mode === 'ground' && I[P.isl] && t > 3) { const [cx, cz] = collide(I[P.isl], x, z, 0.1, y - 0.5); if (Math.hypot(cx - x, cz - z) > 0.01) { P.grapple = { x: x - f.x * 1.2, y: y - 1, z: z - f.z * 1.2, t: 2 }; break } }
     }
     if (!P.grapple) { P.cd.special = 0.6; msg('The hook didn\'t catch anything. Aim at the ground, a wall or a monster!', 'hook', 3); return }
@@ -556,6 +691,7 @@ export function createGame(mount, save, onEvent) {
     for (const t of targets()) { const d = Math.hypot(t.x - x, t.y - y, t.z - z); if (d < 7) damage(t, (t.m?.def.ghostly ? 80 : 40) * stat.shotMul * (save.hero === 'inventor' ? 2 : 1), { magic: true, aoe: true }) }
   }
   function toggleLantern() {
+    if (boss?.id === 'dreamer' && boss.lightsOut > 0) { msg('Your lantern won\'t light! The Dreamer swallowed the light!', 'noLight', 2); return }
     if (isWolf()) { msg('Wolves don\'t need lanterns! You can see in the dark. (It comes back when you\'re a kid again.)', 'wolflamp', 4); return }
     if (!P.lanternOn && P.fuel <= 0) { msg('Your lantern is out of oil! Drink… no, POUR some Lantern Oil (2), or light a lantern post.', 'nofuel', 4); return }
     P.lanternOn = !P.lanternOn; sfx.lantern(P.lanternOn)
@@ -598,6 +734,7 @@ export function createGame(mount, save, onEvent) {
   }
   function bossDefeated(id) {
     const B = BOSSES[id]
+    if (id === 'dreamer') return dreamerDown()
     save.bosses[id] = true; save.seals[B.seal] = true
     const j = save.journal[id] = save.journal[id] || { seen: true, kills: 0 }; j.kills++
     sfx.seal(); emit({ type: 'boss', id, name: B.name })
@@ -611,7 +748,7 @@ export function createGame(mount, save, onEvent) {
     }
     refreshWorldFromSave(); writeSave(); fightTimer = 0
     if ((id === 'mayor' || id === 'rootmother') && save.seals[0] && save.seals[1]) setTimeout(() => { emit({ type: 'part1' }); refreshWorldFromSave() }, 4500)
-    if (save.seals.every(Boolean)) setTimeout(() => emit({ type: 'allSeals' }), 5000)
+    if (B?.seal != null && save.seals.every(Boolean)) setTimeout(() => { refreshWorldFromSave(); emit({ type: 'allSeals' }) }, 5000)
   }
   function updateBoss2(dt) {
     if (!boss || boss.dead || !['painter', 'golem', 'warden'].includes(boss.id)) return
@@ -785,6 +922,7 @@ export function createGame(mount, save, onEvent) {
     for (const c of isl.checkpoints) consider(c, 'checkpoint', c.lit ? 'Lantern post (refill + set respawn)' : 'Light the lantern post')
     for (const t of isl.things) { if (t.mesh && !t.mesh.visible) continue; consider(t, t.kind, t.label) }
     if (isl.lamps && bossActive()) for (const l of isl.lamps) if (!l.lit) consider(l, 'lamp', 'HOLD E to light the lamp')
+    if (isl.dreamLamps && boss?.id === 'dreamer' && boss.state !== 'idle' && boss.phase === 'sleep') for (const l of isl.dreamLamps) if (!l.lit) consider(l, 'lamp', 'HOLD E to light the dream-lamp')
     if (zone === 'vault' && boss?.id === 'warden' && boss.state !== 'idle') for (const b of isl.bells) consider({ x: b.x, y: b.y, z: b.z, i: b.i }, 'bell', 'Ring the bell')
     if (zone === 'home') save.decor.forEach((d, i) => { if (Math.hypot(d.x - P.x, d.z - P.z) < 2.2) consider({ x: d.x, y: P.y, z: d.z, i }, 'decor', `Pick up the ${DECOR[d.id].name}`) })
     return best
@@ -806,6 +944,7 @@ export function createGame(mount, save, onEvent) {
     else if (kind === 'quest') { o.mesh.visible = false; save.quests[o.item + '-got'] = true; sfx.quest(); const q = QUEST_ITEMS[o.item]; emit({ type: 'float', text: `${q.emoji} ${q.name}` }); msg(`You found ${q.name}! Bring it back to its owner.`); writeSave() }
     else if (kind === 'book') { learnSpell(o.spell); o.mesh.visible = false }
     else if (kind === 'bell') ringBell(o.i)
+    else if (kind === 'altar') { if (save.bosses.dreamer) { if (document.pointerLockElement) document.exitPointerLock?.(); emit({ type: 'altar' }) } else msg('A quiet altar. Something is dreaming nearby… very, very nearby.', 'altar', 4) }
     else if (kind === 'hall') { if (document.pointerLockElement) document.exitPointerLock?.(); emit({ type: 'menu', tab: 'buddy' }) }
     else if (kind === 'decor') { const d = save.decor.splice(o.i, 1)[0]; save.decorOwned[d.id] = (save.decorOwned[d.id] || 0) + 1; sfx.place(); renderDecor(); msg(`Picked up the ${DECOR[d.id].name}. Place it again from your bag (🏡 Decorate).`, 'pickdecor', 3); writeSave() }
     else if (kind === 'cell') {
@@ -865,7 +1004,7 @@ export function createGame(mount, save, onEvent) {
       if (save.hero !== 'ghostkid') [nx, nz] = collide(isl, nx, nz, PR, P.y + 0.3)
       if (boss && boss.id === 'mayor' && boss.state === 'solid') { const d = Math.hypot(nx - boss.x, nz - boss.z); if (d < 1.8) { nx = boss.x + (nx - boss.x) / d * 1.8; nz = boss.z + (nz - boss.z) / d * 1.8 } }
       P.x = nx; P.z = nz; P.y += P.vy * dt
-      const g = groundAt(P.isl, P.x, P.z)
+      const g = floorAt(P.isl, P.x, P.z, P.y)
       if (g == null) { P.mode = 'void'; P.onGround = false; msg('You drift off the edge into the starry void… WASD + mouse to fly, SPACE up, C down, SHIFT to go fast.', 'voidhelp', 60); sfx.whoosh() }
       else if (P.y <= g) {
         if (!P.onGround && P.vy < -6) sfx.land()
@@ -883,7 +1022,7 @@ export function createGame(mount, save, onEvent) {
       const k = Math.min(1, (iz || ix || up ? 2.2 : 0.9) * dt)
       P.vx = lerp(P.vx, tx, k); P.vy = lerp(P.vy, ty, k); P.vz = lerp(P.vz, tz, k)
       // islands pull you down gently when you're just above them, so landing is easy
-      const over = islandAt(P.x, P.z)
+      let over = islandAt(P.x, P.z); if (over && !islandOpen(over)) over = null
       if (over && !up) { const g = groundAt(over, P.x, P.z); if (g != null && P.y > g && P.y - g < 14) P.vy -= 9 * dt }
       P.x += P.vx * dt; P.y += P.vy * dt; P.z += P.vz * dt
       if (over) {
@@ -929,6 +1068,12 @@ export function createGame(mount, save, onEvent) {
       // is the player seen?
       const sight = def.hearing ? 0 : def.sight * stealth
       if (inv || dead || P.mode !== 'ground') m.chasing = false
+      if (def.shade) {
+        const lit = isLit(m.x, m.y + 1, m.z); m.mesh.userData.parts.body.opacity = lit ? 0.85 : stat.seeGhosts ? 0.35 : 0.13
+        m.blinkT = (m.blinkT ?? 3) - dt
+        if (m.chasing && m.blinkT <= 0 && dist > 5 && !inv && P.mode === 'ground') { m.blinkT = rand(4, 7); const bx = P.x + Math.sin(P.yaw) * 3, bz = P.z + Math.cos(P.yaw) * 3; if (groundAt(m.island, bx, bz) != null) { burst(m.x, m.y + 1, m.z, 0x2a1a4a, 8); m.x = bx; m.z = bz; sfx.blinkTp(); msg('Something is BEHIND you…', 'behind', 8) } }
+      }
+      if (inv || dead || P.mode !== 'ground' || (save.ending === 'sleep' && !m.angry && !m.add)) m.chasing = false
       else if (def.hearing) { const mv = Math.hypot(P.vx, P.vz) > 1.2, loud = !mv || P.crouch ? 0 : (K.shift ? 16 : 6); if (dist < loud) { if (!m.chasing) sfx.block(); m.chasing = true } else if (m.chasing && dist > 24) m.chasing = false }
       else if (dist < sight) { if (!m.chasing && dist > 6 && m.type === 'wolf' && Math.random() < 0.3) sfx.howl(); if (!m.chasing && m.type === 'zombie') sfx.groan(); m.chasing = true }
       else if (m.chasing && dist > sight * 2.2 + 8) m.chasing = false
@@ -971,7 +1116,7 @@ export function createGame(mount, save, onEvent) {
           if (dist < def.r + 1.25 && Math.abs(dy) < 2.5 && m.cd <= 0) {
             m.cd = 1.2; m.atkT = 0.3
             if (def.watched) { if (scareCd <= 0) { scareCd = 12; emit({ type: 'scare' }); sfx.scare() } hurtPlayer(def.dmg, m); const h = m; h.x = h.hx; h.z = h.hz; h.chasing = false }
-            else hurtPlayer(def.dmg, m)
+            else { hurtPlayer(def.dmg, m); if (def.shade) { P.san = Math.max(0, P.san - 12); sfx.whisper() } }
           }
           if (dist < def.r + 0.9) speed = 0
         } else {
@@ -1140,7 +1285,7 @@ export function createGame(mount, save, onEvent) {
     let z = null
     if (P.mode === 'ground') z = P.isl
     else { const over = islandAt(P.x, P.z); if (over) { const g = groundAt(over, P.x, P.z); if (g != null && Math.abs(P.y - g) < 45) z = over } }
-    if (z && ISLANDS[z].sealed && !sealsOpen(save)) z = null
+    if (z && !islandOpen(z)) z = null
     if ((z || 'void') !== zone) {
       zone = z || 'void'
       for (const k in I) if (I[k].beacon) I[k].beacon.visible = k !== zone
@@ -1150,7 +1295,7 @@ export function createGame(mount, save, onEvent) {
     if (zone === 'void' && loadedIsland && P.mode === 'void') { /* keep loaded briefly */ }
     // discovery
     for (const id in ISLANDS) {
-      if (save.found[id]) continue
+      if (save.found[id] || (ISLANDS[id].dream && !deepOpen(save))) continue
       const d = ISLANDS[id], dist = Math.hypot(P.x - d.x, P.y - d.y, P.z - d.z)
       if (dist < d.r + (d.secret ? 40 : 110)) { save.found[id] = true; sfx.discover(); emit({ type: 'discover', id }); writeSave() }
     }
@@ -1168,13 +1313,18 @@ export function createGame(mount, save, onEvent) {
       if (zone === 'caves' && Math.hypot(P.x - gr.x, P.z - gr.z) < gr.r) findSecret('caves-grotto', 'You found the crystal grotto!')
       if (zone === 'vault' && P.x > cl.x0 && P.x < cl.x1 && P.z > cl.z0 && P.z < cl.z1) findSecret('vault-cell', 'Inside the prisoner\'s old cell!')
     }
+    if (zone === 'deep' && P.mode === 'ground') {
+      const d = I.deep.goldDoor, dx = P.x - d.x, dz = P.z - d.z, lx = dx * Math.cos(d.rot) - dz * Math.sin(d.rot), lz = dx * Math.sin(d.rot) + dz * Math.cos(d.rot)
+      if (Math.abs(lx) < 0.55 && Math.abs(lz) < 0.35 && !save.secrets['dream-door']) { I.deep.doorChest.visible = true; sfx.door(); emit({ type: 'flash' }); findSecret('dream-door', 'You walked through the door to nowhere… and SOMEWHERE was there!') }
+      const st = I.deep.stairsTop; if (P.y > st.y - 0.3 && Math.hypot(P.x - st.x, P.z - st.z) < 2) findSecret('dream-stairs', 'You climbed the stairs to nowhere. The view is amazing!')
+    }
     // traps snap shut on monsters
     for (let i = traps.length - 1; i >= 0; i--) { const tr = traps[i]; const m = monsters.find(m => m.state === 'ok' && !m.def.fly && Math.hypot(m.x - tr.x, m.z - tr.z) < 1.1); if (m) { sfx.snap(); m.frozen = 4; damage({ m, x: m.x, y: m.y + 1, z: m.z, r: 1 }, 20, { aoe: true }); scene.remove(tr.mesh); traps.splice(i, 1) } else if (tr.isl !== zone) { scene.remove(tr.mesh); traps.splice(i, 1) } }
     // lava!
     if (zone === 'caves' && P.mode === 'ground' && P.onGround && !stat.lavaProof) for (const l of I.caves.lava) if (Math.hypot(P.x - l.x, P.z - l.z) < l.r) { hurtPlayer(9, null, { unblockable: true }); msg('🔥 HOT HOT HOT! That\'s LAVA! Get out!', 'lava', 3) }
     // music
     let want = zone === 'void' ? 'void' : ISLANDS[zone]?.music || 'void'
-    if (bossActive()) want = 'boss'
+    if (bossActive()) want = boss.id === 'dreamer' ? 'finale' : 'boss'
     if (want !== music) { music = want; setMusic(want) }
     // pickups
     const isl = I[zone]
@@ -1196,7 +1346,7 @@ export function createGame(mount, save, onEvent) {
     if (holdTarget && K.e) {
       holdE += dt
       if (Math.hypot(holdTarget.x - P.x, holdTarget.z - P.z) > 3.2) { holdTarget = null; holdE = 0 }
-      else if (holdE > 1.1) { setLamp(holdTarget, true); sfx.ignite(); burst(holdTarget.x, holdTarget.y + 3.6, holdTarget.z, 0xffd070, 12); holdTarget = null; holdE = 0; const n = I.town.lamps.filter(l => l.lit).length; if (n < 3) msg(`Lamp lit! ${n} of 3.`) }
+      else if (holdE > 1.1) { const dl = holdTarget.dream; dl ? setDreamLamp(holdTarget, true) : setLamp(holdTarget, true); sfx.ignite(); burst(holdTarget.x, holdTarget.y + 3.6, holdTarget.z, dl ? 0xe0b0ff : 0xffd070, 12); holdTarget = null; holdE = 0; const n = (dl ? I.deep.dreamLamps : I.town.lamps).filter(l => l.lit).length, of = dl ? 5 : 3; if (n < of) msg(`${dl ? 'Dream-lamp' : 'Lamp'} lit! ${n} of ${of}.`) }
     }
   }
 
@@ -1213,7 +1363,13 @@ export function createGame(mount, save, onEvent) {
     const fc = tmpC.clone().lerp(voidCol, 1 - fogBlend)
     scene.fog.color.copy(fc); scene.background.copy(fc)
     scene.fog.density = lerp(0.0018, lerp(0.016, 0.028, n) * (zone === 'forest' ? 1.25 : 1), fogBlend)
-    amb.intensity = lerp(0.95, 0.42, n); hemi.intensity = lerp(0.7, 0.25, n); moon.intensity = lerp(0.75, 0.35, n)
+    let nn = n; if (save.ending === 'daybreak') nn = Math.min(n, 0.45); if (save.ending === 'rekindled') nn = Math.min(n, 0.3)
+    const dark = boss?.id === 'dreamer' && boss.lightsOut > 0 ? 0.12 : zone === 'deep' ? 0.75 : 1
+    amb.intensity = lerp(0.95, 0.42, nn) * dark; hemi.intensity = lerp(0.7, 0.25, nn) * dark; moon.intensity = lerp(0.75, 0.35, nn) * dark
+    if (save.ending === 'daybreak' && zone === 'void') scene.background.lerp(tmpC.set(0x3a1e3a), 0.5)
+    if (save.ending === 'rekindled' && zone === 'void') scene.background.lerp(tmpC.set(0x1a2a5a), 0.5)
+    if (zone === 'deep') { scene.fog.color.lerp(tmpC.set(0x1a0a2a), 0.6); scene.background.copy(scene.fog.color) }
+    bigStar.position.set(P.x + 200, P.y + 500, P.z - 600); bigStar.lookAt(P.x, P.y, P.z)
     moonDisc.position.set(P.x - 300, P.y + 420, P.z - 500); moonDisc.lookAt(P.x, P.y, P.z)
     world.stars.position.set(P.x, P.y, P.z)
     void night
@@ -1233,6 +1389,12 @@ export function createGame(mount, save, onEvent) {
   }
 
   function bossNote2() {
+    if (boss.id === 'dreamer') {
+      if (boss.phase === 'sleep') return `Dream-lamps lit: ${I.deep.dreamLamps.filter(l => l.lit).length} / 5 (hold E by each one)`
+      if (boss.phase === 'eyes') return `Eyes left: ${boss.eyes.filter(e => !e.dead).length} · aim your LANTERN right at an eye to burn it (or hit it)`
+      if (boss.phase === 'heart') return boss.lightsOut > 0 ? `THE LIGHTS ARE OUT! Hit the glowing star! ${Math.ceil(boss.lightsOut)}s` : 'Hit the STAR on its forehead!'
+      return '…'
+    }
     if (boss.id === 'painter') return boss.state === 'out' ? `He's OUT of the painting! ${Math.ceil(boss.outT)}s` : 'Hiding in a painting… (lantern OFF to see his eyes)'
     if (boss.id === 'golem') return boss.coolT > 0 ? `COOLED DOWN! Hit him! ${Math.ceil(boss.coolT)}s` : 'Red-hot! Lure him next to a water urn 💧'
     if (boss.id === 'warden') {
@@ -1303,7 +1465,7 @@ export function createGame(mount, save, onEvent) {
     B.x = P.x; B.y = P.y; B.z = P.z
     P.x = bx; P.z = bz; P.y = by + 0.05; P.vx = P.vy = P.vz = 0; P.grapple = null; hookLine.visible = false; P.buff.wolf = 0; P.charge = 0
     const isl = islandAt(bx, bz), g = isl ? groundAt(isl, bx, bz) : null
-    if (g != null && Math.abs(by - g) < 1.5 && !(ISLANDS[isl].sealed && !sealsOpen(save))) { P.mode = 'ground'; P.isl = isl; P.y = g; P.onGround = true } else P.mode = 'void'
+    if (g != null && Math.abs(by - g) < 1.5 && islandOpen(isl)) { P.mode = 'ground'; P.isl = isl; P.y = g; P.onGround = true } else P.mode = 'void'
     P.hp = Math.max(1, Math.round(bfrac * stat.maxHp)); P.mana = stat.maxMana
     scene.remove(B.mesh); B.hero = me; B.mesh = makeBuddy(me); scene.add(B.mesh); B.max = buddyMax(me); B.hp = Math.max(1, Math.round(frac * B.max))
     P.wasWolf = false; if (save.hero !== 'werewolf') P.lanternOn = P.fuel > 0
@@ -1356,7 +1518,7 @@ export function createGame(mount, save, onEvent) {
       updatePlayer(dt)
       updateZone(dt, now)
       updateMonsters(dt, now)
-      updateBoss(dt); updateBoss2(dt); updateBuddy(dt, now); updatePlacing()
+      updateBoss(dt); updateBoss2(dt); updateDreamer(dt); updateBuddy(dt, now); updatePlacing()
       updateProjs(dt)
       updateSurvival(dt, now)
       save.played = (save.played || 0) + dt
@@ -1371,7 +1533,7 @@ export function createGame(mount, save, onEvent) {
     const labels = []
     if (P.mode === 'void' || zone === 'void' || zone === 'home') {
       for (const id in ISLANDS) {
-        if (!save.found[id] || id === zone) continue
+        if (!save.found[id] || id === zone || !islandOpen(id) && ISLANDS[id].dream) continue
         const d = ISLANDS[id], v = new THREE.Vector3(d.x, d.y + 8, d.z), dist = Math.hypot(d.x - P.x, d.y - P.y, d.z - P.z)
         v.project(camera); if (v.z > 1 || Math.abs(v.x) > 1.1 || Math.abs(v.y) > 1.1) continue
         labels.push({ id, name: d.name, x: (v.x + 1) / 2 * 100, y: (1 - v.y) / 2 * 100, dist: Math.round(dist), locked: !!d.sealed && !sealsOpen(save) })
@@ -1439,7 +1601,9 @@ export function createGame(mount, save, onEvent) {
     setBuddy(id) { save.buddy = id || null; spawnBuddy(); sfx.swap(); writeSave() },
     swapBuddy, startPlacing, stopPlacing,
     takeKey() { save.keys.cell = true; sfx.quest(); writeSave() },
-    debug: { get B() { return B }, ringBell, get placing() { return placing }, isWolf, placeDecor, setMouse: (l, r) => { mouseL = l; mouseR = r }, special, P, I, monsters, get boss() { return boss }, get paused() { return paused }, get dead() { return dead }, spawnMonster, damage, targets, gainXp, die, get zone() { return zone }, isLit, findSecret, setTime: (t) => { save.time = t } },
+    chooseEnding,
+    dreamAgain() { if (!save.bosses.dreamer) return; save.bosses.dreamer = false; dreamKeep = null; I.deep.dreamLamps.forEach(l => setDreamLamp(l, false)); if (loadedIsland === 'deep') { teardownBoss(); setupBoss3() } sfx.wake(); msg('You close your eyes… and the Dreamer is dreaming again. Choose differently this time?'); writeSave() },
+    debug: { hitEye, popEye, starPos, get dreamKeep() { return dreamKeep }, get B() { return B }, ringBell, get placing() { return placing }, isWolf, placeDecor, setMouse: (l, r) => { mouseL = l; mouseR = r }, special, P, I, monsters, get boss() { return boss }, get paused() { return paused }, get dead() { return dead }, spawnMonster, damage, targets, gainXp, die, get zone() { return zone }, isLit, findSecret, setTime: (t) => { save.time = t } },
     destroy() {
       cancelAnimationFrame(raf); writeSave()
       window.removeEventListener('keydown', kd); window.removeEventListener('keyup', ku); window.removeEventListener('mouseup', mu); window.removeEventListener('resize', resize)
