@@ -6,7 +6,7 @@ const cache = new Map()
 export function mat(color, o = {}) {
   const k = color + JSON.stringify(o)
   if (!o.unique && cache.has(k)) return cache.get(k)
-  const m = o.basic ? new THREE.MeshBasicMaterial({ color, transparent: !!o.opacity, opacity: o.opacity ?? 1, depthWrite: !o.opacity, side: o.side ?? THREE.FrontSide, blending: o.add ? THREE.AdditiveBlending : THREE.NormalBlending, fog: o.fog ?? true })
+  const m = o.basic ? new THREE.MeshBasicMaterial({ color, transparent: o.opacity !== undefined, opacity: o.opacity ?? 1, depthWrite: o.opacity === undefined, side: o.side ?? THREE.FrontSide, blending: o.add ? THREE.AdditiveBlending : THREE.NormalBlending, fog: o.fog ?? true })
     : new THREE.MeshLambertMaterial({ color, flatShading: true, emissive: o.emissive ?? 0, emissiveIntensity: o.ei ?? 1, transparent: !!o.opacity, opacity: o.opacity ?? 1, side: o.side ?? THREE.FrontSide })
   if (!o.unique) cache.set(k, m)
   return m
@@ -113,7 +113,6 @@ export function makeLampPost() {
   for (const x of [-0.55, 0.55]) { g.add(at(sph(0.17, bulb, 7, 5), x, 3.65, 0)); g.add(at(cyl(0.05, 0.05, 0.2, iron, 5), x, 3.83, 0)) }
   g.add(at(sph(0.2, bulb, 7, 5), 0, 4.15, 0))
   const halo = mat(0xffc870, { basic: true, opacity: 0, add: true, unique: true, fog: false }); g.userData.halo = halo
-  g.add(at(sph(0.75, halo, 10, 8), 0, 3.75, 0))
   return g
 }
 export function makeTrashCan() {
@@ -189,7 +188,6 @@ export function makeTilly() {
   const smile = new THREE.Mesh(new THREE.TorusGeometry(0.15, 0.025, 3, 10, Math.PI), glow(0x101010)); smile.rotation.z = Math.PI; smile.position.set(0, 1.68, 0.56); g.add(smile)
   g.add(at(box(0.5, 0.05, 0.1, mat(0x101010)), 0, 1.15, 0.52)) // the ticket slot
   g.add(at(box(0.3, 0.15, 0.03, mat(0xffd84a, { basic: true })), 0, 1.1, 0.56))
-  g.add(at(sph(1.6, mat(0xffd8a0, { basic: true, opacity: 0.08, add: true, fog: false }), 10, 8), 0, 1.4, 0))
   return g
 }
 // the dead firefly statue in the middle of the park

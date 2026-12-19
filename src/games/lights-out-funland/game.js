@@ -16,7 +16,7 @@ const angDiff = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b))
 export function createGame(mount, save, onEvent) {
   const D = DIFFICULTY[save.diff] || DIFFICULTY.normal, up = (id) => !!save.upgrades[id]
   // ── renderer (low resolution = chunky pixels) ──
-  let pixel = 3
+  let pixel = 3, bright = 1 // bright: 0 darker, 1 normal, 2 brighter
   const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' })
   renderer.setPixelRatio(1)
   const cv = renderer.domElement; Object.assign(cv.style, { width: '100%', height: '100%', imageRendering: 'pixelated', display: 'block' })
@@ -26,7 +26,7 @@ export function createGame(mount, save, onEvent) {
   resize()
   scene.background = new THREE.Color(0x05040a); scene.fog = new THREE.FogExp2(0x05040a, 0.05)
   const amb = new THREE.AmbientLight(0x4a5a8a, 0.5); scene.add(amb)
-  const moon = new THREE.DirectionalLight(0x8a9acf, 0.25); moon.position.set(-60, 120, 40); scene.add(moon)
+  const moon = new THREE.DirectionalLight(0x8a9acf, 0.5); moon.position.set(-60, 120, 40); scene.add(moon)
   const glowLight = new THREE.PointLight(0xd8ff7a, 1, 8, 1.3); camera.add(glowLight); glowLight.position.set(0, -0.12, 0.05)
   const flashLight = new THREE.PointLight(0xf0ffd0, 0, 20, 1.1); scene.add(flashLight)
   const pool = [0, 1, 2].map(() => { const l = new THREE.PointLight(0xffc870, 0, 12, 1.2); scene.add(l); return l })
@@ -427,15 +427,16 @@ export function createGame(mount, save, onEvent) {
   // ── light: your glow, lamps, lit areas ──
   function updateLight(dt, now) {
     const r = glowR(), flick = 0.92 + Math.sin(now * 9) * 0.04 + Math.sin(now * 23) * 0.03
-    glowLight.distance = r; glowLight.intensity = (P.hidden ? 0.15 : [0, 0.9, 1.6, 2.6][P.glow]) * flick
+    glowLight.distance = r; glowLight.intensity = (P.hidden ? 0.15 : [0, 1.8, 3.2, 4.8][P.glow]) * flick * [0.8, 1, 1.25][bright]
     flashT = Math.max(0, flashT - dt); flashLight.intensity = flashT > 0 ? 18 * flashT / 0.45 : 0; flashLight.distance = 9 * (up('flash') ? 1.4 : 1) * 2
     // nearest lit lamps get the real lights
     const lit = W.lamps.filter(L => L.lit).map(L => [L, Math.hypot(L.x - P.x, L.z - P.z)]).sort((a, b) => a[1] - b[1])
     pool.forEach((l, i) => { const e = lit[i]; if (e && e[1] < 40) { l.position.set(e[0].x, e[0].y + 3.6, e[0].z); l.intensity = 3.2 } else l.intensity = 0 })
     const areaOn = !!save.areasLit[P.area]
-    const base = 0.32 + (up('eyes') ? 0.18 : 0) + (areaOn ? 0.55 : 0)
+    const base = ([0.45, 0.85, 1.35][bright] + (up('eyes') ? 0.25 : 0) + (areaOn ? 0.6 : 0))
+    moon.intensity = [0.35, 0.6, 0.95][bright]
     amb.intensity = lerp(amb.intensity, base, Math.min(1, dt * 2))
-    scene.fog.density = lerp(scene.fog.density, areaOn ? 0.03 : P.area === 'bigtop' ? 0.06 : 0.05, Math.min(1, dt))
+    scene.fog.density = lerp(scene.fog.density, (areaOn ? 0.018 : P.area === 'bigtop' ? 0.04 : 0.032) * [1.3, 1, 0.65][bright], Math.min(1, dt))
     stars.position.set(P.x, 0, P.z)
     ant.children.forEach((a, i) => { a.rotation.z = Math.sin(now * 3 + i * 2) * 0.08 })
   }
@@ -470,6 +471,7 @@ export function createGame(mount, save, onEvent) {
     save, lock,
     setPaused(p) { paused = p; for (const k in K) K[k] = false; if (p && document.pointerLockElement) document.exitPointerLock?.(); if (!p) audio() },
     setPixel(px) { pixel = px; resize() },
+    setBright(b) { bright = b },
     respawn() { caught = false; placeAtSafe(); P.energy = maxEnergy(); P.wings = maxWings(); P.glow = 2; resetHunters() },
     buy(id, cost = UPGRADES[id].cost) { if (save.upgrades[id] || save.tickets < cost) return false; save.tickets -= cost; save.upgrades[id] = true; sfx.buy(); if (id === 'battery') P.energy = maxEnergy(); writeSave(); return true },
     writeSave,
