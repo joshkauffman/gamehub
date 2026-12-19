@@ -1,0 +1,51 @@
+/* Tailbound — a sunny storybook look: cream paper, leaf green, warm red */
+.page { position: fixed; inset: 0; overflow: auto; background: linear-gradient(#8ad0f0 0%, #c8ecff 45%, #7ac25a 45%, #5aa24a 100%); color: #3a2a1a; font-family: system-ui, -apple-system, 'Segoe UI', sans-serif; display: flex; padding: 24px }
+.center { margin: auto; max-width: 640px; display: flex; flex-direction: column; align-items: center; gap: 14px; text-align: center; background: #fff8e8; border: 4px solid #5a3a2a; border-radius: 18px; padding: 26px; box-shadow: 0 10px 0 #5a3a2a }
+.big { font-size: 64px }
+.logo { margin: 0; font-size: clamp(40px, 9vw, 72px); color: #3a8a4a; letter-spacing: 4px; text-shadow: 3px 3px 0 #ffd84a }
+.sub { margin: 0; font-weight: 800; color: #8a5a2a }
+.blurb { margin: 0; font-size: 17px; line-height: 1.55 }
+.controls { margin: 0; font-size: 13px; color: #7a6a5a }
+.row { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; align-items: center }
+.btn, .bigBtn { font: inherit; font-weight: 800; cursor: pointer; border-radius: 10px; border: 3px solid #5a3a2a; padding: 8px 16px; background: #fff8e8; color: #3a2a1a; box-shadow: 0 4px 0 #5a3a2a }
+.btn:active, .bigBtn:active { transform: translateY(3px); box-shadow: 0 1px 0 #5a3a2a }
+.btn:disabled { opacity: 0.45; cursor: default }
+.bigBtn { font-size: 18px; background: #3a8a4a; color: #fff; display: flex; flex-direction: column; align-items: center }
+.bigBtn small { font-size: 12px; font-weight: 600 }
+.back { color: #3a6a2a; font-weight: 800 }
+.play { position: fixed; inset: 0; background: #2a5a7a; display: grid; place-items: center; user-select: none; font-family: system-ui, -apple-system, sans-serif }
+.canvas { width: min(100vw, calc(100vh * 960 / 544)); height: min(100vh, calc(100vw * 544 / 960)); display: block; cursor: crosshair }
+.hud { position: absolute; left: 12px; top: 12px; width: 230px; background: rgba(255, 248, 232, 0.92); border: 3px solid #5a3a2a; border-radius: 12px; padding: 8px 10px; display: flex; flex-direction: column; gap: 5px; pointer-events: none }
+.lv { font-weight: 900; color: #3a8a4a }
+.bar { position: relative; height: 16px; background: #e8dcc0; border: 2px solid #5a3a2a; border-radius: 6px; overflow: hidden }
+.bar i { position: absolute; inset: 0 auto 0 0 }
+.bar span { position: relative; font-size: 11px; font-weight: 900; padding-left: 6px; line-height: 13px; color: #2a1a0a }
+.hp { background: #ff6a6a } .mp { background: #7ab8ff }
+.xpbar { height: 5px; background: #e8dcc0; border-radius: 3px; overflow: hidden } .xpbar i { display: block; height: 100%; background: #ffc83a }
+.gold { font-size: 13px; font-weight: 800 }
+.spells { position: absolute; bottom: 12px; left: 50%; transform: translateX(-50%); display: flex; gap: 6px; pointer-events: none }
+.spell { background: rgba(255, 248, 232, 0.92); border: 3px solid #5a3a2a; border-radius: 10px; padding: 4px 8px; display: flex; flex-direction: column; align-items: center; min-width: 74px; font-size: 12px }
+.spell small { font-weight: 900; color: #7a6a5a } .spell b { text-shadow: 1px 1px 0 #3a2a1a; font-size: 13px } .spell em { font-style: normal; font-size: 10px; color: #7a6a5a }
+.spellLocked { opacity: 0.45 }
+.boss { position: absolute; top: 14px; left: 50%; transform: translateX(-50%); width: min(460px, 60vw); text-align: center; color: #fff; text-shadow: 2px 2px 0 #000; font-weight: 900; pointer-events: none }
+.boss div { height: 14px; background: rgba(0, 0, 0, 0.5); border: 2px solid #fff; border-radius: 7px; overflow: hidden; margin-top: 4px } .boss i { display: block; height: 100%; background: linear-gradient(#ff6a6a, #c82a3a) }
+.msg { position: absolute; top: 18%; left: 50%; transform: translateX(-50%); background: rgba(255, 248, 232, 0.95); border: 3px solid #5a3a2a; border-radius: 12px; padding: 8px 14px; font-weight: 800; max-width: 70vw; text-align: center; pointer-events: none }
+.banner { position: absolute; top: 30%; left: 50%; transform: translateX(-50%); text-align: center; display: flex; flex-direction: column; gap: 6px; pointer-events: none; animation: pop 0.4s }
+@keyframes pop { from { transform: translateX(-50%) scale(0.6); opacity: 0 } }
+.banner b { font-size: clamp(26px, 5vw, 44px); color: #fff; text-shadow: 3px 3px 0 #3a8a4a, -2px -2px 0 #3a8a4a } .banner small { font-size: 16px; font-weight: 800; color: #fff; text-shadow: 2px 2px 0 #000 }
+.bannerBoss b { text-shadow: 3px 3px 0 #8a1a2a, -2px -2px 0 #8a1a2a }
+.menuBtns { position: absolute; right: 12px; top: 12px; display: flex; gap: 6px }
+.menuBtns button { font: inherit; font-weight: 800; font-size: 13px; background: rgba(255, 248, 232, 0.92); border: 3px solid #5a3a2a; border-radius: 10px; padding: 4px 8px; cursor: pointer }
+.modalWrap { position: absolute; inset: 0; background: rgba(20, 30, 20, 0.5); display: grid; place-items: center; z-index: 5 }
+.modal { background: #fff8e8; color: #3a2a1a; border: 4px solid #5a3a2a; border-radius: 16px; box-shadow: 0 8px 0 #5a3a2a; padding: 18px 22px; width: min(640px, 94vw); max-height: 88vh; overflow: auto; display: flex; flex-direction: column; gap: 10px; align-items: center; text-align: center }
+.modal h2 { margin: 0; color: #3a8a4a }
+.modal p { margin: 0; line-height: 1.5 }
+.small { font-size: 13px; color: #7a6a5a }
+.ok { color: #2a8a3a; font-weight: 800 }
+.quest { width: 100%; text-align: left; background: #f4e8cc; border: 2px solid #c8b088; border-radius: 10px; padding: 8px 12px; display: flex; flex-direction: column; gap: 4px; align-items: flex-start }
+.quest small { color: #7a6a5a }
+.done { opacity: 0.6 }
+.shopGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 8px; width: 100% }
+.item { background: #f4e8cc; border: 2px solid #c8b088; border-radius: 10px; padding: 8px; display: flex; flex-direction: column; gap: 4px; align-items: center }
+.item small { color: #7a6a5a }
+.map { max-width: 100%; border: 3px solid #5a3a2a; border-radius: 8px; image-rendering: pixelated }

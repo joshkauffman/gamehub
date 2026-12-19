@@ -232,6 +232,13 @@ export const CATEGORIES = [
         path: '/dragonspire',
       },
       {
+        id: 'tailbound',
+        title: 'Tailbound',
+        description: "Pip, a little calico cat in a big green hood, sets out across the Thistlewood Isles: meadows, a desert, snowy mountains and a swamp. Visit three towns of animal townsfolk, take quests from the quest boards, swipe with a 3-hit combo, roll out of the way, and learn Mend, Firebolt, Frost Ring and Thunder. Find treasure chests and better swords and armour, clear three dungeons (the Rat King, the Sand Wyrm and the Frost Troll), then storm Gloomfang Keep to face the Shadow Hound.",
+        emoji: '🐈',
+        path: '/tailbound',
+      },
+      {
         id: 'rootdeep',
         title: 'Rootdeep',
         description: "Deep under an old garden, the roots have gone dark. You're Thistle, a little beetle knight woven out of roots with a glowing spirit inside, exploring a papercut cavern kingdom of 12 rooms. Slash and pogo, HOLD to charge a spin slash, cast Seedbolt spells with the Glow you build up, glide on Leafwings, wall-jump with Bark Claws, and charge up the Rushroot super dash to blast through the Thorn Tunnel. Fight mudlings, shellmuds, knightlings and four bosses: the Mold Mother, the Bramble Knight and Gnarlroot, the Heart of the Deep.",
