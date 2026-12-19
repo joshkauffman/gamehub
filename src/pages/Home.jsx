@@ -232,6 +232,13 @@ export const CATEGORIES = [
         path: '/dragonspire',
       },
       {
+        id: 'lights-out-funland',
+        title: 'Lights Out at Funland',
+        description: "Funland closed on its opening night in 1975, when every light in the park went out. You're a tiny firefly lost inside, and everything is ENORMOUS. Your glow lets you see… and lets THEM see you. Dim it, brighten it, FLASH to stun, flutter up onto booths, hide in trash cans and popcorn carts, and pour your light into dead lamps to light the park back up. Grinny the smiling mascot bear hunts the Midway, the carousel horses turn their heads to watch you, and the Ringmaster in the Big Top always knows when you glow too bright. Rescue lost fireflies, collect tickets for Tilly the Ticket Taker, and find the clues. REALLY scary!",
+        emoji: '🎡',
+        path: '/lights-out-at-funland',
+      },
+      {
         id: 'hollowstar',
         title: 'Hollowstar',
         description: "The night the stars went out, a curse tore a town apart, and now its islands float in a starry void. Pick your hero and a dog or cat, light your lantern, and explore in first person: a haunted town where dolls only move when you look away, a dark forest of wolves, spiders and scarecrows that walk at night. Keep your lantern lit or your courage runs out. Fly between the islands, beat the puzzle bosses (the Hollow Mayor and the Rootmother), brew potions, fill your monster journal, and hunt for secret islands. Part 2: four more heroes (the Knight, the Werewolf Kid who turns into a wolf at night, the Gadget Inventor with a grappling hook and a toaster flamethrower, and the Vampire Hunter Priest), a buddy who fights with you and that you can swap to, decorate your home island, and three new islands: Grimhold Castle (the Painted King hides in his paintings), the lava caves of the Emberdeep (the Cinder Golem) and the Under-Vault (the Bell Warden), with mimics, haunted armour and fire skulls. Part 3: break all five seals and the Dreaming Deep rises out of the dark: upside-down trees, doors to nowhere, Shades that blink up behind you, and the Dreamer itself. Wake it, burn away its eyes with your lantern, and then CHOOSE: three different endings, including a secret one if you've found enough secrets. Pretty scary!",

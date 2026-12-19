@@ -69,6 +69,7 @@ import TheGame from './games/the-game/TheGame.jsx'
 import WizardWars from './games/wizard-wars/WizardWars.jsx'
 import QuestingKingdom from './games/questing-kingdom/QuestingKingdom.jsx'
 import Hollowstar from './games/hollowstar/Hollowstar.jsx'
+import LightsOut from './games/lights-out-funland/LightsOut.jsx'
 
 // Dev-only tool for comparing every 3D game's characters (never in the production build).
 const CharacterLab = import.meta.env.DEV ? lazy(() => import('./dev/CharacterLab.jsx')) : null
@@ -142,6 +143,7 @@ export default function App() {
         <Route path="/dragonspire" element={<QuestingKingdom />} />
         <Route path="/questing-kingdom" element={<Navigate to="/dragonspire" replace />} />
         <Route path="/hollowstar" element={<Hollowstar />} />
+        <Route path="/lights-out-at-funland" element={<LightsOut />} />
         {CharacterLab && <Route path="/dev/characters" element={<Suspense fallback={null}><CharacterLab /></Suspense>} />}
         <Route path="/school-prep/print" element={<PrintWorksheet />} />
         <Route path="/hudson-school-practice" element={<HudsonSchoolPractice />} />
