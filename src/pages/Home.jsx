@@ -232,6 +232,13 @@ export const CATEGORIES = [
         path: '/dragonspire',
       },
       {
+        id: 'hollowstar',
+        title: 'Hollowstar',
+        description: "The night the stars went out, a curse tore a town apart, and now its islands float in a starry void. Pick your hero (Monster Hunter, Lantern Witch, Sneaky Thief or Ghost Kid) and a dog or cat, light your lantern, and explore in first person: a haunted town where dolls only move when you look away, a dark forest of wolves, spiders and scarecrows that walk at night. Keep your lantern lit or your courage runs out. Fly between the islands, beat the puzzle bosses (the Hollow Mayor and the Rootmother), brew potions, fill your monster journal, and hunt for secret islands. Pretty scary!",
+        emoji: '✦',
+        path: '/hollowstar',
+      },
+      {
         id: 'wizard-wars',
         title: 'Wizard Wars',
         description: "You're the newest student at Mixwell Academy of Magic, where wizards learn the secret: MIX two magics and you get a brand-new spell. Fire + ice = Steam Cloud! Fire + wind = Fire Tornado! Cheese + shadow = The Stinky Darkness?! 16 kinds of magic and 136 mixes to find. Explore six huge lands in first person — sneak up on monster camps, open treasure chests, hunt for hidden spell books, then find the boss lair and beat the giant boss inside, pick a pet (an owl, a tiny dragon, a frog, or a talking hat), buy hats and robes… and defeat GRUKK, THE ORC GOD.",
