@@ -270,7 +270,8 @@ function seaRocks() {
 // aren't needed — the ship is already built there)
 export const DEV_STOCK = 999
 function stockUp(w) { const inv = w.save.inv; for (const [id, it] of Object.entries(ITEMS)) if (it.kind !== 'part' && it.kind !== 'planepart' && !(inv[id] >= DEV_STOCK)) inv[id] = DEV_STOCK }
-export const emit = (w, type, d = {}) => w.events.push({ type, ...d })
+// (d.type is the creature: keep it as ev.creature so it can't overwrite the event's own name)
+export const emit = (w, type, d = {}) => w.events.push(d.type !== undefined ? { ...d, type, creature: d.type } : { ...d, type })
 export const skillLevel = (s, k) => levelOf(s.xp[k] || 0)
 export function addXp(w, skill, n) {
   const s = w.save, before = skillLevel(s, skill)

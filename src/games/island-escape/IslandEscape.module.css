@@ -150,3 +150,27 @@ kbd { display: inline-block; background: #1e2a30; color: #fff; border-radius: 6p
 .sellRow { display: flex; align-items: center; gap: 6px; padding: 3px 0; border-bottom: 2px dashed #e0cfa0; font-size: 13px; }
 .sellRow span { font-size: 20px; }
 .sellRow small { flex: 1; opacity: 0.8; }
+
+/* ── co-op ── */
+.coopName { font-weight: 800; display: flex; gap: 8px; align-items: center }
+.coopName input, .codeInput, .textIn, .select { font: inherit; font-weight: 800; border: 3px solid #1e2a30; border-radius: 10px; padding: 6px 10px; background: #fff }
+.codeInput { font-size: 40px; letter-spacing: 12px; width: 220px; text-align: center; text-transform: uppercase }
+.roomCode { font-family: 'Arial Black', sans-serif; font-size: 64px; letter-spacing: 14px; color: #1e6a8a; text-shadow: 3px 3px 0 #ffc85a }
+.coopHud { background: rgba(255,248,220,0.93); border: 3px solid #1e2a30; border-radius: 12px; padding: 6px 10px; font-weight: 800; font-size: 13px; text-align: right; display: flex; flex-direction: column; gap: 3px }
+.coopHud small { color: #6a6a6a; font-size: 11px }
+.coopTask { color: #1e5a7a }
+.friendArrow { display: inline-block; color: #e04a4a; font-size: 16px }
+.wideCard { width: min(860px, 96vw); max-height: 92vh; overflow: auto }
+.wideCard h3 { margin: 6px 0 2px }
+.taskCols { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; width: 100%; text-align: left }
+.taskRow { display: flex; align-items: center; gap: 8px; background: #f4ecd0; border: 2px solid #c8b888; border-radius: 10px; padding: 5px 8px; margin-bottom: 5px; font-weight: 700; font-size: 14px }
+.taskRow span { flex: 1 }
+.taskRow .miniBar { width: 70px }
+.taskDone { opacity: 0.6; background: #dff4d0 }
+.taskKinds { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center }
+.taskKinds button, .stepper button { font-family: inherit; font-weight: 900; font-size: 14px; border: 3px solid #1e2a30; border-radius: 10px; padding: 4px 10px; background: #fff; cursor: pointer }
+.taskKinds .tabOn { background: #ffc85a }
+.stepper { display: inline-flex; align-items: center; gap: 6px }
+.stepper b { min-width: 28px; text-align: center; font-size: 18px }
+.textIn { min-width: 280px }
+.tinyBtn { font: inherit; border: none; background: none; cursor: pointer; font-weight: 900; color: #8a3a2a }

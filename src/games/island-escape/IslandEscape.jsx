@@ -16,6 +16,7 @@ import { colonyCenter, traderHere, rescueHere, travelSpots, quickTravel, canTrav
 import { audio, sfx, setMuted, isMuted, ambience } from './sound.js'
 import { earn, ownedPacks, shopItem } from '../../hub/coins.js'
 import PackLine from '../../hub/PackLine.jsx'
+import { hostLink, joinLink, shareSave, guestSave, attachCoop, TASK_KINDS, PICKS, pickName, taskText, taskGoal } from './coop.js'
 import { ISLE, ISLAND_DEFS, ISLAND_IDS } from './islands.js'
 import { UNLOCK_ALL } from '../../shared/devUnlock.js'
 
@@ -23,7 +24,8 @@ function loadSave() {
   try { const s = JSON.parse(localStorage.getItem(SAVE_KEY)); if (s && s.stats) return { ...newSave(), ...s } } catch { /* ignore */ }
   return null
 }
-function writeSave(s) { try { localStorage.setItem(SAVE_KEY, JSON.stringify(s)) } catch { /* ignore */ } }
+// (a guest on a friend's island never overwrites their own island save)
+function writeSave(s) { if (s.__coopGuest) return; try { localStorage.setItem(SAVE_KEY, JSON.stringify(s)) } catch { /* ignore */ } }
 
 const has = (s, id) => count(s, id) > 0
 const built = (s, kind) => s.structures.some(o => o.kind === kind)
@@ -68,6 +70,8 @@ export default function IslandEscape() {
   const [screen, setScreen] = useState('title') // title | pick | play | dead | home
   const [save, setSave] = useState(() => loadSave())
   const [deathWhy, setDeathWhy] = useState('')
+  const [coop, setCoop] = useState(null) // { link, names } while playing with a friend
+  const quit = () => { coop?.link.close(); setCoop(null); setSave(loadSave()); setScreen('title') }
   const startGame = (fresh, island) => {
     audio()
     const s = fresh || !save ? newSave() : save
@@ -75,7 +79,8 @@ export default function IslandEscape() {
     if (fresh) writeSave(s)
     setSave(s); setScreen('play')
   }
-  if (screen === 'play' || screen === 'dead') return <Game save={save} dead={screen === 'dead' ? deathWhy : null} onDie={(why) => { setDeathWhy(why); setScreen('dead') }} onRevive={() => setScreen('play')} onHome={() => setScreen('home')} onQuit={() => setScreen('title')} />
+  if (screen === 'play' || screen === 'dead') return <Game key={coop ? 'coop' : 'solo'} save={save} coop={coop} dead={screen === 'dead' ? deathWhy : null} onDie={(why) => { setDeathWhy(why); setScreen('dead') }} onRevive={() => setScreen('play')} onHome={() => setScreen('home')} onQuit={quit} />
+  if (screen === 'coop') return <CoopLobby save={save} onBack={() => setScreen('title')} onStart={(c, s) => { audio(); setCoop(c); setSave(s); setScreen('play') }} />
   if (screen === 'home') return <HomeScreen save={save} onTitle={() => setScreen('title')} />
   if (screen === 'pick') return <IslandPicker onPick={(id) => startGame(true, id)} onBack={() => setScreen('title')} />
   return (
@@ -86,6 +91,7 @@ export default function IslandEscape() {
         <div className={styles.row}>
           {save && !save.escaped && <button className={styles.bigBtn} onClick={() => startGame(false)}>Continue<small>{(ISLAND_DEFS[save.island] || ISLAND_DEFS.driftwood).icon} {(ISLAND_DEFS[save.island] || ISLAND_DEFS.driftwood).name} · Day {save.day}</small></button>}
           <button className={styles.bigBtn} onClick={() => { if (!save || save.escaped || window.confirm('Start over? Your island progress will be lost.')) setScreen('pick') }}>{save && !save.escaped ? 'New Game' : 'Wash Ashore'}</button>
+          <button className={styles.bigBtn} onClick={() => setScreen('coop')}>👫 Play with a friend<small>2 players · room code</small></button>
         </div>
         <div className={styles.controlsBox}>
           <b>Controls</b>
@@ -161,7 +167,7 @@ function HomeScreen({ save, onTitle }) {
   )
 }
 
-function Game({ save, dead, onDie, onRevive, onHome, onQuit }) {
+function Game({ save, coop, dead, onDie, onRevive, onHome, onQuit }) {
   const mountRef = useRef(null), worldRef = useRef(null), keys = useRef({}), mouse = useRef({ down: false, pressed: false }), look = useRef({ yaw: Math.PI * 1.2, pitch: 0 })
   const [, setTick] = useState(0)
   const [panel, setPanel] = useState(null) // null | craft | map | pause | people | trade | talk | rescue | gift
@@ -171,12 +177,23 @@ function Game({ save, dead, onDie, onRevive, onHome, onQuit }) {
   const deadRef = useRef(dead); deadRef.current = dead
   const [toasts, setToasts] = useState([])
   const [locked, setLocked] = useState(false)
+  const coopRef = useRef(null)
+  const [hostLeft, setHostLeft] = useState(false)
   const toast = (text, kind = '') => { const id = Math.random(); setToasts(t => [...t.slice(-4), { id, text, kind }]); setTimeout(() => setToasts(t => t.filter(x => x.id !== id)), 3200) }
 
   useEffect(() => {
     const w = createWorld(save, { dev: UNLOCK_ALL }); worldRef.current = w
     if (UNLOCK_ALL) { window.__isle = w; w.look = look.current; window.__isleLib = { terrainH, caveMouth, inCave } } // localhost: handy for testing
     look.current.yaw = w.p.yaw
+    // playing with a friend: share the island
+    const co = coop ? attachCoop(w, coop.link, (ev) => {
+      if (ev.type === 'toast') toast(ev.text, ev.kind)
+      else if (ev.type === 'sfx') sfx[ev.name]?.()
+      else if (ev.type === 'left' && coop.link.role === 'guest') setHostLeft(true)
+      else setTick(x => x + 1)
+    }, coop.names) : null
+    coopRef.current = co
+    if (UNLOCK_ALL && co) window.__coop = co
     const mount = mountRef.current
     const renderer = new THREE.WebGLRenderer({ antialias: true })
     renderer.setPixelRatio(Math.min(2, window.devicePixelRatio))
@@ -217,6 +234,8 @@ function Game({ save, dead, onDie, onRevive, onHome, onQuit }) {
     const traderBoat = makeTraderBoat(); traderBoat.position.set(w.traderSpot.x, terrainH(w.traderSpot.x, w.traderSpot.z), w.traderSpot.z); traderBoat.rotation.y = seaDir(w.traderSpot); scene.add(traderBoat)
     const rescueBoat = makeRescueBoat(); { const a = seaDir(w.rescueSpot); rescueBoat.position.set(w.rescueSpot.x + Math.sin(a) * 9, 0, w.rescueSpot.z + Math.cos(a) * 9); rescueBoat.rotation.y = a + Math.PI / 2 } scene.add(rescueBoat)
     const flyPlane = makePlane(); flyPlane.userData.setParts(PLANE_PARTS); flyPlane.rotation.order = 'YXZ'; flyPlane.visible = false; scene.add(flyPlane)
+    const friend = makePerson({ shirt: 0xe04a4a, pants: 0x2a3a5a, hair: 0x2a1a0a, skin: 0xe0b088 }); friend.visible = false; scene.add(friend)
+    { const cv = document.createElement('canvas'); cv.width = 256; cv.height = 64; const c2 = cv.getContext('2d'); c2.font = 'bold 36px Arial'; c2.textAlign = 'center'; c2.lineWidth = 6; c2.strokeStyle = '#1e2a30'; const nm = coop ? (coop.link.role === 'host' ? coop.names.guest : coop.names.host) : ''; c2.strokeText(nm, 128, 44); c2.fillStyle = '#ffe080'; c2.fillText(nm, 128, 44); const tag = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(cv), depthTest: false })); tag.scale.set(2.4, 0.6, 1); tag.position.y = 2.5; tag.name = 'tag'; friend.add(tag) }
     const peopleMeshes = new Map(), wreckMeshes = new Map(), giftMeshes = new Map(), floatMeshes = new Map()
     const shipyard = makeShipyard(); shipyard.position.set(SHIPYARD.x, 0, SHIPYARD.z); scene.add(shipyard)
     const ship = makeShip(); scene.add(ship)
@@ -243,6 +262,7 @@ function Game({ save, dead, onDie, onRevive, onHome, onQuit }) {
       if (k === 'c' || k === 'tab' || k === 'i') { e.preventDefault(); setPanel(p => (p === 'craft' ? null : 'craft')); document.exitPointerLock?.(); return }
       if (k === 'm') { setPanel(p => (p === 'map' ? null : 'map')); document.exitPointerLock?.(); return }
       if (k === 'p') { setPanelData(null); setPanel(p => (p === 'people' ? null : 'people')); document.exitPointerLock?.(); return }
+      if (k === 't' && coopRef.current) { setPanel(p => (p === 'tasks' ? null : 'tasks')); document.exitPointerLock?.(); return }
       if (panelRef.current) return
       if (/^[1-8]$/.test(k)) { w.save.sel = +k - 1; sfx.click() }
       if (k === 'e') keys.current.ePressed = true
@@ -294,11 +314,11 @@ function Game({ save, dead, onDie, onRevive, onHome, onQuit }) {
           case 'hurt': sfx.hurt(); w.hurtFlash = 0.35; break
           case 'hitCreature': sfx.hit(); break
           case 'killed': sfx.kill(); break
-          case 'bossDown': sfx.fanfare(); toast(`🏆 You defeated the ${CREATURES[ev.type].name}!`, 'level'); break
-          case 'howl': sfx.howl(); toast(NIGHT_MSG[ev.type] || NIGHT_MSG.wolf, 'msg'); break
-          case 'bossWake': sfx.roar(); toast(`${BOSS_ICON[ev.type]} ${CREATURES[ev.type].name.toUpperCase()} AWAKENS!`, 'msg'); break
+          case 'bossDown': sfx.fanfare(); toast(`🏆 You defeated the ${CREATURES[ev.creature].name}!`, 'level'); break
+          case 'howl': sfx.howl(); toast(NIGHT_MSG[ev.creature] || NIGHT_MSG.wolf, 'msg'); break
+          case 'bossWake': sfx.roar(); toast(`${BOSS_ICON[ev.creature]} ${CREATURES[ev.creature].name.toUpperCase()} AWAKENS!`, 'msg'); break
           case 'bossDive': sfx.roar(); break
-          case 'bossTired': sfx.boom(); toast(ev.type === 'minotaur' || ev.type === 'trollking' ? '💫 It crashed into a pillar! HIT IT NOW!' : ev.type === 'angler' ? '💫 It\'s dazed — HIT IT NOW!' : ev.type === 'scorpking' ? 'Its gem is glowing — HIT IT NOW!' : 'It landed, tired — HIT IT NOW!', 'msg'); w.camShake = 0.3; break
+          case 'bossTired': sfx.boom(); toast(ev.creature === 'minotaur' || ev.creature === 'trollking' ? '💫 It crashed into a pillar! HIT IT NOW!' : ev.creature === 'angler' ? '💫 It\'s dazed — HIT IT NOW!' : ev.creature === 'scorpking' ? 'Its gem is glowing — HIT IT NOW!' : 'It landed, tired — HIT IT NOW!', 'msg'); w.camShake = 0.3; break
           case 'frostbolt': case 'fireball': sfx.shoot(); break
           case 'breath': sfx.splash(); break
           case 'phoenixAsh': sfx.kill(); toast('🔥 The Phoenix turned to ash… wait… it\'s glowing…', 'msg'); break
@@ -318,7 +338,7 @@ function Game({ save, dead, onDie, onRevive, onHome, onQuit }) {
           case 'slam': case 'thud': sfx.boom(); w.camShake = 0.4; break
           case 'throw': sfx.swing(); break
           case 'cast': sfx.cast(); break
-          case 'bite': if (w.p.fishing) { sfx.bite(); toast('🐟 BITE! Click now!', 'msg') } break
+          case 'bite': if (w.p.fishing && !ev.creature) { sfx.bite(); toast('🐟 BITE! Click now!', 'msg') } break
           case 'caught': sfx.catch(); break
           case 'shoot': sfx.shoot(); break
           case 'cook': sfx.fire(); toast(`Cooking ${ev.n} on the fire…`, ''); break
@@ -347,10 +367,10 @@ function Game({ save, dead, onDie, onRevive, onHome, onQuit }) {
           // ── island life ──
           case 'planted': sfx.place(); break
           case 'harvested': sfx.pickup(); toast(`🧺 Harvested the ${ev.crop}s!`, 'got'); break
-          case 'tamed': sfx.levelUp(); toast(`❤️ You tamed a ${CREATURES[ev.type].name}! It follows you now. Press E on it to make it stay home.`, 'level'); break
-          case 'fed': sfx.eat(); toast(`❤️ The ${CREATURES[ev.type].name} liked that! Feed it ${ev.left} more.`, ''); break
-          case 'petMode': sfx.click(); toast(ev.follow ? `🐾 Your ${CREATURES[ev.type].name} is following you` : `🏡 Your ${CREATURES[ev.type].name} will stay at your colony`, ''); break
-          case 'baby': sfx.levelUp(); toast(`🍼 A baby ${CREATURES[ev.type].name} was born!`, 'level'); break
+          case 'tamed': sfx.levelUp(); toast(`❤️ You tamed a ${CREATURES[ev.creature].name}! It follows you now. Press E on it to make it stay home.`, 'level'); break
+          case 'fed': sfx.eat(); toast(`❤️ The ${CREATURES[ev.creature].name} liked that! Feed it ${ev.left} more.`, ''); break
+          case 'petMode': sfx.click(); toast(ev.follow ? `🐾 Your ${CREATURES[ev.creature].name} is following you` : `🏡 Your ${CREATURES[ev.creature].name} will stay at your colony`, ''); break
+          case 'baby': sfx.levelUp(); toast(`🍼 A baby ${CREATURES[ev.creature].name} was born!`, 'level'); break
           case 'hatched': sfx.fanfare(); toast('🪺 The egg hatched… a BABY GRIFFIN! It will grow up and fight for you.', 'level'); break
           case 'petBite': sfx.hit(); break
           case 'houseStage': sfx.craft(); toast(`🔨 House: ${HOUSE_STAGES[ev.stage - 1].name} built!${ev.stage < 3 ? ` Next: the ${HOUSE_STAGES[ev.stage].name}` : ''}`, 'level'); break
@@ -393,6 +413,7 @@ function Game({ save, dead, onDie, onRevive, onHome, onQuit }) {
           default: break
         }
       }
+      coopRef.current?.onEvents(w.events)
       w.events.length = 0
     }
 
@@ -594,12 +615,27 @@ function Game({ save, dead, onDie, onRevive, onHome, onQuit }) {
       heldMesh.rotation.set(-0.4 - sw * 1.3, 0.3, -0.2 + sw * 0.4)
       heldMesh.position.set(0, Math.sin(t * 6) * 0.01 * (Math.hypot(p.vx, p.vz) > 1 ? 1 : 0.2), 0)
       if (w.hurtFlash > 0) w.hurtFlash -= dt
+      // your friend
+      const co2 = coopRef.current
+      if (co2) {
+        co2.tick(dt)
+        if (w.coopNodeT === 0) { w.coopNodeT = null; nodeT = 0 }
+        const fp = co2.partner
+        friend.visible = !!fp && co2.connected
+        if (fp) {
+          const fy = fp.mode === 'walk' ? (fp.y ?? terrainH(fp.x, fp.z)) : fp.y
+          friend.position.x += (fp.x - friend.position.x) * Math.min(1, dt * 10); friend.position.z += (fp.z - friend.position.z) * Math.min(1, dt * 10); friend.position.y = fy
+          friend.rotation.y = (fp.yaw || 0) + Math.PI
+          animatePerson(friend, fp.moving ? 'walk' : 'idle', t)
+          const far = Math.hypot(fp.x - p.x, fp.z - p.z) > 150; friend.getObjectByName('tag').scale.set(far ? 9 : 2.4, far ? 2.25 : 0.6, 1)
+        }
+      }
       renderer.render(scene, camera)
       hudT -= dt; if (hudT <= 0) { hudT = 0.1; setTick(x => x + 1) }
     }
     raf = requestAnimationFrame(frame)
     return () => {
-      cancelAnimationFrame(raf); writeSave(w.save)
+      cancelAnimationFrame(raf); writeSave(w.save); coopRef.current?.detach(); coopRef.current = null
       window.removeEventListener('resize', onResize); window.removeEventListener('keydown', kd); window.removeEventListener('keyup', ku); window.removeEventListener('mousemove', onMove); window.removeEventListener('mouseup', onUp)
       document.removeEventListener('pointerlockchange', onLock)
       if (document.pointerLockElement) document.exitPointerLock?.()
@@ -613,10 +649,12 @@ function Game({ save, dead, onDie, onRevive, onHome, onQuit }) {
   return (
     <div className={styles.page}>
       <div className={styles.mount} ref={mountRef} />
-      {w && <Hud w={w} locked={locked} />}
+      {w && <Hud w={w} locked={locked} co={coopRef.current} />}
       <div className={styles.toasts}>{toasts.map(t => <div key={t.id} className={`${styles.toast} ${styles[t.kind] || ''}`}>{t.text}</div>)}</div>
       {w && panel === 'craft' && <CraftPanel w={w} onClose={() => setPanel(null)} />}
       {w && panel === 'map' && <MapPanel w={w} onClose={() => setPanel(null)} />}
+      {w && panel === 'tasks' && coopRef.current && <TasksPanel w={w} co={coopRef.current} onClose={() => setPanel(null)} />}
+      {hostLeft && <div className={styles.overlay}><div className={styles.card}><h2>👋 Your friend left</h2><p>The island belongs to your friend, so you can't stay without them. Your own island is safe and untouched.</p><button className={styles.bigBtn} onClick={onQuit}>Back to the title</button></div></div>}
       {w && panel === 'people' && <PeoplePanel w={w} focus={panelData} onClose={() => setPanel(null)} />}
       {w && panel === 'trade' && <TradePanel w={w} onClose={() => setPanel(null)} />}
       {w && panel === 'talk' && <TalkPanel w={w} id={panelData} onClose={() => setPanel(null)} />}
@@ -686,7 +724,7 @@ function Bar({ v, color, icon, label, warn }) {
   return <div className={`${styles.stat} ${warn && v < 25 ? styles.statLow : ''}`} title={label}><span>{icon}</span><div className={styles.statBar}><i style={{ width: `${Math.max(0, v)}%`, background: color }} /></div></div>
 }
 
-function Hud({ w, locked }) {
+function Hud({ w, locked, co }) {
   const s = w.save, p = w.p, st = s.stats
   const it0 = interactTarget(w), it = it0?.kind === 'sea' && p.under ? null : it0
   const tg = w.mode === 'walk' ? target(w, 3.3) : null
@@ -721,6 +759,7 @@ function Hud({ w, locked }) {
         <div className={styles.clock}>{night ? '🌙' : s.rain > 0 ? '🌧️' : '☀️'} Day {s.day} · {clock}</div>
         <div className={styles.where}>{where}</div>
         <div className={styles.objective}>🎯 {objective(s, w)}</div>
+        {co && <CoopHud w={w} co={co} />}
       </div>
       {boss && <div className={styles.bossBar}>{CREATURES[boss.type].name}<div className={styles.bar}><i style={{ width: `${Math.max(0, boss.hp / CREATURES[boss.type].hp * 100)}%` }} /></div></div>}
       {w.plane && (
@@ -1019,4 +1058,130 @@ function TalkPanel({ w, id, onClose }) {
       </div>
     </div></div>
   )
+}
+
+// ── playing with a friend ──
+function CoopLobby({ save, onBack, onStart }) {
+  const [mode, setMode] = useState(null) // host | join
+  const [name, setName] = useState('')
+  const [code, setCode] = useState('')
+  const [hostCode, setHostCode] = useState(null)
+  const [status, setStatus] = useState('')
+  const linkRef = useRef(null)
+  useEffect(() => () => { if (!linkRef.current?.started) linkRef.current?.close() }, [])
+  const myName = name.trim() || (mode === 'join' ? 'Player 2' : 'Player 1')
+  const host = () => {
+    setMode('host'); setStatus('Getting a room code…')
+    const s = save && !save.escaped ? save : { ...newSave(), island: 'driftwood' }
+    const L = hostLink({ onReady: (c) => { setHostCode(c); setStatus('Waiting for your friend to join…') }, onError: () => setStatus('Couldn\'t connect. Check your internet and try again.') })
+    linkRef.current = L
+    L.on.join = () => {
+      L.on.msg = (m) => {
+        if (m.t !== 'hello') return
+        const names = { host: myName, guest: m.name || 'Player 2' }
+        const pos = s.pos || START
+        L.send({ t: 'welcome', save: shareSave(s, { x: pos.x, z: pos.z }), names })
+        L.started = true; onStart({ link: L, names }, s)
+      }
+    }
+  }
+  const join = () => {
+    if (code.trim().length < 4) return setStatus('Type the 4-letter code from your friend\'s screen.')
+    setStatus('Joining…')
+    const L = joinLink(code, { onOpen: () => { setStatus('Connected! Loading your friend\'s island…'); L.send({ t: 'hello', name: myName }) }, onError: () => setStatus('Couldn\'t find that room. Check the code and try again.') })
+    linkRef.current = L
+    L.on.msg = (m) => {
+      if (m.t === 'full') return setStatus('That island already has 2 players.')
+      if (m.t !== 'welcome') return
+      const s = guestSave(m.save, newSave())
+      L.started = true; onStart({ link: L, names: m.names }, s)
+    }
+    L.on.leave = () => setStatus('The connection closed.')
+  }
+  return (
+    <div className={styles.page}><div className={styles.title}>
+      <div className={styles.logo}>👫<span>PLAY WITH A FRIEND</span></div>
+      <p className={styles.tagline}>Two castaways, one island! One of you <b>hosts</b> (it's their island), the other <b>joins</b> with the room code. You'll see each other, everything you build is shared, and you can give each other <b>tasks</b> (press <kbd>T</kbd>).</p>
+      <label className={styles.coopName}>Your name: <input value={name} maxLength={14} placeholder={mode === 'join' ? 'Player 2' : 'Player 1'} onChange={e => setName(e.target.value)} disabled={!!hostCode} /></label>
+      {!mode && <div className={styles.row}>
+        <button className={styles.bigBtn} onClick={host}>🏝️ Host my island<small>{save && !save.escaped ? `${(ISLAND_DEFS[save.island] || ISLAND_DEFS.driftwood).name} · Day ${save.day}` : 'a brand-new island'}</small></button>
+        <button className={styles.bigBtn} onClick={() => setMode('join')}>🔑 Join a friend<small>type their room code</small></button>
+      </div>}
+      {mode === 'host' && <div className={styles.card}>
+        <div className={styles.small}>Tell your friend this code:</div>
+        <div className={styles.roomCode}>{hostCode || '····'}</div>
+        <p>{status}</p>
+      </div>}
+      {mode === 'join' && <div className={styles.card}>
+        <input className={styles.codeInput} value={code} maxLength={4} placeholder="CODE" onChange={e => setCode(e.target.value.toUpperCase())} onKeyDown={e => e.key === 'Enter' && join()} autoFocus />
+        <button className={styles.bigBtn} onClick={join}>Join!</button>
+        <p>{status}</p>
+      </div>}
+      <button className={styles.btn} onClick={onBack}>← Back</button>
+    </div></div>
+  )
+}
+
+function CoopHud({ w, co }) {
+  const fp = co.partner, p = w.p
+  const mine = co.tasks.filter(t => t.to === co.me && !t.done).slice(0, 3)
+  let arrow = null
+  if (fp) { const ang = Math.atan2(-(fp.x - p.x), -(fp.z - p.z)) - p.yaw; arrow = <span className={styles.friendArrow} style={{ transform: `rotate(${-ang}rad)` }}>⬆</span> }
+  return <div className={styles.coopHud}>
+    <div>👫 <b>{co.names[co.them]}</b>{!co.connected ? ' · not here' : fp ? <> · {Math.round(Math.hypot(fp.x - p.x, fp.z - p.z))} m {arrow}</> : ' · …'}</div>
+    {mine.map(t => <div key={t.id} className={styles.coopTask}>📋 {taskText(t)}{taskGoal(t) > 1 && <b> {t.progress || 0}/{taskGoal(t)}</b>}</div>)}
+    <small>T: tasks &amp; send items</small>
+  </div>
+}
+
+function TasksPanel({ w, co, onClose }) {
+  const [, setT] = useState(0)
+  const re = () => setT(x => x + 1)
+  const [kind, setKind] = useState('gather')
+  const K = TASK_KINDS[kind]
+  const [what, setWhat] = useState(PICKS.item[0])
+  const [n, setN] = useState(5)
+  const [text, setText] = useState('')
+  const [giveId, setGiveId] = useState('')
+  const [giveN, setGiveN] = useState(1)
+  const pickKind = (k) => { setKind(k); const nd = TASK_KINDS[k].needs; if (PICKS[nd]) setWhat(PICKS[nd][0]); setN(k === 'fish' || k === 'hunt' ? 3 : 5) }
+  const assign = () => {
+    if (kind === 'custom' && !text.trim()) return
+    co.assign({ kind, what: K.needs && K.needs !== 'text' ? what : null, n: K.amount ? n : 1, text: text.trim() })
+    setText(''); sfx.click(); re()
+  }
+  const forMe = co.tasks.filter(t => t.to === co.me), fromMe = co.tasks.filter(t => t.from === co.me)
+  const items = Object.keys(w.save.inv).filter(id => ITEMS[id] && count(w.save, id) > 0 && ITEMS[id].kind !== 'part' && ITEMS[id].kind !== 'planepart').sort((a, b) => ITEMS[a].name.localeCompare(ITEMS[b].name))
+  const Row = ({ t, mine }) => <div className={`${styles.taskRow} ${t.done ? styles.taskDone : ''}`}>
+    <span>{t.done ? '✅' : '📋'} {taskText(t)}</span>
+    {taskGoal(t) > 1 && <div className={styles.miniBar}><i style={{ width: `${(t.progress || 0) / taskGoal(t) * 100}%` }} /></div>}
+    {taskGoal(t) > 1 && <small>{t.progress || 0}/{taskGoal(t)}</small>}
+    {mine && !t.done && (t.kind === 'custom') && <button className={styles.btn} onClick={() => { co.markDone(t); re() }}>Done!</button>}
+    {(t.done || !mine) && <button className={styles.tinyBtn} title="Remove" onClick={() => { co.remove(t); re() }}>✕</button>}
+  </div>
+  return <div className={styles.overlay}><div className={`${styles.card} ${styles.wideCard}`}>
+    <h2>📋 Tasks with {co.names[co.them]}</h2>
+    {!co.connected && <p className={styles.small}>⚠️ Your friend isn't connected right now.</p>}
+    <div className={styles.taskCols}>
+      <div><h3>For you</h3>{forMe.length ? forMe.map(t => <Row key={t.id} t={t} mine />) : <p className={styles.small}>No tasks yet. Ask {co.names[co.them]} to give you one!</p>}</div>
+      <div><h3>You gave {co.names[co.them]}</h3>{fromMe.length ? fromMe.map(t => <Row key={t.id} t={t} />) : <p className={styles.small}>Nothing yet. Make one below!</p>}</div>
+    </div>
+    <h3>Give {co.names[co.them]} a task</h3>
+    <div className={styles.taskKinds}>{Object.entries(TASK_KINDS).map(([k, d]) => <button key={k} className={kind === k ? styles.tabOn : ''} onClick={() => pickKind(k)}>{d.icon} {d.name}</button>)}</div>
+    <div className={styles.row}>
+      {K.needs && K.needs !== 'text' && <select className={styles.select} value={what} onChange={e => setWhat(e.target.value)}>{PICKS[K.needs].map(id => <option key={id} value={id}>{pickName(K.needs, id)}</option>)}</select>}
+      {K.needs === 'text' && <input className={styles.textIn} value={text} maxLength={60} placeholder="e.g. Meet me at the shipyard!" onChange={e => setText(e.target.value)} onKeyDown={e => e.key === 'Enter' && assign()} />}
+      {K.amount && <span className={styles.stepper}><button onClick={() => setN(v => Math.max(1, v - 1))}>−</button><b>{n}</b><button onClick={() => setN(v => Math.min(99, v + 1))}>+</button></span>}
+      <button className={styles.bigBtn} onClick={assign}>Send task ➜</button>
+    </div>
+    <p className={styles.small}>Tasks tick themselves off when {co.names[co.them]} does them. Finishing a task earns 🪙 3 gold. "Bring me" tasks count items sent below.</p>
+    <h3>Send items to {co.names[co.them]}</h3>
+    <div className={styles.row}>
+      <select className={styles.select} value={giveId} onChange={e => { setGiveId(e.target.value); setGiveN(1) }}><option value="">Pick something…</option>{items.map(id => <option key={id} value={id}>{ITEMS[id].icon} {ITEMS[id].name} ({count(w.save, id)})</option>)}</select>
+      {giveId && <span className={styles.stepper}><button onClick={() => setGiveN(v => Math.max(1, v - 1))}>−</button><b>{giveN}</b><button onClick={() => setGiveN(v => Math.min(count(w.save, giveId), v + 1))}>+</button></span>}
+      <button className={styles.btn} disabled={!giveId || !co.connected} onClick={() => { if (co.sendItems(giveId, giveN)) { sfx.pickup(); if (!count(w.save, giveId)) setGiveId(''); re() } }}>🎁 Send</button>
+    </div>
+    <div className={styles.row}>{['Over here!', 'Help!', 'Follow me!', 'Good job! 🎉', 'Thanks!'].map(m => <button key={m} className={styles.btn} disabled={!co.connected} onClick={() => co.wave(m)}>👋 {m}</button>)}</div>
+    <button className={styles.bigBtn} onClick={onClose}>Back to the island</button>
+  </div></div>
 }
