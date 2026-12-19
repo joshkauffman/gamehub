@@ -1,4 +1,5 @@
 import { lazy, Suspense } from 'react'
+import useAutoUpdate from './hub/useAutoUpdate.js'
 import { Routes, Route, Navigate } from 'react-router-dom'
 import { HorrorModeProvider } from './HorrorMode.jsx'
 import Home from './pages/Home.jsx'
@@ -73,6 +74,7 @@ const CharacterLab = import.meta.env.DEV ? lazy(() => import('./dev/CharacterLab
 
 export default function App() {
   usePlayTracker()
+  useAutoUpdate()
   return (
     <HorrorModeProvider>
       <Routes>
