@@ -232,6 +232,13 @@ export const CATEGORIES = [
         path: '/dragonspire',
       },
       {
+        id: 'rootdeep',
+        title: 'Rootdeep',
+        description: "Deep under an old garden, the roots have gone dark. You're Sprig, a tiny seed sprite with a thorn sword, exploring a glowing papercut cavern kingdom one room at a time. Slash (and bounce off enemies' heads), find the Windstep Dash, Bark Claws and Puff Seed to open new paths, rest at glowing mushrooms, spend pollen at Old Burrow the mole's shop, bloom to heal, and face the Mold Mother and Gnarlroot, the Heart of the Deep.",
+        emoji: '🌱',
+        path: '/rootdeep',
+      },
+      {
         id: 'lights-out-funland',
         title: 'Lights Out at Funland',
         description: "Funland closed on its opening night in 1975, when every light in the park went out. You're a tiny firefly lost inside, and everything is ENORMOUS. Your glow lets you see… and lets THEM see you. Dim it, brighten it, FLASH to stun, flutter up onto booths, hide in trash cans and popcorn carts, and pour your light into dead lamps to light the park back up. Grinny the smiling mascot bear hunts the Midway, the carousel horses turn their heads to watch you, and the Ringmaster in the Big Top always knows when you glow too bright. Rescue lost fireflies, collect tickets for Tilly the Ticket Taker, and find the clues. REALLY scary!",
