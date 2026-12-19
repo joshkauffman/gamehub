@@ -225,6 +225,13 @@ export const CATEGORIES = [
         path: '/avatar',
       },
       {
+        id: 'zombie-cats',
+        title: 'Night of the Living Zombie Cats',
+        description: "Every cat in Hollowbrook turned into a zombie cat overnight. You're Mr. Chubbs, the last normal cat, with a top hat that's ALIVE (it tells terrible jokes). First-person and spooky: climb walls and rooftops, throw your hat like a boomerang, and pull things out of it: rubber chickens, catnip bombs, cream pies, a trumpet, a bowling ball, even a bunny. Collect junk, build traps at your treehouse workbench (cardboard boxes, yarn tangles, laser pointers, fish cages, cucumber scares, boing pads, wind-up mice), then trap zombie cats and CURE them back into happy cats who move in at your treehouse. Ride a skateboard and a bike, and survive the nights, when the Shamblers, Skitters, Hairballers and Big Toms swarm. Pick Easy, Normal or Nightmare. Part 1 of 3!",
+        emoji: '🎩',
+        path: '/zombie-cats',
+      },
+      {
         id: 'questing-kingdom',
         title: 'Dragonspire',
         description: "Make your hero: 18 races (from elves and orcs to frogfolk, skeletons and the Truedragon, who EXPLODES when it falls) and 11 classes. Quest around Brightwater in 3D, raid dungeons for the Spider Queen and the Bone Dragon, forge legendary gear, ride a War Boar or a Giant Chicken, and win gold medals at jousting. Then earn a GRIFFIN, fly up to Morgrath the Dread King's floating fortress and end him for good, free his dragon and ride it, take, build or earn three castles to become Ruler of Dragonspire, and defend the village in surprise invasions, festivals and arena events.",

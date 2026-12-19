@@ -1,0 +1,122 @@
+// ── Night of the Living Zombie Cats: the data ─────────────────────────
+export const SAVE_KEY = 'zombie-cats-save-v1'
+
+export const DIFFICULTY = {
+  easy: { name: 'Easy', desc: 'Slower zombie cats, fewer of them, 7 hearts.', hearts: 7, speed: 0.8, count: 0.7, dmg: 1 },
+  normal: { name: 'Normal', desc: 'A spooky night out. 5 hearts.', hearts: 5, speed: 1, count: 1, dmg: 1 },
+  nightmare: { name: 'Nightmare', desc: 'Fast, hungry, LOTS of zombie cats. 4 hearts.', hearts: 4, speed: 1.2, count: 1.5, dmg: 1 },
+}
+
+// junk you pick up around town
+export const JUNK = {
+  cardboard: { name: 'Cardboard', emoji: '📦' },
+  yarn: { name: 'Yarn', emoji: '🧶' },
+  fish: { name: 'Fish', emoji: '🐟' },
+  battery: { name: 'Batteries', emoji: '🔋' },
+  scrap: { name: 'Scrap', emoji: '🔩' },
+  catnip: { name: 'Catnip', emoji: '🌿' },
+}
+
+// traps: built at the workbench, placed with T
+export const TRAPS = {
+  box: { name: 'Cardboard Box Trap', emoji: '📦', cost: { cardboard: 2 }, desc: 'No cat can resist a box. A zombie cat that walks in gets stuck inside. SNAP!' },
+  yarn: { name: 'Yarn Tangle', emoji: '🧶', cost: { yarn: 1 }, desc: 'Any zombie cat that steps on it gets tangled up in yarn for 8 seconds. Tangled cats can be cured!' },
+  laser: { name: 'Laser Pointer Lure', emoji: '🔴', cost: { battery: 1, scrap: 1 }, desc: 'A red dot dances on the ground. Every zombie cat nearby HAS to chase it, for 12 seconds.' },
+  cage: { name: 'Fish Bait Cage', emoji: '🐟', cost: { fish: 1, scrap: 2 }, desc: 'Smells SO good. Pulls zombie cats in from far away, and the cage drops on the first two.' },
+  cucumber: { name: 'Cucumber Scare', emoji: '🥒', cost: { scrap: 1, catnip: 1 }, desc: 'A cucumber on a spring. Zombie cats that see it jump in the air and RUN away.' },
+  spring: { name: 'Boing Pad', emoji: '🌀', cost: { scrap: 3 }, desc: 'A spring under a rug. BOING! Launches a zombie cat high in the air. It lands dizzy (and curable).' },
+  mouse: { name: 'Wind-up Mouse', emoji: '🐭', cost: { battery: 1, yarn: 1 }, desc: 'Zooms around in circles. Zombie cats chase it… straight into your other traps.' },
+}
+export const TRAP_ORDER = ['box', 'yarn', 'laser', 'cage', 'cucumber', 'spring', 'mouse']
+
+// things you build at the workbench (one each)
+export const BUILDS = {
+  bike: { name: 'The Bike', emoji: '🚲', cost: { scrap: 6, battery: 1 }, desc: 'Pedal fast through town. Ring the bell! Bump into zombie cats to knock them over.' },
+  hatband: { name: 'Lucky Hat Band', emoji: '🎀', cost: { yarn: 2, catnip: 1 }, desc: 'The hat flies farther and comes back faster.' },
+  bed: { name: 'Comfy Cat Bed', emoji: '🛏️', cost: { cardboard: 3, yarn: 2 }, desc: 'Sleep in the treehouse at night to skip to morning (and get all your hearts back).' },
+  pockets: { name: 'Bigger Pockets', emoji: '🎒', cost: { cardboard: 2, scrap: 2 }, desc: 'Carry up to 12 of each trap instead of 6.' },
+}
+
+// the kinds of zombie cat
+export const CATS = {
+  shambler: { name: 'Shambler', desc: 'A big, fat, slow zombie cat. Groans a lot.', speed: 2.4, scale: 1.25, color: 0x7aa05a, hp: 1, sight: 14 },
+  skitter: { name: 'Skitter', desc: 'Skinny and FAST. Can jump up onto low walls.', speed: 5.2, scale: 0.85, color: 0x9ab070, hp: 1, sight: 18, jumper: true },
+  hairballer: { name: 'Hairballer', desc: 'Keeps its distance and spits slimy hairballs at you.', speed: 2.8, scale: 1, color: 0x6a9a7a, hp: 1, sight: 20, spitter: true },
+  bigtom: { name: 'Big Tom', desc: 'A GIANT zombie cat. Traps only slow him down… you need TWO.', speed: 2.2, scale: 2, color: 0x5a7a4a, hp: 2, sight: 16 },
+}
+
+// cured cats get names
+export const CAT_NAMES = ['Whiskers', 'Biscuit', 'Pickles', 'Noodle', 'Muffin', 'Socks', 'Pumpkin', 'Waffles', 'Pepper', 'Mochi', 'Tater', 'Jellybean', 'Meatball', 'Snickers', 'Ziggy', 'Bean', 'Turnip', 'Nugget', 'Fuzzball', 'Sir Fluffs', 'Captain Toes', 'Beans', 'Puddles', 'Gizmo', 'Marshmallow', 'Sprout', 'Cheddar', 'Doodle', 'Bubbles', 'Clawdia']
+export const FUR = [0xe8963a, 0x8a8a90, 0x2a2a2e, 0xf0ece4, 0xc89a6a, 0xd8b088, 0x6a5040, 0xe8c070]
+
+// what the hat can pull out (R). Silly things are random!
+export const HAT_ITEMS = {
+  chicken: { name: 'Rubber Chicken', emoji: '🐔', desc: 'Throw it: it squeaks, and every zombie cat nearby chases it.' },
+  catnip: { name: 'Catnip Bomb', emoji: '💥', desc: 'Throw it: POOF! Zombie cats nearby get dizzy (and curable!).' },
+  pie: { name: 'Cream Pie', emoji: '🥧', desc: 'SPLAT! One zombie cat can\'t see for a bit.' },
+  trumpet: { name: 'Trumpet', emoji: '🎺', desc: 'BWAAAMP! Every zombie cat near you runs away.' },
+  bowling: { name: 'Bowling Ball', emoji: '🎳', desc: 'Roll it! Knocks over every zombie cat in a line.' },
+  bunny: { name: 'A Bunny', emoji: '🐇', desc: 'A real magician\'s bunny hops away, and the zombie cats chase it.' },
+  sardines: { name: 'Can of Sardines', emoji: '🥫', desc: 'Snack time! Get a heart back.' },
+}
+export const HAT_ORDER = ['chicken', 'catnip', 'pie', 'trumpet', 'bowling', 'bunny', 'sardines']
+
+// places in town
+export const PLACES = {
+  square: { name: 'Town Square' }, treehouse: { name: 'The Treehouse' }, graveyard: { name: 'The Graveyard' }, church: { name: 'The Old Church' },
+  school: { name: 'Hollowbrook School' }, playground: { name: 'The Playground' }, docks: { name: 'The Fish Market & Docks' },
+  mansion: { name: 'The Mansion on the Hill' }, streets: { name: 'Hollowbrook' },
+}
+
+// the hat's to-do list for part 1
+export const QUESTS = [
+  { id: 'climb', text: 'Climb the rope ladder up into the treehouse (just walk into it)' },
+  { id: 'trap', text: 'Build a Cardboard Box Trap at the workbench' },
+  { id: 'cure1', text: 'Trap a zombie cat and CURE it (press E next to it)' },
+  { id: 'skate', text: 'Find the skateboard at the school playground' },
+  { id: 'night1', text: 'Survive your first night' },
+  { id: 'bike', text: 'Build the bike at the workbench' },
+  { id: 'graveyard', text: 'Explore the graveyard' },
+  { id: 'docks', text: 'Visit the fish market and docks' },
+  { id: 'cure10', text: 'Cure 10 zombie cats' },
+  { id: 'night3', text: 'Survive 3 nights' },
+  { id: 'kinds', text: 'Cure every kind of zombie cat (Shambler, Skitter, Hairballer, Big Tom)' },
+]
+
+// the hat is a joker. A BAD joker.
+export const JOKES = {
+  idle: [
+    'Why don\'t cats play poker in the jungle? Too many CHEETAHS! Ha! Hat joke! …No, cat joke.',
+    'What do you call a pile of kittens? A MEOWNTAIN!',
+    'What\'s a cat\'s favourite colour? PURRRRple!',
+    'Why did the zombie cat cross the road? To get to the other SLIME!',
+    'What do you call a zombie cat that\'s really organised? A PURR-fectionist… of BRAINS.',
+    'I\'m not just a hat. I\'m a HAPPY hat. Get it? Hap-py. Hat-py? …I\'ll work on it.',
+    'Knock knock! Who\'s there? Me-ow. Me-ow who? Meow-t of my way, there\'s a zombie cat!',
+    'What do cats eat for breakfast? Mice Krispies!',
+    'What do you call a cat that\'s a famous magician? HAT-dini! That\'s me! I\'m Hat-dini!',
+    'Why are cats bad at storytelling? They only have one TAIL!',
+    'What\'s a zombie cat\'s favourite dessert? Mouse-se. Chocolate mouse-se.',
+    'Did you hear about the cat who swallowed a ball of yarn? She had MITTENS!',
+    'How does a cat sing? Me-OW-sic!',
+    'I wanted to tell you a joke about the graveyard… but it\'s a little too GRAVE.',
+  ],
+  start: ['Good morning, Mr. Chubbs! It\'s me, your hat! Hat-dini! The whole town turned into ZOMBIE CATS overnight. Nobody knows why. Let\'s fix it! But first… a joke. No? Okay. Later.'],
+  night: ['Uh oh. It\'s getting dark. You know what comes out at night? ZOMBIE CATS. And also bats. Mostly zombie cats.', 'Night time! Spooky! Let\'s stay near the traps. Or the treehouse. Or under my brim, I\'m very roomy.'],
+  dawn: ['We made it! The sun\'s up and the zombie cats are going back to sleep. Time for a cat nap? NO! Time for… JUNK COLLECTING!', 'Morning! You know what\'s great about mornings? Fewer zombie cats. And also breakfast.'],
+  hurt: ['OW! That was YOUR ear, not mine. But still, OW!', 'Careful! They scratch!', 'Bad kitty! BAD ZOMBIE KITTY!'],
+  cure: ['You cured it! Look how happy it is! It\'s purring!', 'One less zombie, one more friend!', 'PURR-fect! Hat-dini approves.', 'Another cat saved! We should start a club. The Cat Club. No wait…'],
+  trap: ['SNAP! Got one! Quick, cure it before it wriggles out!', 'It walked RIGHT in! Cats. Can\'t resist a box.'],
+  throw: ['WHEEEEE!', 'I\'m flyyyyying!', 'Hat attack!', 'Here I goooo!'],
+  pull: ['Let\'s see what\'s in here…', 'Abra-cat-abra!', 'Hold on, I\'m rummaging…', 'Ta-daaa!'],
+  faint: ['Oof. You fainted. Don\'t worry, I dragged you home. With my brim. It took ALL night.'],
+  mansion: ['That\'s the old mansion on the hill. Do you hear that? Barking. Three barks at once. I don\'t like it. Let\'s not go there yet.'],
+}
+
+export function newSave(diff, name = 'Mr. Chubbs') {
+  return {
+    v: 1, diff, name, day: 1, time: 0.06, night: 0, hearts: DIFFICULTY[diff].hearts,
+    junk: { cardboard: 2, yarn: 1, fish: 0, battery: 0, scrap: 0, catnip: 0 },
+    traps: {}, built: {}, hasSkate: false, cured: [], kinds: {}, quests: {}, picked: {}, seen: {}, placed: [], tutorial: true, coins: 0,
+  }
+}
