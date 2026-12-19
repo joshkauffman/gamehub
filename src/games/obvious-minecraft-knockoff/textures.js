@@ -1,7 +1,8 @@
 // ── The Obvious Minecraft Knockoff — block textures ────────────────────
 // Every block texture is painted pixel-by-pixel at startup from a seeded
-// random generator (no image files): a 4x4 atlas of 16x16 tiles, laid
-// out to match TILE_INDEX in voxelWorld.js.
+// random generator (no image files): an 8x8 atlas of 16x16 tiles, laid
+// out to match TILE_INDEX in voxelWorld.js. The Candy World mod repaints
+// it in sweet-shop colors.
 
 import { TILE_INDEX, ATLAS_TILES } from './voxelWorld.js'
 
@@ -47,7 +48,19 @@ function ore(base, spot, seed) {
   return (x, y, rand) => spots.has(`${x},${y}`) ? vary(spot, 1 + (rand() - 0.5) * 0.3) : vary(base, 1 + (rand() - 0.5) * 0.25)
 }
 
-export function makeAtlasCanvas() {
+// Candy World: spin every colour round the colour wheel and make it brighter
+function candy([r, g, b]) {
+  r /= 255; g /= 255; b /= 255
+  const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, d = mx - mn
+  let h = 0, sat = 0
+  if (d) { sat = d / (1 - Math.abs(2 * l - 1)); h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; h /= 6 }
+  h = (h + 0.55 + 1) % 1; sat = Math.min(1, sat * 1.4 + 0.15); const L = Math.min(0.85, l * 0.8 + 0.22)
+  const c = (1 - Math.abs(2 * L - 1)) * sat, x = c * (1 - Math.abs((h * 6) % 2 - 1)), m = L - c / 2
+  const [R, G, B] = h < 1 / 6 ? [c, x, 0] : h < 2 / 6 ? [x, c, 0] : h < 3 / 6 ? [0, c, x] : h < 4 / 6 ? [0, x, c] : h < 5 / 6 ? [x, 0, c] : [c, 0, x]
+  return [(R + m) * 255, (G + m) * 255, (B + m) * 255].map(Math.round)
+}
+
+export function makeAtlasCanvas({ candy: candyMode = false } = {}) {
   const canvas = document.createElement('canvas')
   canvas.width = canvas.height = PX * ATLAS_TILES
   const ctx = canvas.getContext('2d')
@@ -95,6 +108,22 @@ export function makeAtlasCanvas() {
     if (x >= 3 && x <= 12 && y >= 7 && y <= 14) return vary(COBBLE, 0.6)
     return cobble(x, y, r)
   })
+  // ── new blocks for the endless world ──
+  const SAND = hex(0xe2d49a)
+  paint(img, T.sand, 20, (x, y, r) => vary(SAND, r() < 0.1 ? 0.85 : 1 + (r() - 0.5) * 0.12))
+  const WATER = hex(0x3a78d8)
+  paint(img, T.water, 21, (x, y, r) => vary(WATER, ((x + y * 2) % 7 === 0 ? 1.25 : 1) * (1 + (r() - 0.5) * 0.1)))
+  const SNOW = hex(0xf4f8ff)
+  paint(img, T.snow_top, 22, (x, y, r) => vary(SNOW, 1 - r() * 0.07))
+  const sdrip = rng(23); const sd = Array.from({ length: PX }, () => 3 + Math.floor(sdrip() * 3))
+  paint(img, T.snow_side, 24, (x, y, r) => (y < sd[x] ? vary(SNOW, 1 - r() * 0.07) : vary(DIRT, 1 + (r() - 0.5) * 0.3)))
+  const CACT = hex(0x4a9a3a)
+  paint(img, T.cactus_side, 25, (x, y, r) => (x === 1 || x === 14 ? vary(CACT, 0.7) : (x % 5 === 2 && y % 4 === 1) ? hex(0xf0e8c0) : vary(CACT, (x % 5 === 0 ? 0.85 : 1) * (1 + (r() - 0.5) * 0.12))))
+  paint(img, T.cactus_top, 26, (x, y, r) => { const d = Math.max(Math.abs(x - 7.5), Math.abs(y - 7.5)); return d > 6.5 ? vary(CACT, 0.7) : vary(hex(0x6aba4a), 1 + (r() - 0.5) * 0.15) })
+  const SST = hex(0xd8c48a)
+  paint(img, T.sandstone_side, 27, (x, y, r) => vary(SST, (y % 5 === 4 ? 0.85 : 1) * (1 + (r() - 0.5) * 0.1)))
+  paint(img, T.sandstone_top, 28, (x, y, r) => vary(SST, 1 + (r() - 0.5) * 0.12))
+  if (candyMode) for (let i = 0; i < img.data.length; i += 4) { if (!img.data[i + 3]) continue; const [r2, g2, b2] = candy([img.data[i], img.data[i + 1], img.data[i + 2]]); img.data[i] = r2; img.data[i + 1] = g2; img.data[i + 2] = b2 }
   ctx.putImageData(img, 0, 0)
   return canvas
 }

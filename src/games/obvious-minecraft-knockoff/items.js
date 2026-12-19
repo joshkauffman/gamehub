@@ -17,6 +17,9 @@ export const ITEM_META = {
   iron_ingot: { label: 'Iron Ingot', color: '#dcdce2' },
   diamond: { label: 'Diamond', color: '#5fe0e8' },
   furnace: { label: 'Furnace', color: '#6a6a72' },
+  sand: { label: 'Sand', color: '#e2d49a' },
+  sandstone: { label: 'Sandstone', color: '#d8c48a' },
+  cactus: { label: 'Cactus', color: '#4a9a3a' },
   wood_pickaxe: { label: 'Wood Pickaxe', color: '#a07840' },
   stone_pickaxe: { label: 'Stone Pickaxe', color: '#9a9aa2' },
   iron_pickaxe: { label: 'Iron Pickaxe', color: '#dcdce2' },
@@ -35,8 +38,10 @@ export const ALWAYS_VISIBLE_ITEMS = ['dirt', 'stone', 'log', 'leaves']
 // Items placeable back into the world, and which block they become.
 export const PLACEABLE_ITEM_BLOCK = {
   dirt: 'dirt', stone: 'stone', log: 'log', leaves: 'leaves',
-  planks: 'planks', furnace: 'furnace',
+  planks: 'planks', furnace: 'furnace', sand: 'sand', sandstone: 'sandstone', cactus: 'cactus',
 }
+// Creative mode: every block you can place, always in your hotbar
+export const CREATIVE_ITEMS = ['dirt', 'stone', 'log', 'planks', 'leaves', 'sand', 'sandstone', 'cactus', 'furnace']
 
 export const TOOL_TIERS = { hand: 0, wood: 1, stone: 2, iron: 3, diamond: 4 }
 export const PICKAXE_TIER_OF = { wood_pickaxe: 'wood', stone_pickaxe: 'stone', iron_pickaxe: 'iron', diamond_pickaxe: 'diamond' }
@@ -55,6 +60,7 @@ export const RECIPES = [
   { id: 'sticks', label: 'Sticks', inputs: [{ item: 'planks', count: 2 }], output: { item: 'stick', count: 4 } },
   { id: 'wood_pickaxe', label: 'Wood Pickaxe', inputs: [{ item: 'planks', count: 3 }, { item: 'stick', count: 2 }], output: { item: 'wood_pickaxe', count: 1 } },
   { id: 'wood_sword', label: 'Wood Sword', inputs: [{ item: 'planks', count: 2 }, { item: 'stick', count: 1 }], output: { item: 'wood_sword', count: 1 } },
+  { id: 'sandstone', label: 'Sandstone', inputs: [{ item: 'sand', count: 4 }], output: { item: 'sandstone', count: 1 } },
   { id: 'furnace', label: 'Furnace', inputs: [{ item: 'stone', count: 8 }], output: { item: 'furnace', count: 1 } },
   { id: 'stone_pickaxe', label: 'Stone Pickaxe', inputs: [{ item: 'stone', count: 3 }, { item: 'stick', count: 2 }], output: { item: 'stone_pickaxe', count: 1 } },
   { id: 'stone_sword', label: 'Stone Sword', inputs: [{ item: 'stone', count: 2 }, { item: 'stick', count: 1 }], output: { item: 'stone_sword', count: 1 } },

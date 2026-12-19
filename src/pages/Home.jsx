@@ -145,7 +145,7 @@ export const CATEGORIES = [
       {
         id: 'obvious-minecraft-knockoff',
         title: 'The Obvious Minecraft Knockoff',
-        description: "A real first-person voxel world. Mine your way from wood to stone to iron to diamond tools, smelt ore at a furnace, build with what you collect, and survive the shamblers that show up after dark. It's a knockoff. It knows it's a knockoff. That's the whole bit.",
+        description: "A real first-person voxel world that goes on FOREVER: plains, forests, deserts with cactus, snowy hills, giant mountains, oceans to swim in and caves to explore. Make as many worlds as you like (Survival or Creative, pick a seed), switch on mods like Jetpack, Moon Gravity, Candy World and Sky Islands, then mine from wood to diamond tools and survive the shamblers after dark. It's a knockoff. It knows it's a knockoff. That's the whole bit.",
         emoji: '⛏️',
         path: '/obvious-minecraft-knockoff',
       },
