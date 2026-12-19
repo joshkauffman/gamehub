@@ -3,6 +3,7 @@
 // huge. Colliders: boxes (you can land on their tops), round posts, and
 // round walls (the carousel fence, the circus tent) with a doorway gap.
 import * as THREE from 'three'
+import { makeMirror, makeClownFace, makeTrackPiece, makeRideCar, makeGhostFlat, makePopup } from './models.js'
 import { mat, at, makeBooth, makeLampPost, makeTrashCan, makePopcornCart, makeBench, makeJar, makeTicket, makeClue, makeTilly, makeEverlight, makeClosedGate, makeOpenGate, makeFence, makeCarousel, makeBigTop, makeSpotlight, makeCrate, makePlatform, makeSwitch } from './models.js'
 
 export function rng(seed) { let s = seed >>> 0 || 1; return () => { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296 } }
@@ -15,6 +16,9 @@ export function areaAt(x, z) {
   if (Math.hypot(x - BIGTOP.x, z - BIGTOP.z) < BIGTOP.wall) return 'bigtop'
   if (Math.hypot(x - CAROUSEL.x, z - CAROUSEL.z) < CAROUSEL.wall) return 'carousel'
   if (x > -13 && x < 13 && z < -21 && z > -92) return 'midway'
+  if (x > 22 && x < 58 && z > 24 && z < 52) return 'funhouse'
+  if (x > -58 && x < -22 && z > 24 && z < 52) return 'darkride'
+  if (x > 13 && x < 86 && z > -96 && z < -34) return 'coaster'
   return 'plaza'
 }
 
@@ -67,7 +71,7 @@ export function buildWorld(scene) {
   // the way out (locked from the inside…)
   const exit = makeClosedGate('EXIT'); add(exit, 0, 0, B.z1 - 0.5); W.exitGate = exit
   // gates to the parts of the park that are closed for now
-  for (const [label, x, z, ry] of [['FUNHOUSE', 40, 26, -0.5], ['DARK RIDE', -40, 28, 0.5], ['STORYBOOK LAND', 66, 34, -0.9], ['AQUARIUM', -66, 36, 0.9]]) {
+  for (const [label, x, z, ry] of [['STORYBOOK LAND', 68, 36, -0.9], ['AQUARIUM', -68, 38, 0.9]]) {
     const g = makeClosedGate(label); add(g, x, 0, z, ry); solid(x - 3.4, x + 3.4, z - 0.6, z + 0.6, 0, 8)
   }
   for (let i = 0; i < 12; i++) randTicket('pz' + i, () => (R() - 0.5) * 36, () => (R() - 0.5) * 30 + 2)
@@ -99,7 +103,6 @@ export function buildWorld(scene) {
   add(makeCrate(1.2, 2.8, 1.2), -3, 0, -84.2); solid(-3.6, -2.4, -84.8, -83.6, 0, 2.8)
   // behind the prize wall: the STAFF ONLY door (where Grinny goes home)
   const staff = makeClosedGate('STAFF ONLY'); staff.scale.setScalar(0.6); add(staff, 0, 0, -90.5); W.staffDoor = { x: 0, z: -89 }
-  const coaster = makeClosedGate('ROLLER COASTER'); add(coaster, 9.5, 0, -91, 0)
   lamp('mid-1', 'midway', -3, -32); lamp('mid-2', 'midway', 3, -47); lamp('mid-3', 'midway', -3, -62); lamp('mid-4', 'midway', 3, -76)
   lamp('mid-5', 'midway', 4.5, -86, { y: 4.7 }) // up on the prize wall
   hide('can', 4, -38); hide('can', -4, -55); hide('can', 4, -70); hide('cart', -4.5, -42, 0.3); hide('cart', 4.6, -60, -0.2); hide('cart', -4.5, -80, 0.1)
@@ -145,6 +148,97 @@ export function buildWorld(scene) {
   for (let i = 0; i < 10; i++) { let a, r; randTicket('tp' + i, () => { a = R() * 6.28; r = 2 + R() * 11; return BIGTOP.x + Math.cos(a) * r }, () => BIGTOP.z + Math.sin(a) * r) }
   ticket('tp-c1', -48.5, -19.5, 2.8); ticket('tp-c2', -55, -23.5, 6)
 
+  // ═══ part 2 ═══
+  const wall = (x0, x1, z0, z1, h, color = 0x1a1a22) => { const m = new THREE.Mesh(new THREE.BoxGeometry(Math.max(0.3, x1 - x0), h, Math.max(0.3, z1 - z0)), mat(color)); m.position.set((x0 + x1) / 2, h / 2, (z0 + z1) / 2); scene.add(m); return solid(x0, x1, z0, z1, 0, h) }
+  const gateIn = (id, x, z, color, ry = 0) => { const g = makeOpenGate(color); add(g, x, 0, z, ry); const block = ry ? solid(x - 0.4, x + 0.4, z - 3.4, z + 3.4, 0, 8) : solid(x - 3.4, x + 3.4, z - 0.4, z + 0.4, 0, 8); W.gates[id] = { mesh: g, open: false, block, y1: 8 }; post(x - 3.2, z, 0.25, 5); post(x + 3.2, z, 0.25, 5) }
+
+  // ── Funhouse & Mirror Maze (x 22..58, z 24..52) ──
+  {
+    wall(21.7, 22.3, 24, 52, 4, 0x3a1a3a); wall(57.7, 58.3, 24, 52, 4, 0x3a1a3a); wall(22, 36.6, 23.7, 24.3, 4, 0x3a1a3a); wall(43.4, 58, 23.7, 24.3, 4, 0x3a1a3a)
+    gateIn('funhouse', 40, 24, 0xc8142a)
+    const clown = makeClownFace(); add(clown, 40, 0, 23.6)
+    // the maze: 8 × 5 cells of 4 m, carved from a fixed seed
+    const NX = 8, NZ = 5, X0 = 24, Z0 = 28, C = 4, MR = rng(4242)
+    const open = {}, key = (a, b) => a < b ? a + '|' + b : b + '|' + a, idx = (i, j) => j * NX + i
+    const seen = new Set([idx(4, 0)]), stack = [[4, 0]]
+    while (stack.length) {
+      const [i, j] = stack[stack.length - 1], nb = [[i + 1, j], [i - 1, j], [i, j + 1], [i, j - 1]].filter(([a, b]) => a >= 0 && b >= 0 && a < NX && b < NZ && !seen.has(idx(a, b)))
+      if (!nb.length) { stack.pop(); continue }
+      const [a, b] = nb[Math.floor(MR() * nb.length)]; open[key(idx(i, j), idx(a, b))] = true; seen.add(idx(a, b)); stack.push([a, b])
+    }
+    // a few extra holes so there's more than one way round
+    for (let k = 0; k < 6; k++) { const i = Math.floor(MR() * (NX - 1)), j = Math.floor(MR() * NZ); open[key(idx(i, j), idx(i + 1, j))] = true }
+    const mirror = (x0, z0, x1, z1) => { const len = Math.hypot(x1 - x0, z1 - z0), m = makeMirror(len); add(m, (x0 + x1) / 2, 0, (z0 + z1) / 2, x0 === x1 ? Math.PI / 2 : 0); solid(Math.min(x0, x1) - 0.15, Math.max(x0, x1) + 0.15, Math.min(z0, z1) - 0.15, Math.max(z0, z1) + 0.15, 0, 3) }
+    for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) {
+      const x = X0 + i * C, z = Z0 + j * C
+      if (i < NX - 1 && !open[key(idx(i, j), idx(i + 1, j))]) mirror(x + C, z, x + C, z + C)
+      if (j < NZ - 1 && !open[key(idx(i, j), idx(i, j + 1))]) mirror(x, z + C, x + C, z + C)
+    }
+    for (let i = 0; i < NX; i++) { if (i !== 4) mirror(X0 + i * C, Z0, X0 + (i + 1) * C, Z0); mirror(X0 + i * C, Z0 + NZ * C, X0 + (i + 1) * C, Z0 + NZ * C) }
+    for (let j = 0; j < NZ; j++) { mirror(X0, Z0 + j * C, X0, Z0 + (j + 1) * C); mirror(X0 + NX * C, Z0 + j * C, X0 + NX * C, Z0 + (j + 1) * C) }
+    W.maze = { NX, NZ, X0, Z0, C, open, key, idx }
+    const cell = (i, j) => [X0 + i * C + C / 2, Z0 + j * C + C / 2]
+    for (const [n, i, j] of [[1, 0, 4], [2, 7, 4], [3, 0, 0], [4, 7, 1]]) { const [x, z] = cell(i, j); lamp('fun-' + n, 'funhouse', x, z) }
+    for (const [i, j] of [[2, 2], [5, 3]]) { const [x, z] = cell(i, j); hide('trunk', x + 1, z + 1) }
+    jar('j-fun1', ...cell(3, 2)); jar('j-fun2', ...cell(6, 4)); jar('j-fun3', ...cell(1, 1))
+    clue('diary', ...cell(2, 4)); clue('photos', ...cell(5, 1))
+    for (let k = 0; k < 10; k++) { const i = Math.floor(R() * NX), j = Math.floor(R() * NZ), [x, z] = cell(i, j); randTicket('fh' + k, () => x + (R() - 0.5) * 2, () => z + (R() - 0.5) * 2) }
+  }
+
+  // ── The Dark Ride (x -58..-22, z 24..52): a pitch-black building with a winding tunnel ──
+  {
+    const purple = 0x24142e
+    wall(-58.3, -57.7, 24, 52, 4.6, purple); wall(-22.3, -21.7, 24, 52, 4.6, purple); wall(-58, -43.4, 23.7, 24.3, 4.6, purple); wall(-36.6, -22, 23.7, 24.3, 4.6, purple)
+    gateIn('darkride', -40, 24, 0x6a2a8a)
+    const sign = new THREE.Mesh(new THREE.BoxGeometry(8, 1.2, 0.2), mat(0x3a0a2a)); sign.position.set(-40, 6.2, 23.6); scene.add(sign)
+    const roof = new THREE.Mesh(new THREE.BoxGeometry(36.6, 0.4, 28.6), mat(0x120a18)); roof.position.set(-40, 4.8, 38); scene.add(roof); solid(-58.3, -21.7, 23.7, 52.3, 4.6, 5.2)
+    // the serpentine tunnel walls
+    wall(-58, -28, 31.8, 32.2, 4.6, purple); wall(-52, -22, 38.8, 39.2, 4.6, purple); wall(-58, -28, 45.8, 46.2, 4.6, purple)
+    const track = [[-50, 28], [-25, 28], [-25, 35.5], [-55, 35.5], [-55, 42.5], [-25, 42.5], [-25, 49], [-55, 49]]
+    W.darkTrack = track
+    for (let k = 0; k < track.length - 1; k++) { const [x0, z0] = track[k], [x1, z1] = track[k + 1], len = Math.hypot(x1 - x0, z1 - z0), r = new THREE.Mesh(new THREE.BoxGeometry(x0 === x1 ? 0.8 : len + 0.8, 0.05, x0 === x1 ? len + 0.8 : 0.8), mat(0x2a2a30)); r.position.set((x0 + x1) / 2, 0.03, (z0 + z1) / 2); scene.add(r) }
+    W.rideCars = [0, 0.5].map((f, i) => { const m = makeRideCar(); scene.add(m); const h = { kind: 'car', x: 0, z: 0, mesh: m, label: 'Climb into the ride car', f, dir: 1, i }; W.hides.push(h); return h })
+    for (const [n, x, z] of [[1, -50, 30.6], [2, -30, 37.6], [3, -50, 44.4], [4, -30, 50.8]]) lamp('dark-' + n, 'darkride', x, z)
+    const GR = rng(66)
+    for (const [x, z, ry] of [[-45, 31.6, Math.PI], [-35, 32.4, 0], [-48, 38.6, Math.PI], [-30, 39.4, 0], [-40, 45.6, Math.PI], [-50, 46.4, 0], [-36, 51.6, Math.PI]]) { const f = makeGhostFlat(GR); add(f, x, 0.2, z, ry) }
+    W.popups = []
+    for (const [x, z] of [[-35, 33.2], [-45, 45.0], [-46, 51.0]]) { const pm = makePopup(); add(pm, x, 0, z); solid(x - 0.6, x + 0.6, z - 0.6, z + 0.6, 0, 0.95); W.popups.push({ x, z, mesh: pm, t: 0, cd: 0 }) }
+    hide('trunk', -30, 25.6)
+    jar('j-dark1', -56.5, 26); jar('j-dark2', -23.5, 44); jar('j-dark3', -56.5, 50.8)
+    clue('safety', -33, 25.4)
+    for (let k = 0; k < 10; k++) { const [x, z] = track[1 + Math.floor(R() * 6)]; randTicket('dr' + k, () => x + (R() - 0.5) * 6, () => z + (R() - 0.5) * 3) }
+  }
+
+  // ── The Roller Coaster (x 13..86, z -96..-34) ──
+  {
+    wall(13, 21.6, -34.3, -33.7, 3, 0x2a1a1a); wall(26.4, 86, -34.3, -33.7, 3, 0x2a1a1a)
+    for (let x = 17; x < 86; x += 8) if (x < 21 || x > 27) add(makeFence(8), x, 0, -34)
+    gateIn('coaster', 24, -34, 0xd8b040)
+    const arch = new THREE.Mesh(new THREE.TorusGeometry(3.4, 0.3, 4, 16, Math.PI), mat(0xd8b040)); arch.position.set(24, 5.6, -34); scene.add(arch)
+    const CX = 52, CZ = -66, RX = 25, RZ = 21, N = 110
+    const hAt = (th) => 0.2 + 7.75 * Math.sin((th - Math.PI / 2) / 2) ** 2
+    const pts = []
+    for (let k = 0; k < N; k++) { const th = Math.PI / 2 + k / N * Math.PI * 2; pts.push({ x: CX + RX * Math.cos(th), z: CZ + RZ * Math.sin(th), y: hAt(th), th }) }
+    W.coaster = { CX, CZ, RX, RZ, N, pts, hAt }
+    for (let k = 0; k < N; k++) {
+      const a = pts[k], b = pts[(k + 1) % N], len = Math.hypot(b.x - a.x, b.z - a.z)
+      const piece = makeTrackPiece(len + 0.1); piece.position.set((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2); piece.lookAt(b.x, b.y, b.z); scene.add(piece)
+      W.boxes.push({ x0: a.x - 0.75, x1: a.x + 0.75, z0: a.z - 0.75, z1: a.z + 0.75, y0: a.y - 0.22, y1: a.y, tag: 'track' })
+      if (k % 3 === 0 && a.y > 1) { const s0 = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.14, a.y, 5), mat(0x4a4a58)); s0.position.set(a.x, a.y / 2, a.z); scene.add(s0); W.circles.push({ x: a.x, z: a.z, r: 0.14, y0: 0, y1: a.y - 0.3 }) }
+    }
+    // the station, the two lookout platforms and the ladders of crates up to them
+    const station = new THREE.Group(); station.add(at(new THREE.Mesh(new THREE.BoxGeometry(10, 3, 0.3), mat(0x5a1a2a)), 0, 1.5, -1.5)); station.add(at(new THREE.Mesh(new THREE.BoxGeometry(10.6, 0.3, 3.6), mat(0x3a0a1a)), 0, 3.1, 0)); add(station, CX, 0, CZ + RZ + 3.2)
+    solid(CX - 5, CX + 5, CZ + RZ + 1.5, CZ + RZ + 1.9, 0, 3)
+    for (const [x, z, w, d, h] of [[52, -90.6, 5, 3, 7.95], [80.6, -66, 3, 5, 4.15]]) { add(makePlatform(w, d, h), x, 0, z); solid(x - w / 2, x + w / 2, z - d / 2, z + d / 2, h - 0.2, h) }
+    for (const [x, z, s2, h] of [[83.4, -59.4, 1.4, 1.4], [83.4, -62.4, 1.4, 2.8], [60, -93.4, 1.4, 1.6], [57, -93.4, 1.4, 3.2], [54.2, -93.6, 1.4, 4.8], [49.6, -93.4, 1.4, 6.4]]) { add(makeCrate(s2, h, s2), x, 0, z); solid(x - s2 / 2, x + s2 / 2, z - s2 / 2, z + s2 / 2, 0, h) }
+    lamp('cst-1', 'coaster', 44, -62); lamp('cst-2', 'coaster', 61, -71); lamp('cst-3', 'coaster', 53.4, -91, { y: 7.95 }); lamp('cst-4', 'coaster', 80.6, -67.8, { y: 4.15 })
+    hide('cart', 30, -40, 0.4); hide('can', 40, -76); hide('trunk', 70, -88)
+    jar('j-cst1', 50.4, -91.2, 7.95); jar('j-cst2', 80.6, -64.2, 4.15); jar('j-cst3', 34, -82)
+    clue('blueprint', 47, -40.2)
+    for (let k = 0; k < 10; k++) randTicket('cs' + k, () => 18 + R() * 64, () => -92 + R() * 54)
+    for (const k of [20, 45, 70]) { const q = pts[k]; ticket('cs-track' + k, q.x, q.z, q.y) }
+  }
+
   // scattered dead trees + balloons stuck in them
   for (let i = 0; i < 26; i++) {
     let x, z; do { x = (R() - 0.5) * 160; z = -95 + R() * 140 } while (areaAt(x, z) !== 'plaza' || Math.hypot(x, z) < 24 || Math.abs(x) < 8 || (Math.abs(z + 10) < 6))
@@ -166,7 +260,7 @@ export function floorAt(W, x, z, y, r = 0) {
 // push a body (radius r, feet at y, height h) out of walls. px/pz: where it was last frame
 export function collide(W, x, z, y, r, h, px, pz) {
   for (const b of W.boxes) {
-    if (y >= b.y1 - 0.05 || y + h <= b.y0) continue
+    if (y >= b.y1 - 0.26 || y + h <= b.y0) continue // small steps you can just walk up
     if (x > b.x0 - r && x < b.x1 + r && z > b.z0 - r && z < b.z1 + r) {
       const dl = x - (b.x0 - r), dr = b.x1 + r - x, dn = z - (b.z0 - r), ds = b.z1 + r - z, m = Math.min(dl, dr, dn, ds)
       if (m === dl) x = b.x0 - r; else if (m === dr) x = b.x1 + r; else if (m === dn) z = b.z0 - r; else z = b.z1 + r

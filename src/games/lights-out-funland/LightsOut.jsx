@@ -5,7 +5,7 @@
 import { useEffect, useRef, useState, useCallback } from 'react'
 import { Link } from 'react-router-dom'
 import styles from './LightsOut.module.css'
-import { SAVE_KEY, DIFFICULTY, AREAS, PART1_AREAS, HUNTERS, UPGRADES, CLUES, JARS, newSave } from './data.js'
+import { SAVE_KEY, DIFFICULTY, AREAS, OPEN_AREAS, HUNTERS, UPGRADES, CLUES, JARS, newSave } from './data.js'
 import { createGame } from './game.js'
 import { audio, sfx, setMuted, isMuted, stopMusic } from './sound.js'
 import { earn } from '../../hub/coins.js'
@@ -22,7 +22,7 @@ export default function LightsOut() {
   useEffect(() => () => stopMusic(), [])
   if (screen === 'setup') return <Setup onDone={(s) => { localStorage.setItem(SAVE_KEY, JSON.stringify(s)); setSave(s); setScreen('play') }} onBack={() => setScreen('title')} />
   if (screen === 'play' && save) return <Play save={save} onQuit={() => { stopMusic(); setSave(loadSave()); setScreen('title') }} />
-  const lit = save ? PART1_AREAS.filter(a => save.areasLit[a]).length : 0
+  const lit = save ? OPEN_AREAS.filter(a => save.areasLit[a]).length : 0
   return (
     <div className={styles.page}>
       <div className={styles.title}>
@@ -34,7 +34,7 @@ export default function LightsOut() {
           : <div className={styles.row}><span>Start over? Your current game will be gone.</span><button className={styles.btn} onClick={() => { setSure(false); setScreen('setup') }}>Yes</button><button className={styles.btn} onClick={() => setSure(false)}>No</button></div>}
         <div className={styles.row}><button className={styles.btn} onClick={() => { setMuted(!muted); setMute(!muted) }}>{muted ? '🔇 Sound off' : '🔊 Sound on'}</button><Link className={styles.back} to="/">← Back to GameHub</Link></div>
         <p className={styles.warn}>⚠️ This game is REALLY scary. Jump scares! Play with the lights on (or don't).</p>
-        <p className={styles.small}>Part 1 of 3: the Plaza, the Midway, the Carousel and the Big Top.</p>
+        <p className={styles.small}>Parts 1 &amp; 2 of 3: the Midway, the Carousel, the Big Top, the Funhouse &amp; Mirror Maze, the Dark Ride and the Roller Coaster.</p>
       </div>
     </div>
   )
@@ -79,8 +79,9 @@ function Play({ save, onQuit }) {
       else if (ev.type === 'flash') setFlash(Date.now())
       else if (ev.type === 'float') { const f = { id: Math.random(), text: ev.text }; setFloats(l => [...l, f]); later(() => setFloats(l => l.filter(x => x !== f)), 1600) }
       else if (ev.type === 'jar') { showBanner({ big: '✦ A LOST FIREFLY! ✦', small: `It joins your swarm and glows with you. (${ev.count} of ${JARS} rescued · +3 tickets)` }, 3000); earn('funland-jar-' + ev.count, 3) }
-      else if (ev.type === 'areaLit') { showBanner({ big: `${AREAS[ev.id].name.toUpperCase()} IS LIT!`, small: { midway: 'Grinny stops smiling… and shuffles off through the STAFF ONLY door. The gate to the Carousel swings open!', carousel: 'The carousel spins and the music plays. Gallop climbs back on its pole. The Big Top tent flap opens…', bigtop: 'The Big Top blazes with light! The Ringmaster takes a bow… and is gone.' }[ev.id], gold: true }, 7000); earn('funland-' + ev.id, 15) }
-      else if (ev.type === 'part1') { showBanner({ big: '3 OF 9 AREAS LIT', small: 'Deep inside the park, the STAFF ONLY door behind the prize wall creaks open, just a crack. Something back there is still smiling. (Part 2 is coming!)', gold: true }, 10000); earn('funland-part1', 40) }
+      else if (ev.type === 'areaLit') { showBanner({ big: `${AREAS[ev.id].name.toUpperCase()} IS LIT!`, small: { midway: 'Grinny stops smiling… and shuffles off through the STAFF ONLY door. The gate to the Carousel swings open!', carousel: 'The carousel spins and the music plays. Gallop climbs back on its pole. The Big Top tent flap opens…', bigtop: 'The Big Top blazes with light! The Ringmaster takes a bow… and is gone. Over by the Funhouse, a giant clown face lights up…', funhouse: 'Every mirror lights up at once, and your Reflection SHATTERS into a million sparkles. The Dark Ride\'s doors creak open…', darkride: 'Light floods the tunnel. Somewhere in the dark, the breathing stops. The Roller Coaster gate rattles open…', coaster: 'The coaster lights up from end to end and the Runaway Car rolls into the station… and finally stops.' }[ev.id], gold: true }, 7000); earn('funland-' + ev.id, 15) }
+      else if (ev.type === 'part2') { showBanner({ big: '6 OF 9 AREAS LIT', small: 'Far away, behind the prize wall, the STAFF ONLY door swings wide open. The Everlight statue flickers, brighter than ever. Something backstage has noticed you. (Part 3 is coming!)', gold: true }, 11000); earn('funland-part2', 50) }
+      else if (ev.type === 'part1') { showBanner({ big: '3 OF 9 AREAS LIT', small: 'Deep inside the park, the STAFF ONLY door behind the prize wall creaks open, just a crack. And across the plaza, the Funhouse gate swings open…', gold: true }, 10000); earn('funland-part1', 40) }
       else if (ev.type === 'spotted') { /* handled by HUD threat */ }
     })
     g.setPixel(pixel); g.setBright(bright); gameRef.current = g; window.__funland = g
@@ -97,7 +98,7 @@ function Play({ save, onQuit }) {
     {hud && <>
       <div className={styles.dark} style={{ opacity: (hud.glow === 1 ? 0.35 : hud.glow === 2 ? 0.15 : 0.05) * [1.4, 1, 0.4][bright] }} />
       {hud.threat?.lvl === 2 && <div className={styles.danger} />}
-      {hud.hidden && <div className={styles.hiding}><div className={styles.slit} /><span>Hiding in the {({ can: 'trash can', cart: 'popcorn cart', bench: 'bench shadows', trunk: 'costume trunk', cannon: 'circus cannon' })[hud.hidden]}… shh. (E to come out)</span></div>}
+      {hud.hidden && <div className={styles.hiding}><div className={styles.slit} /><span>Hiding in the {({ can: 'trash can', cart: 'popcorn cart', bench: 'bench shadows', trunk: 'costume trunk', cannon: 'circus cannon', car: 'ride car (it carries you along the track)' })[hud.hidden]}… shh. (E to come out)</span></div>}
       <div key={flash} className={styles.flash} />
       {!overlay && locked && !hud.hidden && <div className={styles.cross}>·</div>}
       <div className={styles.bars}>
@@ -191,11 +192,14 @@ function ParkMap({ save, hud }) {
     area('midway', () => { x.beginPath(); const [p0, q0] = P(-12, -92), [p1, q1] = P(12, -21); x.rect(p0, q0, p1 - p0, q1 - q0) }, 0, -56)
     area('carousel', () => { x.beginPath(); x.arc(...P(52, -10), 21 * s, 0, 7) }, 52, -34)
     area('bigtop', () => { x.beginPath(); x.arc(...P(-55, -10), 22 * s, 0, 7) }, -55, -35)
-    for (const [id, lx, lz] of [['funhouse', 40, 30], ['darkride', -40, 32], ['storybook', 66, 42], ['aquarium', -66, 44], ['coaster', 10, -97]]) area(id, () => { x.beginPath(); x.arc(...P(lx, lz), 12, 0, 7) }, lx, lz + 8)
+    area('funhouse', () => { x.beginPath(); const [p0, q0] = P(22, 24), [p1, q1] = P(58, 52); x.rect(p0, q0, p1 - p0, q1 - q0) }, 40, 40)
+    area('darkride', () => { x.beginPath(); const [p0, q0] = P(-58, 24), [p1, q1] = P(-22, 52); x.rect(p0, q0, p1 - p0, q1 - q0) }, -40, 40)
+    area('coaster', () => { x.beginPath(); x.ellipse(...P(52, -66), 27 * s, 23 * s, 0, 0, 7) }, 52, -66)
+    for (const [id, lx, lz] of [['storybook', 72, 44], ['aquarium', -72, 46]]) area(id, () => { x.beginPath(); x.arc(...P(lx, lz), 12, 0, 7) }, lx, lz + 8)
     x.fillStyle = '#d8ff7a'; x.beginPath(); x.arc(...P(0, 0), 8, 0, 7); x.fill(); x.fillStyle = '#c8d8a8'; x.fillText('the Everlight', ...P(0, 6))
     if (hud?.pos) { const [px, pz] = P(hud.pos.x, hud.pos.z); x.save(); x.translate(px, pz); x.rotate(-hud.pos.yaw); x.fillStyle = '#ffd84a'; x.beginPath(); x.moveTo(0, -9); x.lineTo(6, 6); x.lineTo(-6, 6); x.closePath(); x.fill(); x.restore() }
   }, [save, hud])
-  return <div className={styles.mapWrap}><canvas ref={ref} width={600} height={500} className={styles.mapCanvas} /><p className={styles.dim}>The yellow arrow is you. Light every lamp in an area to light it up.</p></div>
+  return <div className={styles.mapWrap}><canvas ref={ref} width={600} height={500} className={styles.mapCanvas} /><p className={styles.dim}>The yellow arrow is you. Light every lamp in an area to light it up. Each lit area opens the next gate.</p></div>
 }
 function Shop({ g, save, rerender }) {
   const [say, setSay] = useState('*ding ding* Welcome, little light! Tickets for treasures! Treasures for tickets! Everything you need to stay… un-caught.')

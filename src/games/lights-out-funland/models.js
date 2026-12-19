@@ -300,3 +300,84 @@ export function makeSwitch() {
   g.add(at(box(0.5, 0.15, 0.05, mat(0xffd84a, { basic: true })), 0, 0.95, 0.16))
   return g
 }
+
+// ── part 2 ──
+// your Reflection: a firefly like you, but its light is DARK
+export function makeReflection() {
+  const g = new THREE.Group(), P = {}
+  const body = mat(0x120818), dark = mat(0x5a1a8a, { basic: true, unique: true }); P.glow = dark
+  g.add(at(sph(0.09, body, 6, 5), 0, 0.3, 0))
+  g.add(at(sph(0.11, dark, 6, 5), 0, 0.28, -0.13))
+  g.add(at(sph(0.32, mat(0x8a2aff, { basic: true, opacity: 0.22, add: true }), 8, 6), 0, 0.28, -0.13))
+  P.eyes = mat(0xffffff, { basic: true, unique: true })
+  g.add(at(sph(0.022, P.eyes, 4, 3), -0.04, 0.33, 0.08)); g.add(at(sph(0.022, P.eyes, 4, 3), 0.04, 0.33, 0.08))
+  for (const s of [-1, 1]) { const w = at(box(0.2, 0.01, 0.08, mat(0x3a1a4a, { opacity: 0.6 })), s * 0.12, 0.36, 0); w.rotation.z = s * 0.4; g.add(w); P[s < 0 ? 'wL' : 'wR'] = w }
+  g.userData.parts = P
+  return g
+}
+export function makeMirror(w, h = 3) {
+  const g = new THREE.Group()
+  g.add(at(box(w, h, 0.12, mat(0x8a98b8, { emissive: 0x1a2030 })), 0, h / 2, 0))
+  g.add(at(box(w - 0.2, h - 0.25, 0.14, mat(0xc8d8f0, { emissive: 0x303848 })), 0, h / 2, 0))
+  g.add(at(box(w, 0.12, 0.2, mat(0xd8b040)), 0, h, 0))
+  return g
+}
+export function makeClownFace() {
+  const g = new THREE.Group()
+  const face = mat(0xf0e8e0), red = mat(0xc8142a), dark = mat(0x0a0a10, { basic: true })
+  g.add(at(cyl(4.2, 4.2, 0.5, face, 20), 0, 6, 0)); g.children[0].rotation.x = Math.PI / 2
+  g.add(at(sph(0.8, red, 8, 6), 0, 6, 0.5))
+  for (const s of [-1, 1]) { g.add(at(sph(0.8, dark, 8, 6), s * 1.6, 7.4, 0.3)); g.add(at(cone(0.5, 1.2, mat(0x2a6ad8), 4), s * 1.6, 8.8, 0.3)); g.add(at(sph(1.2, mat(0xff6a2a), 7, 5), s * 3.8, 8.2, 0)) }
+  const lip = new THREE.Mesh(new THREE.TorusGeometry(2.6, 0.35, 6, 18, Math.PI), red); lip.rotation.z = Math.PI; lip.position.set(0, 4.2, 0.35); g.add(lip)
+  return g
+}
+export function makeTrackPiece(len) {
+  const g = new THREE.Group(), steel = mat(0x5a5a68), wood = mat(0x4a3a2a)
+  g.add(at(box(1.6, 0.16, len, wood), 0, -0.08, 0))
+  for (const s of [-0.6, 0.6]) g.add(at(box(0.1, 0.12, len, steel), s, 0.04, 0))
+  return g
+}
+export function makeCoasterCar() {
+  const g = new THREE.Group(), P = {}
+  const red = mat(0x9a1a2a), dark = mat(0x1a1a22), gold = mat(0xd8b040)
+  g.add(at(box(1.3, 0.7, 2, red), 0, 0.55, 0)); g.add(at(box(1.1, 0.2, 1.5, dark), 0, 0.95, -0.2))
+  for (const [x, z] of [[-0.6, 0.7], [0.6, 0.7], [-0.6, -0.7], [0.6, -0.7]]) { const w = at(cyl(0.2, 0.2, 0.15, dark, 8), x, 0.2, z); w.rotation.z = Math.PI / 2; g.add(w) }
+  for (let i = 0; i < 6; i++) g.add(at(box(0.12, 0.22, 0.05, mat(0xf0e8d0)), -0.36 + i * 0.145, 0.4, 1.02))
+  P.eyes = mat(0xfff2b0, { basic: true, unique: true })
+  for (const s of [-1, 1]) g.add(at(sph(0.13, P.eyes, 6, 5), s * 0.42, 0.72, 1.02))
+  P.beam = new THREE.Mesh(new THREE.ConeGeometry(2.4, 10, 12, 1, true), new THREE.MeshBasicMaterial({ color: 0xfff2b0, transparent: true, opacity: 0.08, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }))
+  P.beam.rotation.x = -Math.PI / 2; P.beam.position.set(0, 0.7, 6); g.add(P.beam)
+  g.add(at(box(1.35, 0.08, 0.08, gold), 0, 0.92, 0.98))
+  g.userData.parts = P
+  return g
+}
+export function makeRideCar() {
+  const g = new THREE.Group(), body = mat(0x3a1a4a), trim = mat(0xd8b040)
+  g.add(at(box(1.4, 0.6, 1.2, body), 0, 0.45, 0)); g.add(at(box(1.4, 1.1, 0.2, body), 0, 0.9, -0.5))
+  g.add(at(box(1.45, 0.08, 1.25, trim), 0, 0.78, 0))
+  g.add(at(sph(0.12, mat(0xff3a3a, { basic: true }), 5, 4), -0.5, 1.5, -0.5)); g.add(at(sph(0.12, mat(0xff3a3a, { basic: true }), 5, 4), 0.5, 1.5, -0.5))
+  return g
+}
+export function makeGhostFlat(rnd = Math.random) {
+  const g = new THREE.Group(), m = mat(0xe8e0f0, { side: THREE.DoubleSide, emissive: 0x1a1a2a })
+  const shape = new THREE.Shape(); shape.moveTo(-0.7, 0); shape.lineTo(-0.7, 1.6); shape.quadraticCurveTo(-0.7, 2.6, 0, 2.6); shape.quadraticCurveTo(0.7, 2.6, 0.7, 1.6); shape.lineTo(0.7, 0); for (let i = 0; i < 4; i++) shape.lineTo(0.7 - (i + 0.5) * 0.35, i % 2 ? 0 : 0.3)
+  g.add(new THREE.Mesh(new THREE.ShapeGeometry(shape), m))
+  const black = mat(0x050505, { basic: true, side: THREE.DoubleSide })
+  for (const x of [-0.25, 0.25]) g.add(at(new THREE.Mesh(new THREE.CircleGeometry(0.14, 8), black), x, 1.95, 0.02))
+  g.add(at(new THREE.Mesh(new THREE.CircleGeometry(0.2 + rnd() * 0.1, 8), black), 0, 1.45, 0.02))
+  return g
+}
+// a skeleton that pops up out of a crate when you walk past
+export function makePopup() {
+  const g = new THREE.Group(), P = {}
+  g.add(at(box(1.2, 0.9, 1.2, mat(0x4a3a2a)), 0, 0.45, 0))
+  P.lid = at(box(1.25, 0.1, 1.25, mat(0x3a2a1a)), 0, 0.92, 0); g.add(P.lid)
+  P.skel = new THREE.Group(); P.skel.position.y = -1.2; g.add(P.skel)
+  const b = mat(0xe8e0c8)
+  P.skel.add(at(box(0.5, 0.55, 0.45, b), 0, 1.9, 0)); P.skel.add(at(box(0.12, 0.8, 0.12, b), 0, 1.3, 0))
+  for (let i = 0; i < 3; i++) P.skel.add(at(box(0.6, 0.06, 0.3, b), 0, 1.55 - i * 0.15, 0))
+  const eye = mat(0xff2020, { basic: true }); P.skel.add(at(sph(0.07, eye, 4, 3), -0.12, 1.95, 0.23)); P.skel.add(at(sph(0.07, eye, 4, 3), 0.12, 1.95, 0.23))
+  for (const s of [-1, 1]) { const a = at(box(0.08, 0.7, 0.08, b), s * 0.4, 1.6, 0.15); a.rotation.z = s * 0.9; P.skel.add(a) }
+  g.userData.parts = P
+  return g
+}

@@ -38,7 +38,25 @@ function noise(d = 0.2, vol = 0.2, freq = 1200, q = 1, delay = 0, sweep = 0, bus
 // a sound from somewhere in the world: quieter when far away
 export function far(fn, dist, max = 30) { const v = Math.max(0, 1 - dist / max); if (v > 0.05) fn(v) }
 
+// a breath from one side: pan -1 = left, 1 = right
+function breathAt(pan, vol, fast) {
+  const c = audio(); if (!c) return
+  if (!noiseBuf) { noiseBuf = c.createBuffer(1, c.sampleRate * 2, c.sampleRate); const a = noiseBuf.getChannelData(0); for (let i = 0; i < a.length; i++) a[i] = Math.random() * 2 - 1 }
+  for (const [delay, d, f] of [[0, fast ? 0.35 : 0.6, 700], [fast ? 0.42 : 0.75, fast ? 0.3 : 0.55, 500]]) {
+    const t = c.currentTime + delay, s = c.createBufferSource(), fl = c.createBiquadFilter(), g = c.createGain(), pn = c.createStereoPanner ? c.createStereoPanner() : null
+    s.buffer = noiseBuf; fl.type = 'bandpass'; fl.frequency.value = f; fl.Q.value = 0.9
+    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.22 * vol, t + d * 0.4); g.gain.linearRampToValueAtTime(0.0001, t + d)
+    s.connect(fl).connect(g); if (pn) { pn.pan.value = pan; g.connect(pn).connect(master) } else g.connect(master)
+    s.start(t); s.stop(t + d + 0.05)
+  }
+}
 export const sfx = {
+  breath: (pan, vol, fast) => breathAt(pan, vol, fast),
+  listenerShriek: () => { noise(0.7, 0.25, 3000, 2, 0, -2200); tone(900, 0.6, 'sawtooth', 0.06, -600) },
+  mirrorCrack: () => { noise(0.08, 0.3, 5000, 3); noise(0.3, 0.2, 3000, 1, 0.05, -1500); [2600, 2100, 3100].forEach((f, i) => tone(f, 0.25, 'sine', 0.04, -300, i * 0.04)) },
+  clack: (v = 1) => noise(0.04, 0.12 * v, 1800, 5),
+  coasterScream: () => { tone(500, 0.9, 'sawtooth', 0.07, 500); noise(0.8, 0.12, 2500, 1, 0, 1000) },
+  popup: () => { noise(0.15, 0.35, 900, 1); tone(140, 0.4, 'square', 0.12, -60); [1200, 900, 1500].forEach((f, i) => tone(f, 0.12, 'square', 0.06, 0, 0.05 + i * 0.08)) },
   click: () => tone(700, 0.05, 'square', 0.04),
   glow: (up) => tone(up ? 700 : 500, 0.12, 'sine', 0.06, up ? 400 : -250),
   flash: () => { noise(0.5, 0.3, 5000, 0.5, 0, -4000); tone(2000, 0.4, 'sine', 0.1, -1500) },
@@ -113,6 +131,26 @@ const SONGS = {
     if (i % 4 === 0) noise(0.1, 0.12, 160, 1, 0, 0, musicBus)
   } },
   silence: { bpm: 30, beat() {} },
+  // the funhouse: a wonky, cheerful organ that is NOT okay
+  funhouse: { bpm: 132, beat(i) {
+    const mel = [72, 74, 76, 72, 79, null, 77, 76, 74, 71, 67, null, 69, 71, 72, null], m = mel[i % 16]
+    if (m) tone(N(m) * (1 + Math.sin(i * 1.3) * 0.02), 0.18, 'square', 0.022, 0, 0, musicBus)
+    if (i % 2 === 0) tone(N(i % 4 ? 43 : 36) * wob(), 0.15, 'triangle', 0.05, 0, 0, musicBus)
+    if (i % 16 === 14) tone(N(84), 0.4, 'sine', 0.03, -400, 0, musicBus)
+  } },
+  // the dark ride: almost silence. A drone, a far-off bell, a drip
+  darkride: { bpm: 40, beat(i) {
+    if (i % 8 === 0) pad(N(30), 12, 0.05, 'sawtooth', 0, -12)
+    if (i % 12 === 6) tone(N(67) * wob(), 2.5, 'sine', 0.02, -6, 0, musicBus)
+    if (Math.random() < 0.25) tone(2400 + Math.random() * 800, 0.06, 'sine', 0.025, -1200, 0, musicBus)
+  } },
+  // the coaster: the clank of the lift chain and a frantic tune
+  coaster: { bpm: 150, beat(i) {
+    noise(0.03, 0.05, 1500, 5, 0, 0, musicBus)
+    const mel = [64, 67, 71, 72, 71, 67, 64, 62, 60, 64, 67, 69, 67, 64, 62, 59], m = mel[i % 16]
+    if (i % 2 === 0) tone(N(m) * wob(), 0.2, 'triangle', 0.03, 0, 0, musicBus)
+    if (i % 4 === 0) tone(N(40), 0.25, 'sawtooth', 0.05, 0, 0, musicBus)
+  } },
 }
 let song = null, songName = null, beatI = 0, timer = null
 export function setMusic(name) {
