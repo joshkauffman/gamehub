@@ -97,7 +97,39 @@ export function makeMonster(type) {
     const crack = at(box(0.02, 0.12, 0.02, blk), 0.12, 0.12, 0.2); crack.rotation.z = 0.5; P.head.add(crack)
     g.add(at(cone(0.32, 0.7, dress, 8), 0, 0.5, 0))
     g.add(at(box(0.07, 0.2, 0.07, porcelain), -0.09, 0.08, 0)); g.add(at(box(0.07, 0.2, 0.07, porcelain), 0.09, 0.08, 0))
-    P.eyeGlow = new THREE.PointLight(0xff2040, 0, 3) // reserved: not added (keeps light count low)
+  } else if (type === 'painting') {
+    const wood = mat(0x6a4a20, { emissive: 0x2a1a08 }), canvas = mat(0x2a3a4a)
+    g.add(at(box(0.08, 1.4, 0.08, mat(0x3a2818)), -0.4, 0.7, -0.2)); g.add(at(box(0.08, 1.4, 0.08, mat(0x3a2818)), 0.4, 0.7, -0.2))
+    g.add(at(box(1.5, 1.9, 0.12, wood), 0, 1.9, 0)); g.add(at(box(1.25, 1.65, 0.05, canvas), 0, 1.9, 0.06))
+    const face = mat(0xc8a888); g.add(at(sph(0.38, face, 7, 5), 0, 2.05, 0.1)); g.children[g.children.length - 1].scale.z = 0.3
+    g.add(at(box(0.9, 0.5, 0.05, mat(0x5a1a2a)), 0, 1.45, 0.09))
+    P.eyes = mat(0x111111, { basic: true, unique: true })
+    P.eyeL = at(sph(0.07, P.eyes, 5, 4), -0.13, 2.1, 0.22); P.eyeR = at(sph(0.07, P.eyes, 5, 4), 0.13, 2.1, 0.22); g.add(P.eyeL, P.eyeR)
+  } else if (type === 'armor') {
+    const steel = mat(0x5a5e68), dark = mat(0x2a2c32)
+    P.head = at(box(0.48, 0.55, 0.5, steel), 0, 1.85, 0); g.add(P.head)
+    P.head.add(at(box(0.36, 0.06, 0.05, glow(0x6affd0)), 0, 0.03, 0.26)); P.head.add(at(cone(0.08, 0.4, mat(0x8a1a2a), 4), 0, 0.45, 0))
+    g.add(at(box(0.72, 0.8, 0.42, steel), 0, 1.25, 0)); g.add(at(box(0.62, 0.2, 0.38, dark), 0, 0.8, 0))
+    P.legL = new THREE.Group(); P.legL.position.set(-0.17, 0.75, 0); P.legL.add(at(box(0.24, 0.75, 0.28, steel), 0, -0.375, 0)); g.add(P.legL)
+    P.legR = new THREE.Group(); P.legR.position.set(0.17, 0.75, 0); P.legR.add(at(box(0.24, 0.75, 0.28, steel), 0, -0.375, 0)); g.add(P.legR)
+    P.armL = new THREE.Group(); P.armL.position.set(-0.48, 1.55, 0); P.armL.add(at(box(0.2, 0.75, 0.22, steel), 0, -0.35, 0)); P.armL.add(at(box(0.1, 0.9, 0.6, dark), -0.12, -0.5, 0.1)); g.add(P.armL)
+    P.armR = new THREE.Group(); P.armR.position.set(0.48, 1.55, 0); P.armR.add(at(box(0.2, 0.75, 0.22, steel), 0, -0.35, 0)); P.armR.add(at(box(0.08, 1.3, 0.08, mat(0xa8acb8)), 0, -0.6, 0.5)); P.armR.children[1].rotation.x = 1.2; g.add(P.armR)
+  } else if (type === 'fireskull') {
+    const bone = mat(0xe8d8b8, { emissive: 0x6a2a00 })
+    P.skull = at(box(0.42, 0.4, 0.42, bone), 0, 1.6, 0); g.add(P.skull)
+    eyes(P.skull, 0.03, 0.21, 0.1, 0.07, 0xffe040)
+    P.skull.add(at(box(0.3, 0.1, 0.1, glow(0x200800)), 0, -0.13, 0.2))
+    P.flame = at(cone(0.3, 0.9, mat(0xff6a10, { basic: true, opacity: 0.8 }), 6), 0, 1.65, -0.4); P.flame.rotation.x = -1.3; g.add(P.flame)
+    g.add(at(sph(0.55, mat(0xff8a20, { basic: true, opacity: 0.2, add: true }), 7, 5), 0, 1.6, 0))
+  } else if (type === 'mimic') {
+    const wood = mat(0x5a3a1e), band = mat(0xb08a3a)
+    g.add(at(box(1.0, 0.55, 0.65, wood), 0, 0.28, 0))
+    P.lid = new THREE.Group(); P.lid.position.set(0, 0.55, -0.32); g.add(P.lid)
+    P.lid.add(at(box(1.0, 0.25, 0.65, wood), 0, 0.12, 0.32)); P.lid.add(at(box(1.04, 0.08, 0.1, band), 0, 0.12, 0.6))
+    const tooth = mat(0xf0f0e0)
+    for (let i = 0; i < 6; i++) { const t = at(cone(0.05, 0.14, tooth, 4), -0.4 + i * 0.16, -0.02, 0.6); t.rotation.x = Math.PI; P.lid.add(t); g.add(at(cone(0.05, 0.14, tooth, 4), -0.4 + i * 0.16, 0.6, 0.28)) }
+    P.tongue = at(box(0.25, 0.05, 0.5, mat(0xc83a5a)), 0, 0.55, 0.45); P.tongue.visible = false; g.add(P.tongue)
+    P.eyesM = mat(0x000000, { basic: true, unique: true }); P.lid.add(at(sph(0.06, P.eyesM, 4, 3), -0.2, 0.2, 0.62)); P.lid.add(at(sph(0.06, P.eyesM, 4, 3), 0.2, 0.2, 0.62))
   }
   g.userData.parts = P; g.userData.type = type
   return g
@@ -223,6 +255,23 @@ export function makeViewModel(hero) {
     w.add(at(sph(0.08, mat(0xb08aff, { basic: true }), 6, 4), 0, 0, -0.78))
   } else if (hero === 'thief') {
     w.add(at(box(0.04, 0.03, 0.45, mat(0xc8ccd4, { emissive: 0x202428 })), 0, 0, -0.25)); w.add(at(box(0.12, 0.04, 0.04, mat(0x2a2a2a)), 0, 0, 0)); w.add(at(box(0.04, 0.04, 0.14, mat(0x4a2a1a)), 0, 0, 0.08))
+  } else if (hero === 'knight') {
+    w.add(at(box(0.08, 0.08, 1.2, mat(0xd0d4e0, { emissive: 0x30343c })), 0, 0, -0.6)); w.add(at(box(0.35, 0.06, 0.06, mat(0xb08a3a)), 0, 0, 0)); w.add(at(box(0.06, 0.06, 0.22, mat(0x3a2818)), 0, 0, 0.13))
+    P.shield = new THREE.Group(); g.add(P.shield)
+    P.shield.add(at(box(0.6, 0.75, 0.06, mat(0x3a4a8a)), 0, 0, 0)); P.shield.add(at(box(0.12, 0.6, 0.08, mat(0xd8c060)), 0, 0, 0.02)); P.shield.add(at(box(0.45, 0.12, 0.08, mat(0xd8c060)), 0, 0.08, 0.02))
+    P.shield.position.set(-0.55, -0.55, -0.7); P.shield.scale.setScalar(0.55)
+  } else if (hero === 'werewolf') {
+    w.add(at(box(0.05, 0.3, 0.05, mat(0x6a4a2a)), 0, 0, -0.2)); w.add(at(box(0.25, 0.05, 0.05, mat(0x6a4a2a)), 0, 0.15, -0.2))
+    P.claws = new THREE.Group(); g.add(P.claws)
+    const fur = mat(0x4a3a30), claw = mat(0xf0e8d8)
+    for (const sx of [-1, 1]) { const paw = new THREE.Group(); paw.position.set(sx * 0.4, -0.38, -0.6); paw.add(at(box(0.22, 0.2, 0.4, fur), 0, 0, 0)); for (let i = 0; i < 3; i++) { const c = at(cone(0.03, 0.2, claw, 4), -0.07 + i * 0.07, 0, -0.27); c.rotation.x = -Math.PI / 2; paw.add(c) } P.claws.add(paw) }
+    P.claws.visible = false
+  } else if (hero === 'inventor') {
+    w.add(at(box(0.07, 0.07, 0.7, mat(0x8a8e98)), 0, 0, -0.3)); w.add(at(box(0.2, 0.08, 0.14, mat(0x8a8e98)), 0, 0, -0.68))
+    P.toaster = at(box(0.16, 0.12, 0.12, mat(0xc8ccd4, { emissive: 0x202020 })), 0.03, -0.09, -0.5); w.add(P.toaster)
+  } else if (hero === 'priest') {
+    w.add(at(cyl(0.03, 0.03, 0.7, mat(0x5a3a20), 5), 0, 0, -0.3)); w.children[0].rotation.x = Math.PI / 2
+    w.add(at(sph(0.13, mat(0xd8d0b0, { emissive: 0x403820 }), 6, 5), 0, 0, -0.68))
   } else {
     w.add(at(sph(0.12, mat(0x8affe0, { opacity: 0.6, emissive: 0x4ad8b0 }), 6, 5), 0, 0, -0.2))
   }
@@ -307,6 +356,8 @@ export function makePickup(color) {
 export function makeQuestItem(kind) {
   const g = new THREE.Group()
   if (kind === 'locket') { g.add(at(cyl(0.18, 0.18, 0.05, mat(0xffd84a, { emissive: 0x6a5010 }), 10), 0, 0.4, 0)); g.children[0].rotation.x = Math.PI / 2 }
+  else if (kind === 'helmet') { g.add(at(box(0.45, 0.45, 0.45, mat(0x9a9eaa, { emissive: 0x202020 })), 0, 0.3, 0)); g.add(at(box(0.3, 0.05, 0.05, mat(0x101010, { basic: true })), 0, 0.33, 0.23)); g.add(at(cone(0.06, 0.3, mat(0x8a1a2a), 4), 0, 0.65, 0)) }
+  else if (kind === 'pickaxe') { g.add(at(cyl(0.04, 0.04, 1.0, mat(0x6a4a28), 5), 0, 0.5, 0)); const h = at(box(0.8, 0.1, 0.1, mat(0xb8c0c8, { emissive: 0x303030 })), 0, 1.0, 0); h.rotation.z = 0.2; g.add(h) }
   else { g.add(at(cyl(0.04, 0.04, 1.0, mat(0x6a4a28), 5), 0, 0.5, 0)); g.add(at(box(0.35, 0.25, 0.06, mat(0xb8c0c8, { emissive: 0x303030 })), 0.12, 0.9, 0)) }
   g.add(at(sph(0.7, mat(0xffe8a0, { basic: true, opacity: 0.2, add: true }), 8, 6), 0, 0.5, 0))
   return g
@@ -316,5 +367,144 @@ export function makeSpellBook() {
   g.add(at(box(0.5, 0.12, 0.65, mat(0x5a2a8a, { emissive: 0x2a1040 })), 0, 0.9, 0)); g.add(at(box(0.46, 0.1, 0.6, mat(0xf0e8d0)), 0.02, 0.9, 0))
   g.add(at(cyl(0.3, 0.4, 0.8, mat(0x3a3440), 6), 0, 0.4, 0))
   g.add(at(sph(0.9, mat(0xc08aff, { basic: true, opacity: 0.18, add: true }), 8, 6), 0, 0.95, 0))
+  return g
+}
+
+// ── part 2: the bosses and their puzzles ──
+export function makeKing() {
+  const g = new THREE.Group(), P = {}
+  const robe = mat(0x6a1a3a, { unique: true }), fur = mat(0xf0e8e0), face = mat(0xd8c0a8), gold = mat(0xffd84a, { emissive: 0x6a5010 })
+  g.add(at(cone(1.2, 3.2, robe, 8), 0, 1.6, 0)); g.add(at(cyl(1.0, 1.0, 0.35, fur, 8), 0, 2.9, 0))
+  P.head = at(sph(0.65, face, 8, 6), 0, 3.6, 0); g.add(P.head)
+  eyes(P.head, 0.08, 0.58, 0.22, 0.1, 0xff3040)
+  P.head.add(at(box(0.6, 0.2, 0.1, mat(0xe8e8f0)), 0, -0.35, 0.5))
+  const crown = new THREE.Group(); crown.position.y = 0.55; P.head.add(crown)
+  crown.add(at(cyl(0.55, 0.55, 0.3, gold, 8), 0, 0, 0)); for (let i = 0; i < 6; i++) { const a = i / 6 * 6.28; crown.add(at(cone(0.1, 0.35, gold, 4), Math.cos(a) * 0.5, 0.3, Math.sin(a) * 0.5)) }
+  P.armR = new THREE.Group(); P.armR.position.set(0.95, 2.6, 0); g.add(P.armR)
+  P.armR.add(at(box(0.3, 1.1, 0.3, robe), 0, -0.5, 0)); P.armR.add(at(cyl(0.05, 0.05, 1.8, gold, 5), 0, -0.9, 0.5)); P.armR.add(at(sph(0.2, mat(0xff3a6a, { basic: true }), 6, 4), 0, -0.05, 0.5))
+  // paint drips: he's still wet
+  for (let i = 0; i < 5; i++) g.add(at(box(0.12, 0.5, 0.12, mat([0x3a8aff, 0xffd84a, 0xff3a5a, 0x4aff8a, 0xb08aff][i], { basic: true })), Math.cos(i * 1.3) * 1.05, 0.5 + (i % 3) * 0.6, Math.sin(i * 1.3) * 1.05))
+  g.userData.parts = P; g.userData.robe = robe
+  return g
+}
+export function makeBigFrame() {
+  const g = new THREE.Group()
+  const gold = mat(0xb08a3a, { emissive: 0x3a2a08 })
+  g.add(at(box(3.4, 4.4, 0.3, gold), 0, 2.6, 0))
+  const canvasM = mat(0x2a2030, { unique: true }); g.add(at(box(2.9, 3.9, 0.1, canvasM), 0, 2.6, 0.15))
+  g.add(at(box(0.3, 0.6, 0.3, gold), -1.2, 0.3, 0)); g.add(at(box(0.3, 0.6, 0.3, gold), 1.2, 0.3, 0))
+  // a painted throne room with the king's silhouette
+  g.add(at(box(1.2, 2.0, 0.05, mat(0x1a1420)), 0, 2.4, 0.21))
+  const eyeM = mat(0x1a1420, { basic: true, unique: true })
+  g.add(at(sph(0.12, eyeM, 5, 4), -0.22, 3.05, 0.24)); g.add(at(sph(0.12, eyeM, 5, 4), 0.22, 3.05, 0.24))
+  g.userData.eyes = eyeM; g.userData.canvas = canvasM
+  return g
+}
+export function makeGolem() {
+  const g = new THREE.Group(), P = {}
+  const rock = mat(0x5a2a1a, { emissive: 0xff3a00, ei: 0.6, unique: true }); P.rock = rock
+  const crack = mat(0xffa030, { basic: true, unique: true }); P.crack = crack
+  g.add(at(box(2.6, 2.4, 1.8, rock), 0, 3.4, 0)); g.add(at(box(1.8, 1.0, 1.4, rock), 0, 1.9, 0))
+  P.head = at(box(1.2, 1.0, 1.1, rock), 0, 5.1, 0.2); g.add(P.head)
+  P.head.add(at(box(0.25, 0.15, 0.05, crack), -0.28, 0.1, 0.56)); P.head.add(at(box(0.25, 0.15, 0.05, crack), 0.28, 0.1, 0.56)); P.head.add(at(box(0.6, 0.1, 0.05, crack), 0, -0.25, 0.56))
+  for (let i = 0; i < 5; i++) g.add(at(box(0.08, 0.6 + (i % 2) * 0.4, 0.05, crack), -0.9 + i * 0.45, 3.4 + (i % 3) * 0.3, 0.92))
+  P.armL = new THREE.Group(); P.armL.position.set(-1.7, 4.2, 0); P.armL.add(at(box(0.9, 2.4, 0.9, rock), 0, -1.1, 0)); P.armL.add(at(box(1.1, 0.9, 1.1, rock), 0, -2.5, 0)); g.add(P.armL)
+  P.armR = new THREE.Group(); P.armR.position.set(1.7, 4.2, 0); P.armR.add(at(box(0.9, 2.4, 0.9, rock), 0, -1.1, 0)); P.armR.add(at(box(1.1, 0.9, 1.1, rock), 0, -2.5, 0)); g.add(P.armR)
+  P.legL = at(box(0.9, 1.6, 0.9, rock), -0.6, 0.8, 0); P.legR = at(box(0.9, 1.6, 0.9, rock), 0.6, 0.8, 0); g.add(P.legL, P.legR)
+  g.userData.parts = P
+  return g
+}
+export function makeUrn() {
+  const g = new THREE.Group()
+  g.add(at(cyl(0.5, 0.35, 1.1, mat(0x3a5a7a), 8), 0, 0.55, 0)); g.add(at(cyl(0.32, 0.5, 0.3, mat(0x3a5a7a), 8), 0, 1.25, 0))
+  g.add(at(cyl(0.3, 0.3, 0.05, mat(0x6ad8ff, { basic: true }), 8), 0, 1.38, 0))
+  g.add(at(box(0.9, 0.08, 0.08, mat(0xd8c060)), 0, 0.7, 0))
+  return g
+}
+export function makeWarden() {
+  const g = new THREE.Group(), P = {}
+  const body = mat(0x9ad8ff, { opacity: 0.55, emissive: 0x2a6a8a, unique: true }), iron = mat(0x3a3e48)
+  g.add(at(cone(1.3, 3.6, body, 8), 0, 2.0, 0)); g.children[0].rotation.x = Math.PI; g.children[0].position.y = 2.4
+  g.add(at(box(2.2, 1.6, 1.3, iron), 0, 4.0, 0)); g.add(at(box(2.8, 0.4, 1.5, iron), 0, 4.8, 0))
+  P.helmet = new THREE.Group(); P.helmet.position.set(0, 5.6, 0); g.add(P.helmet)
+  P.helmet.add(at(box(1.1, 1.2, 1.1, iron), 0, 0, 0)); P.helmet.add(at(box(0.8, 0.1, 0.05, glow(0x6ad8ff)), 0, 0.05, 0.56)); P.helmet.add(at(box(0.08, 0.9, 0.05, glow(0x6ad8ff)), 0, -0.1, 0.56))
+  P.face = at(sph(0.5, body, 7, 5), 0, 5.6, 0); g.add(P.face)
+  eyes(P.face, 0.05, 0.45, 0.17, 0.08, 0xffffff)
+  P.armR = new THREE.Group(); P.armR.position.set(1.4, 4.4, 0); g.add(P.armR)
+  P.armR.add(at(box(0.4, 1.6, 0.4, iron), 0, -0.7, 0)); P.armR.add(at(cyl(0.6, 0.6, 0.08, mat(0xb08a3a), 10), 0, -1.7, 0.2))
+  for (let i = 0; i < 6; i++) P.armR.add(at(box(0.08, 0.35, 0.05, mat(0xb08a3a)), Math.cos(i) * 0.5, -1.95, 0.2 + Math.sin(i) * 0.5))
+  P.armL = new THREE.Group(); P.armL.position.set(-1.4, 4.4, 0); g.add(P.armL)
+  P.armL.add(at(box(0.4, 1.6, 0.4, iron), 0, -0.7, 0)); P.armL.add(at(box(0.3, 0.3, 1.8, iron), 0, -1.5, 0.7))
+  g.userData.parts = P; g.userData.body = body
+  return g
+}
+export const BELL_COLORS = [0xff4a4a, 0x4a8aff, 0x4aff7a, 0xffd84a]
+export function makeBell(i) {
+  const g = new THREE.Group(), wood = mat(0x3a2818)
+  g.add(at(box(0.2, 3.4, 0.2, wood), -1, 1.7, 0)); g.add(at(box(0.2, 3.4, 0.2, wood), 1, 1.7, 0)); g.add(at(box(2.4, 0.25, 0.3, wood), 0, 3.4, 0))
+  const m = mat(BELL_COLORS[i], { emissive: 0x000000, unique: true })
+  const bell = new THREE.Group(); bell.position.y = 3.25; g.add(bell)
+  bell.add(at(cyl(0.35, 0.8, 1.1, m, 10), 0, -0.55, 0)); bell.add(at(sph(0.15, mat(0x2a2a2a), 5, 4), 0, -1.15, 0))
+  const halo = mat(BELL_COLORS[i], { basic: true, opacity: 0, add: true, unique: true }); g.add(at(sph(1.6, halo, 8, 6), 0, 2.7, 0))
+  g.userData = { m, bell, halo }
+  return g
+}
+export function makeLava(r) {
+  const g = new THREE.Group()
+  const m = new THREE.Mesh(new THREE.CircleGeometry(r, 12), mat(0xff5a10, { basic: true })); m.rotation.x = -Math.PI / 2; m.position.y = 0.06; g.add(m)
+  const m2 = new THREE.Mesh(new THREE.CircleGeometry(r * 0.6, 10), mat(0xffc040, { basic: true })); m2.rotation.x = -Math.PI / 2; m2.position.y = 0.08; g.add(m2)
+  const rim = new THREE.Mesh(new THREE.RingGeometry(r, r + 0.5, 12), mat(0x2a1a10)); rim.rotation.x = -Math.PI / 2; rim.position.y = 0.05; g.add(rim)
+  return g
+}
+export function makeTrap() {
+  const g = new THREE.Group(), steel = mat(0x8a8e98)
+  g.add(at(cyl(0.45, 0.45, 0.06, mat(0x3a3e48), 10), 0, 0.04, 0))
+  for (let i = 0; i < 8; i++) { const a = i / 8 * 6.28; g.add(at(cone(0.05, 0.22, steel, 4), Math.cos(a) * 0.38, 0.15, Math.sin(a) * 0.38)) }
+  return g
+}
+
+// ── your computer buddy (a whole hero, seen from outside) ──
+export function makeBuddy(hero) {
+  const g = new THREE.Group(), P = {}
+  const col = { hunter: 0x6a4a2a, witch: 0x4a2a7a, thief: 0x2a3a2a, ghostkid: 0xb0e8d8, knight: 0x8a8e98, werewolf: 0x6a5a4a, inventor: 0x8a6a2a, priest: 0x2a2a36 }[hero] || 0x6a6a6a
+  const ghost = hero === 'ghostkid', body = mat(col, ghost ? { opacity: 0.6, emissive: 0x3a8a7a } : {}), skin = mat(ghost ? 0xd8fff0 : 0xe0b890, ghost ? { opacity: 0.6 } : {})
+  g.add(at(box(0.6, 0.75, 0.36, body), 0, 1.15, 0))
+  P.head = at(box(0.45, 0.45, 0.42, skin), 0, 1.78, 0); g.add(P.head)
+  eyes(P.head, 0.02, 0.22, 0.1, 0.05, 0x101010)
+  P.legL = new THREE.Group(); P.legL.position.set(-0.15, 0.78, 0); P.legL.add(at(box(0.2, 0.78, 0.22, mat(0x2a2430)), 0, -0.39, 0)); g.add(P.legL)
+  P.legR = new THREE.Group(); P.legR.position.set(0.15, 0.78, 0); P.legR.add(at(box(0.2, 0.78, 0.22, mat(0x2a2430)), 0, -0.39, 0)); g.add(P.legR)
+  P.armR = new THREE.Group(); P.armR.position.set(0.4, 1.45, 0); P.armR.add(at(box(0.16, 0.65, 0.18, body), 0, -0.3, 0)); g.add(P.armR)
+  P.armL = new THREE.Group(); P.armL.position.set(-0.4, 1.45, 0); P.armL.add(at(box(0.16, 0.65, 0.18, body), 0, -0.3, 0)); g.add(P.armL)
+  const hat = { witch: () => { P.head.add(at(cone(0.35, 0.7, mat(0x2a1440), 6), 0, 0.55, 0)); P.head.add(at(cyl(0.5, 0.5, 0.04, mat(0x2a1440), 8), 0, 0.24, 0)) },
+    hunter: () => P.head.add(at(cyl(0.45, 0.45, 0.06, mat(0x3a2818), 8), 0, 0.25, 0)), knight: () => P.head.add(at(box(0.5, 0.5, 0.48, mat(0x9a9eaa)), 0, 0.03, 0)),
+    werewolf: () => { P.head.add(at(cone(0.08, 0.2, mat(0x4a3a30), 4), -0.15, 0.3, 0)); P.head.add(at(cone(0.08, 0.2, mat(0x4a3a30), 4), 0.15, 0.3, 0)) },
+    inventor: () => P.head.add(at(box(0.5, 0.12, 0.1, mat(0x3a8aff, { basic: true })), 0, 0.08, 0.22)), priest: () => P.head.add(at(box(0.5, 0.12, 0.46, mat(0xf0f0f0)), 0, -0.25, 0)),
+    thief: () => P.head.add(at(box(0.48, 0.15, 0.46, mat(0x1a1a1a)), 0, 0.05, 0)), ghostkid: () => {} }
+  hat[hero]?.()
+  const lan = at(box(0.14, 0.2, 0.14, mat(0xffc860, { basic: true })), 0, -0.65, 0.05); P.armL.add(lan)
+  g.userData.parts = P
+  return g
+}
+
+// ── decorations for your home island ──
+export function makeDecor(id) {
+  const g = new THREE.Group()
+  const G = (c) => mat(c, { basic: true }), add = (o) => { g.add(o); return o }
+  if (id === 'pumpkin') { add(at(sph(0.45, mat(0xff7a1a), 8, 6), 0, 0.4, 0)).scale.y = 0.8; add(at(box(0.1, 0.2, 0.1, mat(0x3a5a1a)), 0, 0.8, 0)); add(at(box(0.12, 0.1, 0.05, G(0xffe040)), -0.13, 0.48, 0.42)); add(at(box(0.12, 0.1, 0.05, G(0xffe040)), 0.13, 0.48, 0.42)); add(at(box(0.3, 0.06, 0.05, G(0xffe040)), 0, 0.3, 0.42)) }
+  else if (id === 'candles') { for (let i = 0; i < 5; i++) { const h = 0.3 + (i % 3) * 0.15, x = Math.cos(i * 1.3) * 0.25, z = Math.sin(i * 1.3) * 0.25; add(at(cyl(0.06, 0.06, h, mat(0xf0e8d0), 6), x, h / 2, z)); add(at(sph(0.05, G(0xffd070), 4, 3), x, h + 0.05, z)) } }
+  else if (id === 'mushlamp') { add(at(cyl(0.12, 0.15, 0.8, mat(0xe8e0d0), 6), 0, 0.4, 0)); add(at(sph(0.5, mat(0xc85aff, { emissive: 0x6a1a9a }), 8, 5), 0, 0.85, 0)).scale.y = 0.55 }
+  else if (id === 'flowers') { add(at(cyl(0.25, 0.18, 0.4, mat(0x8a4a2a), 7), 0, 0.2, 0)); for (let i = 0; i < 5; i++) add(at(sph(0.1, G(0x9affe8), 5, 4), Math.cos(i * 1.25) * 0.15, 0.6 + (i % 2) * 0.1, Math.sin(i * 1.25) * 0.15)) }
+  else if (id === 'crystal') { add(at(cyl(0.25, 0.35, 0.5, mat(0x3a2a20), 6), 0, 0.25, 0)); add(at(sph(0.35, mat(0xb08aff, { opacity: 0.75, emissive: 0x5a2aaa }), 8, 6), 0, 0.8, 0)) }
+  else if (id === 'fence') { for (let i = -1; i <= 1; i++) add(at(box(0.12, 1.1, 0.12, mat(0x2a2224)), i * 0.6, 0.55, 0)); add(at(box(1.4, 0.1, 0.08, mat(0x2a2224)), 0, 0.8, 0)); add(at(box(1.4, 0.1, 0.08, mat(0x2a2224)), 0, 0.4, 0)) }
+  else if (id === 'deadtree') { const t = makeTree('dead', () => 0.4); t.scale.setScalar(0.5); add(t) }
+  else if (id === 'grave') add(makeGrave(() => 0.3))
+  else if (id === 'bookshelf') { add(at(box(1.4, 1.8, 0.4, mat(0x4a3020)), 0, 0.9, 0)); for (let r = 0; r < 3; r++) for (let i = 0; i < 6; i++) add(at(box(0.15, 0.4, 0.3, mat([0x8a2a2a, 0x2a4a8a, 0x2a6a3a, 0x8a6a2a][(i + r) % 4])), -0.5 + i * 0.2, 0.35 + r * 0.55, 0.05)) }
+  else if (id === 'banner') { add(at(cyl(0.05, 0.05, 2.6, mat(0x2a2224), 5), 0, 1.3, 0)); add(at(box(0.9, 1.2, 0.04, mat(0x4a2a8a)), 0.48, 1.95, 0)); add(at(box(0.3, 0.3, 0.05, G(0xfff2b0)), 0.48, 2.0, 0.03)) }
+  else if (id === 'rug') { const m = new THREE.Mesh(new THREE.CircleGeometry(1.3, 14), mat(0x6a2a6a)); m.rotation.x = -Math.PI / 2; m.position.y = 0.04; add(m); const m2 = new THREE.Mesh(new THREE.RingGeometry(0.8, 1.0, 14), mat(0xd8a040)); m2.rotation.x = -Math.PI / 2; m2.position.y = 0.05; add(m2) }
+  else if (id === 'petbed') { add(at(cyl(0.6, 0.6, 0.15, mat(0x8a3a4a), 10), 0, 0.08, 0)); add(at(cyl(0.45, 0.45, 0.06, mat(0xe8d8c8), 10), 0, 0.17, 0)) }
+  else if (id === 'statue') { add(at(box(0.8, 0.5, 0.8, mat(0x5a5a62)), 0, 0.25, 0)); add(at(box(0.5, 0.7, 0.5, mat(0x6a6a72)), 0, 0.85, 0)); add(at(box(0.45, 0.4, 0.45, mat(0x6a6a72)), 0, 1.4, 0.05)); add(at(cone(0.1, 0.3, mat(0x6a6a72), 4), -0.15, 1.7, 0)); add(at(cone(0.1, 0.3, mat(0x6a6a72), 4), 0.15, 1.7, 0)); for (const s of [-1, 1]) { const w = add(at(box(0.6, 0.5, 0.06, mat(0x5a5a62)), s * 0.5, 1.0, -0.15)); w.rotation.z = s * 0.5 } }
+  else if (id === 'fountain') { add(at(cyl(1.1, 1.2, 0.5, mat(0x5a5a68), 12), 0, 0.25, 0)); const w = new THREE.Mesh(new THREE.CircleGeometry(0.95, 12), G(0x8affe0)); w.rotation.x = -Math.PI / 2; w.position.y = 0.52; add(w); add(at(cyl(0.15, 0.2, 1.2, mat(0x5a5a68), 6), 0, 1.0, 0)); add(at(sph(0.3, mat(0x8affe0, { opacity: 0.6, emissive: 0x3a8a7a }), 6, 5), 0, 1.75, 0)) }
+  else if (id === 'telescope') { for (let i = 0; i < 3; i++) { const l = add(at(box(0.06, 1.2, 0.06, mat(0x3a2818)), Math.cos(i * 2.1) * 0.25, 0.55, Math.sin(i * 2.1) * 0.25)); l.rotation.z = Math.cos(i * 2.1) * 0.25; l.rotation.x = -Math.sin(i * 2.1) * 0.25 } const t = add(at(cyl(0.09, 0.14, 1.2, mat(0xb08a3a), 8), 0, 1.25, 0.1)); t.rotation.x = -0.9 }
+  else if (id === 'throne') { add(at(box(1, 0.5, 0.9, mat(0x6a1a3a)), 0, 0.25, 0)); add(at(box(1, 1.6, 0.2, mat(0xb08a3a, { emissive: 0x3a2a08 })), 0, 1.1, -0.4)); add(at(box(0.8, 0.2, 0.7, mat(0x8a2a4a)), 0, 0.55, 0.05)) }
   return g
 }

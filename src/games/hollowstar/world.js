@@ -3,7 +3,7 @@
 // groundAt() is pure math (no THREE), so it can be tested headless.
 import * as THREE from 'three'
 import { ISLANDS } from './data.js'
-import { mat, makeHouse, makeTree, makeGrave, makeLampPost, makeCheckpoint, makeChest, makeSpirit, makePickup, makeQuestItem, makeSpellBook } from './models.js'
+import { mat, makeHouse, makeTree, makeGrave, makeLampPost, makeCheckpoint, makeChest, makeSpirit, makePickup, makeQuestItem, makeSpellBook, makeBigFrame, makeUrn, makeBell, makeLava } from './models.js'
 
 // ── tiny seeded noise ──
 function hash(x, z, s) { let h = (Math.imul(x | 0, 374761393) + Math.imul(z | 0, 668265263) + Math.imul(s, 1103515245)) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); h ^= h >>> 16; return (h >>> 0) / 4294967296 }
@@ -24,7 +24,7 @@ const FLATS = {
   forest: [[0, -3, 20], [0, 46, 14], [52, 40, 8]],
   lighthouse: [[0, 0, 10]],
   tearock: [[0, 0, 8]],
-  castle: [[0, 0, 30]], caves: [], vault: [[0, 0, 20]],
+  castle: [[0, 0, 32]], caves: [[0, 0, 19], [0, 36, 10], [32, -24, 8], [-24, 14, 6], [44, 24, 6]], vault: [[0, 0, 44]],
 }
 const SEEDS = { home: 11, town: 23, forest: 37, castle: 41, caves: 53, vault: 67, lighthouse: 71, tearock: 83 }
 
@@ -174,6 +174,12 @@ export function buildWorld(scene) {
     const shelf = new THREE.Group(); shelf.add(M3(new THREE.BoxGeometry(3, 2, 0.6), mat(0x4a3020), 0, 1, 0))
     thing(id, 'trophies', -2.5, -11.5, shelf, { label: 'Your trophy shelf' }); rect(id, -2.5, -11.5, 3, 0.6, 2)
     checkpoint(id, 'home', 0, 4)
+    // the Hero Hall: call a buddy
+    const hall = new THREE.Group(), hs = mat(0x4a4458)
+    hall.add(M3(new THREE.BoxGeometry(0.8, 4, 0.8), hs, -2.2, 2, 0)); hall.add(M3(new THREE.BoxGeometry(0.8, 4, 0.8), hs, 2.2, 2, 0)); hall.add(M3(new THREE.BoxGeometry(5.4, 0.8, 1), hs, 0, 4.3, 0))
+    ;[0x8a5a3a, 0x5a3a8a, 0x3a4a3a, 0xb0d8d0, 0x8a8a9a, 0x6a5a4a, 0x8a6a2a, 0x3a3a4a].forEach((c, i) => hall.add(M3(new THREE.BoxGeometry(0.5, 0.9, 0.05), mat(c), -1.75 + i * 0.5, 3.4, 0.52)))
+    hall.add(M3(new THREE.BoxGeometry(1.2, 0.25, 0.1), mat(0xffd84a, { basic: true }), 0, 4.75, 0.52))
+    thing(id, 'hall', -15, 3, hall, { label: 'The Hero Hall: call a buddy', rot: Math.PI / 2 }); circle(id, -15, 0.8, 0.6); circle(id, -15, 5.2, 0.6)
     for (let i = 0; i < 12; i++) { const a = R() * 6.28, r = 18 + R() * 8; const t = makeTree(R() < 0.5 ? 'dead' : 'pine', R); put(id, t, Math.cos(a) * r, Math.sin(a) * r); circle(id, Math.cos(a) * r, Math.sin(a) * r, 0.5) }
     for (let i = 0; i < 6; i++) { const a = i / 6 * 6.28, f = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 1.2, 4), mat(0x3a2a1a)); put(id, f, Math.cos(a) * 3 - 8, Math.sin(a) * 1 - 4.2) }
   }
@@ -281,36 +287,152 @@ export function buildWorld(scene) {
     ingredientsAt(id, 20, ['mushroom', 'glowdust', 'glowdust', 'ghostbloom', 'mushroom'], R, 72, [[0, -3, 20]])
   }
 
-  // ── the sealed islands (part 2+): silhouettes inside a curse barrier ──
+  // walls with gaps (gates) and "fake" bits you can walk through
+  const wallRing = (id, half, h, thick, gaps, color) => {
+    const m = mat(color)
+    for (const side of ['n', 's', 'w', 'e']) {
+      const gs = gaps.filter(g => g.side === side).sort((x, y) => x.at - y.at), segs = []
+      let from = -half - thick / 2
+      for (const g of gs) { segs.push([from, g.at - g.w / 2, false]); if (g.fake) segs.push([g.at - g.w / 2, g.at + g.w / 2, true]); from = g.at + g.w / 2 }
+      segs.push([from, half + thick / 2, false])
+      for (const [a, b, fake] of segs) {
+        const len = b - a; if (len < 0.1) continue
+        const c = (a + b) / 2
+        const [lx, lz, w, d] = side === 'n' ? [c, -half, len, thick] : side === 's' ? [c, half, len, thick] : side === 'w' ? [-half, c, thick, len] : [half, c, thick, len]
+        const p = W(id, lx, lz)
+        const wm = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), fake ? mat(color, { side: THREE.DoubleSide, unique: true }) : m)
+        wm.position.set(lx, p.y - ISLANDS[id].y + h / 2 - 0.6, lz); islands[id].group.add(wm)
+        if (!fake) rect(id, lx, lz, w, d, h)
+      }
+    }
+  }
+  const box3 = (id, lx, lz, w, h, d, color, solid = true) => { const p = W(id, lx, lz), m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat(color)); m.position.set(lx, p.y - ISLANDS[id].y + h / 2 - 0.3, lz); islands[id].group.add(m); if (solid) rect(id, lx, lz, w, d, h); return m }
+
+  // ── Grimhold Castle: a ruined castle, roof caved in ──
   {
-    const R = rng(9)
-    // Grimhold Castle
-    const c = new THREE.Group(), stone = mat(0x34303c), dark = mat(0x1a1620)
-    c.add(M3(new THREE.BoxGeometry(28, 12, 22), stone, 0, 6, 0))
-    for (const [x, z] of [[-14, -11], [14, -11], [-14, 11], [14, 11]]) {
-      c.add(M3(new THREE.CylinderGeometry(3, 3.4, 20, 8), stone, x, 10, z))
-      c.add(M3(new THREE.ConeGeometry(3.8, 7, 8), dark, x, 23.5, z))
+    const id = 'castle', R = rng(1201), stone = 0x3a3644
+    wallRing(id, 20, 8, 1.6, [{ side: 's', at: 0, w: 6 }, { side: 'w', at: 4, w: 3.5, fake: true }], stone)
+    for (const [x, z] of [[-20, -20], [20, -20], [-20, 20], [20, 20]]) {
+      const t = new THREE.Group(); t.add(M3(new THREE.CylinderGeometry(3, 3.4, 15, 8), mat(stone), 0, 7.5, 0)); t.add(M3(new THREE.ConeGeometry(3.9, 6, 8), mat(0x1e1a24), 0, 18, 0))
+      for (let i = 0; i < 3; i++) t.add(M3(new THREE.BoxGeometry(0.6, 1, 0.1), mat(0xffb84a, { basic: true }), Math.cos(i * 2.1) * 3.05, 9 + i * 1.5, Math.sin(i * 2.1) * 3.05, 0, -i * 2.1 + Math.PI / 2, 0))
+      put(id, t, x, z); circle(id, x, z, 3.3)
     }
-    c.add(M3(new THREE.CylinderGeometry(4, 5, 34, 8), stone, 0, 17, -2))
-    c.add(M3(new THREE.ConeGeometry(5.5, 10, 8), dark, 0, 39, -2))
-    for (let i = 0; i < 8; i++) c.add(M3(new THREE.BoxGeometry(1, 1.6, 0.2), mat(0xff4a6a, { basic: true }), -10 + i * 3, 8 + (i % 2) * 2, 11.1))
-    put('castle', c, 0, 0)
-    // Emberdeep ruins: broken pillars + a glowing cave mouth
-    const ru = new THREE.Group()
-    for (let i = 0; i < 14; i++) { const a = i / 14 * 6.28, h = 3 + R() * 9, p = new THREE.Mesh(new THREE.CylinderGeometry(1, 1.2, h, 6), mat(0x5a4a3a)); p.position.set(Math.cos(a) * 20, h / 2, Math.sin(a) * 20); p.rotation.z = (R() - 0.5) * 0.3; ru.add(p) }
-    ru.add(M3(new THREE.SphereGeometry(9, 9, 6, 0, 6.28, 0, Math.PI / 2), mat(0x3a2a22), 0, 0, 0))
-    ru.add(M3(new THREE.CircleGeometry(4, 10), mat(0xff6a20, { basic: true }), 0, 3, 8.6))
-    put('caves', ru, 0, 0)
-    // Under-Vault: a huge sunken gate
-    const v = new THREE.Group()
-    v.add(M3(new THREE.BoxGeometry(18, 16, 6), mat(0x2a3038), 0, 8, 0))
-    v.add(M3(new THREE.BoxGeometry(8, 11, 0.5), mat(0x3ad8ff, { basic: true, opacity: 0.6 }), 0, 5.5, 3.1))
-    for (let i = 0; i < 6; i++) v.add(M3(new THREE.BoxGeometry(2, 2, 2), mat(0x22282e), -14 + R() * 28, 1, 8 + R() * 14, R(), R(), R()))
-    put('vault', v, 0, -6)
-    for (const id of ['castle', 'caves', 'vault']) {
-      const d = ISLANDS[id], b = new THREE.Mesh(new THREE.SphereGeometry(d.r + 14, 20, 14), new THREE.MeshBasicMaterial({ color: 0x8a2aff, transparent: true, opacity: 0.12, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending }))
-      b.position.y = 6; islands[id].group.add(b); islands[id].barrier = { x: d.x, y: d.y + 6, z: d.z, r: d.r + 14, mesh: b }
+    // the gate arch + broken roof beams
+    const arch = new THREE.Group(); arch.add(M3(new THREE.BoxGeometry(9, 2, 2), mat(stone), 0, 9, 0)); put(id, arch, 0, 20)
+    for (let i = 0; i < 4; i++) { const beam = M3(new THREE.BoxGeometry(0.6, 0.6, 18), mat(0x2a1e18), -12 + i * 8, 7.5, -2, 0.15 * (i % 2 ? 1 : -1), 0, 0.2); put(id, beam, 0, 0) }
+    // the secret room behind the west wall
+    box3(id, -28, 4, 1, 6, 9, stone); box3(id, -24, -0.3, 8, 6, 1, stone); box3(id, -24, 8.3, 8, 6, 1, stone)
+    const roof = box3(id, -24.5, 4, 8, 0.5, 9.5, 0x1e1a24, false); roof.position.y += 5.6
+    chest(id, 'castle-secret', -25, 4, { secret: 'castle-passage', rot: Math.PI / 2, loot: { gold: 120, decor: 'throne', charm: 'sun' } })
+    islands[id].secretRoom = { x0: ISLANDS[id].x - 27.4, x1: ISLANDS[id].x - 21, z0: ISLANDS[id].z + 0.3, z1: ISLANDS[id].z + 7.7 }
+    // the throne room (boss arena)
+    islands[id].arena = { ...W(id, 0, -3), r: 15 }
+    const throne = new THREE.Group(); throne.add(M3(new THREE.BoxGeometry(3, 1.4, 2.4), mat(0x6a1a3a), 0, 0.7, 0)); throne.add(M3(new THREE.BoxGeometry(3, 5, 0.6), mat(0xb08a3a, { emissive: 0x3a2a08 }), 0, 2.5, -1)); throne.add(M3(new THREE.BoxGeometry(8, 0.4, 6), mat(0x2a2030), 0, 0.2, 0))
+    put(id, throne, 0, -17); rect(id, 0, -17, 3, 2.4, 3)
+    islands[id].frames = []
+    for (let i = 0; i < 4; i++) {
+      const a = Math.PI / 4 + i * Math.PI / 2, lx = Math.cos(a) * 10, lz = -3 + Math.sin(a) * 10, f = makeBigFrame()
+      const p = put(id, f, lx, lz, Math.atan2(-lx, -(lz + 3))); circle(id, lx, lz, 1.2)
+      islands[id].frames.push({ i, x: p.x, y: p.y, z: p.z, mesh: f })
     }
+    const rug = new THREE.Mesh(new THREE.PlaneGeometry(4, 30), mat(0x5a1a2a)); rug.rotation.x = -Math.PI / 2; put(id, rug, 0, 3); rug.position.y += 0.05
+    // graves + dead trees outside the walls
+    for (let i = 0; i < 22; i++) { const a = R() * 6.28, r = 30 + R() * 22, lx = Math.cos(a) * r, lz = Math.sin(a) * r; if (Math.abs(lx) < 6 && lz > 20) continue; put(id, R() < 0.6 ? makeGrave(R) : makeTree('dead', R), lx, lz, R() * 6); circle(id, lx, lz, 0.5) }
+    spirit(id, 'pell', -10, 12)
+    thing(id, 'quest', 16, -15, makeQuestItem('helmet'), { item: 'helmet', label: 'Pick up the helmet' })
+    checkpoint(id, 'castle-gate', 0, 30); checkpoint(id, 'castle-yard', 12, 10)
+    chest(id, 'castle-1', -14, -16); chest(id, 'castle-2', 36, -10, { locked: true }); chest(id, 'castle-3', -36, 22)
+    for (const [lx, lz] of [[-16, 15], [16, 15], [-6, 27], [6, 27]]) spawn(id, 'armor', lx, lz)
+    for (const [lx, lz, f] of [[-17.5, 10, 'e'], [17.5, 10, 'w'], [-17.5, -12, 'e'], [17.5, -12, 'w'], [-8, -18.5, 's']]) spawn(id, 'painting', lx, lz, { face: f })
+    for (let i = 0; i < 4; i++) { const a = R() * 6.28, r = 28 + R() * 20; spawn(id, 'skeleton', Math.cos(a) * r, Math.sin(a) * r) }
+    for (let i = 0; i < 4; i++) { const a = R() * 6.28, r = 10 + R() * 35; spawn(id, 'ghost', Math.cos(a) * r, Math.sin(a) * r) }
+    for (let i = 0; i < 5; i++) { const a = R() * 6.28, r = 10 + R() * 35; spawn(id, 'bat', Math.cos(a) * r, Math.sin(a) * r, { night: true }) }
+    spawn(id, 'mimic', 14, -16); spawn(id, 'mimic', 34, 30)
+    ingredientsAt(id, 14, ['bone', 'ghostbloom', 'silk', 'mushroom'], R, 54, [[0, -3, 15]])
+  }
+
+  // ── The Emberdeep: lava caves and ancient ruins ──
+  {
+    const id = 'caves', R = rng(2333)
+    for (let i = 0; i < 14; i++) {
+      const a = i / 14 * 6.28, lx = Math.cos(a) * 23, lz = Math.sin(a) * 23, h = 3 + R() * 9
+      if (Math.hypot(lx, lz - 36) < 10) continue
+      const pl = new THREE.Group(); pl.add(M3(new THREE.CylinderGeometry(1, 1.2, h, 6), mat(0x5a4a3a), 0, h / 2, 0, 0, 0, (R() - 0.5) * 0.25))
+      if (R() < 0.5) pl.add(M3(new THREE.BoxGeometry(2.8, 0.6, 2.8), mat(0x5a4a3a), 0, h, 0))
+      put(id, pl, lx, lz); circle(id, lx, lz, 1.2)
+    }
+    // the grotto (a cave you can walk into: secret)
+    const dome = new THREE.Mesh(new THREE.SphereGeometry(7.5, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), mat(0x3a2a22, { side: THREE.DoubleSide, unique: true }))
+    put(id, dome, 0, 38)
+    const mouth = new THREE.Mesh(new THREE.CircleGeometry(2.6, 10), mat(0x0a0606, { basic: true })); mouth.position.set(0, 2.2, 7.4); dome.add(mouth)
+    for (let i = 0; i < 9; i++) { const c = M3(new THREE.OctahedronGeometry(0.4 + R() * 0.4), mat([0x8affe0, 0xc08aff, 0xffd84a][i % 3], { basic: true }), Math.cos(i) * 4.5, 0.6 + R() * 2, Math.sin(i) * 4.5); dome.add(c) }
+    chest(id, 'caves-grotto', 0, 37, { secret: 'caves-grotto', loot: { gold: 120, decor: 'fountain', charm: 'heart' } })
+    islands[id].grotto = { ...W(id, 0, 38), r: 6.5 }
+    // lava pools
+    islands[id].lava = []
+    for (const [lx, lz, r] of [[-38, -20, 3.5], [-46, -32, 2.5], [-30, -36, 3], [36, 10, 2.5], [20, 42, 3], [-44, 8, 2.6], [10, -44, 3.2], [40, -40, 2.4]]) {
+      const pool = makeLava(r); put(id, pool, lx, lz); const p = W(id, lx, lz); islands[id].lava.push({ x: p.x, z: p.z, r })
+    }
+    // stalagmites
+    for (let i = 0; i < 30; i++) {
+      const a = R() * 6.28, r = 26 + R() * 28, lx = Math.cos(a) * r, lz = Math.sin(a) * r
+      if (islands[id].lava.some(l => Math.hypot(l.x - ISLANDS[id].x - lx, l.z - ISLANDS[id].z - lz) < l.r + 2) || Math.hypot(lx, lz - 36) < 10) continue
+      const h = 2 + R() * 5; put(id, M3(new THREE.ConeGeometry(0.6 + R() * 0.6, h, 5), mat(0x4a3428), 0, h / 2, 0), lx, lz); circle(id, lx, lz, 0.7)
+    }
+    // the arena: water urns around the middle
+    islands[id].arena = { ...W(id, 0, 0), r: 19 }
+    islands[id].urnSpots = [0, 1, 2].map(i => { const a = Math.PI / 2 + i * Math.PI * 2 / 3; return W(id, Math.cos(a) * 13, Math.sin(a) * 13) })
+    islands[id].bossSpot = W(id, 0, -6)
+    spirit(id, 'dot', 32, -24)
+    thing(id, 'quest', -40, -26, makeQuestItem('pickaxe'), { item: 'pickaxe', label: 'Pick up the pickaxe' })
+    checkpoint(id, 'caves-edge', 44, 24); checkpoint(id, 'caves-ruins', -24, 14)
+    chest(id, 'caves-1', 30, 30); chest(id, 'caves-2', -14, -44, { locked: true }); chest(id, 'caves-3', 48, -14)
+    for (let i = 0; i < 6; i++) { const a = R() * 6.28, r = 24 + R() * 26; spawn(id, 'fireskull', Math.cos(a) * r, Math.sin(a) * r) }
+    for (let i = 0; i < 5; i++) { const a = R() * 6.28, r = 26 + R() * 24; spawn(id, 'spider', Math.cos(a) * r, Math.sin(a) * r) }
+    for (let i = 0; i < 4; i++) { const a = R() * 6.28, r = 26 + R() * 24; spawn(id, 'zombie', Math.cos(a) * r, Math.sin(a) * r) }
+    for (let i = 0; i < 5; i++) { const a = R() * 6.28, r = 15 + R() * 35; spawn(id, 'bat', Math.cos(a) * r, Math.sin(a) * r, { night: true }) }
+    ingredientsAt(id, 16, ['glowdust', 'mushroom', 'bone', 'glowdust'], R, 54, [[0, 0, 19], [0, 38, 8]])
+  }
+
+  // ── The Under-Vault: the dungeon ──
+  {
+    const id = 'vault', R = rng(3517), stone = 0x2a3038
+    wallRing(id, 34, 6, 1.6, [{ side: 's', at: 0, w: 6 }, { side: 'n', at: 0, w: 6 }, { side: 'e', at: 10, w: 5 }, { side: 'w', at: -10, w: 5 }], stone)
+    wallRing(id, 18, 6, 1.4, [{ side: 'n', at: -6, w: 5 }, { side: 's', at: 6, w: 5 }], 0x262c34)
+    // the great gate outside
+    const gate = new THREE.Group(); gate.add(M3(new THREE.BoxGeometry(18, 14, 4), mat(0x2a3038), 0, 7, 0)); gate.add(M3(new THREE.BoxGeometry(7, 10, 0.5), mat(0x3ad8ff, { basic: true, opacity: 0.5 }), 0, 5, 2.1))
+    put(id, gate, 0, 46); rect(id, -6.5, 46, 5, 4, 14); rect(id, 6.5, 46, 5, 4, 14)
+    // torches on the walls
+    for (let i = 0; i < 16; i++) { const a = i / 16 * 6.28, lx = Math.cos(a) * 32.8, lz = Math.sin(a) * 32.8; if (Math.abs(lx) > 32.6 || Math.abs(lz) > 32.6) { const t = M3(new THREE.BoxGeometry(0.3, 0.5, 0.3), mat(0x6affd8, { basic: true }), 0, 3.5, 0); put(id, t, Math.max(-32.6, Math.min(32.6, lx)), Math.max(-32.6, Math.min(32.6, lz))) } }
+    // the locked cell (west, outside the walls): the prisoner's key opens it
+    box3(id, -48, 0, 1, 5, 9, stone); box3(id, -44, -4.3, 8, 5, 1, stone); box3(id, -44, 4.3, 8, 5, 1, stone)
+    const bars = new THREE.Group(); for (let i = 0; i < 9; i++) bars.add(M3(new THREE.BoxGeometry(0.12, 4.5, 0.12), mat(0x5a5e68), 0, 2.25, -3.6 + i * 0.9))
+    put(id, bars, -40, 0); rect(id, -40, 0, 0.4, 8, 5); islands[id].cellBars = { mesh: bars, collider: islands[id].colliders[islands[id].colliders.length - 1] }
+    thing(id, 'cell', -38.8, 0, null, { label: 'A locked cell door' })
+    chest(id, 'vault-cell', -45, 0, { secret: 'vault-cell', rot: Math.PI / 2, loot: { gold: 150, charm: 'keyring', decor: 'statue' } })
+    islands[id].cell = { x0: ISLANDS[id].x - 47.5, x1: ISLANDS[id].x - 40.3, z0: ISLANDS[id].z - 3.8, z1: ISLANDS[id].z + 3.8 }
+    // the bell room (boss arena)
+    islands[id].arena = { ...W(id, 0, 0), r: 16 }
+    islands[id].bells = []
+    for (let i = 0; i < 4; i++) {
+      const a = Math.PI / 4 + i * Math.PI / 2, lx = Math.cos(a) * 11, lz = Math.sin(a) * 11, b = makeBell(i)
+      const p = put(id, b, lx, lz, Math.atan2(-lx, -lz)); circle(id, lx, lz, 1.3)
+      islands[id].bells.push({ i, x: p.x, y: p.y, z: p.z, mesh: b })
+    }
+    islands[id].bossSpot = W(id, 0, -4)
+    spirit(id, 'prisoner', 14, 44)
+    checkpoint(id, 'vault-gate', -9, 44); checkpoint(id, 'vault-ring', 26, 2)
+    chest(id, 'vault-1', 26, -26); chest(id, 'vault-2', -26, 26, { locked: true }); chest(id, 'vault-3', -26, -26)
+    for (const [lx, lz] of [[24, -24], [-24, -22], [26, 26]]) spawn(id, 'mimic', lx, lz)
+    for (let i = 0; i < 6; i++) { const a = R() * 6.28, r = 23 + R() * 8; spawn(id, 'skeleton', Math.cos(a) * r, Math.sin(a) * r) }
+    for (let i = 0; i < 4; i++) { const a = R() * 6.28, r = 20 + R() * 25; spawn(id, 'ghost', Math.cos(a) * r, Math.sin(a) * r) }
+    for (const [lx, lz] of [[0, 26], [-26, 0], [26, -12]]) spawn(id, 'armor', lx, lz)
+    for (let i = 0; i < 4; i++) { const a = R() * 6.28, r = 22 + R() * 25; spawn(id, 'bat', Math.cos(a) * r, Math.sin(a) * r, { night: true }) }
+    ingredientsAt(id, 14, ['bone', 'ghostbloom', 'silk', 'bone'], R, 50, [[0, 0, 19]])
+  }
+  for (const id of ['castle', 'caves', 'vault']) {
+    const d = ISLANDS[id], b = new THREE.Mesh(new THREE.SphereGeometry(d.r + 14, 20, 14), new THREE.MeshBasicMaterial({ color: 0x8a2aff, transparent: true, opacity: 0.12, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending }))
+    b.position.y = 6; islands[id].group.add(b); islands[id].barrier = { x: d.x, y: d.y + 6, z: d.z, r: d.r + 14, mesh: b }
   }
 
   // ── The Lost Lighthouse (secret) ──

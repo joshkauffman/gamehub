@@ -48,12 +48,45 @@ export const HEROES = {
     special: { name: 'Phase', desc: 'Fade out for 6 seconds: nothing can see you or hurt you.', cd: 20 },
     perk: 'Walks through walls! Fear drains half as fast. Hurts ghosts without light. Spirits tell you extra secrets.',
   },
-  knight: { name: 'Knight', emoji: '🛡️', locked: true, desc: 'Big shield and sword. Blocks almost anything.' },
-  werewolf: { name: 'Werewolf Kid', emoji: '🐺', locked: true, desc: 'Turns into a wolf at night: super strong, hard to control.' },
-  inventor: { name: 'Gadget Inventor', emoji: '🔧', locked: true, desc: 'Traps, a grappling hook, and a toaster flamethrower.' },
-  priest: { name: 'Vampire Hunter Priest', emoji: '✝️', locked: true, desc: 'Holy water, a blessed crossbow and blessing spells.' },
+  knight: {
+    name: 'Knight', emoji: '🛡️', color: 0x8a8a9a,
+    desc: 'Big shield and a bigger sword. Hold RIGHT click to block almost anything.',
+    hp: 150, mana: 30, speed: 0.92,
+    melee: { name: 'Longsword', dmg: 17, range: 3.0, rate: 0.65, arc: 0.65 },
+    block: true, shot: { name: 'Shield Block', dmg: 0, cost: 0, cd: 0 },
+    special: { name: 'Shield Charge', desc: 'Charge forward, smashing and knocking back everything in your way.', cd: 10 },
+    perk: 'Blocking stops 80% of hits from the front, and ALL magic shots.',
+  },
+  werewolf: {
+    name: 'Werewolf Kid', emoji: '🐺', color: 0x6a5a4a,
+    desc: 'A kid by day. At NIGHT you turn into a WOLF: huge claws, super fast, not afraid of the dark… but wobbly to steer!',
+    hp: 100, mana: 40, speed: 1.05,
+    melee: { name: 'Kid Punch', dmg: 8, range: 2.3, rate: 0.45, arc: 0.7 },
+    wolfMelee: { name: 'Wolf Claws', dmg: 24, range: 2.9, rate: 0.33, arc: 0.6 },
+    shot: { name: 'Slingshot', dmg: 10, speed: 45, cost: 0, cd: 0.7, color: 0x9a8a7a, size: 0.1 },
+    special: { name: 'Wolf Out', desc: 'Turn into the wolf for 15 seconds, even in the day.', cd: 30 },
+    perk: 'Wolf form: big claws, 45% faster, no fear of the dark, but no lantern, and hard to control!',
+  },
+  inventor: {
+    name: 'Gadget Inventor', emoji: '🔧', color: 0x8a6a2a,
+    desc: 'A toaster flamethrower, a grappling hook, and spring traps. Light Bombs do double damage.',
+    hp: 95, mana: 100, speed: 1,
+    melee: { name: 'Big Wrench', dmg: 11, range: 2.6, rate: 0.55, arc: 0.7 },
+    shot: { name: 'Toaster Flamethrower', dmg: 5, speed: 17, cost: 2.5, cd: 0.08, color: 0xff8a2a, size: 0.28, flame: true },
+    special: { name: 'Grappling Hook', desc: 'Fire a hook and ZIP to wherever it lands. Works on islands far away!', cd: 3 },
+    perk: 'T: drop a spring trap (holds a monster for 4 seconds). Light Bombs do double damage. Flames count as light.',
+  },
+  priest: {
+    name: 'Vampire Hunter Priest', emoji: '✝️', color: 0x3a3a4a,
+    desc: 'Holy water, a blessed mace and a holy crossbow. The undead HATE this one.',
+    hp: 105, mana: 90, speed: 1,
+    melee: { name: 'Blessed Mace', dmg: 12, range: 2.6, rate: 0.55, arc: 0.7, holy: true },
+    shot: { name: 'Holy Bolt', dmg: 17, speed: 55, cost: 0, cd: 0.9, color: 0xfff8d0, size: 0.13, holy: true },
+    special: { name: 'Holy Water', desc: 'Splash holy water: heals you and your buddy, and burns undead and ghosts nearby.', cd: 15 },
+    perk: 'Holy weapons: +50% vs undead & ghosts, and they hurt ghosts even in the dark. Fear drains 30% slower.',
+  },
 }
-export const PLAYABLE = Object.keys(HEROES).filter(k => !HEROES[k].locked)
+export const PLAYABLE = Object.keys(HEROES)
 
 export const PETS = {
   dog: { name: 'Dog', emoji: '🐕', desc: 'Barks when a monster is coming, and tells you which way. Hears them from far away.', warn: 22, sound: 'Woof!' },
@@ -78,6 +111,14 @@ export const MONSTERS = {
     weak: 'During the day it\'s just a scarecrow. Just standing there. Watching. At night it walks.', lore: 'Nobody remembers putting them up.' },
   doll: { name: 'Haunted Doll', emoji: '🪆', hp: 20, dmg: 16, speed: 8, sight: 30, r: 0.35, xp: 18, drops: ['ghostbloom'], watched: true,
     weak: 'It ONLY moves when you\'re NOT looking at it. Never turn your back on a doll.', lore: 'It was somebody\'s favourite toy. Now it just wants to play. Forever.' },
+  painting: { name: 'Watching Painting', emoji: '🖼️', hp: 35, dmg: 9, speed: 0, sight: 20, r: 0.8, xp: 15, drops: ['ghostbloom'], painting: true,
+    weak: 'Its eyes follow you everywhere. Turn your BACK on it and it throws paint at you. Face it, walk up, and smash it.', lore: 'Portraits of the royal family. They never liked visitors.' },
+  armor: { name: 'Haunted Armor', emoji: '🪖', hp: 90, dmg: 18, speed: 2.6, sight: 0, r: 0.6, xp: 22, drops: ['bone', 'silk'], hearing: true,
+    weak: 'It can\'t SEE. It HEARS. Running, jumping and fighting wake it up. Sneak (C), and hit it from BEHIND for double damage.', lore: 'Empty suits of armour, still guarding a king who isn\'t there.' },
+  fireskull: { name: 'Fire Skull', emoji: '🔥', hp: 18, dmg: 14, speed: 7, sight: 26, r: 0.4, xp: 12, fly: true, drops: ['glowdust'], explodes: true,
+    weak: 'Flies straight at you and EXPLODES. Shoot it from far away, or jump sideways at the last second.', lore: 'Born in the lava of the Emberdeep. They giggle when they burn.' },
+  mimic: { name: 'Mimic', emoji: '📦', hp: 55, dmg: 16, speed: 5.5, sight: 3.2, r: 0.6, xp: 25, drops: ['silk', 'bone'], mimic: true,
+    weak: 'Looks EXACTLY like a treasure chest… until you get close. Real chests glow softly gold. Mimics don\'t glow.', lore: 'It\'s hungry. It\'s always hungry.' },
 }
 
 export const BOSSES = {
@@ -87,6 +128,15 @@ export const BOSSES = {
   rootmother: { name: 'The Rootmother', island: 'forest', hp: 380, seal: 1,
     hint: 'Her bark is too tough. Destroy her three glowing heart-roots... but only while her EYE is shut!',
     weak: 'Break her three heart-roots while her eye is closed. Hit them while it\'s open and she\'ll stomp. With no roots left, her heart is open to attack.' },
+  painter: { name: 'The Painted King', island: 'castle', hp: 420, seal: 2,
+    hint: 'He hides inside one of the four big paintings. In the light he shuts his eyes… turn your LANTERN OFF (F) and look for the glowing eyes. Hit that painting!',
+    weak: 'Find the painting with the glowing eyes (only visible with your lantern OFF) and smash it. He tumbles out for a few seconds: that\'s your chance.' },
+  golem: { name: 'The Cinder Golem', island: 'caves', hp: 460, seal: 3,
+    hint: 'He\'s red-hot: nothing hurts him. Lure him next to a WATER URN, then smash the urn to cool him down!',
+    weak: 'Lead him right next to one of the three water urns, then break it. The splash cools him and cracks his stone skin for a while.' },
+  warden: { name: 'The Bell Warden', island: 'vault', hp: 420, seal: 4,
+    hint: 'His armour is too thick. When he rings his bells, REMEMBER the order, then ring them back the same way (hit them or press E).',
+    weak: 'Watch the order the four bells glow in, then ring them in that same order. He gets dizzy and his helmet falls off. Then hit him!' },
 }
 
 export const INGREDIENTS = {
@@ -123,11 +173,35 @@ export const CHARMS = {
   coin: { name: 'Lucky Coin', emoji: '🪙', desc: '+50% gold from everything.' },
   wing: { name: 'Bat Wing', emoji: '🪽', desc: 'Fly 30% faster through the void.' },
   bell: { name: 'Ghost Bell', emoji: '🔔', desc: 'Ghosts glow so you can see them from far away.' },
+  crest: { name: 'Knight\'s Crest', emoji: '🔰', desc: 'Take 15% less damage.' },
+  ember: { name: 'Ember Stone', emoji: '🔥', desc: 'Lava doesn\'t burn you. Fire Skulls do half damage.' },
+  keyring: { name: 'Warden\'s Keyring', emoji: '🗝️', desc: 'You and your buddy deal 10% more damage.' },
+}
+
+// things to decorate your home island with (buy them from Old Wisp, find some in chests)
+export const DECOR = {
+  pumpkin: { name: 'Jack-o\'-Lantern', emoji: '🎃', price: 25, glow: 0xff8a2a },
+  candles: { name: 'Candle Cluster', emoji: '🕯️', price: 20, glow: 0xffd070 },
+  mushlamp: { name: 'Mushroom Lamp', emoji: '🍄', price: 35, glow: 0xc85aff },
+  flowers: { name: 'Ghostbloom Pot', emoji: '🌸', price: 20, glow: 0x9affe8 },
+  crystal: { name: 'Crystal Ball', emoji: '🔮', price: 60, glow: 0xb08aff },
+  fence: { name: 'Spooky Fence', emoji: '🚧', price: 10 },
+  deadtree: { name: 'Little Dead Tree', emoji: '🌳', price: 15 },
+  grave: { name: 'Gravestone', emoji: '🪦', price: 20 },
+  bookshelf: { name: 'Bookshelf', emoji: '📚', price: 45 },
+  banner: { name: 'Hollowstar Banner', emoji: '🚩', price: 30 },
+  rug: { name: 'Round Rug', emoji: '🟣', price: 25, flat: true },
+  petbed: { name: 'Pet Bed', emoji: '🛏️', price: 30, flat: true },
+  statue: { name: 'Gargoyle Statue', emoji: '🗿', price: 70 },
+  fountain: { name: 'Ghost Fountain', emoji: '⛲', price: 90, glow: 0x8affe0 },
+  telescope: { name: 'Star Telescope', emoji: '🔭', price: 80 },
+  throne: { name: 'Tiny Throne', emoji: '🪑', price: 120, found: true },
 }
 export const SHOP = [
   { kind: 'item', id: 'potion' }, { kind: 'item', id: 'oil' }, { kind: 'item', id: 'tea' }, { kind: 'item', id: 'mana' }, { kind: 'item', id: 'bomb' },
   { kind: 'charm', id: 'heart', price: 120 }, { kind: 'charm', id: 'sun', price: 120 }, { kind: 'charm', id: 'wing', price: 90 },
   { kind: 'sharpen', price: 80, name: 'Sharpening Stone', emoji: '🪨', desc: '+2 weapon damage, forever. (Stacks!)' },
+  { kind: 'charm', id: 'crest', price: 150 },
 ]
 
 // spells from spell books, cast with Z / X / V
@@ -161,15 +235,18 @@ export const ISLANDS = {
   home: { name: 'Hearthstone', sub: 'your home island', x: 0, y: 0, z: 0, r: 30, bump: 0.8, music: 'home', beacon: 0xffb060, ground: [0x3a4a2a, 0x4a5a32], safe: true },
   town: { name: 'Gloomwick', sub: 'the cursed town', x: 210, y: 25, z: -70, r: 72, bump: 0.6, music: 'town', beacon: 0x9a6aff, ground: [0x3a3440, 0x4a4250] },
   forest: { name: 'Whisperwood', sub: 'the dark forest', x: -190, y: -12, z: -150, r: 78, bump: 2.2, music: 'forest', beacon: 0x4aff8a, ground: [0x1e2a1e, 0x2a3a24] },
-  castle: { name: 'Grimhold Castle', sub: 'sealed by the curse', x: 70, y: 70, z: -300, r: 60, bump: 1.2, music: 'locked', beacon: 0xff4a6a, ground: [0x34303a, 0x403a48], locked: true },
-  caves: { name: 'The Emberdeep', sub: 'caves & ancient ruins · sealed', x: -100, y: -55, z: 240, r: 60, bump: 2.5, music: 'locked', beacon: 0xff8a3a, ground: [0x3a2a22, 0x4a3428], locked: true },
-  vault: { name: 'The Under-Vault', sub: 'the deepest dungeon · sealed', x: 250, y: -45, z: 210, r: 55, bump: 1, music: 'locked', beacon: 0x3ad8ff, ground: [0x22282e, 0x2c343a], locked: true },
+  castle: { name: 'Grimhold Castle', sub: 'the ruined castle', x: 70, y: 70, z: -300, r: 60, bump: 1.2, music: 'castle', beacon: 0xff4a6a, ground: [0x34303a, 0x403a48], sealed: true },
+  caves: { name: 'The Emberdeep', sub: 'lava caves & ancient ruins', x: -100, y: -55, z: 240, r: 60, bump: 2.5, music: 'caves', beacon: 0xff8a3a, ground: [0x3a2a22, 0x4a3428], sealed: true },
+  vault: { name: 'The Under-Vault', sub: 'the deepest dungeon', x: 250, y: -45, z: 210, r: 55, bump: 1, music: 'vault', beacon: 0x3ad8ff, ground: [0x22282e, 0x2c343a], sealed: true },
   lighthouse: { name: 'The Lost Lighthouse', sub: 'a secret island!', x: -400, y: 95, z: 170, r: 20, bump: 0.6, music: 'secret', ground: [0x2a3a3a, 0x344646], secret: true },
   tearock: { name: 'Tiny Tea Rock', sub: 'a secret island!', x: 40, y: -130, z: 95, r: 9, bump: 0.2, music: 'secret', ground: [0x3a4a3a, 0x4a5a44], secret: true },
 }
 export const MAIN_ISLANDS = ['town', 'forest', 'castle', 'caves', 'vault']
 export const SEAL_NAMES = ['Gloomwick', 'Whisperwood', 'Grimhold', 'Emberdeep', 'Under-Vault']
-export const SECRETS_TOTAL = 4 // in part 1
+export const SECRETS_TOTAL = 7 // parts 1 + 2
+export const SEALED = ['castle', 'caves', 'vault']
+// the sealed islands open once the first two seals are broken
+export const sealsOpen = (save) => !!(save.seals[0] && save.seals[1])
 
 // Talking spirits. lines: what they say. quest: a lost thing to bring back.
 export const SPIRITS = {
@@ -191,7 +268,24 @@ export const SPIRITS = {
     lines: ['Oh! Company! Nobody ever finds my little rock. Sit, sit. Have some tea.', 'Take this feather, dearie. Owls are very good at not being noticed.'],
     ghostKid: 'You remind me of my grandson. He used to float about too, before.' },
 }
-export const QUEST_ITEMS = { locket: SPIRITS.moll.quest, axe: SPIRITS.fennick.quest }
+SPIRITS.pell = { name: 'Sir Pell', island: 'castle',
+  lines: ['Halt! Oh… you\'re not a ghost. Not yet. Welcome to Grimhold.', 'The King hides inside his paintings. In the light he shuts his eyes, but in the DARK they glow. Put out your lantern and LOOK.'],
+  quest: { item: 'helmet', name: 'Sir Pell\'s Helmet', emoji: '⛑️', ask: 'I lost my helmet in the courtyard when the armour came alive. A knight without a helmet is just… a ghost in pyjamas.', thanks: 'My helmet! I feel like a knight again. Take my crest. It has turned aside a thousand blows.', reward: { charm: 'crest', xp: 90, gold: 70 } },
+  ghostKid: 'Between you and me, ghost to ghost: the west wall has a stone that isn\'t really there.' }
+SPIRITS.dot = { name: 'Miner Dot', island: 'caves',
+  lines: ['Careful where you step, sweetie! That orange stuff is LAVA.', 'The Golem\'s made of hot stone. Cold water cracks hot stone. Lead him over to the water urns and smash one when he\'s right next to it!'],
+  quest: { item: 'pickaxe', name: 'Dot\'s Pickaxe', emoji: '⛏️', ask: 'I dropped my lucky pickaxe by the lava pools to the south-west. I can\'t go back there. Not like this.', thanks: 'My lucky pick! Here, this ember stone kept me safe from the heat for forty years.', reward: { charm: 'ember', xp: 90, gold: 70 } },
+  ghostKid: 'There\'s a cave on the north side. Walk right inside it. Most folk never do.' }
+SPIRITS.prisoner = { name: 'The Prisoner', island: 'vault', key: true,
+  lines: ['So. Someone finally came down here.', 'The Warden rings his bells in an order. Ring them back the same way and he forgets who he is, just for a moment.', 'The thing that made the curse is still below us. Sleeping. Dreaming. When the last seal breaks… it will wake up. Be ready.', 'Here: a rusty key. There\'s a locked cell on the west side. I hid something in there, long ago.'],
+  ghostKid: 'You can hear it too, can\'t you? The dreaming. Under the floor.' }
+export const QUEST_ITEMS = { locket: SPIRITS.moll.quest, axe: SPIRITS.fennick.quest, helmet: SPIRITS.pell.quest, pickaxe: SPIRITS.dot.quest }
+
+// older saves get the new part-2 fields
+export function upgradeSave(s) {
+  s.buddy ??= null; s.decor ||= []; s.decorOwned ||= { pumpkin: 1, candles: 1 }; s.keys ||= {}
+  return s
+}
 
 export const xpNext = (level) => 40 + level * 35
 
@@ -201,5 +295,6 @@ export function newSave({ hero, pet, diff, name }) {
     skills: {}, bag: {}, items: { potion: 2, oil: 1, tea: 1 }, charms: [], equipped: [], sharpen: 0, spells: [],
     seals: [false, false, false, false, false], bosses: {}, chests: {}, secrets: {}, journal: {}, found: { home: true },
     checkpoints: { home: true }, checkpoint: 'home', quests: {}, talked: {}, time: 0.15, deaths: 0, drop: null, played: 0,
+    buddy: null, decor: [], decorOwned: { pumpkin: 1, candles: 1 }, keys: {},
   }
 }

@@ -65,6 +65,7 @@
 .bar { display: grid; grid-template-columns: 22px 1fr 36px; align-items: center; gap: 6px; font-weight: 900; font-size: 13px }
 .barTrack { height: 12px; background: rgba(0, 0, 0, 0.6); border: 2px solid #000; position: relative }
 .barTrack i { position: absolute; inset: 0 auto 0 0; transition: width 0.15s }
+.buddyFill { background: #4ad8a0 } .downFill { background: #555 }
 .hpFill { background: #d83a4a } .manaFill { background: #3a7aff } .sanFill { background: #a85aff } .fuelFill { background: #ffb040 }
 .xp { height: 5px; background: rgba(0, 0, 0, 0.6); margin-left: 28px } .xp i { display: block; height: 100%; background: #ffd84a }
 .small2 { font-size: 12px; font-weight: 700 }

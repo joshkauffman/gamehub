@@ -89,6 +89,25 @@ export const sfx = {
   wisp: () => tone(700, 0.25, 'sine', 0.06, -300),
   discover: () => [392, 494, 587, 784].forEach((f, i) => tone(f, 0.7, 'sine', 0.07, 0, i * 0.18)),
   secret: () => [784, 988, 1175, 1568].forEach((f, i) => tone(f, 0.22, 'triangle', 0.08, 0, i * 0.08)),
+  block: () => { tone(900, 0.12, 'square', 0.08, -300); noise(0.1, 0.15, 3000, 3) },
+  charge: () => { noise(0.4, 0.2, 400, 1, 0, 800); tone(120, 0.4, 'sawtooth', 0.1, 80) },
+  flame: () => noise(0.12, 0.06, 900 + Math.random() * 600, 0.8),
+  grapple: () => { tone(1200, 0.15, 'square', 0.05, -600); noise(0.3, 0.08, 2500, 2, 0.05, -1500) },
+  trap: () => { tone(500, 0.06, 'square', 0.1); tone(250, 0.12, 'square', 0.1, -100, 0.05) },
+  snap: () => { noise(0.08, 0.3, 2000, 2); tone(160, 0.2, 'square', 0.1, -60) },
+  holy: () => [880, 1109, 1319, 1760].forEach((f, i) => tone(f, 0.5, 'sine', 0.06, 0, i * 0.05)),
+  transform: () => { tone(200, 1.2, 'sawtooth', 0.1, 300); tone(380, 1.4, 'sine', 0.07, 200, 0.3) },
+  chomp: () => { noise(0.08, 0.3, 700, 2); noise(0.08, 0.3, 700, 2, 0.12); tone(90, 0.2, 'square', 0.12, -30) },
+  explode: () => { noise(0.6, 0.35, 400, 0.7, 0, -300); tone(80, 0.4, 'sine', 0.25, -40) },
+  splash: () => { noise(0.8, 0.3, 1500, 0.6, 0, -1000); noise(1.2, 0.15, 5000, 1, 0.2, -3000) },
+  steam: () => noise(1.5, 0.2, 5000, 0.8, 0, -2000),
+  crack: () => { noise(0.15, 0.3, 1200, 2); noise(0.2, 0.25, 600, 2, 0.1) },
+  paint: () => { noise(0.2, 0.15, 800, 2, 0, -400); tone(300, 0.15, 'sine', 0.06, -150) },
+  ring: (i) => { const f = [392, 494, 587, 698][i] || 440; tone(f, 2, 'sine', 0.12); tone(f * 2.76, 1, 'sine', 0.03); tone(f * 5.4, 0.5, 'sine', 0.015) },
+  wrong: () => { tone(150, 0.5, 'square', 0.1, -40); tone(155, 0.5, 'square', 0.1, -40) },
+  door: () => { noise(0.8, 0.2, 300, 1, 0, 200); tone(80, 0.7, 'sawtooth', 0.06, 30) },
+  swap: () => { tone(500, 0.2, 'triangle', 0.08, 500); tone(1000, 0.2, 'triangle', 0.08, -500, 0.15) },
+  place: () => { noise(0.1, 0.12, 500, 1); tone(600, 0.1, 'triangle', 0.06) },
 }
 
 // ── music: a little generator per place ──
@@ -128,6 +147,25 @@ const SONGS = {
     if (i % 2 === 0) tone(N(b - 12), 0.18, 'sawtooth', 0.09, 0, 0, musicBus)
     tone(N([62, 65, 62, 68][i % 4] + (Math.floor(i / 16) % 2 ? 1 : 0)), 0.12, 'square', 0.025, 0, 0, musicBus)
     if (i % 8 === 0) noise(0.15, 0.08, 150, 1, 0, 0, musicBus)
+  } },
+  // castle: a slow, sad organ
+  castle: { bpm: 58, beat(i) {
+    const ch = [[45, 52, 57, 60], [41, 48, 53, 57], [43, 50, 55, 59], [40, 47, 52, 56]][Math.floor(i / 8) % 4]
+    if (i % 8 === 0) ch.forEach((m, k) => { pad(N(m), 8.5, 0.035, 'square', k * 0.02); pad(N(m) * 1.002, 8.5, 0.02, 'sawtooth') })
+    if (i % 2 === 1 && Math.random() < 0.5) tone(N(ch[Math.floor(Math.random() * 4)] + 12), 0.9, 'triangle', 0.03, 0, 0, musicBus)
+  } },
+  // caves: deep drums, bubbling lava
+  caves: { bpm: 96, beat(i) {
+    if (i % 4 === 0) tone(55, 0.5, 'sine', 0.2, -25, 0, musicBus)
+    if (i % 8 === 6) tone(65, 0.3, 'sine', 0.12, -25, 0, musicBus)
+    if (i % 16 === 0) pad(N(31), 10, 0.06, 'sawtooth')
+    if (Math.random() < 0.15) noise(0.15, 0.05, 200 + Math.random() * 300, 3, 0, 300, musicBus)
+  } },
+  // vault: dripping water and far-off bells
+  vault: { bpm: 50, beat(i) {
+    if (i % 8 === 0) pad(N(34), 10, 0.06, 'sawtooth', 0, -8)
+    if (Math.random() < 0.3) tone(2000 + Math.random() * 1500, 0.08, 'sine', 0.03, -800, 0, musicBus)
+    if (i % 16 === 8) { tone(N(55), 3, 'sine', 0.04, 0, 0, musicBus); tone(N(55) * 2.76, 1.5, 'sine', 0.01, 0, 0, musicBus) }
   } },
   // locked islands: just a cold hum
   locked: { bpm: 40, beat(i) { if (i % 8 === 0) { pad(N(36), 12, 0.06, 'sawtooth'); pad(N(37), 12, 0.04, 'sawtooth') } } },

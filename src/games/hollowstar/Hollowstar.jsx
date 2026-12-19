@@ -6,13 +6,13 @@
 import { useEffect, useRef, useState, useCallback } from 'react'
 import { Link } from 'react-router-dom'
 import styles from './Hollowstar.module.css'
-import { SAVE_KEY, DIFFICULTY, HEROES, PLAYABLE, PETS, MONSTERS, BOSSES, INGREDIENTS, ITEMS, RECIPES, CHARMS, SHOP, SPELLS, SKILLS, ISLANDS, MAIN_ISLANDS, SEAL_NAMES, SPIRITS, SECRETS_TOTAL, newSave } from './data.js'
+import { SAVE_KEY, DIFFICULTY, HEROES, PETS, MONSTERS, BOSSES, INGREDIENTS, ITEMS, RECIPES, CHARMS, SHOP, SPELLS, SKILLS, ISLANDS, MAIN_ISLANDS, SEAL_NAMES, SPIRITS, SECRETS_TOTAL, DECOR, sealsOpen, newSave } from './data.js'
 import { createGame } from './game.js'
 import { audio, sfx, setMuted, isMuted, stopMusic } from './sound.js'
 import { earn } from '../../hub/coins.js'
 import { devPrice } from '../../shared/devUnlock.js'
 
-function loadSave() { try { const s = JSON.parse(localStorage.getItem(SAVE_KEY)); return s?.hero && HEROES[s.hero] && !HEROES[s.hero].locked ? s : null } catch { return null } }
+function loadSave() { try { const s = JSON.parse(localStorage.getItem(SAVE_KEY)); return s?.hero && HEROES[s.hero] ? s : null } catch { return null } }
 const NAMES = ['Wren', 'Pip', 'Moth', 'Ash', 'Juniper', 'Rook', 'Sable', 'Fen', 'Tuck', 'Nell', 'Bram', 'Ivy', 'Corvin', 'Lark', 'Ozzie']
 
 export default function Hollowstar() {
@@ -38,7 +38,7 @@ export default function Hollowstar() {
           <button className={styles.btn} onClick={() => { setMuted(!muted); setMute(!muted) }}>{muted ? '🔇 Sound off' : '🔊 Sound on'}</button>
           <Link className={styles.back} to="/">← Back to GameHub</Link>
         </div>
-        <p className={styles.small}>Part 1 of 3: Hearthstone, the town of Gloomwick, the dark forest of Whisperwood… and secret islands hidden out in the void. ⚠️ This game is pretty scary!</p>
+        <p className={styles.small}>Parts 1 &amp; 2 of 3: Hearthstone, Gloomwick, Whisperwood, Grimhold Castle, the Emberdeep and the Under-Vault… 8 heroes, a buddy, and secret islands hidden out in the void. ⚠️ This game is pretty scary!</p>
       </div>
     </div>
   )
@@ -67,7 +67,7 @@ function Setup({ onDone, onBack }) {
           </div>}
         </>}
         {step === 2 && <div className={styles.cards3}>{Object.entries(PETS).map(([id, p]) => <button key={id} className={`${styles.card} ${pet === id ? styles.cardOn : ''}`} onClick={() => { sfx.click(); setPet(id) }}><span className={styles.cardEmoji}>{p.emoji}</span><b>{p.name}</b><small>{p.desc}</small></button>)}
-          <div className={`${styles.card} ${styles.cardLocked}`}><span className={styles.cardEmoji}>🧑‍🤝‍🧑</span><b>Hero buddy</b><small>🔒 Part 2: a second hero who follows you and helps (and you can swap between them).</small></div></div>}
+          <div className={`${styles.card} ${styles.cardLocked}`}><span className={styles.cardEmoji}>🧑‍🤝‍🧑</span><b>Hero buddy</b><small>Later, call a second hero at the Hero Hall on your home island. They fight with you, and you can SWAP to play as them (B).</small></div></div>}
         {step === 3 && <div className={styles.row}>
           <input className={styles.input} value={name} maxLength={16} onChange={e => setName(e.target.value)} aria-label="Your name" />
           <button className={styles.btn} onClick={() => setName(NAMES[Math.floor(Math.random() * NAMES.length)])}>🎲</button>
@@ -83,7 +83,7 @@ function Setup({ onDone, onBack }) {
 }
 
 // ── playing ──
-const KEYS_HELP = [['WASD', 'walk · fly'], ['Mouse', 'look'], ['Left click', 'attack'], ['Right click', 'shoot / magic'], ['F', 'lantern on/off'], ['Q', 'special ability'], ['E', 'talk · open · use'], ['C', 'crouch (sneak / hide) · fly down'], ['Space', 'jump · fly up'], ['Shift', 'run · fly fast'], ['1–4', 'potion, oil, tea, mana'], ['G', 'throw a Light Bomb'], ['Z X V', 'spells (find spell books!)'], ['Tab', 'bag'], ['K', 'skills'], ['J', 'monster journal'], ['M', 'star map']]
+const KEYS_HELP = [['WASD', 'walk · fly'], ['Mouse', 'look'], ['Left click', 'attack'], ['Right click', 'shoot / magic'], ['F', 'lantern on/off'], ['Q', 'special ability'], ['E', 'talk · open · use'], ['C', 'crouch (sneak / hide) · fly down'], ['Space', 'jump · fly up'], ['Shift', 'run · fly fast'], ['1–4', 'potion, oil, tea, mana'], ['G', 'throw a Light Bomb'], ['Z X V', 'spells (find spell books!)'], ['B', 'swap with your buddy'], ['T', 'spring trap (Inventor)'], ['R', 'turn a decoration'], ['Tab', 'bag'], ['K', 'skills'], ['J', 'monster journal'], ['M', 'star map']]
 
 function Play({ save, onQuit }) {
   const mountRef = useRef(null), gameRef = useRef(null)
@@ -133,8 +133,10 @@ function Play({ save, onQuit }) {
       else if (ev.type === 'journal') addMsg(`📖 New monster in your journal: ${(MONSTERS[ev.id] || BOSSES[ev.id]).name}. (J)`)
       else if (ev.type === 'bossStart') showBanner({ big: ev.name, small: ev.hint, boss: true }, 6000)
       else if (ev.type === 'boss') { showBanner({ big: `${ev.name} IS DEFEATED!`, small: `The seal of ${SEAL_NAMES[BOSSES[ev.id].seal]} is broken! +300 XP · +150 gold`, gold: true }, 6000); earn('hollowstar-' + ev.id, 25) }
-      else if (ev.type === 'part1') { showBanner({ big: 'TWO SEALS BROKEN!', small: 'Far away, the barriers around Grimhold, the Emberdeep and the Under-Vault flicker… (Part 2 is coming!)', gold: true }, 9000); earn('hollowstar-part1', 40) }
+      else if (ev.type === 'part1') { showBanner({ big: 'TWO SEALS BROKEN!', small: 'The curse barriers around Grimhold Castle, the Emberdeep and the Under-Vault SHATTER! Fly there and break the last three seals.', gold: true }, 9000); earn('hollowstar-part1', 40) }
       else if (ev.type === 'time') addMsg(ev.night ? '🌙 Night has fallen.' : '🌅 Morning.')
+      else if (ev.type === 'swap') showBanner({ big: `${HEROES[ev.hero].emoji} ${HEROES[ev.hero].name.toUpperCase()}`, small: 'You swapped! Press B to swap back.', quiet: true }, 2500)
+      else if (ev.type === 'allSeals') { showBanner({ big: 'ALL FIVE SEALS ARE BROKEN!', small: 'The ground shakes. Far below the Under-Vault, something opens its eyes… (Part 3 is coming!)', gold: true }, 10000); earn('hollowstar-part2', 60) }
     })
     g.setPixel(pixel)
     gameRef.current = g; window.__hollowstar = g
@@ -171,26 +173,30 @@ function Play({ save, onQuit }) {
         {hud.labels.map(l => <div key={l.id} className={`${styles.islandLabel} ${l.locked ? styles.islandLocked : ''}`} style={{ left: l.x + '%', top: l.y + '%' }}>{l.locked ? '🔒 ' : ''}{l.name}<small>{l.dist}m</small></div>)}
         {/* top left: bars */}
         <div className={styles.bars}>
-          <div className={styles.who}>{S.name} · Lv {hud.level} {HEROES[S.hero].emoji}</div>
+          <div className={styles.who}>{S.name} · Lv {hud.level} {HEROES[hud.hero].emoji} {HEROES[hud.hero].name}</div>
           <Bar label="❤️" v={hud.hp} max={hud.maxHp} cls={styles.hpFill} />
           <Bar label="💙" v={hud.mana} max={hud.maxMana} cls={styles.manaFill} />
           <Bar label="💜" v={hud.san} max={hud.maxSan} cls={styles.sanFill} title="Courage: drops in the dark" />
           <Bar label={hud.lanternOn ? '🏮' : '⚫'} v={hud.fuel} max={100} cls={styles.fuelFill} title="Lantern oil" />
+          {hud.buddy && <Bar label={HEROES[hud.buddy.hero].emoji} v={hud.buddy.hp} max={hud.buddy.max} cls={hud.buddy.down ? styles.downFill : styles.buddyFill} title={`Your buddy: ${HEROES[hud.buddy.hero].name} (B to swap)`} />}
+          {hud.buddy?.down > 0 && <div className={styles.small2}>💫 {HEROES[hud.buddy.hero].name} is knocked out ({hud.buddy.down}s)</div>}
           <div className={styles.xp}><i style={{ width: pct(hud.xp, hud.xpNext) }} /></div>
           <div className={styles.small2}>🪙 {hud.gold} · {hud.night ? '🌙 Night' : '☁️ Day'}{hud.sp > 0 ? ` · ⭐ ${hud.sp} skill point${hud.sp > 1 ? 's' : ''} (K)` : ''}</div>
         </div>
         {/* top right: place */}
-        <div className={styles.place}><b>{hud.zoneName}</b>{hud.mode === 'void' && <small>Floating · Space up · C down · Shift fast</small>}{hud.crouch && hud.mode === 'ground' && <small>{hud.hidden ? '🌿 Hidden in a bush' : '🤫 Sneaking'}</small>}{hud.buff.vanish > 0 && <small>🌫️ Invisible {Math.ceil(hud.buff.vanish)}s</small>}{hud.buff.phase > 0 && <small>👻 Phased {Math.ceil(hud.buff.phase)}s</small>}</div>
+        <div className={styles.place}><b>{hud.zoneName}</b>{hud.mode === 'void' && <small>Floating · Space up · C down · Shift fast</small>}{hud.crouch && hud.mode === 'ground' && <small>{hud.hidden ? '🌿 Hidden in a bush' : '🤫 Sneaking'}</small>}{hud.buff.vanish > 0 && <small>🌫️ Invisible {Math.ceil(hud.buff.vanish)}s</small>}{hud.buff.phase > 0 && <small>👻 Phased {Math.ceil(hud.buff.phase)}s</small>}{hud.wolf && <small>🐺 WOLF FORM{hud.buff.wolf > 0 && !hud.night ? ` ${Math.ceil(hud.buff.wolf)}s` : ''} · right click: pounce</small>}{hud.blocking && <small>🛡️ Blocking</small>}</div>
         {/* boss */}
         {hud.boss && <div className={styles.boss}><b>{hud.boss.name}</b><div className={styles.bossBar}><i style={{ width: pct(hud.boss.hp, hud.boss.max) }} /></div><small>{hud.boss.note}{hud.boss.eye ? ` · Eye: ${hud.boss.eye === 'open' ? '👁️ OPEN' : '😑 shut'}` : ''}</small></div>}
         {/* bottom: quickbar */}
         <div className={styles.quick}>
           {['potion', 'oil', 'tea', 'mana', 'bomb'].map(id => <div key={id} className={`${styles.slot} ${!(hud.items[id] > 0) ? styles.slotEmpty : ''}`} title={ITEMS[id].name}><span>{ITEMS[id].emoji}</span><small>{ITEMS[id].key}</small><b>{hud.items[id] || 0}</b></div>)}
           <div className={styles.slotGap} />
-          <div className={styles.slot} title={hud.special.name}><span>{HEROES[S.hero].emoji}</span><small>Q</small>{hud.special.cd > 0 && <i className={styles.cdOver} style={{ height: pct(hud.special.cd, hud.special.max) }} />}</div>
+          <div className={styles.slot} title={hud.special.name}><span>{HEROES[hud.hero].emoji}</span><small>Q</small>{hud.special.cd > 0 && <i className={styles.cdOver} style={{ height: pct(hud.special.cd, hud.special.max) }} />}</div>
+          {hud.trapCd != null && <div className={styles.slot} title="Spring trap"><span>🪤</span><small>T</small>{hud.trapCd > 0 && <i className={styles.cdOver} style={{ height: pct(hud.trapCd, 8) }} />}</div>}
           {hud.spells.map(s => <div key={s.id} className={styles.slot} title={SPELLS[s.id].name}><span>{s.emoji}</span><small>{s.key}</small>{s.cd > 0 && <i className={styles.cdOver} style={{ height: '100%' }} />}</div>)}
         </div>
-        {hud.prompt && !overlay && <div className={styles.prompt}>{hud.prompt}</div>}
+        {hud.prompt && !overlay && !hud.placing && <div className={styles.prompt}>{hud.prompt}</div>}
+        {hud.placing && <div className={styles.prompt}>{hud.placing.ok ? '✅' : '❌'} Placing: {hud.placing.name} (×{hud.placing.left}) · Left click: put it down · R: turn · Right click: stop</div>}
         {petMsg && <div className={styles.pet}>{petMsg}</div>}
         <div className={styles.msgs}>{msgs.map(m => <div key={m.id} className={styles.msg}>{m.text}</div>)}</div>
         <div className={styles.floats}>{floats.map(f => <div key={f.id} className={styles.float}>{f.text}</div>)}</div>
@@ -236,7 +242,7 @@ function ScareFace() {
 
 // ── menus ──
 function Menu({ tab, setTab, g, save, close, rerender }) {
-  const tabs = [['bag', '🎒 Bag'], ['skills', '⭐ Skills'], ['journal', '📖 Journal'], ['map', '🗺️ Map'], ['craft', '⚗️ Craft']]
+  const tabs = [['bag', '🎒 Bag'], ['skills', '⭐ Skills'], ['journal', '📖 Journal'], ['map', '🗺️ Map'], ['craft', '⚗️ Craft'], ['home', '🏡 Decorate'], ['buddy', '🧑‍🤝‍🧑 Buddy']]
   if (tab === 'shop') tabs.push(['shop', '🛒 Old Wisp'])
   const atHome = g.debug.zone === 'home'
   return (
@@ -249,6 +255,8 @@ function Menu({ tab, setTab, g, save, close, rerender }) {
         {tab === 'map' && <StarMap save={save} g={g} />}
         {tab === 'craft' && <Craft g={g} save={save} rerender={rerender} atHome={atHome} />}
         {tab === 'shop' && <Shop g={g} save={save} rerender={rerender} />}
+        {tab === 'home' && <Decorate g={g} save={save} atHome={atHome} close={close} />}
+        {tab === 'buddy' && <Buddy g={g} save={save} rerender={rerender} atHome={atHome} />}
       </div>
     </div></div>
   )
@@ -323,11 +331,12 @@ function StarMap({ save, g }) {
       if (!found && d.secret) continue
       const px = ox + d.x * s, py = oz + d.z * s
       x.beginPath(); x.arc(px, py, Math.max(4, d.r * s), 0, 7)
-      x.fillStyle = !found ? 'rgba(120,110,160,0.15)' : d.locked ? 'rgba(140,40,255,0.35)' : d.secret ? 'rgba(255,220,120,0.5)' : '#3a3a5a'; x.fill()
+      const locked = d.sealed && !sealsOpen(save)
+      x.fillStyle = !found ? 'rgba(120,110,160,0.15)' : locked ? 'rgba(140,40,255,0.35)' : d.secret ? 'rgba(255,220,120,0.5)' : '#3a3a5a'; x.fill()
       x.strokeStyle = found ? '#' + (d.beacon || 0xffe080).toString(16).padStart(6, '0') : 'rgba(160,150,200,0.4)'; x.lineWidth = 2; x.stroke()
       x.fillStyle = found ? '#e8e0ff' : '#8a80aa'; x.font = 'bold 12px monospace'; x.textAlign = 'center'
       x.fillText(found ? d.name : '???', px, py - Math.max(4, d.r * s) - 6)
-      if (found && MAIN_ISLANDS.includes(id)) { const i = MAIN_ISLANDS.indexOf(id); x.fillText(save.seals[i] ? '✦ seal broken' : d.locked ? '🔒 sealed' : '', px, py + Math.max(4, d.r * s) + 14) }
+      if (found && MAIN_ISLANDS.includes(id)) { const i = MAIN_ISLANDS.indexOf(id); x.fillText(save.seals[i] ? '✦ seal broken' : locked ? '🔒 sealed' : '', px, py + Math.max(4, d.r * s) + 14) }
     }
     const p = g.debug.P, px = ox + p.x * s, py = oz + p.z * s
     x.save(); x.translate(px, py); x.rotate(-p.yaw); x.fillStyle = '#ffd84a'; x.beginPath(); x.moveTo(0, -9); x.lineTo(6, 6); x.lineTo(-6, 6); x.closePath(); x.fill(); x.restore()
@@ -355,7 +364,29 @@ function Shop({ g, save, rerender }) {
       return <div key={i} className={styles.recipe}><b>{it.emoji} {it.name}</b><small>{it.desc}</small>
         <button className={styles.btnSm} disabled={owned || save.gold < price} onClick={() => { if (g.buy(e, price)) { setNote(`Bought ${it.name}!`); g.refresh(); rerender() } }}>{owned ? 'Owned' : `Buy: ${price} gold`}</button></div>
     })}</div>
+    <h3>🏡 Decorations for your home</h3>
+    <div className={styles.recipes}>{Object.entries(DECOR).filter(([, d]) => !d.found).map(([id, d]) => { const price = devPrice(d.price); return <div key={id} className={styles.recipe}><b>{d.emoji} {d.name}</b><small>You have {save.decorOwned[id] || 0}{d.glow ? ' · it glows!' : ''}</small>
+      <button className={styles.btnSm} disabled={save.gold < price} onClick={() => { if (g.buy({ kind: 'decor', id }, price)) { setNote(`Bought a ${d.name}! Place it from 🏡 Decorate.`); rerender() } }}>Buy: {price} gold</button></div> })}</div>
     {note && <p className={styles.ok}>{note}</p>}
+  </div>
+}
+function Decorate({ g, save, atHome, close }) {
+  const owned = Object.entries(save.decorOwned).filter(([, n]) => n > 0)
+  return <div>
+    <p>Make Hearthstone YOURS. Pick a decoration, then walk around and left-click to put it down (R turns it). Walk up to a decoration and press E to pick it back up.</p>
+    {!atHome && <p className={styles.warn}>🏡 You can only decorate when you're standing on Hearthstone, your home island.</p>}
+    {owned.length === 0 && <p className={styles.dim}>You don't have any decorations to place. Buy them from Old Wisp, or find them in chests!</p>}
+    <div className={styles.recipes}>{owned.map(([id, n]) => <div key={id} className={styles.recipe}><b>{DECOR[id].emoji} {DECOR[id].name} ×{n}</b>
+      <button className={styles.btnSm} disabled={!atHome} onClick={() => { if (g.startPlacing(id)) close() }}>Place it</button></div>)}</div>
+    <p className={styles.dim}>Placed on your island: {save.decor.length}</p>
+  </div>
+}
+function Buddy({ g, save, rerender, atHome }) {
+  return <div>
+    <p>A buddy is a second hero who follows you, fights with you, and lights things up with their own lantern. Press <kbd>B</kbd> to SWAP and play as them!</p>
+    {!atHome && <p className={styles.warn}>🧑‍🤝‍🧑 Call or change your buddy at the Hero Hall on Hearthstone. (You can still swap with B anywhere.)</p>}
+    <div className={styles.cards4}>{Object.entries(HEROES).filter(([id]) => id !== save.hero).map(([id, h]) => <button key={id} disabled={!atHome} className={`${styles.card} ${save.buddy === id ? styles.cardOn : ''}`} onClick={() => { g.setBuddy(id); rerender() }}><span className={styles.cardEmoji}>{h.emoji}</span><b>{h.name}</b><small>{save.buddy === id ? '✓ Your buddy!' : h.desc}</small></button>)}</div>
+    {save.buddy && <div className={styles.row}><button className={styles.btn} disabled={!atHome} onClick={() => { g.setBuddy(null); rerender() }}>Send your buddy home</button></div>}
   </div>
 }
 
@@ -377,6 +408,7 @@ function Talk({ talk, setTalk, g, save, close, openShop, rerender }) {
         {q && qs === 'active' && !have && <span className={styles.dim}>Quest: find {q.emoji} {q.name}.</span>}
         {sp.shop && <button className={styles.bigBtn} onClick={openShop}>🛒 Let me see your wares</button>}
         {sp.book && !save.spells.includes(sp.book) && <button className={styles.bigBtn} onClick={() => { g.learnSpell(sp.book); setDone('There. Now you know Blink. Press V to vanish a few steps forward.'); rerender() }}>📖 Take the spell book</button>}
+        {sp.key && !save.keys.cell && <button className={styles.bigBtn} onClick={() => { g.takeKey(); setDone('Take it. The cell is outside the walls, to the west. Whatever you find in there… it\'s yours now.'); rerender() }}>🗝️ Take the rusty key</button>}
         {sp.tea && <button className={styles.bigBtn} onClick={() => { g.granny(); setDone('There we are. All warm and brave again. Come back any time, dearie.'); rerender() }}>🍵 Have some tea</button>}
       </>}
       <button className={styles.btn} onClick={close}>Goodbye</button>
