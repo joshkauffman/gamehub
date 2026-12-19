@@ -234,7 +234,7 @@ export const CATEGORIES = [
       {
         id: 'rootdeep',
         title: 'Rootdeep',
-        description: "Deep under an old garden, the roots have gone dark. You're Sprig, a tiny seed sprite with a thorn sword, exploring a glowing papercut cavern kingdom one room at a time. Slash (and bounce off enemies' heads), find the Windstep Dash, Bark Claws and Puff Seed to open new paths, rest at glowing mushrooms, spend pollen at Old Burrow the mole's shop, bloom to heal, and face the Mold Mother and Gnarlroot, the Heart of the Deep.",
+        description: "Deep under an old garden, the roots have gone dark. You're Thistle, a little beetle knight woven out of roots with a glowing spirit inside, exploring a papercut cavern kingdom of 12 rooms. Slash and pogo, HOLD to charge a spin slash, cast Seedbolt spells with the Glow you build up, glide on Leafwings, wall-jump with Bark Claws, and charge up the Rushroot super dash to blast through the Thorn Tunnel. Fight mudlings, shellmuds, knightlings and four bosses: the Mold Mother, the Bramble Knight and Gnarlroot, the Heart of the Deep.",
         emoji: '🌱',
         path: '/rootdeep',
       },
