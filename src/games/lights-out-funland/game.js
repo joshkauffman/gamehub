@@ -2,9 +2,9 @@
 // You're a firefly. Walk, scurry and flutter around a dark theme park.
 // Your glow shows you the way… and shows the hunters where you are.
 import * as THREE from 'three'
-import { DIFFICULTY, GLOW, AREAS, PART1_AREAS, PART2_AREAS, OPEN_AREAS, HUNTERS, CLUES, UPGRADES, SAVE_KEY } from './data.js'
+import { DIFFICULTY, GLOW, AREAS, PART1_AREAS, PART2_AREAS, PART3_AREAS, ENDINGS, JARS, OPEN_AREAS, HUNTERS, CLUES, UPGRADES, SAVE_KEY } from './data.js'
 import { buildWorld, floorAt, collide, areaAt, CAROUSEL, BIGTOP } from './world.js'
-import { makeGrinny, makeHorse, makeRingmaster, makeAntennae, makeFirefly, mat, makeReflection, makeCoasterCar } from './models.js'
+import { makeGrinny, makeHorse, makeRingmaster, makeAntennae, makeFirefly, mat, makeReflection, makeCoasterCar, makeStatue, makeDeepOne, makeCostume } from './models.js'
 import { sfx, setMusic, audio, far } from './sound.js'
 
 const EYE = 0.3, BODY_R = 0.15, BODY_H = 0.3
@@ -52,12 +52,14 @@ export function createGame(mount, save, onEvent) {
   // ── restore the park from the save ──
   function lampLit(L, on) { L.lit = on; L.mesh.userData.bulb.color.set(on ? 0xffd890 : 0x2a2a30); L.mesh.userData.halo.opacity = on ? 0.12 : 0 }
   function refresh() {
-    for (const L of W.lamps) lampLit(L, L.preLit || !!save.lit[L.id])
+    for (const L of W.lamps) { if (L.lure) { L.mesh.visible = !save.areasLit.aquarium; L.mesh.userData.bulb.color.set(0x8aff9a); continue } lampLit(L, L.preLit || !!save.lit[L.id]) }
+    W.exitGate.visible = !save.everlight
+    W.everlight.userData.belly.color.set(save.everlight ? 0xfff2a0 : 0x3a3a2a)
     for (const j of W.jars) j.mesh.visible = !save.jars[j.id]
     for (const t of W.tickets) t.mesh.visible = !save.pickups[t.id]
     for (const c of W.clues) c.mesh.visible = !save.clues[c.id]
     // each gate opens when the area before it is lit
-    const NEEDS = { carousel: 'midway', bigtop: 'carousel', funhouse: 'bigtop', darkride: 'funhouse', coaster: 'darkride' }
+    const NEEDS = { carousel: 'midway', bigtop: 'carousel', funhouse: 'bigtop', darkride: 'funhouse', coaster: 'darkride', storybook: 'coaster', aquarium: 'storybook' }
     for (const [id, need] of Object.entries(NEEDS)) { const g = W.gates[id]; g.open = !!save.areasLit[need]; g.mesh.userData.bars.visible = !g.open; g.block.y1 = g.open ? -1 : (id === 'carousel' ? 6 : 8) }
     const sw = W.things.find(t => t.kind === 'switch'); sw.mesh.userData.lever.color.set(save.areasLit.bigtop ? 0x4aff6a : 0xd83a3a)
     const C = W.carousel.userData.parts; C.lights.color.set(save.areasLit.carousel ? 0xffd890 : 0x2a2a30)
@@ -86,9 +88,16 @@ export function createGame(mount, save, onEvent) {
   const listenerMesh = new THREE.Group(); listenerMesh.userData.parts = {}
   const listener = addHunter('listener', listenerMesh, -45, 42.5)
   const runaway = addHunter('runaway', makeCoasterCar(), W.coaster.pts[0].x, W.coaster.pts[0].z, { k: 0, ky: W.coaster.pts[0].y })
+  const statues = W.statues.map(st => { const h = addHunter('statues', makeStatue(st.kind), st.x, st.z); h.kind = st.kind; return h })
+  const deepone = addHunter('deepone', makeDeepOne(), W.deepPath[0][0], W.deepPath[0][1]); deepone.s = 0
+  const costumes = [
+    addHunter('costumes', makeCostume(0xd8d0c8, 1), -20, -113, { path: [[-25, -113], [-5, -113], [12, -113], [25, -113]] }),
+    addHunter('costumes', makeCostume(0x6a8ac8, 0), -22, -135, { path: [[-20, -120], [-20, -145], [-27, -140], [-26, -125]] }),
+    addHunter('costumes', makeCostume(0xe8e0a0, 2), 20, -130, { path: [[8, -122], [8, -145], [25, -146], [25, -120]] }),
+  ]
   function resetHunters() {
     for (const h of hunters) {
-      if (save.areasLit[h.def.area]) { h.state = 'gone'; h.mesh.visible = h.type === 'gallop' || h.type === 'runaway'; if (h.type === 'gallop') parkGallop(); if (h.type === 'runaway') parkCar(); continue }
+      if (save.areasLit[h.def.area]) { h.state = 'gone'; h.mesh.visible = h.type === 'gallop' || h.type === 'runaway' || h.type === 'statues'; if (h.type === 'statues') { h.x = h.home.x; h.z = h.home.z; h.mesh.position.set(h.x, 0, h.z) } if (h.type === 'gallop') parkGallop(); if (h.type === 'runaway') parkCar(); continue }
       h.x = h.home.x; h.z = h.home.z; h.state = 'patrol'; h.stunT = 0; h.mesh.visible = h.type !== 'listener'; h.fade = 1; h.sawHide = false; if (h.type === 'runaway') { h.k = 0; h.derail = 0 }
     }
   }
@@ -129,7 +138,7 @@ export function createGame(mount, save, onEvent) {
     for (const h of hunters) {
       if (h.state === 'gone' || h.state === 'leaving') continue
       const d = Math.hypot(h.x - P.x, h.z - P.z)
-      if (d < R) { h.state = 'stunned'; h.stunT = stun; h.derail = 0; if (h.type === 'reflection') sfx.mirrorCrack(); else if (h.type === 'listener') sfx.listenerShriek(); else sfx.stunned(); if (h.type === 'ringmaster') h.fade = 1; emit({ type: 'float', text: `${h.def.emoji} STUNNED!` }) }
+      if (d < R || (h.type === 'statues' && d < R * 2)) { h.state = 'stunned'; h.stunT = stun; h.derail = 0; if (h.type === 'reflection') sfx.mirrorCrack(); else if (h.type === 'listener') sfx.listenerShriek(); else sfx.stunned(); if (h.type === 'ringmaster') h.fade = 1; emit({ type: 'float', text: `${h.def.emoji} STUNNED!` }) }
       else if (d < 32 && areaAt(P.x, P.z) === h.def.area) { h.state = 'investigate'; h.tx = P.x; h.tz = P.z; h.t = 0 }
     }
   }
@@ -145,12 +154,13 @@ export function createGame(mount, save, onEvent) {
     for (const h of W.hides) consider(h, 'hide', h.label, 0, 1.5)
     for (const j of W.jars) if (!save.jars[j.id]) consider(j, 'jar', 'Open the jar (a lost firefly!)')
     for (const c of W.clues) if (!save.clues[c.id]) consider(c, 'clue', 'Read it')
-    for (const t of W.things) consider(t, t.kind, t.kind === 'switch' && save.areasLit.bigtop ? 'The lights are ON' : t.label, t.y, t.kind === 'tilly' ? 2.6 : 1.7)
+    for (const t of W.things) consider(t, t.kind, t.kind === 'switch' && save.areasLit.bigtop ? 'The lights are ON' : t.kind === 'everlight' ? (save.everlight ? 'The Everlight (shining!)' : 'Look at the Everlight') : t.label, t.y, t.kind === 'tilly' ? 2.6 : t.kind === 'everlight' ? 4.5 : 1.7)
     return best
   }
   function interact() {
     const n = nearest(); if (!n) return
     const { o, kind } = n
+    if (kind === 'lamp' && o.lure) { sfx.glassSmash(); emit({ type: 'shake' }); msg('That wasn\'t a lamp. That was its LURE!'); deepone.x = o.x; deepone.z = o.z; getCaught(deepone); return }
     if (kind === 'lamp') { holdTarget = o; holdE = 0; sfx.hum(); noiseAlert(P.x, P.z, 14); P.noise = Math.max(P.noise, 15); return }
     if (kind === 'unhide') { P.hidden = null; sfx.hide(); P.x = o.x + Math.sin(P.yaw) * -1.1; P.z = o.z + Math.cos(P.yaw) * -1.1; P.y = floorAt(W, P.x, P.z, 1); return }
     if (kind === 'hide') {
@@ -162,6 +172,16 @@ export function createGame(mount, save, onEvent) {
     if (kind === 'jar') { save.jars[o.id] = true; o.mesh.visible = false; sfx.jar(); save.tickets += 3; syncSwarm(); emit({ type: 'jar', count: Object.keys(save.jars).length }); writeSave(); return }
     if (kind === 'clue') { save.clues[o.id] = true; o.mesh.visible = false; sfx.clue(); if (document.pointerLockElement) document.exitPointerLock?.(); emit({ type: 'clue', id: o.id }); writeSave(); return }
     if (kind === 'tilly') { if (document.pointerLockElement) document.exitPointerLock?.(); emit({ type: 'menu', tab: 'shop' }); return }
+    if (kind === 'staffdoor') { if (!save.areasLit.aquarium) return msg('The STAFF ONLY door is locked tight. It\'ll open once Storybook Land and the Aquarium are lit…', 'staff', 4); sfx.gate(); P.x = W.backstage.spawn.x; P.z = W.backstage.spawn.z; P.y = 0; P.yaw = Math.PI; emit({ type: 'float', text: '🎭 Backstage…' }); return }
+    if (kind === 'backdoor') { sfx.gate(); P.x = 0; P.z = -86.5; P.y = 0; P.yaw = Math.PI; return }
+    if (kind === 'everlight') {
+      if (save.everlight) return msg('The Everlight shines warm and bright. Your light is in it now.', 'ev', 4)
+      const lit = OPEN_AREAS.filter(a => save.areasLit[a]).length
+      if (lit < OPEN_AREAS.length) return msg(`The Everlight is dark and cold. Funland is only ${lit} of ${OPEN_AREAS.length} lit.`, 'ev', 4)
+      if (!save.clues.letter) return msg('Every area is lit… but the Everlight stays dark. Something is missing. Someone backstage must have known why.', 'ev', 5)
+      if (document.pointerLockElement) document.exitPointerLock?.()
+      emit({ type: 'everlightAsk', jars: Object.keys(save.jars).length }); return
+    }
     if (kind === 'switch') { if (save.areasLit.bigtop) return; const lit = W.lamps.filter(L => L.area === 'bigtop' && L.lit).length; if (lit < 4) return msg(`The switch won't budge. The power isn't flowing yet: light all four ring lamps first (${lit}/4).`, 'sw', 4); sfx.lampOn(); areaLit('bigtop') }
   }
   function noiseAlert(x, z, r) { for (const h of hunters) if ((h.state === 'patrol' || h.state === 'roam') && Math.hypot(h.x - x, h.z - z) < r && areaAt(x, z) === h.def.area) { h.state = 'investigate'; h.tx = x; h.tz = z; h.t = 0 } }
@@ -176,10 +196,11 @@ export function createGame(mount, save, onEvent) {
     save.areasLit[A] = true; save.tickets += 10; sfx.areaLit(); emit({ type: 'areaLit', id: A })
     const h = hunters.find(x => x.def.area === A)
     if (h) { h.state = 'leaving'; h.t = 0 }
-    for (const L of W.lamps) if (L.area === A) { lampLit(L, true); save.lit[L.id] = true }
+    for (const L of W.lamps) if (L.area === A && !L.lure) { lampLit(L, true); save.lit[L.id] = true }
     refresh(); writeSave()
     if (PART1_AREAS.includes(A) && PART1_AREAS.every(a => save.areasLit[a])) setTimeout(() => emit({ type: 'part1' }), 3500)
     if (PART2_AREAS.includes(A) && PART2_AREAS.every(a => save.areasLit[a])) setTimeout(() => emit({ type: 'part2' }), 3500)
+    if (OPEN_AREAS.every(a => save.areasLit[a])) setTimeout(() => emit({ type: 'allLit' }), 3500)
   }
 
   // ── caught! ──
@@ -272,6 +293,10 @@ export function createGame(mount, save, onEvent) {
       const spd = h.def.speed * D.speed
       h.t += dt
       if (h.detour) { h.detour.t -= dt; moveHunter(h, h.detour.x, h.detour.z, spd, dt); if (h.detour.t <= 0) h.detour = null; finish(h, dt, now); continue }
+      if (h.state === 'leaving' && (h.type === 'statues' || h.type === 'deepone' || h.type === 'costumes')) {
+        if (h.type === 'statues') { h.state = 'gone'; burst3(h.x, h.z) } else { h.fade = Math.max(0, (h.fade ?? 1) - dt); h.mesh.scale.y = Math.max(0.01, h.fade); if (h.fade <= 0) { h.state = 'gone'; h.mesh.visible = false } }
+        continue
+      }
       if (h.state === 'leaving' && (h.type === 'reflection' || h.type === 'listener' || h.type === 'runaway')) {
         if (h.type === 'reflection') { h.fade = Math.max(0, (h.fade ?? 1) - dt); h.mesh.scale.setScalar(Math.max(0.01, h.fade)); if (h.fade <= 0) { h.state = 'gone'; h.mesh.visible = false } }
         else if (h.type === 'listener') { h.state = 'gone' }
@@ -287,6 +312,9 @@ export function createGame(mount, save, onEvent) {
       }
       if (h.state === 'stunned') { h.stunT -= dt; if (h.stunT <= 0) { h.state = 'investigate'; h.tx = P.x; h.tz = P.z; h.t = 0 } finish(h, dt, now); continue }
       // ── each hunter's special rules ──
+      if (h.type === 'statues') { updateStatue(h, dt, now, dist); finish(h, dt, now); continue }
+      if (h.type === 'deepone') { updateDeep(h, dt, now, dist); finish(h, dt, now); continue }
+      if (h.type === 'costumes' && h.state === 'stunned') { h.mesh.scale.y = 0.3; h.stunT -= dt; if (h.stunT <= 0) { h.mesh.scale.y = 0.95; h.state = 'investigate'; h.tx = P.x; h.tz = P.z; h.t = 0; sfx.thud() } continue }
       if (h.type === 'reflection') { updateReflection(h, dt, now, dist); finish(h, dt, now); continue }
       if (h.type === 'listener') { updateListener(h, dt, now, dist); finish(h, dt, now); continue }
       if (h.type === 'runaway') { updateRunaway(h, dt, now, dist); finish(h, dt, now); continue }
@@ -324,10 +352,43 @@ export function createGame(mount, save, onEvent) {
     }
   }
   function startChase(h) {
-    if (h.state !== 'chase') { h.t = 0; emit({ type: 'spotted', hunter: h.type }); if (h.type === 'grinny') sfx.grinnyLaugh(); if (h.type === 'ringmaster') sfx.ringVoice(); if (!save.seen[h.type]) { save.seen[h.type] = true; emit({ type: 'meet', hunter: h.type }) } }
+    if (h.state !== 'chase') { h.t = 0; emit({ type: 'spotted', hunter: h.type }); if (h.type === 'grinny' || h.type === 'costumes') sfx.grinnyLaugh(); if (h.type === 'ringmaster') sfx.ringVoice(); if (!save.seen[h.type]) { save.seen[h.type] = true; emit({ type: 'meet', hunter: h.type }) } }
     h.state = 'chase'; h.lostT = 0; h.sawHide = false; h.tx = P.x; h.tz = P.z
   }
   const ringKnows = () => P.glow === 3 && P.area === 'bigtop' && !P.hidden
+  const burst3 = () => {}
+  // ── the Storybook Statues: frozen in light, moving in the dark ──
+  function updateStatue(h, dt, now, dist) {
+    const inLight = (!P.hidden && dist < glowR() * 0.95) || !!safeLamp(h.x, h.z, 5) || flashT > 0
+    if (h.state === 'stunned') { h.stunT -= dt; if (h.stunT <= 0) h.state = 'frozen' }
+    else if (inLight) h.state = 'frozen'
+    else if (P.area === 'storybook') {
+      h.state = 'hunt'
+      if (!save.seen.statues) { save.seen.statues = true; emit({ type: 'meet', hunter: 'statues' }) }
+      moveHunter(h, P.x, P.z, h.def.speed * D.speed, dt)
+      if (Math.random() < dt * 1.5) far(v => sfx.grind(v), dist, 25)
+    } else h.state = 'frozen'
+    h.mesh.userData.parts.eyes.color.set(h.state === 'hunt' ? 0xff3a2a : 0x1a1a1a)
+    if (!P.hidden && h.state === 'hunt' && dist < h.def.reach && P.y < h.def.height) getCaught(h)
+  }
+  // ── the Thing in the Tanks: swims along its tanks toward light ──
+  const deepLen = () => { let t = 0; for (let k = 0; k < W.deepPath.length - 1; k++) t += Math.hypot(W.deepPath[k + 1][0] - W.deepPath[k][0], W.deepPath[k + 1][1] - W.deepPath[k][1]); return t }
+  function deepAt(sv) { let d = sv, k = 0; const P2 = W.deepPath; while (k < P2.length - 2) { const l = Math.hypot(P2[k + 1][0] - P2[k][0], P2[k + 1][1] - P2[k][1]); if (d <= l) break; d -= l; k++ } const [x0, z0] = P2[k], [x1, z1] = P2[k + 1], l = Math.hypot(x1 - x0, z1 - z0) || 1, t = Math.min(1, d / l); return [x0 + (x1 - x0) * t, z0 + (z1 - z0) * t, Math.atan2(x1 - x0, z1 - z0)] }
+  function nearestS(x, z) { let best = 0, bd = 1e9, acc = 0; const P2 = W.deepPath; for (let k = 0; k < P2.length - 1; k++) { const [x0, z0] = P2[k], [x1, z1] = P2[k + 1], l = Math.hypot(x1 - x0, z1 - z0); for (let i = 0; i <= 10; i++) { const t = i / 10, px = x0 + (x1 - x0) * t, pz = z0 + (z1 - z0) * t, d = Math.hypot(px - x, pz - z); if (d < bd) { bd = d; best = acc + l * t } } acc += l } return [best, bd] }
+  function updateDeep(h, dt, now, dist) {
+    const total = deepLen()
+    if (h.state === 'stunned') { h.stunT -= dt; if (h.stunT <= 0) h.state = 'patrol' }
+    else {
+      const [ts, td] = nearestS(P.x, P.z), lured = P.area === 'aquarium' && !P.hidden && P.glow > 1 && td < 4.5
+      if (lured) { if (h.state !== 'hunt') { if (!save.seen.deepone) { save.seen.deepone = true; emit({ type: 'meet', hunter: 'deepone' }) } sfx.deepGroan() } h.state = 'hunt'; const dir = Math.sign(ts - h.s); h.s += dir * Math.min(Math.abs(ts - h.s), h.def.speed * D.speed * dt) }
+      else { h.state = 'patrol'; h.s = (h.s + dt * 1.2) % total }
+      if (h.state === 'hunt' && Math.abs(ts - h.s) < 1.2 && dist < 3.2 && P.y < 2.5) { sfx.glassSmash(); emit({ type: 'shake' }); getCaught(h) }
+    }
+    const [x, z, yaw] = deepAt(h.s); h.x = x; h.z = z; h.yaw = yaw
+    const A = h.mesh.userData.parts; A.segs.forEach((sg, i) => { sg.position.x = Math.sin(now * 3 - i * 0.6) * 0.35 * i * 0.3 })
+    A.eyes.color.set(h.state === 'hunt' ? 0xff6a4a : 0xd8ffe8); A.lure.color.setHSL(0.14, 1, 0.6 + Math.sin(now * 4) * 0.2)
+    if (P.area === 'aquarium' && Math.random() < dt * 0.4) far(v => sfx.bubbles(v), dist, 20)
+  }
   // ── Your Reflection: it only moves when you move, and it finds its way through the mirror maze ──
   const M = W.maze
   const cellOf = (x, z) => [Math.max(0, Math.min(M.NX - 1, Math.floor((x - M.X0) / M.C))), Math.max(0, Math.min(M.NZ - 1, Math.floor((z - M.Z0) / M.C)))]
@@ -451,13 +512,13 @@ export function createGame(mount, save, onEvent) {
     const A = h.mesh.userData.parts, M = h.mesh
     M.position.set(h.x, h.y || 0, h.z); M.rotation.y = h.yaw
     if (h.type === 'reflection') { const f = Math.sin(now * 30) * 0.4; A.wL.rotation.z = -0.4 + f; A.wR.rotation.z = 0.4 - f }
-    if (h.type === 'grinny') {
+    if (h.type === 'grinny' || h.type === 'costumes') {
       const w = h.step * 1.2; A.legL.rotation.x = Math.sin(w) * 0.5; A.legR.rotation.x = -Math.sin(w) * 0.5
       A.armL.rotation.x = h.state === 'chase' ? -1.3 : Math.sin(w) * 0.3; A.armR.rotation.x = h.state === 'chase' ? -1.3 : -Math.sin(w) * 0.3
       A.head.rotation.z = Math.sin(now * 0.7) * 0.15 + (h.state === 'stunned' ? 0.5 : 0)
       A.eyeGlow.color.set(h.state === 'chase' ? 0xff2020 : 0x000000)
       if (h.step - (h.lastStep || 0) > 1.6) { h.lastStep = h.step; far(v => sfx.thud(v), Math.hypot(P.x - h.x, P.z - h.z), 26) }
-      if (h.state === 'patrol' && Math.random() < dt * 0.06) far(v => sfx.grinnyHum(v), Math.hypot(P.x - h.x, P.z - h.z), 30)
+      if (h.type === 'grinny' && h.state === 'patrol' && Math.random() < dt * 0.06) far(v => sfx.grinnyHum(v), Math.hypot(P.x - h.x, P.z - h.z), 30)
     }
     if (h.type === 'gallop') {
       M.position.y = h.state === 'charge' ? Math.abs(Math.sin(h.t * 14)) * 0.25 : 0
@@ -510,7 +571,7 @@ export function createGame(mount, save, onEvent) {
   function updateWorld(dt, now) {
     updateRide(dt, now)
     // plushie heads and carousel horses turn to watch you
-    if (P.area === 'midway' || P.area === 'plaza') for (const h of W.heads) { const wp = h.getWorldPosition(tmpV); if (Math.hypot(wp.x - P.x, wp.z - P.z) < 11) h.lookAt(camera.position) }
+    if (P.area === 'midway' || P.area === 'plaza' || P.area === 'mascots') for (const h of W.heads) { const wp = h.getWorldPosition(tmpV); if (Math.hypot(wp.x - P.x, wp.z - P.z) < 11) h.lookAt(camera.position) }
     const C = W.carousel.userData.parts, carLit = !!save.areasLit.carousel
     if (carLit) { C.spin.rotation.y += dt * 0.45; C.horses.forEach((h, i) => { h.mesh.position.y = h.base + 0.35 + Math.sin(now * 2 + i) * 0.35 }) }
     else if (P.area === 'carousel') {
@@ -520,7 +581,8 @@ export function createGame(mount, save, onEvent) {
     }
     // the Everlight statue's belly flickers, just a little, more with every area lit
     const lit = OPEN_AREAS.filter(a => save.areasLit[a]).length
-    W.everlight.userData.belly.color.setHSL(0.22, 0.6, 0.12 + lit * 0.08 + (Math.random() < 0.03 ? 0.15 : 0))
+    if (save.everlight) W.everlight.userData.belly.color.setHSL(0.14, 1, 0.75 + Math.sin(now * 3) * 0.08)
+    else W.everlight.userData.belly.color.setHSL(0.22, 0.6, 0.08 + lit * 0.05 + (Math.random() < 0.03 ? 0.15 : 0))
     // tickets spin, jars glow
     for (const t of W.tickets) if (t.mesh.visible && Math.abs(t.x - P.x) < 25 && Math.abs(t.z - P.z) < 25) t.mesh.userData.spin.rotation.y = now * 2
     for (const j of W.jars) if (j.mesh.visible) j.mesh.userData.bug.color.setHSL(0.25, 1, 0.35 + Math.sin(now * 4 + j.x) * 0.2)
@@ -541,7 +603,7 @@ export function createGame(mount, save, onEvent) {
     const chased = hunters.some(h => ['chase', 'charge', 'rear', 'hunt', 'fast'].includes(h.state) || h.derail > 0)
     let want = AREAS[P.area]?.music || 'plaza'
     if (P.area === 'carousel' && !carLit) want = 'silence'
-    if (chased) want = 'chase'
+    if (chased || escape) want = 'chase'
     if (want !== music) { music = want; setMusic(want) }
     // heartbeat when something is close
     let nd = 99; for (const h of hunters) if (h.state !== 'gone' && h.state !== 'leaving' && h.mesh.visible) nd = Math.min(nd, Math.hypot(h.x - P.x, h.z - P.z))
@@ -560,12 +622,25 @@ export function createGame(mount, save, onEvent) {
     const lit = W.lamps.filter(L => L.lit).map(L => [L, Math.hypot(L.x - P.x, L.z - P.z)]).sort((a, b) => a[1] - b[1])
     pool.forEach((l, i) => { const e = lit[i]; if (e && e[1] < 40) { l.position.set(e[0].x, e[0].y + 3.6, e[0].z); l.intensity = 3.2 } else l.intensity = 0 })
     const areaOn = !!save.areasLit[P.area]
-    const base = ([0.45, 0.85, 1.35][bright] + (up('eyes') ? 0.25 : 0) + (areaOn ? 0.6 : 0)) * (P.area === 'darkride' && !areaOn ? 0.35 : 1)
+    const base = ([0.45, 0.85, 1.35][bright] + (up('eyes') ? 0.25 : 0) + (areaOn ? 0.6 : 0)) * (P.area === 'darkride' && !areaOn ? 0.35 : (P.area === 'aquarium' || P.area === 'mascots') && !areaOn ? 0.5 : 1) * (save.everlight ? 1.4 : 1)
     moon.intensity = [0.35, 0.6, 0.95][bright]
     amb.intensity = lerp(amb.intensity, base, Math.min(1, dt * 2))
-    scene.fog.density = lerp(scene.fog.density, (areaOn ? 0.018 : P.area === 'bigtop' ? 0.04 : P.area === 'darkride' ? 0.075 : P.area === 'funhouse' ? 0.045 : 0.032) * [1.3, 1, 0.65][bright], Math.min(1, dt))
+    scene.fog.density = lerp(scene.fog.density, (areaOn ? 0.018 : P.area === 'bigtop' ? 0.04 : P.area === 'darkride' ? 0.075 : P.area === 'funhouse' ? 0.045 : P.area === 'aquarium' ? 0.06 : P.area === 'mascots' ? 0.05 : 0.032) * [1.3, 1, 0.65][bright], Math.min(1, dt))
     stars.position.set(P.x, 0, P.z)
     ant.children.forEach((a, i) => { a.rotation.z = Math.sin(now * 3 + i * 2) * 0.08 })
+  }
+
+  // ── the finale: give your light, then RUN ──
+  const dark = new THREE.Group(); { const m = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.92, depthWrite: false, fog: false }); const wall = new THREE.Mesh(new THREE.BoxGeometry(200, 30, 4), m); wall.position.y = 15; dark.add(wall); for (let i = 0; i < 40; i++) { const b = new THREE.Mesh(new THREE.SphereGeometry(2 + Math.random() * 4, 6, 5), m); b.position.set(-90 + Math.random() * 180, Math.random() * 20, 2 + Math.random() * 4); dark.add(b) } const em = new THREE.MeshBasicMaterial({ color: 0xff2020, fog: false }); for (let i = 0; i < 14; i++) { const x = -60 + Math.random() * 120, y = 1 + Math.random() * 8; for (const s2 of [-0.4, 0.4]) { const e = new THREE.Mesh(new THREE.SphereGeometry(0.18, 5, 4), em); e.position.set(x + s2, y, 5); dark.add(e) } } dark.visible = false; scene.add(dark) }
+  let escape = null
+  function startEscape() { escape = { z: -28 }; dark.visible = true; dark.position.set(0, 0, escape.z); sfx.listenerShriek(); emit({ type: 'escape' }) }
+  function updateEscape(dt) {
+    if (!escape) return
+    const spd = [2.6, 3.0, 3.4][['easy', 'normal', 'nightmare'].indexOf(save.diff)] ?? 3
+    escape.z += spd * dt; dark.position.z = escape.z
+    if (Math.random() < dt * 2) sfx.whisper()
+    if (P.z < escape.z + 2) { caught = true; sfx.scream(); if (document.pointerLockElement) document.exitPointerLock?.(); emit({ type: 'caught', hunter: 'darkness', lost: 0 }) }
+    if (P.z > 47 && Math.abs(P.x) < 6) { escape = null; dark.visible = false; save.escaped = true; writeSave(); sfx.areaLit(); if (document.pointerLockElement) document.exitPointerLock?.(); emit({ type: 'ending', kind: Object.keys(save.jars).length >= JARS ? 'all' : 'some', jars: Object.keys(save.jars).length }) }
   }
 
   // ── main loop ──
@@ -573,7 +648,7 @@ export function createGame(mount, save, onEvent) {
     raf = requestAnimationFrame(frame)
     const now = performance.now() / 1000, dt = Math.min(0.05, now - last / 1000); last = now * 1000
     if (!paused && !caught) {
-      updatePlayer(dt, now); updateHunters(dt, now); updateSpots(dt, now); updateWorld(dt, now)
+      updatePlayer(dt, now); updateHunters(dt, now); updateSpots(dt, now); updateWorld(dt, now); updateEscape(dt)
       save.played = (save.played || 0) + dt
       if (save.tutorial && save.played > 2) { save.tutorial = false; emit({ type: 'tutorial' }) }
     } else { camera.position.set(P.x, P.y + EYE, P.z); camera.rotation.set(P.pitch, P.yaw, 0) }
@@ -599,10 +674,12 @@ export function createGame(mount, save, onEvent) {
     setPaused(p) { paused = p; for (const k in K) K[k] = false; if (p && document.pointerLockElement) document.exitPointerLock?.(); if (!p) audio() },
     setPixel(px) { pixel = px; resize() },
     setBright(b) { bright = b },
-    respawn() { caught = false; placeAtSafe(); P.energy = maxEnergy(); P.wings = maxWings(); P.glow = 2; resetHunters() },
+    respawn() { caught = false; if (escape) { P.x = 0; P.z = 7; P.y = 0; P.yaw = Math.PI; P.hidden = null; escape.z = -28; dark.position.z = escape.z } else placeAtSafe(); P.energy = maxEnergy(); P.wings = maxWings(); P.glow = 2; resetHunters() },
+    giveLight() { save.everlight = true; writeSave(); refresh(); sfx.areaLit(); flashT = 0.45; emit({ type: 'flash' }); setTimeout(() => startEscape(), 3200) },
+    get escaping() { return !!escape },
     buy(id, cost = UPGRADES[id].cost) { if (save.upgrades[id] || save.tickets < cost) return false; save.tickets -= cost; save.upgrades[id] = true; sfx.buy(); if (id === 'battery') P.energy = maxEnergy(); writeSave(); return true },
     writeSave,
-    debug: { mazeNext, P, W, hunters, setGlow, flash, interact, lightLamp, areaLit, canSee, getCaught, get paused() { return paused }, get caught() { return caught } },
+    debug: { startEscape, get escape() { return escape }, P, W, hunters, setGlow, flash, interact, lightLamp, areaLit, canSee, getCaught, get paused() { return paused }, get caught() { return caught } },
     destroy() {
       cancelAnimationFrame(raf); writeSave()
       window.removeEventListener('keydown', kd); window.removeEventListener('keyup', ku); window.removeEventListener('resize', resize)

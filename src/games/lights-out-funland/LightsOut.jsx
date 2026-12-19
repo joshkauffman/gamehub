@@ -5,7 +5,7 @@
 import { useEffect, useRef, useState, useCallback } from 'react'
 import { Link } from 'react-router-dom'
 import styles from './LightsOut.module.css'
-import { SAVE_KEY, DIFFICULTY, AREAS, OPEN_AREAS, HUNTERS, UPGRADES, CLUES, JARS, newSave } from './data.js'
+import { SAVE_KEY, DIFFICULTY, AREAS, OPEN_AREAS, HUNTERS, UPGRADES, CLUES, JARS, ENDINGS, newSave } from './data.js'
 import { createGame } from './game.js'
 import { audio, sfx, setMuted, isMuted, stopMusic } from './sound.js'
 import { earn } from '../../hub/coins.js'
@@ -34,7 +34,7 @@ export default function LightsOut() {
           : <div className={styles.row}><span>Start over? Your current game will be gone.</span><button className={styles.btn} onClick={() => { setSure(false); setScreen('setup') }}>Yes</button><button className={styles.btn} onClick={() => setSure(false)}>No</button></div>}
         <div className={styles.row}><button className={styles.btn} onClick={() => { setMuted(!muted); setMute(!muted) }}>{muted ? '🔇 Sound off' : '🔊 Sound on'}</button><Link className={styles.back} to="/">← Back to GameHub</Link></div>
         <p className={styles.warn}>⚠️ This game is REALLY scary. Jump scares! Play with the lights on (or don't).</p>
-        <p className={styles.small}>Parts 1 &amp; 2 of 3: the Midway, the Carousel, the Big Top, the Funhouse &amp; Mirror Maze, the Dark Ride and the Roller Coaster.</p>
+        <p className={styles.small}>The whole park: nine areas, nine hunters, 26 lost fireflies, a mystery… and one way out.</p>
       </div>
     </div>
   )
@@ -57,13 +57,15 @@ function Play({ save, onQuit }) {
   const mountRef = useRef(null), gameRef = useRef(null), timers = useRef([])
   const [hud, setHud] = useState(null), [locked, setLocked] = useState(false)
   const [scare, setScare] = useState(null)
+  const [ask, setAsk] = useState(null)
+  const [ending, setEnding] = useState(null)
   const [menu, setMenu] = useState(null), [clue, setClue] = useState(null), [caught, setCaught] = useState(null), [meet, setMeet] = useState(null), [tutorial, setTutorial] = useState(false)
   const [msgs, setMsgs] = useState([]), [banner, setBanner] = useState(null), [floats, setFloats] = useState([]), [flash, setFlash] = useState(0)
   const [pixel, setPixel] = useState(() => +(localStorage.getItem('funland-pixel') || 3))
   const [bright, setBright] = useState(() => +(localStorage.getItem('funland-bright') ?? 1))
   const [, force] = useState(0); const rerender = useCallback(() => force(n => n + 1), [])
   const later = (fn, ms) => { const t = setTimeout(fn, ms); timers.current.push(t) }
-  const overlay = !!(menu || clue || caught || tutorial)
+  const overlay = !!(menu || clue || caught || tutorial || ask || ending)
   const addMsg = (text) => { const m = { id: Math.random(), text }; setMsgs(l => [...l.slice(-3), m]); later(() => setMsgs(l => l.filter(x => x !== m)), 6000) }
   const showBanner = (b, ms = 4000) => { setBanner(b); later(() => setBanner(x => x === b ? null : x), ms) }
   useEffect(() => {
@@ -79,7 +81,11 @@ function Play({ save, onQuit }) {
       else if (ev.type === 'flash') setFlash(Date.now())
       else if (ev.type === 'float') { const f = { id: Math.random(), text: ev.text }; setFloats(l => [...l, f]); later(() => setFloats(l => l.filter(x => x !== f)), 1600) }
       else if (ev.type === 'jar') { showBanner({ big: '✦ A LOST FIREFLY! ✦', small: `It joins your swarm and glows with you. (${ev.count} of ${JARS} rescued · +3 tickets)` }, 3000); earn('funland-jar-' + ev.count, 3) }
-      else if (ev.type === 'areaLit') { showBanner({ big: `${AREAS[ev.id].name.toUpperCase()} IS LIT!`, small: { midway: 'Grinny stops smiling… and shuffles off through the STAFF ONLY door. The gate to the Carousel swings open!', carousel: 'The carousel spins and the music plays. Gallop climbs back on its pole. The Big Top tent flap opens…', bigtop: 'The Big Top blazes with light! The Ringmaster takes a bow… and is gone. Over by the Funhouse, a giant clown face lights up…', funhouse: 'Every mirror lights up at once, and your Reflection SHATTERS into a million sparkles. The Dark Ride\'s doors creak open…', darkride: 'Light floods the tunnel. Somewhere in the dark, the breathing stops. The Roller Coaster gate rattles open…', coaster: 'The coaster lights up from end to end and the Runaway Car rolls into the station… and finally stops.' }[ev.id], gold: true }, 7000); earn('funland-' + ev.id, 15) }
+      else if (ev.type === 'areaLit') { showBanner({ big: `${AREAS[ev.id].name.toUpperCase()} IS LIT!`, small: { midway: 'Grinny stops smiling… and shuffles off through the STAFF ONLY door. The gate to the Carousel swings open!', carousel: 'The carousel spins and the music plays. Gallop climbs back on its pole. The Big Top tent flap opens…', storybook: 'The statues freeze forever, mid-step. The last page of the giant storybook turns: THE END… or is it? The Aquarium\'s doors open…', aquarium: 'The tanks glow blue and the thing inside swims away down the pipes, out of the park, forever. Somewhere behind the prize wall, a lock clicks…', mascots: 'Backstage lights up. The costumes slump down, empty at last.', bigtop: 'The Big Top blazes with light! The Ringmaster takes a bow… and is gone. Over by the Funhouse, a giant clown face lights up…', funhouse: 'Every mirror lights up at once, and your Reflection SHATTERS into a million sparkles. The Dark Ride\'s doors creak open…', darkride: 'Light floods the tunnel. Somewhere in the dark, the breathing stops. The Roller Coaster gate rattles open…', coaster: 'The coaster lights up from end to end and the Runaway Car rolls into the station… and finally stops.' }[ev.id], gold: true }, 7000); earn('funland-' + ev.id, 15) }
+      else if (ev.type === 'allLit') { showBanner({ big: 'ALL OF FUNLAND IS LIT!', small: 'Every area is glowing… except the Everlight in the middle of Main Street. Go and see it.', gold: true }, 9000); earn('funland-alllit', 40) }
+      else if (ev.type === 'everlightAsk') setAsk({ jars: ev.jars })
+      else if (ev.type === 'escape') showBanner({ big: 'RUN!', small: 'The darkness won\'t let you go! It\'s coming from the north. Get to the EXIT gate in the south!', gold: false }, 5000)
+      else if (ev.type === 'ending') { setEnding({ kind: ev.kind, jars: ev.jars, page: 0 }); earn('funland-escaped', 80) }
       else if (ev.type === 'part2') { showBanner({ big: '6 OF 9 AREAS LIT', small: 'Far away, behind the prize wall, the STAFF ONLY door swings wide open. The Everlight statue flickers, brighter than ever. Something backstage has noticed you. (Part 3 is coming!)', gold: true }, 11000); earn('funland-part2', 50) }
       else if (ev.type === 'part1') { showBanner({ big: '3 OF 9 AREAS LIT', small: 'Deep inside the park, the STAFF ONLY door behind the prize wall creaks open, just a crack. And across the plaza, the Funhouse gate swings open…', gold: true }, 10000); earn('funland-part1', 40) }
       else if (ev.type === 'spotted') { /* handled by HUD threat */ }
@@ -109,7 +115,7 @@ function Play({ save, onQuit }) {
         <div className={styles.counts}>🎟️ {hud.tickets} · ✦ {hud.jars}/{JARS} · 📜 {hud.clues}/{Object.keys(CLUES).length} · 💡 {hud.areasLit}/9</div>
       </div>
       <div className={styles.place}><b>{hud.areaName}</b>{hud.safe && <small>💡 Safe in the light</small>}{hud.flying && <small>Fluttering…</small>}</div>
-      {hud.threat && <div className={`${styles.threat} ${hud.threat.lvl === 2 ? styles.threatHunt : ''}`}>{hud.threat.emoji} {hud.threat.lvl === 2 ? `${hud.threat.name} SEES YOU! RUN, HIDE OR FLASH!` : `${hud.threat.name} is searching…`}</div>}
+      {hud.threat && <div className={`${styles.threat} ${hud.threat.lvl === 2 ? styles.threatHunt : ''}`}>{hud.threat.emoji} {hud.threat.lvl === 2 ? `${hud.threat.name} ${/s$/.test(hud.threat.name) ? "SEE" : "SEES"} YOU! RUN, HIDE OR FLASH!` : `${hud.threat.name} is searching…`}</div>}
       {hud.prompt && !overlay && <div className={styles.prompt}>{hud.prompt}</div>}
       <div className={styles.msgs}>{msgs.map(m => <div key={m.id} className={styles.msg}>{m.text}</div>)}</div>
       <div className={styles.floats}>{floats.map(f => <div key={f.id} className={styles.float}>{f.text}</div>)}</div>
@@ -126,10 +132,17 @@ function Play({ save, onQuit }) {
         <button className={styles.btn} onClick={() => { g?.writeSave(); onQuit() }}>💾 Save &amp; quit</button>
       </div>
     </div></div>}
-    {scaring && <Scare hunter={caught.hunter} />}
+    {ask && <div className={styles.modalWrap}><div className={`${styles.modal} ${styles.paper}`}>
+      <div className={styles.meetEmoji}>✦</div><h2>The Everlight</h2>
+      <p className={styles.clueText}>The great glass firefly is cold and dark. Its belly has a little round door, just big enough for a firefly. Mr. Lumen's letter said: <i>"A light can't be KEPT. It has to be GIVEN."</i></p>
+      <p>Will you fly inside and give your light{ask.jars ? `, together with your ${ask.jars} firefly friend${ask.jars > 1 ? 's' : ''}` : ''}?</p>
+      <div className={styles.row}><button className={styles.bigBtn} onClick={() => { setAsk(null); g.giveLight(); g.lock() }}>✦ Give your light</button><button className={styles.btn} onClick={() => { setAsk(null); g.lock() }}>Not yet</button></div>
+    </div></div>}
+    {ending && <EndingScreen ending={ending} setEnding={setEnding} onDone={() => { setEnding(null); g?.lock() }} />}
+    {scaring && caught.hunter !== 'darkness' && <Scare hunter={caught.hunter} />}
     {caught && !scaring && <div className={styles.modalWrap}><div className={`${styles.modal} ${styles.caughtBox}`}>
-      <h2>CAUGHT!</h2><p>{HUNTERS[caught.hunter].name} got you.{caught.lost ? ` You dropped ${caught.lost} ticket${caught.lost > 1 ? 's' : ''}.` : ''}</p>
-      <p className={styles.dim}>💡 {HUNTERS[caught.hunter].tip}</p>
+      <h2>CAUGHT!</h2><p>{caught.hunter === 'darkness' ? 'The darkness swallowed you up!' : `${HUNTERS[caught.hunter].name} got you.`}{caught.lost ? ` You dropped ${caught.lost} ticket${caught.lost > 1 ? 's' : ''}.` : ''}</p>
+      <p className={styles.dim}>💡 {caught.hunter === 'darkness' ? 'Scurry (Shift) and save your wings for when you need them. Head straight south to the EXIT gate! It starts again from the Everlight.' : HUNTERS[caught.hunter].tip}</p>
       <button className={styles.bigBtn} onClick={() => { g.respawn(); setCaught(null); g.lock() }}>✦ Back to the last light</button>
     </div></div>}
     {tutorial && <div className={styles.modalWrap}><div className={styles.modal}>
@@ -148,6 +161,18 @@ function Play({ save, onQuit }) {
     {menu && g && <Menu tab={menu} setTab={setMenu} g={g} save={save} close={closeAll} rerender={rerender} hud={hud} />}
   </div>
 }
+function EndingScreen({ ending, setEnding, onDone }) {
+  const E = ENDINGS[ending.kind], last = ending.page >= E.pages.length
+  return <div className={styles.ending}>
+    <div className={styles.endSky}>{Array.from({ length: Math.min(40, ending.jars + 6) }, (_, i) => <i key={i} style={{ left: `${(i * 37) % 100}%`, top: `${20 + (i * 53) % 60}%`, animationDelay: `${(i % 7) * 0.4}s` }} />)}<div className={styles.endSun} /></div>
+    <div className={styles.endText}>
+      <h2>{E.title}</h2>
+      {!last ? <><p>{E.pages[ending.page]}</p><button className={styles.bigBtn} onClick={() => setEnding({ ...ending, page: ending.page + 1 })}>{ending.page === E.pages.length - 1 ? 'The End…' : 'Next…'}</button></>
+        : <><div className={styles.theEnd}>THE END</div><p>You rescued {ending.jars} of {JARS} lost fireflies.{ending.jars < JARS ? ' Find them all for a different ending!' : ' Every single one!'}</p><p className={styles.dim}>LIGHTS OUT AT FUNLAND · a game designed by a very brave kid</p><button className={styles.bigBtn} onClick={onDone}>Keep exploring the lit-up park</button></>}
+    </div>
+  </div>
+}
+
 function Bar({ label, v, max, cls, title }) { return <div className={styles.bar} title={title}><span>{label}</span><div className={styles.track}><i className={cls} style={{ width: `${Math.max(0, Math.min(100, v / max * 100))}%` }} /></div></div> }
 
 // the jump scare: a face, too close
@@ -195,7 +220,9 @@ function ParkMap({ save, hud }) {
     area('funhouse', () => { x.beginPath(); const [p0, q0] = P(22, 24), [p1, q1] = P(58, 52); x.rect(p0, q0, p1 - p0, q1 - q0) }, 40, 40)
     area('darkride', () => { x.beginPath(); const [p0, q0] = P(-58, 24), [p1, q1] = P(-22, 52); x.rect(p0, q0, p1 - p0, q1 - q0) }, -40, 40)
     area('coaster', () => { x.beginPath(); x.ellipse(...P(52, -66), 27 * s, 23 * s, 0, 0, 7) }, 52, -66)
-    for (const [id, lx, lz] of [['storybook', 72, 44], ['aquarium', -72, 46]]) area(id, () => { x.beginPath(); x.arc(...P(lx, lz), 12, 0, 7) }, lx, lz + 8)
+    area('storybook', () => { x.beginPath(); const [p0, q0] = P(60, 14), [p1, q1] = P(86, 52); x.rect(p0, q0, p1 - p0, q1 - q0) }, 73, 34)
+    area('aquarium', () => { x.beginPath(); const [p0, q0] = P(-86, 14), [p1, q1] = P(-60, 52); x.rect(p0, q0, p1 - p0, q1 - q0) }, -73, 34)
+    x.fillStyle = '#c8d8a8'; x.fillText(save.areasLit.aquarium ? '🎭 STAFF ONLY (open)' : '🔒 STAFF ONLY', ...P(0, -84))
     x.fillStyle = '#d8ff7a'; x.beginPath(); x.arc(...P(0, 0), 8, 0, 7); x.fill(); x.fillStyle = '#c8d8a8'; x.fillText('the Everlight', ...P(0, 6))
     if (hud?.pos) { const [px, pz] = P(hud.pos.x, hud.pos.z); x.save(); x.translate(px, pz); x.rotate(-hud.pos.yaw); x.fillStyle = '#ffd84a'; x.beginPath(); x.moveTo(0, -9); x.lineTo(6, 6); x.lineTo(-6, 6); x.closePath(); x.fill(); x.restore() }
   }, [save, hud])

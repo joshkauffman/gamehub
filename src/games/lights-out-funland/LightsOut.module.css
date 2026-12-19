@@ -124,3 +124,16 @@ kbd { background: #1a2410; color: #d8ff7a; border: 2px solid #5a6a3a; padding: 0
 .meetCard { position: absolute; right: 14px; top: 70px; width: min(340px, 40vw); background: rgba(20, 6, 6, 0.9); border: 3px solid #ff6a3a; padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; pointer-events: none; animation: slideIn 0.3s }
 .meetCard b { color: #ff8a5a; font-size: 18px } .meetCard p { margin: 0; font-size: 13px; line-height: 1.4 }
 @keyframes slideIn { from { transform: translateX(40px); opacity: 0 } }
+
+/* the ending */
+.ending { position: absolute; inset: 0; z-index: 9; display: grid; grid-template-rows: 1fr auto; background: #05040a; animation: endIn 2.5s }
+@keyframes endIn { from { opacity: 0 } }
+.endSky { position: relative; overflow: hidden; background: linear-gradient(#1a1030 0%, #6a3a5a 50%, #ffb86a 85%, #ffe8a0 100%) }
+.endSky i { position: absolute; width: 8px; height: 8px; border-radius: 50%; background: #d8ff7a; box-shadow: 0 0 14px 4px #a8ff3a; animation: drift 3s ease-in-out infinite alternate }
+@keyframes drift { to { transform: translate(18px, -24px) } }
+.endSun { position: absolute; left: 50%; bottom: -60px; width: 220px; height: 220px; margin-left: -110px; border-radius: 50%; background: radial-gradient(#fff8d0, #ffb040 60%, transparent 70%); animation: rise 7s ease-out forwards }
+@keyframes rise { from { transform: translateY(120px) } to { transform: translateY(-40px) } }
+.endText { background: rgba(5, 4, 10, 0.92); border-top: 3px solid #c8ff6a; padding: 20px max(16px, 6vw) 26px; display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center; min-height: 32vh }
+.endText h2 { margin: 0; color: #d8ff7a; font-size: 30px; text-shadow: 0 0 12px #6aff2a }
+.endText p { margin: 0; font-size: 19px; line-height: 1.55; max-width: 62ch }
+.theEnd { font-size: 44px; font-weight: 900; letter-spacing: 10px; color: #ffe8a0 }

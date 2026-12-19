@@ -3,7 +3,7 @@
 // huge. Colliders: boxes (you can land on their tops), round posts, and
 // round walls (the carousel fence, the circus tent) with a doorway gap.
 import * as THREE from 'three'
-import { makeMirror, makeClownFace, makeTrackPiece, makeRideCar, makeGhostFlat, makePopup } from './models.js'
+import { makeMirror, makeClownFace, makeTrackPiece, makeRideCar, makeGhostFlat, makePopup, makeStatue, makeTank, makeHeadShelf, makeCandyHouse, makeTower, makeBoot, makeBridge } from './models.js'
 import { mat, at, makeBooth, makeLampPost, makeTrashCan, makePopcornCart, makeBench, makeJar, makeTicket, makeClue, makeTilly, makeEverlight, makeClosedGate, makeOpenGate, makeFence, makeCarousel, makeBigTop, makeSpotlight, makeCrate, makePlatform, makeSwitch } from './models.js'
 
 export function rng(seed) { let s = seed >>> 0 || 1; return () => { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296 } }
@@ -13,12 +13,15 @@ export const CAROUSEL = { x: 52, z: -10, wall: 21 }
 export const BIGTOP = { x: -55, z: -10, wall: 22 }
 
 export function areaAt(x, z) {
+  if (z < -100) return 'mascots'
   if (Math.hypot(x - BIGTOP.x, z - BIGTOP.z) < BIGTOP.wall) return 'bigtop'
   if (Math.hypot(x - CAROUSEL.x, z - CAROUSEL.z) < CAROUSEL.wall) return 'carousel'
   if (x > -13 && x < 13 && z < -21 && z > -92) return 'midway'
   if (x > 22 && x < 58 && z > 24 && z < 52) return 'funhouse'
   if (x > -58 && x < -22 && z > 24 && z < 52) return 'darkride'
   if (x > 13 && x < 86 && z > -96 && z < -34) return 'coaster'
+  if (x > 60 && x < 86 && z > 14 && z < 52) return 'storybook'
+  if (x > -86 && x < -60 && z > 14 && z < 52) return 'aquarium'
   return 'plaza'
 }
 
@@ -71,9 +74,6 @@ export function buildWorld(scene) {
   // the way out (locked from the inside…)
   const exit = makeClosedGate('EXIT'); add(exit, 0, 0, B.z1 - 0.5); W.exitGate = exit
   // gates to the parts of the park that are closed for now
-  for (const [label, x, z, ry] of [['STORYBOOK LAND', 68, 36, -0.9], ['AQUARIUM', -68, 38, 0.9]]) {
-    const g = makeClosedGate(label); add(g, x, 0, z, ry); solid(x - 3.4, x + 3.4, z - 0.6, z + 0.6, 0, 8)
-  }
   for (let i = 0; i < 12; i++) randTicket('pz' + i, () => (R() - 0.5) * 36, () => (R() - 0.5) * 30 + 2)
 
   // ── The Midway: a long avenue of game booths ──
@@ -238,6 +238,80 @@ export function buildWorld(scene) {
     for (let k = 0; k < 10; k++) randTicket('cs' + k, () => 18 + R() * 64, () => -92 + R() * 54)
     for (const k of [20, 45, 70]) { const q = pts[k]; ticket('cs-track' + k, q.x, q.z, q.y) }
   }
+
+  // ═══ part 3 ═══
+  // ── Storybook Land (x 60..86, z 14..52): the statues only move in the dark ──
+  {
+    wall(59.7, 60.3, 14, 52, 3, 0x2a3a2a); wall(60, 69.6, 13.7, 14.3, 3, 0x2a3a2a); wall(74.4, 86, 13.7, 14.3, 3, 0x2a3a2a)
+    gateIn('storybook', 72, 14, 0x6ab0ff)
+    const book = new THREE.Group(); for (const s2 of [-1, 1]) { const pg = new THREE.Mesh(new THREE.BoxGeometry(3, 4, 0.2), mat(0xf0e8d0)); pg.position.set(s2 * 1.6, 7, 0); pg.rotation.y = s2 * -0.4; book.add(pg) } book.add(at(new THREE.Mesh(new THREE.BoxGeometry(0.3, 4.2, 0.4), mat(0x8a2a2a)), 0, 7, 0)); add(book, 72, 0, 13.6)
+    const house = makeCandyHouse(); add(house, 66, 0, 22, 0.3); solid(63.4, 68.6, 19.8, 24.2, 0, 4.5)
+    const tower = makeTower(); add(tower, 81, 0, 24); post(81, 24, 2.1, 13)
+    const creek = new THREE.Mesh(new THREE.PlaneGeometry(26, 3), mat(0x1a3a5a, { emissive: 0x0a1a2a })); creek.rotation.x = -Math.PI / 2; creek.position.set(73, 0.03, 34); scene.add(creek)
+    add(makeBridge(), 73, 0, 34, Math.PI / 2)
+    const boot = makeBoot(); add(boot, 66, 0, 44, Math.PI); solid(64.8, 67.2, 40.2, 45.2, 0, 4.4)
+    const castle = new THREE.Group(); castle.add(at(new THREE.Mesh(new THREE.BoxGeometry(8, 4, 1.2), mat(0x7a7a88)), 0, 2, 0)); for (let i = 0; i < 5; i++) castle.add(at(new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.8, 1.2), mat(0x7a7a88)), -3.6 + i * 1.8, 4.4, 0)); add(castle, 79, 0, 49); solid(75, 83, 48.4, 49.6, 0, 4.8)
+    W.statues = []
+    for (const [kind, x, z] of [['wolf', 76, 20], ['witch', 64, 31], ['giant', 82, 40], ['troll', 70, 37]]) W.statues.push({ kind, x, z })
+    for (const [n, x, z] of [[1, 64, 17.5], [2, 84, 31], [3, 63, 37], [4, 84, 46]]) lamp('story-' + n, 'storybook', x, z)
+    hide('trunk', 77, 30); hide('trunk', 70, 47)
+    jar('j-sb1', 63, 50.5); jar('j-sb2', 81, 26.8); jar('j-sb3', 75.5, 31.6)
+    clue('tale', 68.5, 25.4)
+    for (let k = 0; k < 10; k++) randTicket('sb' + k, () => 62 + R() * 22, () => 16 + R() * 34)
+  }
+  // ── The Haunted Aquarium (x -86..-60, z 14..52): something in the tanks ──
+  {
+    const blue = 0x14202e
+    wall(-60.3, -59.7, 14, 52, 4.6, blue); wall(-86, -75.6, 13.7, 14.3, 4.6, blue); wall(-70.4, -60, 13.7, 14.3, 4.6, blue)
+    gateIn('aquarium', -73, 14, 0x3ad8ff)
+    const roof = new THREE.Mesh(new THREE.BoxGeometry(26.6, 0.4, 38.6), mat(0x0a1018)); roof.position.set(-73, 4.8, 33); scene.add(roof); solid(-86.3, -59.7, 13.7, 52.3, 4.6, 5.2)
+    const sign = new THREE.Mesh(new THREE.BoxGeometry(9, 1.2, 0.2), mat(0x0a3a5a, { emissive: 0x05202e })); sign.position.set(-73, 6.2, 13.6); scene.add(sign)
+    // rows of tanks with gaps at alternating ends: a winding corridor between the glass
+    const tanks = []
+    for (const [z, x0, x1] of [[22, -86, -66], [30, -80, -60], [38, -86, -66], [46, -80, -60]]) { const w = x1 - x0, t = makeTank(w, 2.4); add(t, (x0 + x1) / 2, 0, z); solid(x0, x1, z - 1.2, z + 1.2, 0, 3.6); tanks.push({ x0, x1, z, mesh: t }) }
+    W.tanks = tanks
+    // the creature's swimming path: along each tank row, joined at the ends (it swims through pipes)
+    W.deepPath = [[-84, 22], [-68, 22], [-62, 30], [-78, 30], [-84, 38], [-68, 38], [-62, 46], [-78, 46]]
+    for (const [n, x, z] of [[1, -84, 17], [2, -62, 26], [3, -84, 42], [4, -62, 50]]) lamp('aq-' + n, 'aquarium', x, z)
+    // the lure: it LOOKS like a lamp…
+    const lure = lamp('aq-lure', 'aquarium', -70, 34); lure.lure = true
+    hide('trunk', -64, 18); hide('can', -82, 34)
+    jar('j-aq1', -85, 50.5); jar('j-aq2', -61.5, 34); jar('j-aq3', -74, 26)
+    clue('log', -76, 17)
+    for (let k = 0; k < 10; k++) randTicket('aq' + k, () => -85 + R() * 24, () => [18, 26, 34, 42, 50][Math.floor(R() * 5)] + (R() - 0.5) * 2)
+  }
+  // ── Meet the Mascots: backstage, behind the STAFF ONLY door (a building of its own) ──
+  {
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(62, 42), mat(0x3a2a2a)); floor.rotation.x = -Math.PI / 2; floor.position.set(0, 0.01, -130); scene.add(floor)
+    const tiles = new THREE.Mesh(new THREE.PlaneGeometry(60, 6), mat(0x5a4a3a)); tiles.rotation.x = -Math.PI / 2; tiles.position.set(0, 0.02, -113); scene.add(tiles)
+    const red = 0x3a1a20
+    wall(-30.3, -29.7, -150, -110, 4.4, red); wall(29.7, 30.3, -150, -110, 4.4, red); wall(-30, 30, -150.3, -149.7, 4.4, red); wall(-30, 30, -110.3, -109.7, 4.4, red)
+    const roof = new THREE.Mesh(new THREE.BoxGeometry(61, 0.4, 41), mat(0x120a0c)); roof.position.set(0, 4.6, -130); scene.add(roof); solid(-30.3, 30.3, -150.3, -109.7, 4.4, 5)
+    // a long hall (z -116..-110) and four rooms off it, with doorways
+    wall(-30, -26, -116.2, -115.8, 4.4, red); wall(-22, -11, -116.2, -115.8, 4.4, red); wall(-7, 7, -116.2, -115.8, 4.4, red); wall(11, 22, -116.2, -115.8, 4.4, red); wall(26, 30, -116.2, -115.8, 4.4, red)
+    wall(-15.2, -14.8, -150, -116, 4.4, red); wall(-0.2, 0.2, -150, -130, 4.4, red); wall(14.8, 15.2, -150, -116, 4.4, red); wall(-15, 0, -130.2, -129.8, 4.4, red)
+    W.backstage = { door: { x: 0, z: -111.5 }, spawn: { x: 0, z: -113 } }
+    // dressing room (west): racks of costumes
+    for (let i = 0; i < 4; i++) { const rack = new THREE.Group(); rack.add(at(new THREE.Mesh(new THREE.BoxGeometry(4, 0.08, 0.08), mat(0x8a8a90)), 0, 2.6, 0)); for (let k = 0; k < 4; k++) rack.add(at(new THREE.Mesh(new THREE.BoxGeometry(0.8, 1.8, 0.5), mat([0x8a5a3a, 0xd8d0c8, 0x6a8ac8, 0xc86a8a][(i + k) % 4])), -1.5 + k, 1.6, 0)); add(rack, -22, 0, -122 - i * 6.5); solid(-24, -20, -122.4 - i * 6.5, -121.6 - i * 6.5, 0, 2.6) }
+    // the room of heads (middle-west): shelves of mascot heads that watch you
+    for (let i = 0; i < 3; i++) { const sh = makeHeadShelf(R); add(sh, -7.5, 0, -119.5 - i * 0.01, 0); W.heads.push(...sh.userData.heads); break }
+    { const sh = makeHeadShelf(R); add(sh, -11.5, 0, -127, Math.PI / 2); W.heads.push(...sh.userData.heads); solid(-11.9, -11.1, -129, -125, 0, 2.4) }
+    { const sh = makeHeadShelf(R); add(sh, -3.5, 0, -127, -Math.PI / 2); W.heads.push(...sh.userData.heads); solid(-3.9, -3.1, -129, -125, 0, 2.4) }
+    solid(-9.5, -5.5, -119.9, -119.1, 0, 2.4)
+    // prop room (middle-east, behind): crates
+    for (const [x, z, h] of [[-10, -140, 1.2], [-6, -145, 2.4], [-11, -146, 1.2], [-4, -138, 1.2]]) { add(makeCrate(1.6, h, 1.6), x, 0, z); solid(x - 0.8, x + 0.8, z - 0.8, z + 0.8, 0, h) }
+    // Mr. Lumen's office (east)
+    const desk = new THREE.Group(); desk.add(at(new THREE.Mesh(new THREE.BoxGeometry(3, 0.9, 1.4), mat(0x5a3a22)), 0, 0.45, 0)); desk.add(at(new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.03, 0.5), mat(0xe8e0c8)), 0.6, 0.92, 0)); add(desk, 22, 0, -140); solid(20.5, 23.5, -140.7, -139.3, 0, 0.9)
+    const portrait = new THREE.Mesh(new THREE.PlaneGeometry(2, 2.6), mat(0x8a7a5a, { emissive: 0x1a1408 })); portrait.position.set(22, 2.4, -149.6); scene.add(portrait)
+    for (const [n, x, z] of [[1, -26, -113], [2, -22, -147], [3, -3, -147], [4, 26, -125]]) lamp('masc-' + n, 'mascots', x, z)
+    hide('trunk', 8, -122); hide('trunk', -27, -135)
+    jar('j-ms1', 22, -139.5, 0.9); jar('j-ms2', -6, -145, 2.4); jar('j-ms3', 10, -147)
+    clue('letter', 23.4, -140, 0.9); clue('photo', -1.6, -121)
+    for (let k = 0; k < 10; k++) randTicket('ms' + k, () => -28 + R() * 56, () => -148 + R() * 36)
+    W.things.push({ kind: 'backdoor', x: 0, y: 0, z: -110.6, label: 'Go back out to the park' })
+  }
+  W.things.push({ kind: 'staffdoor', x: 0, y: 0, z: -88.6, label: 'The STAFF ONLY door' })
+  W.things.push({ kind: 'everlight', x: 0, y: 0, z: 3.8, label: 'The Everlight' })
 
   // scattered dead trees + balloons stuck in them
   for (let i = 0; i < 26; i++) {

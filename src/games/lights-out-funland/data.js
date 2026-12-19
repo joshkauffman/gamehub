@@ -21,13 +21,14 @@ export const AREAS = {
   funhouse: { name: 'Funhouse & Mirror Maze', sub: 'which one is really you?', music: 'funhouse', hunter: 'reflection', lamps: 4 },
   darkride: { name: 'The Dark Ride', sub: 'keep your hands inside the car', music: 'darkride', hunter: 'listener', lamps: 4 },
   coaster: { name: 'The Roller Coaster', sub: 'it never stopped running', music: 'coaster', hunter: 'runaway', lamps: 4 },
-  storybook: { name: 'Storybook Land', sub: 'closed (part 3)', closed: true },
-  aquarium: { name: 'The Haunted Aquarium', sub: 'closed (part 3)', closed: true },
-  mascots: { name: 'Meet the Mascots', sub: 'STAFF ONLY', closed: true },
+  storybook: { name: 'Storybook Land', sub: 'once upon a time…', music: 'storybook', hunter: 'statues', lamps: 4 },
+  aquarium: { name: 'The Haunted Aquarium', sub: 'please do not tap on the glass', music: 'aquarium', hunter: 'deepone', lamps: 4 },
+  mascots: { name: 'Meet the Mascots', sub: 'backstage · STAFF ONLY', music: 'mascots', hunter: 'costumes', lamps: 4 },
 }
 export const PART1_AREAS = ['midway', 'carousel', 'bigtop']
 export const PART2_AREAS = ['funhouse', 'darkride', 'coaster']
-export const OPEN_AREAS = [...PART1_AREAS, ...PART2_AREAS]
+export const PART3_AREAS = ['storybook', 'aquarium', 'mascots']
+export const OPEN_AREAS = [...PART1_AREAS, ...PART2_AREAS, ...PART3_AREAS]
 
 export const HUNTERS = {
   grinny: { name: 'Grinny', emoji: '🐻', area: 'midway', speed: 4.1, sight: 1, reach: 1.3, height: 3.3,
@@ -48,6 +49,15 @@ export const HUNTERS = {
   runaway: { name: 'The Runaway Car', emoji: '🎢', area: 'coaster', speed: 5, sight: 1, reach: 1.3, height: 2,
     desc: 'The front car of the coaster, still riding the track fifty years later, all by itself. Its headlights are eyes. Its grille is a grin.',
     tip: 'Never stand on the track when it\'s coming. If its headlights catch your glow it speeds up, and it can JUMP THE RAILS to chase you for a moment.' },
+  statues: { name: 'The Storybook Statues', emoji: '🗿', area: 'storybook', speed: 2.6, sight: 1, reach: 1.3, height: 3,
+    desc: 'A wolf in a bonnet. A witch. A stone giant. A troll. Giant stone storybook statues, and they only move when it\'s DARK.',
+    tip: 'This time, glow BRIGHT! Light freezes them solid. Anything outside your light is moving… so keep turning around, and rest by the lamps to refill your energy.' },
+  deepone: { name: 'The Thing in the Tanks', emoji: '🐟', area: 'aquarium', speed: 4, sight: 1, reach: 2.2, height: 3,
+    desc: 'Something huge swims behind the glass, from tank to tank. It LOVES light. It has a glowing lure on its head that looks exactly like a little lamp.',
+    tip: 'Stay DIM when you\'re near the glass. If you glow next to a tank, it comes, and it smashes through. And be careful which "lamps" you try to light…' },
+  costumes: { name: 'The Costumes', emoji: '🎭', area: 'mascots', speed: 3, sight: 1, reach: 1.3, height: 3,
+    desc: 'Racks and racks of mascot costumes. Empty. Smiling. Some of them are standing up when they should be hanging down.',
+    tip: 'They hunt like Grinny: dim your glow and hide. A Flash makes a costume collapse into a pile… but it puts itself back together.' },
 }
 
 // Tilly the Ticket Taker sells these for tickets
@@ -71,12 +81,22 @@ export const CLUES = {
   diary: { area: 'funhouse', title: 'A diary page', emoji: '📔', text: '"The Everlight will not stay lit on electricity alone. It needs a spark of something LIVING. I have found just the thing in the meadow behind the park. They glow all by themselves!" — A. Lumen' },
   photos: { area: 'funhouse', title: 'A photo-booth strip', emoji: '📸', text: 'Four little photos of Mr. Lumen, smiling, holding up a glass jar. In the last photo the jar is glowing so brightly you can\'t see his face. Written on the back: "SPARK No. 1."' },
   safety: { area: 'darkride', title: 'A ride safety card', emoji: '🪪', text: 'WELCOME ABOARD THE DARK RIDE! Keep hands and feet inside the car. Do not get out during the ride. Do not make loud noises. Do NOT wake the Listener.' },
+  tale: { area: 'storybook', title: 'A bedtime storybook', emoji: '📕', text: 'A storybook with a handwritten dedication: "For my daughter Clara, who loves the fireflies in the meadow. One day I will build you a light that never goes out. — Papa (A. Lumen)"' },
+  log: { area: 'aquarium', title: 'A feeding log', emoji: '📋', text: 'TANK 7 FEEDING LOG. Mon: ate the fish. Tue: ate the fish, and the lamp. Wed: it ate the LIGHT itself. The tank went black. It is getting bigger. Mr. Lumen says it is "a side effect." I quit too. — R.' },
+  letter: { area: 'mascots', title: 'Mr. Lumen\'s last letter', emoji: '✉️', text: '"Clara, I was wrong. I kept a jar of fireflies inside the Everlight to make it shine forever. On opening night, at 9 o\'clock, they all wanted to go home, and the jar cracked, and every light in the park went with them. The dark that came after wore our mascots like costumes. A light can\'t be KEPT. It has to be GIVEN. If a firefly ever chooses to give its light, the Everlight will shine again, and the dark will have to let go." — Papa' },
+  photo: { area: 'mascots', title: 'An opening-night photo', emoji: '🖼️', text: 'A photo of Funland on opening night: crowds, balloons, and in the middle of Main Street, the Everlight, a giant glass firefly glowing like the sun. A little girl is pointing at it. On the back: "Clara\'s favourite."' },
   blueprint: { area: 'coaster', title: 'A torn blueprint', emoji: '📐', text: 'Wiring plans for the whole park. Every ride, every lamp, every bulb runs on ONE cable, and they all lead to the same place: the Everlight in the middle of Main Street. "If the Everlight goes out, the whole park goes with it."' },
 }
 
 // lost fireflies trapped in jars: each one joins your swarm
-export const JARS = 17
+export const JARS = 26
+
+// the ending changes with how many lost fireflies you found
+export const ENDINGS = {
+  all: { title: 'Every Light Comes Home', pages: ['You fly up into the Everlight\'s great glass belly, and all of your rescued fireflies come with you. Every single one.', 'Together you GLOW, brighter than you ever have. The Everlight blazes. One by one, every bulb, every lamp, every ride in Funland flickers… and turns on.', 'The darkness in the park screams and runs, but you\'re already out: through the EXIT gate, into the meadow, as the sun comes up.', 'Behind you, Funland stays lit. Not because anything is trapped inside it, but because you GAVE it your light. That\'s the kind of light that never goes out.', 'And in the meadow, your whole swarm of firefly friends dances around you. Mr. Lumen would have been so proud. So would Clara.'] },
+  some: { title: 'Out Into the Morning', pages: ['You fly up into the Everlight\'s glass belly with your firefly friends, and you GLOW.', 'The Everlight blazes back to life. Every lamp in Funland turns on at once, and the darkness that wore the mascots runs back into the shadows.', 'You make it out through the EXIT gate just as the sun comes up over the meadow.', 'But some lost fireflies are still somewhere in the park, still in their jars… Maybe one day you\'ll go back for them.'] },
+}
 
 export function newSave({ diff, name }) {
-  return { v: 1, diff, name: name || 'Flicker', tickets: 0, upgrades: {}, clues: {}, jars: {}, pickups: {}, lit: {}, areasLit: {}, safe: 'plaza', seen: {}, caught: 0, played: 0, tutorial: true }
+  return { v: 1, diff, name: name || 'Flicker', tickets: 0, upgrades: {}, clues: {}, jars: {}, pickups: {}, lit: {}, areasLit: {}, safe: 'plaza', seen: {}, caught: 0, played: 0, tutorial: true, everlight: false, escaped: false }
 }

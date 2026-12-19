@@ -52,6 +52,10 @@ function breathAt(pan, vol, fast) {
 }
 export const sfx = {
   breath: (pan, vol, fast) => breathAt(pan, vol, fast),
+  grind: (v = 1) => { noise(0.6, 0.12 * v, 180, 2, 0, -60); tone(55, 0.5, 'sawtooth', 0.04 * v, 10) },
+  deepGroan: () => { tone(70, 1.6, 'sawtooth', 0.1, -25); tone(105, 1.4, 'sine', 0.06, -30, 0.2) },
+  glassSmash: () => { noise(0.5, 0.4, 4500, 0.8, 0, -2000); for (let i = 0; i < 6; i++) tone(2500 + Math.random() * 2000, 0.15, 'sine', 0.04, -800, i * 0.04) },
+  bubbles: (v = 1) => { for (let i = 0; i < 4; i++) tone(400 + Math.random() * 500, 0.08, 'sine', 0.03 * v, 300, i * 0.09) },
   listenerShriek: () => { noise(0.7, 0.25, 3000, 2, 0, -2200); tone(900, 0.6, 'sawtooth', 0.06, -600) },
   mirrorCrack: () => { noise(0.08, 0.3, 5000, 3); noise(0.3, 0.2, 3000, 1, 0.05, -1500); [2600, 2100, 3100].forEach((f, i) => tone(f, 0.25, 'sine', 0.04, -300, i * 0.04)) },
   clack: (v = 1) => noise(0.04, 0.12 * v, 1800, 5),
@@ -131,6 +135,24 @@ const SONGS = {
     if (i % 4 === 0) noise(0.1, 0.12, 160, 1, 0, 0, musicBus)
   } },
   silence: { bpm: 30, beat() {} },
+  // storybook land: a music-box lullaby that keeps slowing down
+  storybook: { bpm: 72, beat(i) {
+    const mel = [76, 79, 84, 79, 76, 72, 74, 76, 74, 71, 67, 71, 74, 72, null, null], m = mel[i % 16]
+    if (m) tone(N(m) * (1 - (i % 32) * 0.0008), 0.6, 'triangle', 0.035, 0, 0, musicBus)
+    if (i % 8 === 0) pad(N(48), 5, 0.03, 'sine')
+  } },
+  // the aquarium: deep water, bubbles, a whale-like moan
+  aquarium: { bpm: 46, beat(i) {
+    if (i % 8 === 0) pad(N(31), 10, 0.06, 'sine', 0, -10)
+    if (Math.random() < 0.35) tone(500 + Math.random() * 600, 0.08, 'sine', 0.02, 300, 0, musicBus)
+    if (i % 16 === 10) tone(N(50), 3, 'sine', 0.03, -60, 0, musicBus)
+  } },
+  // backstage: the mascot show jingle, slowed down and out of tune
+  mascots: { bpm: 84, beat(i) {
+    const mel = [72, 72, 76, 79, 81, 79, 76, null, 77, 77, 74, 71, 72, null, null, null], m = mel[i % 16]
+    if (m) tone(N(m - 12) * (1 + Math.sin(i) * 0.015), 0.35, 'sawtooth', 0.02, 0, 0, musicBus)
+    if (i % 4 === 0) tone(N(36), 0.3, 'triangle', 0.05, 0, 0, musicBus)
+  } },
   // the funhouse: a wonky, cheerful organ that is NOT okay
   funhouse: { bpm: 132, beat(i) {
     const mel = [72, 74, 76, 72, 79, null, 77, 76, 74, 71, 67, null, 69, 71, 72, null], m = mel[i % 16]

@@ -381,3 +381,121 @@ export function makePopup() {
   g.userData.parts = P
   return g
 }
+
+// ── part 3 ──
+// the storybook statues: grey stone, cracked, very big
+export function makeStatue(kind) {
+  const g = new THREE.Group(), P = {}, stone = mat(0x8a8a90), dark = mat(0x5a5a62)
+  P.eyes = mat(0x1a1a1a, { basic: true, unique: true })
+  const eyes = (y, z, sep, r = 0.08) => { g.add(at(sph(r, P.eyes, 5, 4), -sep, y, z)); g.add(at(sph(r, P.eyes, 5, 4), sep, y, z)) }
+  g.add(at(cyl(0.9, 1.0, 0.4, dark, 8), 0, 0.2, 0))
+  if (kind === 'wolf') {
+    g.add(at(box(0.9, 1.4, 0.7, stone), 0, 1.1, 0))
+    g.add(at(box(0.8, 0.7, 0.8, stone), 0, 2.15, 0.1)); g.add(at(box(0.45, 0.35, 0.55, stone), 0, 2.0, 0.65))
+    g.add(at(cone(0.15, 0.4, stone, 4), -0.28, 2.65, 0)); g.add(at(cone(0.15, 0.4, stone, 4), 0.28, 2.65, 0))
+    g.add(at(cyl(0.6, 0.6, 0.12, dark, 10), 0, 2.55, 0)) // the bonnet brim
+    for (let i = 0; i < 5; i++) g.add(at(cone(0.04, 0.12, mat(0xe8e8e0), 3), -0.16 + i * 0.08, 1.86, 0.9))
+    eyes(2.25, 0.51, 0.18)
+  } else if (kind === 'witch') {
+    g.add(at(cone(0.8, 2.2, stone, 8), 0, 1.3, 0))
+    g.add(at(sph(0.42, stone, 8, 6), 0, 2.6, 0)); g.add(at(cone(0.16, 0.5, stone, 4), 0, 2.5, 0.5)); g.children[g.children.length - 1].rotation.x = Math.PI / 2
+    g.add(at(cone(0.5, 1.4, dark, 8), 0, 3.5, 0)); g.add(at(cyl(0.75, 0.75, 0.08, dark, 12), 0, 2.88, 0))
+    const broom = at(cyl(0.05, 0.05, 2.6, dark, 5), 0.7, 1.4, 0.2); broom.rotation.z = 0.2; g.add(broom)
+    eyes(2.68, 0.38, 0.14)
+  } else if (kind === 'giant') {
+    g.add(at(box(1.4, 1.8, 1, stone), 0, 1.3, 0)); g.add(at(box(1.0, 0.9, 0.9, stone), 0, 2.7, 0))
+    g.add(at(box(0.5, 1.6, 0.5, stone), -0.95, 1.4, 0)); g.add(at(box(0.5, 1.6, 0.5, stone), 0.95, 1.4, 0))
+    g.add(at(box(1.1, 0.25, 1.0, dark), 0, 3.25, 0)); eyes(2.8, 0.46, 0.22, 0.1)
+    g.add(at(box(0.6, 0.12, 0.05, dark), 0, 2.45, 0.46))
+  } else {
+    // a troll: hunched, huge hands, a big nose
+    g.add(at(sph(1.0, stone, 8, 6), 0, 1.3, 0)); g.children[g.children.length - 1].scale.set(1, 0.9, 0.8)
+    g.add(at(sph(0.6, stone, 8, 6), 0, 2.2, 0.35)); g.add(at(sph(0.2, dark, 6, 5), 0, 2.1, 0.9))
+    for (const s of [-1, 1]) { g.add(at(box(0.35, 1.3, 0.35, stone), s * 1.0, 1.0, 0.3)); g.add(at(sph(0.38, dark, 6, 5), s * 1.0, 0.35, 0.4)) }
+    for (const s of [-1, 1]) g.add(at(cone(0.08, 0.3, mat(0xe8e8e0), 4), s * 0.2, 1.85, 0.82))
+    eyes(2.38, 0.85, 0.2)
+  }
+  // moss and cracks
+  g.add(at(box(0.6, 0.06, 0.06, mat(0x3a3a40)), 0.1, 1.6, 0.5))
+  g.add(at(sph(0.2, mat(0x3a6a3a), 5, 4), -0.4, 0.5, 0.45))
+  g.userData.parts = P
+  return g
+}
+// the thing in the tanks: a long dark eel with huge eyes and a glowing lure
+export function makeDeepOne() {
+  const g = new THREE.Group(), P = {}
+  const skin = mat(0x1a2a3a), belly = mat(0x3a5a6a)
+  P.segs = []
+  for (let i = 0; i < 7; i++) { const sgm = at(sph(0.7 - i * 0.07, i ? skin : mat(0x22344a), 8, 6), 0, 1.6, -i * 1.0); sgm.scale.set(1, 0.85, 1.2); g.add(sgm); P.segs.push(sgm) }
+  g.add(at(sph(0.5, belly, 7, 5), 0, 1.3, 0.3))
+  P.eyes = mat(0xd8ffe8, { basic: true, unique: true })
+  for (const s of [-1, 1]) { g.add(at(sph(0.2, P.eyes, 6, 5), s * 0.42, 1.85, 0.45)); g.add(at(sph(0.08, mat(0x000000, { basic: true }), 4, 3), s * 0.46, 1.86, 0.62)) }
+  for (let i = 0; i < 7; i++) g.add(at(cone(0.06, 0.28, mat(0xe8f0e0), 3), -0.3 + i * 0.1, 1.35, 0.75)) // teeth
+  const stalk = at(cyl(0.03, 0.03, 1.2, skin, 4), 0, 2.6, 0.5); stalk.rotation.x = 0.6; g.add(stalk)
+  P.lure = mat(0xffd890, { basic: true, unique: true }); g.add(at(sph(0.16, P.lure, 6, 5), 0, 3.1, 0.95))
+  g.userData.parts = P
+  return g
+}
+export function makeTank(w, d, h = 3.6) {
+  const g = new THREE.Group()
+  g.add(at(box(w, 0.4, d, mat(0x1a1a22)), 0, 0.2, 0))
+  const water = mat(0x0a3a5a, { emissive: 0x062a40, opacity: 0.55 }); g.add(at(box(w - 0.1, h - 0.5, d - 0.1, water), 0, 0.4 + (h - 0.5) / 2, 0))
+  g.add(at(box(w, 0.15, d, mat(0x1a1a22)), 0, h, 0))
+  // seaweed and bubbles inside
+  for (let i = 0; i < Math.floor(w / 2); i++) { const sw = at(cone(0.15, 1.4 + (i % 3) * 0.4, mat(0x2a5a3a), 4), -w / 2 + 1 + i * 2, 1.1, (i % 2 ? 0.3 : -0.3) * d * 0.5); g.add(sw) }
+  g.userData.water = water
+  return g
+}
+export function makeCostume(color, kind = 0) {
+  const g = makeGrinny()
+  g.traverse(o => { if (o.isMesh && o.material?.color?.getHex() === 0x8a5a3a) o.material = mat(color) })
+  const P = g.userData.parts
+  if (kind === 1) { for (const s of [-1, 1]) P.head.add(at(box(0.22, 1.0, 0.12, mat(color)), s * 0.3, 0.95, 0)) } // long rabbit ears
+  if (kind === 2) P.head.add(at(box(0.7, 0.18, 0.5, mat(0xe8a020)), 0, -0.2, 0.75)) // a duck bill
+  g.scale.setScalar(0.95)
+  return g
+}
+export function makeHeadShelf(rnd = Math.random) {
+  const g = new THREE.Group(), wood = mat(0x4a3424)
+  g.add(at(box(4, 0.12, 0.8, wood), 0, 1.0, 0)); g.add(at(box(4, 0.12, 0.8, wood), 0, 2.1, 0)); g.add(at(box(0.12, 2.4, 0.8, wood), -2, 1.2, 0)); g.add(at(box(0.12, 2.4, 0.8, wood), 2, 1.2, 0))
+  const heads = []
+  for (let r = 0; r < 2; r++) for (let i = 0; i < 3; i++) {
+    const h = new THREE.Group(); h.position.set(-1.3 + i * 1.3, 1.45 + r * 1.1, 0)
+    const c = [0x8a5a3a, 0xd8d0c8, 0xe8a020, 0x6a8ac8, 0xc86a8a][Math.floor(rnd() * 5)]
+    h.add(at(sph(0.38, mat(c), 8, 6), 0, 0, 0)); h.add(at(sph(0.07, mat(0x050505, { basic: true }), 4, 3), -0.13, 0.08, 0.34)); h.add(at(sph(0.07, mat(0x050505, { basic: true }), 4, 3), 0.13, 0.08, 0.34))
+    const sm = new THREE.Mesh(new THREE.TorusGeometry(0.18, 0.03, 3, 10, Math.PI), mat(0x6a0a14)); sm.rotation.z = Math.PI; sm.position.set(0, -0.08, 0.33); h.add(sm)
+    g.add(h); heads.push(h)
+  }
+  g.userData.heads = heads
+  return g
+}
+export function makeCandyHouse() {
+  const g = new THREE.Group()
+  g.add(at(box(5, 3, 4, mat(0xa86a3a)), 0, 1.5, 0))
+  const roof = cone(4, 2.4, mat(0xf0e8f0), 4); roof.rotation.y = Math.PI / 4; roof.position.y = 4.2; g.add(roof)
+  for (let i = 0; i < 6; i++) g.add(at(sph(0.25, mat([0xff6a9a, 0x6ad8ff, 0xffe066][i % 3]), 6, 5), -2 + i * 0.8, 3.1, 2.05))
+  for (const s of [-1, 1]) { g.add(at(cyl(0.12, 0.12, 2.6, mat(0xf0f0f0), 6), s * 2.7, 1.3, 2.1)); g.add(at(box(0.26, 0.2, 0.26, mat(0xe83a3a)), s * 2.7, 0.8, 2.1)); g.add(at(box(0.26, 0.2, 0.26, mat(0xe83a3a)), s * 2.7, 1.8, 2.1)) }
+  g.add(at(box(1, 1.8, 0.1, mat(0x5a2a1a)), 0, 0.9, 2.02))
+  return g
+}
+export function makeTower() {
+  const g = new THREE.Group(), stone = mat(0x6a6a78)
+  g.add(at(cyl(1.8, 2.1, 10, stone, 10), 0, 5, 0)); g.add(at(cone(2.4, 3.2, mat(0x5a2a6a), 10), 0, 11.6, 0))
+  g.add(at(box(0.8, 1.1, 0.1, mat(0xffd890, { basic: true })), 0, 8.5, 1.85))
+  const hair = at(box(0.35, 7.5, 0.12, mat(0xe8c060)), 0, 4.6, 1.9); g.add(hair)
+  return g
+}
+export function makeBoot() {
+  const g = new THREE.Group(), leather = mat(0x4a2a1a)
+  g.add(at(box(2.4, 4.2, 2.4, leather), 0, 2.1, 0)); g.add(at(box(2.4, 1.6, 5, leather), 0, 0.8, 1.4))
+  g.add(at(box(2.6, 0.3, 2.6, mat(0x2a1a10)), 0, 4.2, 0))
+  for (let i = 0; i < 4; i++) g.add(at(box(2.5, 0.1, 0.1, mat(0xd8c8a8)), 0, 1.8 + i * 0.6, 1.22))
+  const door = at(box(0.9, 1.4, 0.1, mat(0xffd890, { basic: true })), 0, 0.7, 3.92); g.add(door)
+  return g
+}
+export function makeBridge() {
+  const g = new THREE.Group(), wood = mat(0x5a3a22)
+  for (let i = 0; i < 8; i++) g.add(at(box(0.5, 0.15, 3, wood), -1.75 + i * 0.5, 0.35 + Math.sin(i / 7 * Math.PI) * 0.4, 0))
+  for (const s of [-1, 1]) for (let i = 0; i < 3; i++) g.add(at(box(0.12, 1, 0.12, wood), -1.6 + i * 1.6, 0.9, s * 1.4))
+  return g
+}
