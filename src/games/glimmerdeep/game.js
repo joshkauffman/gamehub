@@ -101,6 +101,7 @@ export function createGlimmer(save, emit) {
     if (id === 'crab' && save.bosses.crab && !save.weapons.hammer) S.items.push({ kind: 'chest', id: 'hammer', x: 15 * T, y: 14 * T })
     S.p = newPlayer(px ?? spawn?.x ?? 3 * T, py ?? spawn?.y ?? 13 * T)
     if (prevP) { S.p.hp = prevP.hp; S.p.glim = prevP.glim; S.p.vx = prevP.vx; S.p.vy = prevP.vy; S.p.face = prevP.face }
+    if (side) S.p.inv = Math.max(S.p.inv, 40) // a moment of safety when you walk into a new room
     if (side === 'U' && S.p.vy > -12 && !waterAt(S.p.x, S.p.y - 6)) S.p.vy = -12.5 // a boost up through the hole, so you land on the ledge above
     S.jelly = save.jelly ? { x: S.p.x - 30, y: S.p.y - 50, t: 0, zap: null } : null
     S.fade = 1
