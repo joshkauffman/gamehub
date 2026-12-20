@@ -3,8 +3,8 @@
 // You're a kid in a room. There's a TV. You play a game on it — and in that
 // game there's a kid in a room with a TV, playing a game… Every game down
 // looks older (modern → 16-bit → 8-bit → handheld → black & white → text
-// symbols → a text adventure → just a button) and then it starts again,
-// deeper. You can't win. It's just a game.
+// symbols → a text adventure → just a button), and then it just keeps going:
+// every game after that is a brand-new room, forever. You can't win.
 
 import { useEffect, useRef, useState } from 'react'
 const pick = (a) => a[Math.floor(Math.random() * a.length)]
@@ -17,11 +17,19 @@ import { ROOMS, THINGS, PETS, HATS, drawHat, drawPet, roomFor, W, H, FLOOR } fro
 const SAVE_KEY = 'the-game-v1'
 const STYLES = ['modern', 'bit16', 'bit8', 'handheld', 'bw', 'ascii', 'text', 'button']
 const STYLE_NAME = { modern: 'A Game', bit16: 'A Game (16-bit)', bit8: 'A Game (8-bit)', handheld: 'A Game (Pocket Edition)', bw: 'A Game (Black & White)', ascii: 'A Game (made of letters)', text: 'A Game (text adventure)', button: 'A Game' }
-const styleOf = (level) => STYLES[(level - 1) % STYLES.length]
+// the first trip down gets older and older; after that, every game looks however it likes
+const STYLE_ODDS = [['modern', 30], ['bit16', 18], ['bit8', 14], ['handheld', 10], ['bw', 8], ['ascii', 8], ['text', 6], ['button', 4]]
+const rollStyle = (level) => { let r = (Math.sin(level * 12.9898) * 43758.5453) % 1; r = Math.abs(r) * 100; for (const [st, w] of STYLE_ODDS) { if (r < w) return st; r -= w } return 'modern' }
+const styleOf = (level) => {
+  if (level <= 8) return STYLES[level - 1]
+  if (level <= 10) return 'modern'
+  const st = rollStyle(level)
+  return st === rollStyle(level - 1) ? rollStyle(level + 1000) : st // never the same look twice in a row (usually)
+}
 const RES = { modern: [640, 360], bit16: [320, 180], bit8: [160, 90], handheld: [160, 90], bw: [128, 72], ascii: [640, 360], text: [640, 360], button: [640, 360] }
 
 // colours by what they are, then squashed into each style's palette
-const BASE = { wall: '#c8a8e8', wall2: '#b898d8', floor: '#8a5a3a', floorLine: '#6a4028', bed: '#e04a6a', sheet: '#f0f0ff', wood: '#a0703a', woodDark: '#6a4020', tv: '#2a2a32', screen: '#1a1a22', window: '#8ad8ff', frame: '#ffffff', sky: '#bfe8ff', poster: '#ffe14a', star: '#ffd21a', cat: '#ff9a3a', skin: '#f2c8a0', lamp: '#fff2a0', rug: '#4ab8a8', text: '#1a1a1a', ball: '#ff3a3a', box: '#3a8aff', bird: '#3a3a5a', metal: '#a0a0b4', leaf: '#3ac84a', dragonWing: '#2a9a3a', parrot: '#ff3a3a' }
+const BASE = { wall: '#c8a8e8', wall2: '#b898d8', floor: '#8a5a3a', floorLine: '#6a4028', bed: '#e04a6a', sheet: '#f0f0ff', wood: '#a0703a', woodDark: '#6a4020', tv: '#2a2a32', screen: '#1a1a22', window: '#8ad8ff', frame: '#ffffff', sky: '#bfe8ff', poster: '#ffe14a', star: '#ffd21a', cat: '#ff9a3a', skin: '#f2c8a0', lamp: '#fff2a0', rug: '#4ab8a8', text: '#1a1a1a', ball: '#ff3a3a', box: '#3a8aff', bird: '#3a3a5a', metal: '#a0a0b4', leaf: '#3ac84a', dragonWing: '#2a9a3a', parrot: '#ff3a3a', acc1: '#ff5a8a', acc2: '#3a8aff', acc3: '#ffd21a' }
 const SHIRTS = ['#3a8aff', '#ff5a3a', '#3ac84a', '#ffb81a', '#b84aff', '#ff4ab8', '#1ac8c8', '#888888']
 const GB = ['#0f380f', '#306230', '#8bac0f', '#9bbc0f']
 const lum = (hex) => { const n = parseInt(hex.slice(1), 16); return (((n >> 16) & 255) * 0.3 + ((n >> 8) & 255) * 0.59 + (n & 255) * 0.11) / 255 }
@@ -51,8 +59,8 @@ function makeLevel(level) {
     tv: tvHigh ? { x: 252, y: 96, w: 44, h: 30 } : { x: 246, y: 128, w: 50, h: 32 },
     plats: [{ x0: 14, x1: 92, y: 140, bed: true }, { x0: 104, x1: 162, y: 128 }, tvHigh ? { x0: 236, x1: 306, y: 98 } : { x0: 236, x1: 306, y: 130 }, { x0: 176, x1: 218, y: 112 }],
     stars: [[40, 120], [130, 110], [196, 92], [290, tvHigh ? 78 : 112], [178, 150]].map(([x, y]) => ({ x, y, got: false })),
-    cat: { kind: room.pet, x: 70, dir: 1, t: 0, pet: 0, pets: 0, follow: false, gone: false, fire: 0, dance: 0 }, lamp: true, t: 0, points: 0, said: 0,
-    balls: [], splats: [], holding: false, sleep: 0, win: false, bird: null, waveBack: 0, gOff: 0, alarm: 0, bubbleBurst: 0, swing: 0, knight: null, rocket: null, music: false, beat: 0, hatGiven: {},
+    cat: { kind: room.pet, x: 70, dir: 1, t: 0, pet: 0, pets: 0, follow: false, gone: false, fire: 0, dance: 0 }, lamp: !room.startDark, t: 0, points: 0, said: 0,
+    balls: [], splats: [], holding: false, sleep: 0, win: false, bird: null, waveBack: 0, gOff: 0, alarm: 0, bubbleBurst: 0, swing: 0, knight: null, rocket: null, music: !!room.startMusic, beat: 0, hatGiven: {},
     // the text adventure
     text: [`You are in a ${room.name}.`, 'There is a TV. On the TV, there is a game.', `There is a ${PETS[room.pet].name}. The ${PETS[room.pet].name} is looking at you.`], choice: 0,
   }
@@ -121,7 +129,7 @@ function drawAscii(ctx, L, res) {
   put(4, 6, L.room.name.toUpperCase()); put(166, 148, '[' + L.room.box.label.split(' ').pop().toUpperCase().slice(0, 6) + ']'); if (!L.holding) put(208, 156, '=o')
   for (const b of L.balls) put(b.x, b.y - 4, b.kind === 'balloon' ? '0' : b.kind === 'coin' ? '$' : '@')
   if (L.bird) put(L.bird.x, L.bird.y, 'v')
-  if (!L.cat.gone) put(L.cat.x - 6, FLOOR - 8, { cat: '=^.^=', chicken: '<(")', robodog: '[o_o]', fish: '><>', dragon: '~<:>', penguin: '<(o)', monkey: '@(o.o)@' }[L.cat.kind])
+  if (!L.cat.gone) put(L.cat.x - 6, FLOOR - 8, { cat: '=^.^=', chicken: '<(")', robodog: '[o_o]', fish: '><>', dragon: '~<:>', penguin: '<(o)', monkey: '@(o.o)@', bunny: '(\\_/)', frog: '@..@', owl: '{o,o}', turtle: '[__]>', snail: '@_/' }[L.cat.kind] || '(?)')
   put(L.p.x - 4, L.p.y - 22, ' o '); put(L.p.x - 4, L.p.y - 12, '/|\\'); put(L.p.x - 4, L.p.y - 4, '/ \\')
   grid.forEach((row, r) => { ctx.fillStyle = r === rows - 3 ? '#3a3' : '#3f3'; ctx.fillText(row.join(''), 0, r * ch) })
   L.screen = { x: (L.tv.x - 20) / W * rw, y: (L.tv.y - 26) / H * rh, w: 40 / W * rw, h: 22 / H * rh }
@@ -246,6 +254,7 @@ export default function TheGame() {
       <button className={styles.bigBtn} onClick={() => setScreen('play')}>Play the game</button>
       <div className={styles.controls}>← → walk · SPACE jump · E use stuff (the TV, the controller, the toy box, the cat, the window…) · Q wave · F dance · ↓ sleep (on the bed) · ESC stop playing</div>
       {save.deepest > 0 && <p className={styles.small}>Deepest game you've played: game #{save.deepest} · times you lost The Game: {save.lost}</p>}
+      <p className={styles.small}>It never ends: after the first few, every game down is a brand-new room.</p>
       <p className={styles.small}>Rooms: {ROOMS.map(r => <span key={r.id} title={r.name} style={{ opacity: save.rooms.includes(r.id) || r.id === 'bedroom' ? 1 : 0.25 }}>{r.emoji}</span>)} · Hats: {Object.keys(HATS).map(h => <span key={h} title={HATS[h].name} style={{ opacity: save.hats.includes(h) ? 1 : 0.25 }}>{HATS[h].emoji}</span>)} {save.hats.length}/{Object.keys(HATS).length}</p>
       <p className={styles.small}>🏆 You can't win.</p>
       <Link className={styles.back} to="/">← Back to GameHub</Link>
@@ -375,7 +384,7 @@ function Play({ save, setSave, onQuit, lost, onTitle }) {
             L.holding = false
             if (L.cat.follow) { L.cat.follow = false; L.cat.gone = true; Object.assign(next.cat, { kind: L.cat.kind, follow: true, gone: false, pets: 3, x: next.p.x - 18 }); const nm = PETS[L.cat.kind]; setTimeout(() => say(`${nm.emoji} The ${nm.name} came with you!`), 2800) }
             next.p.hat = L.p.hat
-            S.stack.push(next); S.total++; S.poke = 8 + Math.random() * 8; const lvl = next.level; setSave(sv => { const n = { ...sv, deepest: Math.max(sv.deepest, lvl) }; writeSave(n); return n }); if (lvl === 10) earn('the-game-10', 20); setSave(sv => { if (sv.rooms.includes(next.room.id)) return sv; const n = { ...sv, rooms: [...sv.rooms, next.room.id] }; writeSave(n); return n }); say(lvl % 8 === 1 ? `Game #${lvl}. It's games all the way down.` : next.style === 'text' || next.style === 'button' ? `You are now playing ${STYLE_NAME[next.style]}. (Game #${lvl})` : `${next.room.emoji} Game #${lvl}: the ${next.room.name}! (${STYLE_NAME[next.style]})`) }
+            S.stack.push(next); S.total++; S.poke = 8 + Math.random() * 8; const lvl = next.level; setSave(sv => { const n = { ...sv, deepest: Math.max(sv.deepest, lvl) }; writeSave(n); return n }); if (lvl === 10) earn('the-game-10', 20); if (!next.room.generated) setSave(sv => { if (sv.rooms.includes(next.room.id)) return sv; const n = { ...sv, rooms: [...sv.rooms, next.room.id] }; writeSave(n); return n }); if (lvl === 50) earn('the-game-50', 30); say(lvl === 10 ? `Game #10. From here on, every game is a brand-new room. It never ends.` : lvl % 25 === 0 ? `Game #${lvl}! It's games all the way down. ${next.room.emoji} The ${next.room.name}.` : next.style === 'text' || next.style === 'button' ? `You are now playing ${STYLE_NAME[next.style]}. (Game #${lvl})` : `${next.room.emoji} Game #${lvl}: the ${next.room.name}! (${STYLE_NAME[next.style]})`) }
           else {
             const gone = S.stack.pop(), out = S.stack[S.stack.length - 1]; out.next = gone
             if (gone.cat.follow) { gone.cat.follow = false; gone.cat.gone = true; Object.assign(out.cat, { kind: gone.cat.kind, follow: true, gone: false, x: out.p.x - 18 }) }
