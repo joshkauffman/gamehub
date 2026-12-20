@@ -74,6 +74,10 @@ import Rootdeep from './games/rootdeep/Rootdeep.jsx'
 import Tailbound from './games/tailbound/Tailbound.jsx'
 import ZombieCats from './games/zombie-cats/ZombieCats.jsx'
 import Glimmerdeep from './games/glimmerdeep/Glimmerdeep.jsx'
+import DeepTrilogy from './games/deep-trilogy/DeepTrilogy.jsx'
+import Geardeep from './games/geardeep/Geardeep.jsx'
+import GlimmerClicker from './games/glimmer-clicker/GlimmerClicker.jsx'
+import RootdeepClicker from './games/rootdeep-clicker/RootdeepClicker.jsx'
 
 // Dev-only tool for comparing every 3D game's characters (never in the production build).
 const CharacterLab = import.meta.env.DEV ? lazy(() => import('./dev/CharacterLab.jsx')) : null
@@ -152,6 +156,10 @@ export default function App() {
         <Route path="/tailbound" element={<Tailbound />} />
         <Route path="/zombie-cats" element={<ZombieCats />} />
         <Route path="/glimmerdeep" element={<Glimmerdeep />} />
+        <Route path="/deep-trilogy" element={<DeepTrilogy />} />
+        <Route path="/geardeep" element={<Geardeep />} />
+        <Route path="/glimmerdeep-clicker" element={<GlimmerClicker />} />
+        <Route path="/rootdeep-clicker" element={<RootdeepClicker />} />
         {CharacterLab && <Route path="/dev/characters" element={<Suspense fallback={null}><CharacterLab /></Suspense>} />}
         <Route path="/school-prep/print" element={<PrintWorksheet />} />
         <Route path="/hudson-school-practice" element={<HudsonSchoolPractice />} />

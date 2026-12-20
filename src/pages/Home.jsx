@@ -225,11 +225,19 @@ export const CATEGORIES = [
         path: '/avatar',
       },
       {
-        id: 'glimmerdeep',
-        title: 'Glimmerdeep',
-        description: "Deep under the world, the crystal caves are going dark. You're Fen, a little frog knight: swim and dive through drowned geodes, zip around on your sticky tongue, and SHAPE-SHIFT into Tiny Fen (squeeze through cracks), a huge Crystal Golem (smash crystal walls, sink in water) and the Mushroom Guardian (super bounces, sleepy spores, grow mushroom platforms, heal). Fight with a sword, spear or hammer: combos, charged spin attacks and Shard Bolt spells, with Jelly the glowing jellyfish zapping enemies beside you. Relight the crystals, shop at Mothwick's, and beat Shellcrack the Quartz Crab and Gloomcap the Dark Mushroom King. Part 1 of 3!",
-        emoji: '🐸',
-        path: '/glimmerdeep',
+        id: 'deep-trilogy',
+        title: 'The Deep Trilogy',
+        description: "A pack of underground adventures! Something is stealing the light from under the world. GAME 1, Rootdeep: Thistle the beetle knight slashes, pogos, glides on Leafwings and Rushroot-dashes through a papercut root kingdom to save the Heart of the Deep. GAME 2, Glimmerdeep: Fen the frog knight swims, tongue-grapples, shape-shifts into nine forms and flips gravity across three parts, down to the Moth Monster and a secret golden cave. GAME 3, Geardeep: Cog the mole knight digs, swings on a grappling hook and builds gadgets with Flicker (Mothwick's daughter) in a lost city of gears: bombs, rocket boots, a Magnet Glove, a Light Cannon and a Battle Mech. Team up with Fen and Thistle and wreck the Light Machine to bring the light home. The whole trilogy is here!",
+        emoji: '🕳️',
+        path: '/deep-trilogy',
+        alsoAt: ['/rootdeep', '/glimmerdeep', '/geardeep'], // the games inside the pack
+      },
+      {
+        id: 'glimmerdeep-clicker',
+        title: 'Glimmerdeep Clicker',
+        description: "A Glimmerdeep clicker game! Tap the giant Heart Crystal for glimmer, then hire helpers from the caves to mine for you: Jelly Zappers, Glimmerworms, Tiny Fen Miners, Mushroom Farms, Crystal Golems, Bat Couriers, Slime Smelters, Salamander Forges, Dragon Hoards and Heart Crystal Shrines. Choose your path down THREE branching tech trees (Mining, Magic, Critters), but you can only pick one of two at every step. Catch golden moths for frenzies, click Shellcrack, Gloomcap, Gulp, Duskwing, Mothwick and the Crystal Hydra to pieces before time runs out, and your helpers keep mining while you're away.",
+        emoji: '💗',
+        path: '/glimmerdeep-clicker',
       },
       {
         id: 'zombie-cats',
@@ -253,11 +261,11 @@ export const CATEGORIES = [
         path: '/tailbound',
       },
       {
-        id: 'rootdeep',
-        title: 'Rootdeep',
-        description: "Deep under an old garden, the roots have gone dark. You're Thistle, a little beetle knight woven out of roots with a glowing spirit inside, exploring a papercut cavern kingdom of 12 rooms. Slash and pogo, HOLD to charge a spin slash, cast Seedbolt spells with the Glow you build up, glide on Leafwings, wall-jump with Bark Claws, and charge up the Rushroot super dash to blast through the Thorn Tunnel. Fight mudlings, shellmuds, knightlings and four bosses: the Mold Mother, the Bramble Knight and Gnarlroot, the Heart of the Deep.",
-        emoji: '🌱',
-        path: '/rootdeep',
+        id: 'rootdeep-clicker',
+        title: 'Rootdeep Clicker',
+        description: "A Rootdeep clicker game! Tap the glowing Heartroot Seed for pollen, then hire helpers from the root kingdom to gather for you: Glowworm Lanterns, Mossling Gatherers, Beetle Squires, Mushroom Rings, Old Burrow's Diggers, Leafwing Flocks, Snail Caravans, Bark Golems, Windstone Shrines and the Elder Heartroot. Grow a GIANT tech tree that keeps branching until your brain hurts, catch lucky ladybugs for Pollen Storms, click the Sporepuff Giant, King Snapjaw, the Mold Mother, the Thornbat Queen, the Bramble Knight and Gnarlroot to pieces before time runs out, and your helpers keep gathering while you're away.",
+        emoji: '🌰',
+        path: '/rootdeep-clicker',
       },
       {
         id: 'lights-out-funland',

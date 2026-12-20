@@ -38,7 +38,7 @@ export default function Rootdeep() {
     <h1 className={styles.logo}>The Deep Blooms</h1>
     <p className={styles.blurb}>Gnarlroot's heart slows… and opens like a flower. Warm light pours up through every root and tunnel. Far above, for the first time in a hundred years, a seed sprouts in the sunshine. It looks a lot like you.</p>
     <p className={styles.blurb}>Thanks for playing Rootdeep!</p>
-    <div className={styles.row}><button className={styles.bigBtn} onClick={() => setScreen('play')}>Keep exploring</button><Link className={styles.back} to="/">← GameHub</Link></div>
+    <div className={styles.row}><button className={styles.bigBtn} onClick={() => setScreen('play')}>Keep exploring</button><Link className={styles.back} to="/deep-trilogy">← The Deep Trilogy</Link></div>
   </div></div>
   return <div className={styles.page}><div className={styles.center}>
     <div className={styles.sprout}>🌱</div>
@@ -47,7 +47,7 @@ export default function Rootdeep() {
     {save && <button className={styles.bigBtn} onClick={() => setScreen('play')}>Continue <small>({ROOMS[save.room].name} · ✿ {save.pollen} · {Object.keys(save.abilities).filter(a => a !== 'puff').length}/4 abilities)</small></button>}
     <button className={save ? styles.btn : styles.bigBtn} onClick={() => { const s = newSave(); localStorage.setItem(SAVE_KEY, JSON.stringify(s)); setSave(s); setScreen('play') }}>{save ? 'New game' : 'Begin'}</button>
     <p className={styles.controls}>← → move · Space / Z jump (hold to glide) · X attack (↑/↓ to aim, ↓ in the air to bounce) · HOLD X then let go: spin slash · Q Seedbolt spell · C dash (hold on the ground: Rushroot) · hold F to heal · ↑ rest / shop · M map</p>
-    <Link className={styles.back} to="/">← Back to GameHub</Link>
+    <Link className={styles.back} to="/deep-trilogy">← Back to The Deep Trilogy</Link>
   </div></div>
 }
 

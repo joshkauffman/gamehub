@@ -1,0 +1,28 @@
+/* The Deep Trilogy: one cave that gets deeper and darker left to right, each tile in its game's colours */
+.page { position: fixed; inset: 0; overflow: auto; background: radial-gradient(ellipse at 50% -10%, #2a5a4e 0%, #10282e 35%, #0e0a24 70%, #04030c 100%); color: #f3ead8; font-family: system-ui, -apple-system, 'Segoe UI', sans-serif; padding: 20px 24px 40px }
+.back { color: #ffd27a; font-weight: 800; text-decoration: none }
+.head { max-width: 900px; margin: 6px auto 26px; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 10px }
+.kicker { font-size: 13px; letter-spacing: 3px; text-transform: uppercase; color: #9ac8b8; font-weight: 700 }
+.logo { margin: 0; font-size: clamp(36px, 7vw, 72px); letter-spacing: 6px; background: linear-gradient(90deg, #ffd27a, #8affd8 50%, #c8a8ff); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(4px 5px 0 rgba(0, 0, 0, 0.5)) }
+.sub { margin: 0; font-size: 17px; color: #d8d0e8 }
+.overall { position: relative; width: min(420px, 90vw); height: 20px; background: rgba(0, 0, 0, 0.45); border-radius: 10px; overflow: hidden; margin-top: 4px }
+.overall div { height: 100%; background: linear-gradient(90deg, #ffb84a, #8affd8, #c8a8ff) }
+.overall span { position: absolute; inset: 0; font-size: 12px; font-weight: 800; line-height: 20px; text-shadow: 0 1px 2px #000 }
+.tiles { max-width: 1120px; margin: 0 auto; display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px }
+@media (max-width: 900px) { .tiles { grid-template-columns: 1fr } }
+.tile { position: relative; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 8px; padding: 22px 20px 20px; border-radius: 18px; color: inherit; text-decoration: none; border: 2px solid var(--edge); background: var(--bg); box-shadow: 0 8px 0 rgba(0, 0, 0, 0.45), 0 0 30px var(--glow); transition: transform 0.15s }
+a.tile:hover { transform: translateY(-4px) }
+.tile h2 { margin: 0; font-size: 32px; letter-spacing: 2px; color: var(--title) }
+.root { --bg: linear-gradient(170deg, #24504c, #10282e 60%, #0a1a1e); --edge: #ffb84a; --glow: rgba(255, 184, 74, 0.25); --title: #ffd27a; --bar: linear-gradient(90deg, #c8782a, #ffd27a) }
+.glim { --bg: linear-gradient(170deg, #2a2a6a, #141036 60%, #0a0820); --edge: #8ae8ff; --glow: rgba(138, 232, 255, 0.25); --title: #bff4ff; --bar: linear-gradient(90deg, #8ae8ff, #ff8ac0) }
+.gear { --bg: linear-gradient(170deg, #4a3418, #1e160c 60%, #0e0a06); --edge: #e8b848; --glow: rgba(232, 184, 72, 0.25); --title: #ffe0a0; --bar: linear-gradient(90deg, #c8783a, #ffe080) }
+.soon { --bg: linear-gradient(170deg, #1a1426, #0a0812); --edge: #4a3a6a; --glow: rgba(120, 90, 180, 0.12); --title: #8a7aaa; opacity: 0.75; border-style: dashed }
+.num { font-size: 12px; letter-spacing: 3px; text-transform: uppercase; font-weight: 800; color: var(--edge) }
+.icon { font-size: 64px; filter: drop-shadow(0 0 16px var(--glow)) }
+.hero { font-size: 13px; font-weight: 700; color: #c8c0d8 }
+.tag { margin: 0; font-size: 15px; font-weight: 700 }
+.blurb { margin: 0; font-size: 13.5px; line-height: 1.5; color: #c8c0d8; flex: 1 }
+.bar { width: 100%; height: 10px; background: rgba(0, 0, 0, 0.45); border-radius: 5px; overflow: hidden; margin-top: 4px }
+.bar div { height: 100%; background: var(--bar) }
+.progress { font-size: 12.5px; font-weight: 700; color: #e8e0f4 }
+.play { margin-top: 6px; font-weight: 900; font-size: 17px; padding: 9px 22px; border-radius: 10px; background: var(--edge); color: #0a0a18; box-shadow: 0 4px 0 rgba(0, 0, 0, 0.45) }

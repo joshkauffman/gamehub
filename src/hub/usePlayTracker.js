@@ -7,6 +7,8 @@ import { recordPlay, addTime } from './playStats.js'
 const GAME_BY_SEGMENT = new Map()
 for (const g of [...CATEGORIES.flatMap(c => c.games), ...SECRET_GAMES]) {
   if (!g.external && g.path?.startsWith('/')) GAME_BY_SEGMENT.set(g.path.split('/')[1], g.id)
+  // a pack (like The Deep Trilogy) also counts time spent in the games inside it
+  for (const p of g.alsoAt || []) GAME_BY_SEGMENT.set(p.split('/')[1], g.id)
 }
 export function gameIdForPath(pathname) { return GAME_BY_SEGMENT.get(pathname.split('/')[1]) || null }
 
