@@ -1,8 +1,9 @@
 // ── Glimmerdeep ───────────────────────────────────────────────────────
 // An original 2D explore-and-fight game, designed by a kid: Fen the frog
 // knight relights the crystal caves. Swim, dive, tongue-grapple, shape-shift
-// (Tiny, Crystal Golem, Mushroom Guardian), sword / spear / hammer combos,
-// and Jelly the jellyfish. All art is drawn in code.
+// (Tiny, Crystal Golem, Mushroom Guardian, Fast Bat, Slime Blob), flip
+// gravity, sword / spear / hammer / bow, the Root Crown, and Jelly the
+// jellyfish. All art is drawn in code.
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import styles from './Glimmerdeep.module.css'
@@ -10,7 +11,7 @@ import { setupCanvas, fixedLoop } from '../shared/knockoffKit.js'
 import { W, H, ROOMS, FORMS, FORM_ORDER, WEAPONS, UNLOCKS, SHOP, SAVE_KEY, CRYSTAL_ROOMS, newSave, createGlimmer } from './game.js'
 import { draw } from './draw.js'
 import { earn } from '../../hub/coins.js'
-import { devPrice } from '../../shared/devUnlock.js'
+import { devPrice, UNLOCK_ALL } from '../../shared/devUnlock.js'
 
 const loadSave = () => { try { const s = JSON.parse(localStorage.getItem(SAVE_KEY)); return s?.room && ROOMS[s.room] ? s : null } catch { return null } }
 
@@ -29,6 +30,10 @@ const SFX = {
   cast: () => { beep(600, 0.25, 'sine', 0.06, 700); beep(900, 0.2, 'triangle', 0.03, 500) }, charged: () => beep(1300, 0.12, 'sine', 0.05), spin: () => { beep(300, 0.3, 'sawtooth', 0.05, 600); beep(900, 0.2, 'triangle', 0.04, -400) },
   zap: () => beep(1800, 0.08, 'sawtooth', 0.03, -900), swap: () => beep(800, 0.06, 'square', 0.04), nope: () => beep(150, 0.15, 'square', 0.04), roar: () => beep(80, 0.9, 'sawtooth', 0.08, -20),
   bossDown: () => chime([392, 523, 659, 784, 1047, 1319], 0.11),
+  flap: () => beep(220, 0.08, 'triangle', 0.04, 160), screech: () => { beep(1500, 0.25, 'sawtooth', 0.03, 900); beep(1900, 0.2, 'square', 0.02, -700) }, echo: () => { beep(900, 0.5, 'sine', 0.05, -500); beep(1350, 0.5, 'sine', 0.025, -700, 0.15) },
+  flip: () => { beep(300, 0.2, 'sine', 0.05, 600); beep(900, 0.2, 'triangle', 0.03, -600, 0.08) }, goo: () => beep(260, 0.18, 'sine', 0.05, -160), slurp: () => beep(140, 0.35, 'sine', 0.08, 260),
+  fire: () => { beep(160, 0.3, 'sawtooth', 0.05, -60); beep(500, 0.25, 'triangle', 0.02, -300) },
+  arrow: () => beep(1200, 0.08, 'triangle', 0.04, -700), ding: () => chime([1319, 1760], 0.06, 'sine'), roots: () => { beep(110, 0.35, 'sawtooth', 0.05, 80); beep(220, 0.2, 'triangle', 0.03, 120) }, summon: () => chime([392, 523, 659], 0.06, 'sine'),
 }
 
 export default function Glimmerdeep() {
@@ -39,20 +44,21 @@ export default function Glimmerdeep() {
   return <div className={styles.page}><div className={styles.center}>
     <div className={styles.frog}>🐸</div>
     <h1 className={styles.logo}>GLIMMERDEEP</h1>
-    <p className={styles.blurb}>Deep under the world, the crystal caves are going dark, one glow at a time. You're <b>Fen</b>, a little frog knight with a big sword and an even bigger tongue. Swim, dive and zip around on your tongue, shape-shift into a teeny frog, a huge Crystal Golem and the Mushroom Guardian, and light the crystals back up.</p>
+    <p className={styles.blurb}>Deep under the world, the crystal caves are going dark, one glow at a time. You're <b>Fen</b>, a little frog knight with a big sword and an even bigger tongue. Swim, dive and zip around on your tongue, shape-shift into a teeny frog, a huge Crystal Golem, the Mushroom Guardian, a Fast Bat, a Slime Blob, a Fire Salamander, a Shadow Frog and a Crystal Dragon, flip gravity upside-down, and light the crystals back up.</p>
     {save && <button className={styles.bigBtn} onClick={() => setScreen('play')}>Continue <small>({ROOMS[save.room].name} · ✦ {lit}/{CRYSTAL_ROOMS.length} crystals · ◆ {save.shards})</small></button>}
     <button className={save ? styles.btn : styles.bigBtn} onClick={() => { if (save && !window.confirm('Start a new game? Your old one will be gone.')) return; const s = newSave(); localStorage.setItem(SAVE_KEY, JSON.stringify(s)); setSave(s); setScreen('play') }}>{save ? 'New game' : 'Begin'}</button>
     <Controls />
-    <p className={styles.small}>Part 1 of 3. Coming next: the Bat and Slime forms, flipping gravity, a bow, and the Mushroom Guardian's roots.</p>
-    <Link className={styles.back} to="/">← Back to GameHub</Link>
+    <p className={styles.small}>All 3 parts! Part 2 starts behind the Heart Crystal door in Gloomcap's throne room; Part 3 starts through the glowing hole in the Heart Chamber floor. (Light EVERY crystal for a secret…)</p>
+    <Link className={styles.back} to="/deep-trilogy">← Back to The Deep Trilogy</Link>
   </div></div>
 }
 function Controls() {
   return <div className={styles.controls}>
     <span><b>← →</b> move · <b>Space / Z</b> jump (hold to swim up) · <b>↓</b> dive · <b>↓ + jump</b> drop through a ledge</span>
     <span><b>X</b> attack (tap 3× for a combo · <b>HOLD</b> and let go to spin · <b>↑</b>/<b>↓</b> to aim)</span>
-    <span><b>C</b> tongue · <b>Q</b> spell · <b>1-4</b> change shape (or <b>R</b>) · <b>E</b> swap weapon</span>
-    <span><b>↑</b> rest at a lit crystal / shop · <b>M</b> map · <b>Esc</b> pause</span>
+    <span><b>C</b> tongue (Mushroom: roots) · <b>V</b> mushroom friends · <b>Q</b> spell · <b>F</b> flip gravity</span>
+    <span><b>1-9</b> change shape (or <b>R</b>) · <b>E</b> swap weapon · <b>↑</b> rest at a lit crystal (and travel) / shop</span>
+    <span><b>M</b> map · <b>Esc</b> pause</span>
   </div>
 }
 
@@ -70,13 +76,16 @@ function Play({ save, onQuit }) {
       else if (e.type === 'room') show({ big: e.name })
       else if (e.type === 'unlock') setModal({ unlock: e.id })
       else if (e.type === 'shop') setModal('shop')
-      else if (e.type === 'rest') { show({ big: 'Rested', small: 'Your hearts are full and your game is saved.' }, 2000); SFX.heal() }
+      else if (e.type === 'rest') { SFX.heal(); setModal('rest') }
       else if (e.type === 'lit') { show({ big: '✦ CRYSTAL RELIT ✦', small: `${e.n} of ${e.total} crystals glowing again. Your game is saved here.` }, 2800); if (e.n === e.total) earn('glimmer-allcrystals', 30) }
       else if (e.type === 'die') setTimeout(() => setModal('dead'), 700)
       else if (e.type === 'boss') show({ big: e.name, boss: true }, 3000)
       else if (e.type === 'bossDown') earn('glimmer-' + e.kind, 20)
       else if (e.type === 'part1') setTimeout(() => setModal('part1'), 2500)
-    })
+      else if (e.type === 'part2') { earn('glimmer-part2', 40); setTimeout(() => setModal('part2'), 1800) }
+      else if (e.type === 'part3') { earn('glimmer-part3', 60); setTimeout(() => setModal('part3'), 2200) }
+      else if (e.type === 'secret') { earn('glimmer-secret', 100); setTimeout(() => setModal('secret'), 2200) }
+    }, { dev: UNLOCK_ALL })
     gameRef.current = game; if (import.meta.env.DEV) window.__glimmer = game
     const down = (e) => { if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space', 'Tab'].includes(e.code)) e.preventDefault(); keys.current.add(e.code); if (!e.repeat) tapped.current.add(e.code); if (e.code === 'KeyM') setModal(m => m === 'map' ? null : m ? m : 'map'); if (e.code === 'Escape' || e.code === 'KeyP') setModal(m => m === 'pause' || m === 'map' || m === 'shop' ? null : m ? m : 'pause') }
     const up = (e) => keys.current.delete(e.code)
@@ -87,7 +96,8 @@ function Play({ save, onQuit }) {
       const I = { left: has('ArrowLeft', 'KeyA'), right: has('ArrowRight', 'KeyD'), up: has('ArrowUp', 'KeyW'), down: has('ArrowDown', 'KeyS'), jump: has('Space', 'KeyZ', 'KeyK'),
         jumpPressed: pressed('Space', 'KeyZ', 'KeyK'), attack: has('KeyX', 'KeyJ'), attackPressed: pressed('KeyX', 'KeyJ'), tonguePressed: pressed('KeyC', 'KeyL', 'ShiftLeft', 'ShiftRight'),
         castPressed: pressed('KeyQ', 'KeyU'), upPressed: pressed('ArrowUp', 'KeyW'), downPressed: pressed('ArrowDown', 'KeyS'), cyclePressed: pressed('KeyR'), weaponPressed: pressed('KeyE', 'Tab'),
-        form_frog: pressed('Digit1'), form_tiny: pressed('Digit2'), form_golem: pressed('Digit3'), form_mushroom: pressed('Digit4') }
+        flipPressed: pressed('KeyF', 'KeyG'), summonPressed: pressed('KeyV', 'KeyI'),
+        form_frog: pressed('Digit1'), form_tiny: pressed('Digit2'), form_golem: pressed('Digit3'), form_mushroom: pressed('Digit4'), form_bat: pressed('Digit5'), form_slime: pressed('Digit6'), form_salamander: pressed('Digit7'), form_shadow: pressed('Digit8'), form_dragon: pressed('Digit9') }
       prev.current = new Set(k); tapped.current = new Set()
       game.S.paused = !!modalRef.current
       game.step(I); t++
@@ -107,12 +117,12 @@ function Play({ save, onQuit }) {
     </div></div>}
     {modal === 'map' && g && <div className={styles.modalWrap} onClick={() => setModal(null)}><div className={styles.modal}>
       <h2>Map of Glimmerdeep</h2>
-      <div className={styles.map}>{Object.entries(ROOMS).map(([id, r]) => <div key={id} className={`${styles.mapRoom} ${g.S.roomId === id ? styles.mapHere : ''} ${g.S.save.visited[id] ? '' : styles.mapUnknown}`} style={{ left: r.map[0] * 128 + 6, top: r.map[1] * 74 + 6 }}>{g.S.save.visited[id] ? <>{r.name}{CRYSTAL_ROOMS.includes(id) && <i>{g.S.save.lit[id] ? ' ✦' : ' ✧'}</i>}</> : '?'}</div>)}</div>
-      <p className={styles.small}>✦ = crystal relit · ✧ = still dark · Weapons: {Object.keys(WEAPONS).map(w => g.S.save.weapons[w] ? WEAPONS[w].icon + ' ' + WEAPONS[w].name : '???').join(' · ')} · Tongue: {g.S.save.tongue ? '👅 yes' : '???'} · Jelly: {g.S.save.jelly ? '🪼 yes' : '???'}</p>
+      <div className={styles.map}>{Object.entries(ROOMS).map(([id, r]) => <div key={id} className={`${styles.mapRoom} ${g.S.roomId === id ? styles.mapHere : ''} ${g.S.save.visited[id] ? '' : styles.mapUnknown}`} style={{ left: r.map[0] * 66 + 2, top: r.map[1] * 70 + 4 }}>{g.S.save.visited[id] ? <>{r.name}{CRYSTAL_ROOMS.includes(id) && <i>{g.S.save.lit[id] ? ' ✦' : ' ✧'}</i>}</> : '?'}</div>)}</div>
+      <p className={styles.small}>✦ = crystal relit · ✧ = still dark · Weapons: {Object.keys(WEAPONS).map(w => g.S.save.weapons[w] ? WEAPONS[w].icon + ' ' + WEAPONS[w].name : '???').join(' · ')} · Tongue: {g.S.save.tongue ? '👅 yes' : '???'} · Jelly: {g.S.save.jelly ? '🪼 yes' : '???'} · Gravity flip: {g.S.save.flip ? '🙃 yes' : '???'} · Root Crown: {g.S.save.roots ? '🌿 yes' : '???'}</p>
     </div></div>}
     {modal === 'shop' && g && <div className={styles.modalWrap}><div className={styles.modal}>
       <h2>🏮 Mothwick's Lantern Shop</h2>
-      <p className={styles.small}>"Ooh, a frog! A shiny, sparkly frog. I'll trade you for your glimmer shards, dear."</p>
+      <p className={styles.small}>{g.S.save.part3 ? '"Squeak! I\'m so sorry I ate all the light. I\'ll keep the shop open to make up for it, dear!" (says a very small moth)' : '"Ooh, a frog! A shiny, sparkly frog. I\'ll trade you for your glimmer shards, dear."'}</p>
       <p>You have ◆ {g.S.save.shards} shards.</p>
       {SHOP.map(item => { const n = g.S.save.upgrades[item.id] || 0, price = devPrice(item.price); return <div key={item.id} className={styles.shopRow}><div><b>{item.name}</b> <small>({n}/{item.max})</small><br /><small>{item.desc}</small></div><button className={styles.btn} disabled={n >= item.max || g.S.save.shards < price} onClick={() => { if (g.buy(item, price)) { SFX.unlock(); force(x => x + 1) } }}>{n >= item.max ? 'Sold out' : `◆ ${price}`}</button></div> })}
       <button className={styles.bigBtn} onClick={() => setModal(null)}>Goodbye, Mothwick</button>
@@ -127,9 +137,35 @@ function Play({ save, onQuit }) {
     </div></div>}
     {modal === 'part1' && <div className={styles.modalWrap}><div className={styles.modal}>
       <div className={styles.frog}>🍄👑</div><h2>Part 1 complete!</h2>
-      <p>Gloomcap the Dark Mushroom King crumbles into a pile of glowing spores… and on the wall of his throne room, the great round door with the <b>Heart Crystal</b> in it begins to hum.</p>
-      <p className={styles.small}>Coming in Part 2: the Heart Crystal chamber, the Bat and Slime forms, flipping gravity, a bow, summoning mushroom friends and taking control of enemies with your roots.</p>
+      <p>Gloomcap the Dark Mushroom King crumbles into a pile of glowing spores… and on the wall of his throne room, the great round door with the <b>Heart Crystal</b> in it swings open.</p>
+      <p className={styles.small}>Part 2 starts through that door: the Heart Chamber, the Bat and Slime forms, flipping gravity, a bow, and the Root Crown.</p>
+      <button className={styles.bigBtn} onClick={() => setModal(null)}>Through the door!</button>
+    </div></div>}
+    {modal === 'part2' && <div className={styles.modalWrap}><div className={styles.modal}>
+      <div className={styles.frog}>💗</div><h2>Part 2 complete!</h2>
+      <p>You fit the two Heart Shards back into the Heart Crystal, and it glows pink and warm. All over Glimmerdeep, crystals flicker a little brighter.</p>
+      <p>But one piece is still dark. Mothwick whispers: <i>"The last shard fell all the way down… into the Deepest Dark, where even the crystals are afraid to glow."</i></p>
+      <p className={styles.small}>Part 3 starts through the glowing hole in the Heart Chamber floor. (↓ + jump to drop in!)</p>
       <button className={styles.bigBtn} onClick={() => setModal(null)}>Keep exploring</button>
+    </div></div>}
+    {modal === 'part3' && g && <div className={styles.modalWrap}><div className={styles.modal}>
+      <div className={styles.frog}>🦋💗</div><h2>You beat the Moth Monster!</h2>
+      <p>All the stolen light pours out of Mothwick… and he shrinks, and shrinks, until he's a teeny tiny <b>baby moth</b>. "Squeak! I'm sorry! The light was so SHINY!" He's going to follow you around from now on.</p>
+      <p>The last Heart Shard is back. The Heart Crystal is <b>whole again</b>, and every crystal in Glimmerdeep glows. <b>THE END!</b></p>
+      <p className={styles.small}>{g.allLit() ? 'Every crystal is lit… somewhere in the Upside-Down Abyss, a GOLDEN DOOR just clicked open.' : `…or is it? Light EVERY crystal in Glimmerdeep (you have ${CRYSTAL_ROOMS.filter(r => g.S.save.lit[r]).length} of ${CRYSTAL_ROOMS.length}) and something golden might open.`}</p>
+      <button className={styles.bigBtn} onClick={() => setModal(null)}>Keep exploring</button>
+    </div></div>}
+    {modal === 'secret' && <div className={styles.modalWrap}><div className={styles.modal}>
+      <div className={styles.frog}>👑</div><h2>SECRET ENDING!</h2>
+      <p>The Crystal Hydra crumbles into a mountain of gold crystals, and in the middle of it sits the <b>Golden Crown</b> of Glimmerdeep. It fits Fen perfectly.</p>
+      <p>The Heart Crystal turns GOLD, and the caves are brighter than they've ever been. All hail Fen, the frog knight who found EVERYTHING!</p>
+      <button className={styles.bigBtn} onClick={() => setModal(null)}>Wear the crown</button>
+    </div></div>}
+    {modal === 'rest' && g && <div className={styles.modalWrap}><div className={styles.modal}>
+      <div className={styles.frog}>✦</div><h2>Rested</h2><p>Your hearts are full and your game is saved.</p>
+      {CRYSTAL_ROOMS.some(id => id !== g.S.roomId && g.S.save.lit[id]) && <><p className={styles.small}>Or hop through the crystals to another one you've lit:</p>
+        <div className={styles.row}>{CRYSTAL_ROOMS.filter(id => id !== g.S.roomId && g.S.save.lit[id]).map(id => <button key={id} className={styles.btn} onClick={() => { g.warp(id); setModal(null) }}>✦ {ROOMS[id].name}</button>)}</div></>}
+      <button className={styles.bigBtn} onClick={() => setModal(null)}>Stay here</button>
     </div></div>}
   </div>
 }
