@@ -81,6 +81,7 @@ export const QUESTS = [
   { id: 'cure10', text: 'Cure 10 zombie cats' },
   { id: 'night3', text: 'Survive 3 nights' },
   { id: 'kinds', text: 'Cure every kind of zombie cat (Shambler, Skitter, Hairballer, Big Tom)' },
+  { id: 'secret1', text: 'Find a SECRET coin (they\'re hidden in hard-to-reach places!)' },
 ]
 
 // the hat is a joker. A BAD joker.
@@ -110,13 +111,38 @@ export const JOKES = {
   throw: ['WHEEEEE!', 'I\'m flyyyyying!', 'Hat attack!', 'Here I goooo!'],
   pull: ['Let\'s see what\'s in here…', 'Abra-cat-abra!', 'Hold on, I\'m rummaging…', 'Ta-daaa!'],
   faint: ['Oof. You fainted. Don\'t worry, I dragged you home. With my brim. It took ALL night.'],
+  coin: ['Ooh, shiny!', 'Cha-ching!', 'A coin! Let\'s fix up the treehouse!', 'Money money money! …For the treehouse.'],
+  secret: ['A SECRET COIN! Do you know how hard that was to find? I don\'t, I was on your head. But it looked hard!', 'A SECRET coin! Keep finding them and our treehouse could become a HOUSE! Or a CASTLE!', 'Secret coin! Shh! Don\'t tell the zombie cats.'],
   mansion: ['That\'s the old mansion on the hill. Do you hear that? Barking. Three barks at once. I don\'t like it. Let\'s not go there yet.'],
 }
+
+// ── coins! regular ones everywhere (they come back each morning), and 20 SECRET coins ──
+export const SECRET_TOTAL = 20
+// the treehouse grows when you find secret coins
+export const TH_STAGES = {
+  1: { name: 'Cozy Treehouse', secret: 0, deck: 4.5, w: 6, d: 6, h: 3.2, bench: [0, -2.2], bed: [-1.8, 1.2], desc: 'A little wooden hut up in the big oak.' },
+  2: { name: 'Two-Story Treehouse', secret: 4, deck: 4.5, w: 6, d: 6, h: 3.2, upper: true, bench: [0, -2.2], bed: [-1.8, 1.2], desc: 'A whole second floor on top, with a balcony!' },
+  3: { name: 'Treetop House', secret: 10, deck: 6, w: 8, d: 7, h: 3.6, bench: [2.4, -2.5], bed: [-2.5, -2], desc: 'A REAL house up in the tree: a pointy roof, windows, a chimney and a porch.' },
+  4: { name: 'Treetop Castle', secret: 20, deck: 7, w: 8, d: 8, h: 4.5, castle: true, bench: [2.5, -2.8], bed: [-2.6, -2.6], desc: 'Stone walls, four towers with flags, and a castle keep. For the king of the cats.' },
+}
+export const DECOR = {
+  paint: { name: 'Paint Kit', emoji: '🎨', cost: 20, desc: 'Paint your walls and roof any colour you like (as many times as you want).' },
+  flag: { name: 'Cat Flag', emoji: '🚩', cost: 10, desc: 'A flag on the roof with a cat face on it.' },
+  pumpkins: { name: 'Jack-o\'-Lanterns', emoji: '🎃', cost: 15, desc: 'Glowing pumpkins all around the deck.' },
+  flowers: { name: 'Flower Boxes', emoji: '🌷', cost: 15, desc: 'Pretty flowers under the windows.' },
+  lights: { name: 'Fairy Lights', emoji: '✨', cost: 25, desc: 'Strings of coloured lights that glow at night.' },
+  hammock: { name: 'Hammock', emoji: '🪢', cost: 30, desc: 'A comfy hammock under the treehouse, for cat naps.' },
+  telescope: { name: 'Telescope', emoji: '🔭', cost: 40, desc: 'Look far, far away. (E to look through it.) What\'s up on the hill?' },
+  slide: { name: 'Twisty Slide', emoji: '🛝', cost: 50, desc: 'The fastest way down from the deck. WHEEE! (E at the top)' },
+}
+export const DECOR_ORDER = ['paint', 'flag', 'pumpkins', 'flowers', 'lights', 'hammock', 'telescope', 'slide']
+export const WALL_COLORS = [0x9a6a3a, 0xd86a6a, 0x6a9ad8, 0x8ad86a, 0xd8c86a, 0xb88ad8, 0xf0f0f0, 0x3a3a4a]
+export const ROOF_COLORS = [0x8a3a2a, 0x3a5a8a, 0x3a7a3a, 0x6a3a8a, 0xd8a03a, 0x2a2a2a]
 
 export function newSave(diff, name = 'Mr. Chubbs') {
   return {
     v: 1, diff, name, day: 1, time: 0.06, night: 0, hearts: DIFFICULTY[diff].hearts,
     junk: { cardboard: 2, yarn: 1, fish: 0, battery: 0, scrap: 0, catnip: 0 },
-    traps: {}, built: {}, hasSkate: false, cured: [], kinds: {}, quests: {}, picked: {}, seen: {}, placed: [], tutorial: true, coins: 0,
+    traps: {}, built: {}, hasSkate: false, secret: {}, coinPicked: {}, th: { stage: 1, deco: {}, wall: 0, roof: 0 }, cured: [], kinds: {}, quests: {}, picked: {}, seen: {}, placed: [], tutorial: true, coins: 0,
   }
 }

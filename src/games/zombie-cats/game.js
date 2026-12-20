@@ -2,8 +2,8 @@
 // You're Mr. Chubbs, a cat in a (talking) top hat. First person. Climb
 // anything, build traps, cure zombie cats, and survive the night.
 import * as THREE from 'three'
-import { DIFFICULTY, TRAPS, TRAP_ORDER, BUILDS, CATS, CAT_NAMES, FUR, HAT_ITEMS, QUESTS, JOKES, SAVE_KEY } from './data.js'
-import { buildWorld, floorAt, collide, areaAt, TREE, WATER_Z } from './world.js'
+import { DIFFICULTY, TRAPS, TRAP_ORDER, BUILDS, CATS, CAT_NAMES, FUR, HAT_ITEMS, QUESTS, JOKES, SAVE_KEY, TH_STAGES, DECOR, WALL_COLORS, ROOF_COLORS } from './data.js'
+import { buildWorld, floorAt, collide, areaAt, TREE, WATER_Z, setupTreehouse } from './world.js'
 import { makeCat, makeHat, makePaws, makeSkateboard, makeBikeView, makeTrap, makeThrown, makeJunk, winMat, mat } from './models.js'
 import { sfx, setMusic, far } from './sound.js'
 
@@ -41,6 +41,15 @@ export function createGame(mount, save, onEvent) {
   const moon = new THREE.Mesh(new THREE.SphereGeometry(14, 20, 14), new THREE.MeshBasicMaterial({ color: 0xfff8d8, fog: false, transparent: true })); moon.position.set(-120, 150, -220); scene.add(moon)
   const sunDisc = new THREE.Mesh(new THREE.SphereGeometry(12, 16, 12), new THREE.MeshBasicMaterial({ color: 0xffe0a0, fog: false, transparent: true })); scene.add(sunDisc)
   const W = buildWorld(scene)
+  // saves from before coins existed
+  save.secret ||= {}; save.coinPicked ||= {}; save.coins ||= 0; save.th ||= { stage: 1, deco: {}, wall: 0, roof: 0 }; save.th.deco ||= {}
+  const secretCount = () => Object.keys(save.secret).length
+  function rebuildTreehouse() {
+    setupTreehouse(W, save.th)
+    W.treehouse.userData.bed.visible = !!save.built.bed
+    W.treehouse.userData.lights.forEach(m => { m.userData.base = m.color.getHex() })
+  }
+  rebuildTreehouse()
 
   // ── the view: your paws, what you're holding, what you're riding ──
   const view = new THREE.Group(); camera.add(view)
@@ -65,7 +74,8 @@ export function createGame(mount, save, onEvent) {
   function refreshJunk() { for (const j of W.junk) j.mesh.visible = !save.picked[j.id] }
   refreshJunk()
   const skateMesh = makeJunk('skateboard'); skateMesh.position.set(W.skate.x, 0, W.skate.z); scene.add(skateMesh); skateMesh.visible = !save.hasSkate
-  W.treehouse.userData.bed.visible = !!save.built.bed
+  function refreshCoins() { for (const c of W.coins) c.mesh.visible = c.secret ? !save.secret[c.id] : !save.coinPicked[c.id] }
+  refreshCoins()
 
   // ── traps you've put down ──
   const traps = []
@@ -160,6 +170,13 @@ export function createGame(mount, save, onEvent) {
     msg(P.ride === 'skate' ? '🛹 Skateboard! (Space to ollie)' : P.ride === 'bike' ? '🚲 Bike! Bump zombie cats to knock them over. (Space rings the bell)' : 'On foot.', 'ride', 1)
   }
   function updatePlayer(dt) {
+    if (P.slide) {
+      // down the twisty slide!
+      const S = P.slide; S.t += dt / 1.1; const t = Math.min(1, S.t)
+      P.x = lerp(S.x0, S.x1, t); P.z = S.z + Math.sin(t * Math.PI * 2) * 0.6; P.y = TREE.deck * (1 - t) * (1 - t * 0.15); P.yaw = Math.PI / 2; P.pitch = -0.3
+      if (t >= 1) { P.slide = null; P.y = 0; P.vx = -6; P.vz = 0; P.vy = 0; sfx.land() }
+      return
+    }
     let ix = 0, iz = 0
     if (K.w || K.arrowup) iz -= 1; if (K.s || K.arrowdown) iz += 1; if (K.a || K.arrowleft) ix -= 1; if (K.d || K.arrowright) ix += 1
     if (K.arrowleft && !locked) P.yaw += dt * 2.2; if (K.arrowright && !locked) P.yaw -= dt * 2.2
@@ -221,6 +238,19 @@ export function createGame(mount, save, onEvent) {
     if (!save.hasSkate && Math.hypot(P.x - W.skate.x, P.z - W.skate.z) < 1.4 && P.y < 1) { save.hasSkate = true; skateMesh.visible = false; sfx.fanfare(); say('A SKATEBOARD! Press V to hop on. Cowabunga! …Is that what cats say? Cow-a-meow-ga!', true); quest('skate'); writeSave() }
     // pick up junk just by walking into it
     for (const j of W.junk) if (!save.picked[j.id] && Math.abs(j.y - P.y) < 1.2 && Math.hypot(j.x - P.x, j.z - P.z) < 1.1) collect(j)
+    for (const c of W.coins) if (c.mesh.visible && Math.abs(c.y - P.y) < 1.3 && Math.hypot(c.x - P.x, c.z - P.z) < (c.secret ? 1.2 : 1.1)) collectCoin(c)
+  }
+  function collectCoin(c) {
+    c.mesh.visible = false
+    if (c.secret) {
+      save.secret[c.id] = true; sfx.fanfare(); sfx.cure(); puff(c.x, c.y, c.z, 0xc88aff, 20)
+      const n = secretCount(), next = TH_STAGES[save.th.stage + 1]
+      emit({ type: 'secret', name: c.name, n, total: W.secretCount, canUpgrade: !!next && n >= next.secret })
+      joke('secret', true); quest('secret1'); writeSave()
+    } else {
+      save.coinPicked[c.id] = true; save.coins++; sfx.pickup(); emit({ type: 'float', text: '+1 🪙' })
+      if (Math.random() < 0.06) joke('coin')
+    }
   }
   function collect(j) {
     save.picked[j.id] = true; j.mesh.visible = false; save.junk[j.kind] = (save.junk[j.kind] || 0) + 1; sfx.pickup()
@@ -375,6 +405,7 @@ export function createGame(mount, save, onEvent) {
     for (const c of cats) { if (hat.hits.has(c)) continue; if (Math.hypot(c.x - hat.x, c.z - hat.z) < c.r + 0.55 && hat.y > c.y - 0.2 && hat.y < c.y + 1.3 * c.def.scale) { hat.hits.add(c); if (c.state !== 'trapped') { stun(c, 'knocked', c.kind === 'bigtom' ? 1.2 : 2.5); c.vy = 3 } sfx.bonk(); emit({ type: 'float', text: 'BONK!' }) } }
     // the hat grabs junk on the way back
     for (const j of W.junk) if (!save.picked[j.id] && Math.hypot(j.x - hat.x, j.z - hat.z) < 1 && Math.abs(j.y + 0.2 - hat.y) < 1.2) collect(j)
+    for (const c of W.coins) if (c.mesh.visible && Math.hypot(c.x - hat.x, c.z - hat.z) < 1 && Math.abs(c.y + 0.5 - hat.y) < 1.2) collectCoin(c)
   }
 
   // ── pull something out of the hat ──
@@ -556,6 +587,9 @@ export function createGame(mount, save, onEvent) {
       if (!isNight(save.time)) return say('Nap time? It\'s daytime! Cats nap ALL day… but we have zombies to cure!', true)
       sfx.purr(); save.time = 0.962; save.hearts = maxHearts(); emit({ type: 'sleep' }); return
     }
+    if (kind === 'telescope') { P.zoomT = 9; sfx.click(); say(isNight(save.time) ? 'Look at the mansion on the hill… in the window… are those THREE pairs of eyes? Okay, I\'ve seen enough.' : 'Ooh, you can see the whole town from up here! And the mansion… and the graveyard… and is that a coin on that chimney?', true); return }
+    if (kind === 'slide') { P.slide = { t: 0, x0: o.x, x1: o.x - 7.3, z: o.z }; P.ride = null; skateView.visible = bikeView.visible = false; sfx.boing(); say('WHEEEEEEEE!', true); return }
+    if (kind === 'upstairs' || kind === 'downstairs') { const other = W.things.find(t => t.kind === (kind === 'upstairs' ? 'downstairs' : 'upstairs')); if (other) { P.x = other.x; P.z = other.z + 0.6; P.y = other.y; P.vx = P.vy = P.vz = 0; sfx.climb() } return }
     if (kind === 'school') return msg('🔒 The school doors are chained shut. Inside you hear footsteps… and something bumping into the lockers, like it can\'t see where it\'s going. (Coming in Part 2!)', 'school', 4)
     if (kind === 'crypt') { say('The crypt? Nope. Nope nope nope. I\'m a HAT, not a hero.', true); return msg('🔒 The crypt door is sealed with a big rusty lock.', 'crypt', 4) }
     if (kind === 'mansion') { sfx.bark(0.8); return msg('🔒 The mansion gate is locked tight. KEEP OUT. From up on the hill… three barks, all at once. (Coming in Part 3!)', 'mansion', 5) }
@@ -598,6 +632,9 @@ export function createGame(mount, save, onEvent) {
     if (lampT <= 0) { lampT = 0.4; const near = W.lamps.map(L => [L, Math.hypot(L.x - P.x, L.z - P.z)]).sort((a, b) => a[1] - b[1]); lampLights.forEach((l, i) => { const L = near[i]?.[0]; if (L) l.position.set(L.x + 0.5, 4, L.z) }) }
     for (const l of lampLights) l.intensity = n > 0.4 ? 2.2 * n : 0
     flash.intensity = P.flashOn ? 3 : 0
+    for (const m of W.treehouse.userData.lights) m.color.setHex(m.userData.base).multiplyScalar(n > 0.4 ? 1 : 0.4)
+    if (P.zoomT > 0) P.zoomT -= dt
+    const fov = P.zoomT > 0 ? 20 : 75; if (Math.abs(camera.fov - fov) > 0.1) { camera.fov += (fov - camera.fov) * Math.min(1, dt * 5); camera.updateProjectionMatrix() }
   }
   function updateTime(dt) {
     if (save.tutorial) return
@@ -607,7 +644,7 @@ export function createGame(mount, save, onEvent) {
     if (night && !wasNight) { emit({ type: 'night', night: save.night + 1 }); joke('night', true); sfx.owl(1) }
     if (!night && wasNight) {
       // dawn! you survived the night
-      save.night++; save.picked = {}; refreshJunk(); sfx.rooster(); joke('dawn', true)
+      save.night++; save.picked = {}; save.coinPicked = {}; refreshJunk(); refreshCoins(); sfx.rooster(); joke('dawn', true)
       emit({ type: 'dawn', night: save.night }); if (save.night >= 1) quest('night1'); if (save.night >= 3) quest('night3')
       for (const c of cats) if (!['trapped', 'tangled', 'dizzy'].includes(c.state)) { c.state = 'flee'; c.st = 12 }
       writeSave()
@@ -632,7 +669,7 @@ export function createGame(mount, save, onEvent) {
       hearts: save.hearts, maxHearts: maxHearts(), day: save.day, nights: save.night, night, dusk: !night && t > 0.5, clock: `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`, time: t,
       junk: { ...save.junk }, traps: { ...save.traps }, sel: save.sel || 'box', hand: P.hand, hatOut: hat.out, ride: P.ride, flash: P.flashOn,
       prompt: n ? n.label : null, area: P.area, cured: save.cured.length, chasing: cats.filter(c => c.state === 'chase').length, climbing: !!P.climbing,
-      quest: QUESTS.find(q => !save.quests[q.id])?.text || null, tutorial: save.tutorial, cap: trapCap(),
+      quest: QUESTS.find(q => !save.quests[q.id])?.text || null, tutorial: save.tutorial, cap: trapCap(), coins: save.coins, secret: secretCount(), secretTotal: W.secretCount, stage: save.th.stage,
     }
   }
 
@@ -655,6 +692,7 @@ export function createGame(mount, save, onEvent) {
     updatePuffs(dt); updateSky(dt)
     for (const s of W.swings) s.rotation.x = Math.sin(now * 1.3 + s.position.x) * 0.35 * nightAmount(save.time) // they swing by themselves at night…
     skateMesh.rotation.y = now
+    for (const c of W.coins) if (c.mesh.visible) { const sp = c.mesh.userData.spin; sp.rotation.y = now * (c.secret ? 2 : 3) + c.x; sp.position.y = 0.5 + Math.sin(now * 2 + c.z) * 0.08 }
     // the camera
     camera.position.set(P.x, eyeY() + (P.onGround ? Math.sin(P.bob) * 0.03 : 0), P.z)
     camera.rotation.set(P.pitch, P.yaw, P.ride === 'skate' ? Math.sin(P.bob * 0.5) * 0.02 : 0)
@@ -676,8 +714,19 @@ export function createGame(mount, save, onEvent) {
     setPaused(p) { paused = p; if (p) for (const k in K) K[k] = false },
     startDay() { save.tutorial = false; writeSave() },
     wakeUp, craftTrap, build, afford,
+    secretCount,
+    secretList: () => W.coins.filter(c => c.secret).map(c => ({ id: c.id, name: c.name, hint: c.hint, found: !!save.secret[c.id] })),
+    buyDecor(id) { const D = DECOR[id]; if (!D || save.th.deco[id] || save.coins < D.cost) return false; save.coins -= D.cost; save.th.deco[id] = true; sfx.craft(); sfx.fanfare(); rebuildTreehouse(); writeSave(); return true },
+    paint(wall, roof) { if (!save.th.deco.paint) return false; if (wall != null) save.th.wall = wall; if (roof != null) save.th.roof = roof; sfx.click(); rebuildTreehouse(); writeSave(); return true },
+    upgrade() {
+      const next = TH_STAGES[save.th.stage + 1]; if (!next || secretCount() < next.secret) return false
+      save.th.stage++; rebuildTreehouse(); sfx.fanfare(); sfx.cure(); puff(TREE.x, TREE.deck + 2, TREE.z, 0xffe080, 40)
+      // if you were up in the treehouse, put you safely on the new deck
+      if (P.y > TREE.deck - 1 && Math.hypot(P.x - TREE.x, P.z - TREE.z) < 10) { P.x = TREE.x; P.z = TREE.z + W.thDeck - 1; P.y = TREE.deck; P.vx = P.vy = P.vz = 0 }
+      say(`WOW! Look at our ${next.name.toUpperCase()}! I\'m a hat with a VERY fancy house now.`, true); emit({ type: 'upgraded', stage: save.th.stage, name: next.name }); writeSave(); return true
+    },
     destroy() { cancelAnimationFrame(raf); writeSave(); window.removeEventListener('keydown', kd); window.removeEventListener('keyup', ku); document.removeEventListener('pointerlockchange', onLock); window.removeEventListener('resize', resize); renderer.dispose(); renderer.forceContextLoss?.(); cv.remove() },
-    debug: { P, W, cats, traps, friends, spawnCat, cure, addTrap, interact, nearestThing, throwHat, pullFromHat, useHand, hurt, get hat() { return hat }, lures, quest, setTime(t) { save.time = t }, get paused() { return paused }, get fainted() { return fainted } },
+    debug: { collectCoin, rebuildTreehouse, P, W, cats, traps, friends, spawnCat, cure, addTrap, interact, nearestThing, throwHat, pullFromHat, useHand, hurt, get hat() { return hat }, lures, quest, setTime(t) { save.time = t }, get paused() { return paused }, get fainted() { return fainted } },
   }
   if (typeof window !== 'undefined') window.__zcats = api
   return api

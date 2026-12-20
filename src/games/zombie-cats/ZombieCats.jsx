@@ -4,7 +4,7 @@
 import { useEffect, useRef, useState, useCallback } from 'react'
 import { Link } from 'react-router-dom'
 import styles from './ZombieCats.module.css'
-import { SAVE_KEY, DIFFICULTY, TRAPS, TRAP_ORDER, BUILDS, JUNK, CATS, HAT_ITEMS, QUESTS, PLACES, newSave } from './data.js'
+import { SAVE_KEY, DIFFICULTY, TRAPS, TRAP_ORDER, BUILDS, JUNK, CATS, HAT_ITEMS, QUESTS, PLACES, TH_STAGES, DECOR, DECOR_ORDER, WALL_COLORS, ROOF_COLORS, newSave } from './data.js'
 import { createGame } from './game.js'
 import { audio, sfx, setMuted, isMuted, stopMusic } from './sound.js'
 import { earn } from '../../hub/coins.js'
@@ -88,6 +88,8 @@ function Play({ save, onQuit }) {
       else if (ev.type === 'sleep') showBanner({ big: 'Zzzzz…', small: 'You curl up in your cat bed and sleep until morning.' }, 3500)
       else if (ev.type === 'cured') { showBanner({ big: `${ev.name}!`, small: `You cured a ${CATS[ev.kind].name}! It's a happy cat again, heading for the treehouse. (${ev.total} cured)`, cure: true }, 4000); if (ev.total === 1) earn('zcats-cure1', 10); if (ev.total === 10) earn('zcats-cure10', 25) }
       else if (ev.type === 'quest') { const q = QUESTS.find(q => q.id === ev.id); showBanner({ big: '✔ QUEST DONE', small: q?.text }, 3500) }
+      else if (ev.type === 'secret') { showBanner({ big: `⭐ SECRET COIN! ${ev.n}/${ev.total}`, small: `${ev.name}! ${ev.canUpgrade ? 'You have enough secret coins to UPGRADE your treehouse! Go to the workbench.' : 'Find more to make your treehouse bigger and better!'}`, secret: true }, 5000); earn('zcats-secret' + ev.n, ev.n % 5 === 0 ? 10 : 0) }
+      else if (ev.type === 'upgraded') { showBanner({ big: ev.name.toUpperCase() + '!', small: 'Your treehouse got a HUGE upgrade. Go and look!', gold: true }, 5000); if (ev.stage === 4) earn('zcats-castle', 40) }
       else if (ev.type === 'part1') { showBanner({ big: 'PART 1 COMPLETE!', small: 'Ding… dong… The school bell rings all by itself, at midnight. And from the mansion on the hill: three barks, at the exact same time. (Part 2 is coming!)', gold: true }, 12000); earn('zcats-part1', 50) }
     })
     gRef.current = game
@@ -108,6 +110,7 @@ function Play({ save, onQuit }) {
           <div className={styles.hearts}>{Array.from({ length: H.maxHearts }, (_, i) => <span key={i} className={i < H.hearts ? '' : styles.heartGone}>❤️</span>)}</div>
           <div className={styles.clock}><span className={styles.sunMoon}>{H.night ? '🌙' : H.dusk ? '🌇' : '☀️'}</span> Day {H.day} · {H.night ? `morning in ${H.clock}` : `night in ${H.clock}`}</div>
           <div className={styles.junk}>{Object.entries(JUNK).map(([k, j]) => <span key={k} title={j.name}>{j.emoji}{H.junk[k] || 0}</span>)}</div>
+          <div className={styles.coins}><span>🪙 {H.coins}</span><span className={styles.secretCount}>⭐ {H.secret}/{H.secretTotal}</span></div>
           <div className={styles.dim}>🐈 {H.cured} cured{H.chasing ? <b className={styles.chasing}> · {H.chasing} chasing you!</b> : ''}</div>
         </div>
         <div className={styles.topRight}>
@@ -124,7 +127,7 @@ function Play({ save, onQuit }) {
       <div className={styles.floats}>{floats.map(f => <div key={f.id} className={styles.float}>{f.text}</div>)}</div>
       <div className={styles.msgs}>{msgs.map(m => <div key={m.id} className={styles.msg}>{m.text}</div>)}</div>
       {speech && <div key={speech.id} className={styles.speech}><HatFace talking /><div className={styles.bubble}><small>THE HAT</small>{speech.text}</div></div>}
-      {banner && <div className={`${styles.banner} ${banner.night ? styles.bannerNight : ''} ${banner.gold ? styles.bannerGold : ''} ${banner.cure ? styles.bannerCure : ''}`}><b>{banner.big}</b><small>{banner.small}</small></div>}
+      {banner && <div className={`${styles.banner} ${banner.night ? styles.bannerNight : ''} ${banner.gold ? styles.bannerGold : ''} ${banner.cure ? styles.bannerCure : ''} ${banner.secret ? styles.bannerSecret : ''}`}><b>{banner.big}</b><small>{banner.small}</small></div>}
 
       {tutorial && <div className={styles.modalWrap}><div className={styles.modal}>
         <HatFace big talking />
@@ -159,6 +162,28 @@ function Play({ save, onQuit }) {
   )
 }
 
+const hex = (c) => '#' + c.toString(16).padStart(6, '0')
+function TreehouseTab({ g, onChange }) {
+  const s = g.save, th = s.th, st = TH_STAGES[th.stage], next = TH_STAGES[th.stage + 1], have = g.secretCount()
+  return <div className={styles.homeTab}>
+    <div className={styles.stageRow}>{Object.entries(TH_STAGES).map(([k, S]) => <div key={k} className={`${styles.stage} ${+k === th.stage ? styles.stageOn : +k < th.stage ? styles.stageDone : ''}`}><b>{S.name}</b><small>{S.secret ? `⭐ ${S.secret} secret coins` : 'where you start'}</small></div>)}</div>
+    <p><b>Your home: {st.name}.</b> {st.desc}</p>
+    {next ? <div className={styles.upgrade}>
+      <span>Next: <b>{next.name}</b>: {next.desc}</span>
+      <span className={styles.secretCount}>⭐ {Math.min(have, next.secret)}/{next.secret} secret coins</span>
+      <button className={styles.bigBtn} disabled={have < next.secret} onClick={() => { if (g.upgrade()) onChange() }}>{have < next.secret ? `Find ${next.secret - have} more secret coin${next.secret - have > 1 ? 's' : ''}` : `⬆ Upgrade to the ${next.name}!`}</button>
+    </div> : <p className={styles.ok}>👑 You found EVERY secret coin. It's a castle!</p>}
+    <h3>Decorate it <span className={styles.coins}>🪙 {s.coins} coins</span></h3>
+    <div className={styles.grid}>{DECOR_ORDER.map(k => { const D = DECOR[k], own = !!th.deco[k]
+      return <div key={k} className={`${styles.card} ${own ? styles.cardDone : ''}`}><div className={styles.cardEmoji}>{D.emoji}</div><b>{D.name}</b><small>{D.desc}</small>{own ? <span className={styles.ok}>✔ Yours!</span> : <button className={styles.btn} disabled={s.coins < D.cost} onClick={() => { if (g.buyDecor(k)) onChange() }}>🪙 {D.cost}</button>}</div> })}</div>
+    {th.deco.paint && <div className={styles.paint}>
+      <div><b>Walls:</b> {WALL_COLORS.map((c, i) => <button key={i} className={`${styles.swatchBtn} ${th.wall === i ? styles.swatchOn : ''}`} style={{ background: hex(c) }} onClick={() => { g.paint(i, null); onChange() }} />)}</div>
+      <div><b>Roof &amp; towers:</b> {ROOF_COLORS.map((c, i) => <button key={i} className={`${styles.swatchBtn} ${th.roof === i ? styles.swatchOn : ''}`} style={{ background: hex(c) }} onClick={() => { g.paint(null, i); onChange() }} />)}</div>
+    </div>}
+    <p className={styles.dim}>🪙 Coins are all over town (on roofs too!) and come back every morning. ⭐ Secret coins are hidden in tricky places: check the riddles in the menu (Tab → Secret coins).</p>
+  </div>
+}
+
 function Cost({ cost, junk }) { return <span className={styles.cost}>{Object.entries(cost).map(([k, n]) => <span key={k} className={(junk[k] || 0) >= n ? '' : styles.short}>{JUNK[k].emoji}{n}</span>)}</span> }
 
 function Bench({ g, hud, onClose }) {
@@ -168,13 +193,14 @@ function Bench({ g, hud, onClose }) {
   return <div className={styles.modalWrap}><div className={`${styles.modal} ${styles.wide}`}>
     <h2>🔨 The Workbench</h2>
     <div className={styles.junkRow}>{Object.entries(JUNK).map(([k, j]) => <span key={k}>{j.emoji} {j.name}: <b>{save.junk[k] || 0}</b></span>)}</div>
-    <div className={styles.tabs}><button className={tab === 'traps' ? styles.tabOn : ''} onClick={() => setTab('traps')}>Traps</button><button className={tab === 'build' ? styles.tabOn : ''} onClick={() => setTab('build')}>Build</button></div>
-    <div className={styles.grid}>
+    <div className={styles.tabs}><button className={tab === 'traps' ? styles.tabOn : ''} onClick={() => setTab('traps')}>Traps</button><button className={tab === 'build' ? styles.tabOn : ''} onClick={() => setTab('build')}>Build</button><button className={tab === 'home' ? styles.tabOn : ''} onClick={() => setTab('home')}>🏡 Treehouse</button></div>
+    {tab === 'home' && <TreehouseTab g={g} onChange={() => force(x => x + 1)} />}
+    {tab !== 'home' && <div className={styles.grid}>
       {tab === 'traps' ? TRAP_ORDER.map((k, i) => { const T = TRAPS[k], have = save.traps[k] || 0, full = have >= hud.cap, ok = g.afford(T.cost) && !full
         return <div key={k} className={styles.card}><div className={styles.cardEmoji}>{T.emoji}</div><b>{i + 1}. {T.name}</b><small>{T.desc}</small><div className={styles.cardFoot}><Cost cost={T.cost} junk={save.junk} /><span className={styles.dim}>have {have}/{hud.cap}</span></div><button className={styles.btn} disabled={!ok} onClick={() => { if (g.craftTrap(k)) force(x => x + 1) }}>{full ? 'Pockets full' : 'Build'}</button></div> })
         : Object.entries(BUILDS).map(([k, B]) => { const done = !!save.built[k], ok = !done && g.afford(B.cost)
           return <div key={k} className={`${styles.card} ${done ? styles.cardDone : ''}`}><div className={styles.cardEmoji}>{B.emoji}</div><b>{B.name}</b><small>{B.desc}</small><div className={styles.cardFoot}>{done ? <span className={styles.ok}>✔ Built!</span> : <Cost cost={B.cost} junk={save.junk} />}</div>{!done && <button className={styles.btn} disabled={!ok} onClick={() => { if (g.build(k)) force(x => x + 1) }}>Build</button>}</div> })}
-    </div>
+    </div>}
     <p className={styles.dim}>Junk comes back every morning. Look on rooftops, in yards, at the fish market (🐟), the school (🔋) and the graveyard (🔩🌿).</p>
     <button className={styles.bigBtn} onClick={onClose}>Done</button>
   </div></div>
@@ -183,7 +209,8 @@ function Bench({ g, hud, onClose }) {
 function Menu({ tab, setTab, g, hud, onClose }) {
   const save = g?.save
   return <div className={styles.modalWrap}><div className={`${styles.modal} ${styles.wide}`}>
-    <div className={styles.tabs}>{[['quests', '📜 To-do list'], ['map', '🗺️ Map'], ['cats', '🐈 Your cats'], ['bestiary', '🧟 Zombie cats']].map(([k, l]) => <button key={k} className={tab === k ? styles.tabOn : ''} onClick={() => setTab(k)}>{l}</button>)}</div>
+    <div className={styles.tabs}>{[['quests', '📜 To-do list'], ['map', '🗺️ Map'], ['secret', '⭐ Secret coins'], ['cats', '🐈 Your cats'], ['bestiary', '🧟 Zombie cats']].map(([k, l]) => <button key={k} className={tab === k ? styles.tabOn : ''} onClick={() => setTab(k)}>{l}</button>)}</div>
+    {tab === 'secret' && g && <div className={styles.list}><p className={styles.dim}>Secret coins are hidden in tricky places all over Hollowbrook. They never come back once you find them. The hat has a riddle for each one!</p>{g.secretList().map((c, i) => <div key={c.id} className={c.found ? styles.done : ''}>{c.found ? `⭐ ${c.name}` : `${i + 1}. 🎩 "${c.hint}"`}</div>)}</div>}
     {tab === 'quests' && <div className={styles.list}>{QUESTS.map(q => <div key={q.id} className={save?.quests[q.id] ? styles.done : ''}>{save?.quests[q.id] ? '✔' : '○'} {q.text}</div>)}<p className={styles.dim}>Nights survived: {save?.night} · Cats cured: {save?.cured.length}</p></div>}
     {tab === 'map' && g && <TownMap g={g} />}
     {tab === 'cats' && <div className={styles.catGrid}>{save?.cured.length ? save.cured.map((c, i) => <div key={i} className={styles.catCard}><span className={styles.swatch} style={{ background: '#' + c.color.toString(16).padStart(6, '0') }} /> <b>{c.name}</b><small>was a {CATS[c.kind].name} · cured on day {c.day}</small></div>) : <p>No cats cured yet. Trap a zombie cat, then press E next to it!</p>}<p className={styles.dim}>In Part 2, your cured cats will give you parts for Mix-a-pet!</p></div>}

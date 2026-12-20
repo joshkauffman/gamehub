@@ -238,30 +238,117 @@ export function makeFountain() {
   const hat = makeHat(); hat.traverse(o => { if (o.isMesh) o.material = stone }); hat.scale.setScalar(0.9); at(hat, 0, 4.15, 0.48); g.add(hat)
   return g
 }
-// the treehouse in a giant oak: Chubbs HQ
-export function makeTreehouse() {
+// coins: gold ones everywhere, and big purple SECRET ones
+export function makeCoin(secret) {
+  const g = new THREE.Group(), r = secret ? 0.32 : 0.2
+  const face = cyl(r, r, 0.06, mat(secret ? 0xb86aff : 0xffc83a, { emissive: secret ? 0x3a1a6a : 0x5a3a00 }), 16); face.rotation.x = Math.PI / 2; g.add(face)
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(r, 0.03, 5, 16), mat(secret ? 0xe8c8ff : 0xffe88a)); g.add(rim)
+  if (secret) { const star = new THREE.Mesh(new THREE.OctahedronGeometry(0.14), glow(0xffffff)); star.scale.z = 0.4; g.add(star) }
+  else g.add(at(box(0.05, 0.16, 0.07, mat(0xffe88a)), 0, 0, 0))
+  g.position.y = 0.5
+  const holder = new THREE.Group(); holder.add(g); holder.userData.spin = g
+  return holder
+}
+
+// the treehouse in the giant oak: Chubbs HQ. It grows with secret coins (stages 1-4)
+// and gets fancier with the decorations you buy. th = { stage, deco, wall, roof }
+export function makeTreehouse(th, S, WALLS, ROOFS) {
   const g = new THREE.Group(), bark = mat(0x5a3a2a), wood = mat(0x9a6a3a), plank = mat(0xb8844a)
+  const D = S.deck, deco = th.deco || {}, castle = S.castle
+  const wallC = deco.paint ? WALLS[th.wall || 0] : castle ? 0x9a9aa8 : S.w > 6 ? 0xd8c8a8 : 0x9a6a3a
+  const roofC = deco.paint ? ROOFS[th.roof || 0] : 0x8a3a2a
+  const wallM = mat(wallC), roofM = mat(roofC), stone = mat(castle ? 0x8a8a98 : 0x9a6a3a), trim = mat(lighter(wallC, 0.5))
+  const lightMats = []
+  // the tree
   g.add(at(cyl(1.2, 1.8, 16, bark, 10), 0, 8, 0))
-  for (let i = 0; i < 6; i++) { const a = i * 1.05, b = cyl(0.3, 0.5, 5, bark, 7); at(b, Math.cos(a) * 2, 11 + (i % 2), Math.sin(a) * 2, Math.sin(a) * 1, 0, -Math.cos(a) * 1); g.add(b) }
-  for (let i = 0; i < 9; i++) { const a = i * 0.7; g.add(at(sph(2.6 + (i % 3) * 0.6, mat([0xd86a2a, 0xe8a03a, 0xb84a3a][i % 3], { flat: true }), 8, 6), Math.cos(a) * 3.5, 15 + (i % 3), Math.sin(a) * 3.5)) }
-  g.add(at(box(9, 0.4, 9, plank), 0, 5.8, 0))
-  for (const [x, z] of [[-4, -4], [4, -4], [-4, 4], [4, 4]]) g.add(at(cyl(0.15, 0.15, 5.8, wood, 6), x, 2.9, z))
-  // the little house on top (door faces +z)
-  g.add(at(box(6, 3.2, 0.2, wood), 0, 7.6, -3)); g.add(at(box(0.2, 3.2, 6, wood), -3, 7.6, 0)); g.add(at(box(0.2, 3.2, 6, wood), 3, 7.6, 0))
-  g.add(at(box(2, 3.2, 0.2, wood), -2, 7.6, 3)); g.add(at(box(2, 3.2, 0.2, wood), 2, 7.6, 3)); g.add(at(box(2, 0.8, 0.2, wood), 0, 8.8, 3))
-  const roof = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 4.6, 2.4, 4, 1), mat(0x8a3a2a)); roof.rotation.y = Math.PI / 4; at(roof, 0, 10.4, 0); g.add(roof)
-  for (let i = 0; i < 8; i++) g.add(at(box(0.1, 0.9, 0.1, wood), -4.4 + i * 1.25, 6.45, 4.4)) // railing
-  g.add(at(box(9, 0.1, 0.1, wood), 0, 6.85, 4.4))
-  // a sign
-  g.add(at(box(2.6, 0.7, 0.1, mat(0xe8d8b0)), 0, 9.6, 3.12))
+  for (let i = 0; i < 6; i++) { const a = i * 1.05, b = cyl(0.3, 0.5, 5, bark, 7); at(b, Math.cos(a) * 2, 12 + (i % 2), Math.sin(a) * 2, Math.sin(a) * 1, 0, -Math.cos(a) * 1); g.add(b) }
+  for (let i = 0; i < 9; i++) { const a = i * 0.7; g.add(at(sph(2.6 + (i % 3) * 0.6, mat([0xd86a2a, 0xe8a03a, 0xb84a3a][i % 3]), 8, 6), Math.cos(a) * (3.5 + D * 0.2), 16 + (i % 3), Math.sin(a) * (3.5 + D * 0.2))) }
+  // the deck
+  g.add(at(box(D * 2, 0.4, D * 2, castle ? stone : plank), 0, 5.8, 0))
+  for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) g.add(at(cyl(castle ? 0.4 : 0.15, castle ? 0.5 : 0.15, 5.8, castle ? stone : wood, 6), x * (D - 0.5), 2.9, z * (D - 0.5)))
+  if (castle) {
+    // battlements around the edge (gap at the ladder)
+    for (let i = 0; i < 14; i++) for (const [x, z, ry] of [[-D + 0.5 + i, D - 0.25, 0], [-D + 0.5 + i, -D + 0.25, 0], [-D + 0.25, -D + 0.5 + i, 1], [D - 0.25, -D + 0.5 + i, 1]]) { if (Math.abs(x) > D || Math.abs(z) > D) continue; if (ry && x > 0 && z > 1.6 && z < 3.4) continue; g.add(at(box(ry ? 0.5 : 0.9, i % 2 ? 0.9 : 0.5, ry ? 0.9 : 0.5, stone), x, 6.2 + (i % 2 ? 0.45 : 0.25), z)) }
+    for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+      const tx = x * (D - 0.9), tz = z * (D - 0.9)
+      g.add(at(cyl(1.3, 1.4, 6, stone, 12), tx, 9, tz)); g.add(at(cone(1.7, 3, roofM, 12), tx, 13.5, tz))
+      g.add(at(cyl(0.04, 0.04, 2, mat(0x3a3a3a), 4), tx, 15.8, tz)); g.add(at(box(0.9, 0.5, 0.04, mat(0xd83a3a)), tx + 0.45, 16.4, tz))
+      for (let k = 0; k < 6; k++) { const a = k * 1.05; g.add(at(box(0.5, 0.5, 0.5, stone), tx + Math.cos(a) * 1.25, 12.25, tz + Math.sin(a) * 1.25)) }
+    }
+  } else {
+    for (let i = 0; i <= D * 2; i++) g.add(at(box(0.1, 0.9, 0.1, wood), -D + 0.1 + i * ((D * 2 - 0.2) / (D * 2)), 6.45, D - 0.1))
+    g.add(at(box(D * 2, 0.1, 0.1, wood), 0, 6.85, D - 0.1))
+  }
+  // the house on the deck (door faces +z)
+  const w = S.w, d = S.d, h = S.h, y0 = 6
+  const wall = (x, z, sx, sz, hh = h, yy = y0) => g.add(at(box(sx, hh, sz, castle ? stone : wallM), x, yy + hh / 2, z))
+  wall(0, -d / 2, w, 0.2); wall(-w / 2, 0, 0.2, d); wall(w / 2, 0, 0.2, d)
+  wall(-(w / 4 + 0.5), d / 2, w / 2 - 1, 0.2); wall(w / 4 + 0.5, d / 2, w / 2 - 1, 0.2); wall(0, d / 2, 2, 0.2, h - 2.4, y0 + 2.4)
+  const winY = y0 + h * 0.55
+  for (const sx of [-1, 1]) {
+    g.add(at(box(1.1, 1, 0.08, winMat), sx * w * 0.32, winY, d / 2 + 0.12))
+    if (!castle) for (const k of [-1, 1]) g.add(at(box(0.3, 1.1, 0.06, trim), sx * w * 0.32 + k * 0.72, winY, d / 2 + 0.14))
+    g.add(at(box(0.08, 1, 1.1, winMat), sx * (w / 2 + 0.12), winY, 0))
+  }
+  let roofTop
+  if (castle) {
+    for (let i = 0; i < 8; i++) for (const [x, z] of [[-w / 2 + 0.5 + i, -d / 2], [-w / 2 + 0.5 + i, d / 2], [-w / 2, -d / 2 + 0.5 + i], [w / 2, -d / 2 + 0.5 + i]]) if (i % 2 === 0) g.add(at(box(0.6, 0.6, 0.6, stone), x, y0 + h + 0.3, z))
+    g.add(at(box(w, 0.2, d, stone), 0, y0 + h, 0))
+    g.add(at(box(2.4, 2.4, 0.06, mat(0x3a5ad8)), 0, y0 + h - 1.6, d / 2 + 0.14)) // a banner
+    g.add(at(sph(0.5, mat(0xffd83a), 10, 8), 0, y0 + h - 1.5, d / 2 + 0.2))
+    roofTop = y0 + h + 0.6
+  } else if (S.w > 6) {
+    // a real house: a pointy roof, a chimney, a porch roof over the door
+    for (const sx of [-1, 1]) { const r = box(w / 2 + 0.9, 0.25, d + 0.8, roofM); at(r, sx * (w / 4 + 0.15), y0 + h + 1.15, 0, 0, 0, sx * -0.55); g.add(r) }
+    const gable = new THREE.Mesh(new THREE.CylinderGeometry(0.01, w / 2 + 0.2, 2.4, 3, 1), wallM); gable.rotation.set(Math.PI / 2, 0, 0); gable.scale.set(1, d / 2.4, 0.62); void gable
+    for (const sz of [-1, 1]) { const tri = new THREE.Shape(); tri.moveTo(-w / 2, 0); tri.lineTo(w / 2, 0); tri.lineTo(0, 2.3); tri.lineTo(-w / 2, 0); const m = new THREE.Mesh(new THREE.ShapeGeometry(tri), mat(wallC, { side: THREE.DoubleSide })); m.position.set(0, y0 + h, sz * (d / 2 + 0.01)); g.add(m) }
+    g.add(at(box(0.9, 2.6, 0.9, mat(0x8a4a3a)), w * 0.28, y0 + h + 1.5, -d * 0.2))
+    g.add(at(box(3, 0.15, 1.6, roofM), 0, y0 + 2.7, d / 2 + 0.8, -0.2))
+    for (const sx of [-1, 1]) g.add(at(cyl(0.08, 0.08, 2.7, trim, 6), sx * 1.35, y0 + 1.35, d / 2 + 1.5))
+    g.add(at(box(1.8, 2.4, 0.08, mat(0x6a3a2a)), 0, y0 + 1.2, d / 2 + 0.12)); g.add(at(sph(0.07, mat(0xe8c040), 5, 4), 0.6, y0 + 1.2, d / 2 + 0.18))
+    // inside: a rug, a couch and a fireplace
+    g.add(at(cyl(1.6, 1.6, 0.04, mat(0xc84a6a), 16), 0, y0 + 0.03, 1))
+    g.add(at(box(2.4, 0.6, 0.9, mat(0x4a7ab8)), -1.8, y0 + 0.3, 2.4)); g.add(at(box(2.4, 0.8, 0.25, mat(0x3a6aa8)), -1.8, y0 + 0.7, 2.85))
+    g.add(at(box(1.6, 1.4, 0.6, mat(0x8a4a3a)), w * 0.28, y0 + 0.7, -d / 2 + 0.4)); g.add(at(box(0.8, 0.6, 0.1, mat(0xff8a2a, { basic: true })), w * 0.28, y0 + 0.5, -d / 2 + 0.72))
+    roofTop = y0 + h + 2.3
+  } else {
+    // the wooden hut roof (and maybe a second floor)
+    let top = y0 + h
+    if (S.upper) {
+      g.add(at(box(w + 0.4, 0.2, d + 0.4, plank), 0, top + 0.1, 0))
+      const uy = top + 0.2
+      wall(0, -d / 2, w, 0.2, 2.6, uy); wall(-w / 2, 0, 0.2, d, 2.6, uy); wall(w / 2, 0, 0.2, d, 2.6, uy); wall(-(w / 4 + 0.5), d / 2, w / 2 - 1, 0.2, 2.6, uy); wall(w / 4 + 0.5, d / 2, w / 2 - 1, 0.2, 2.6, uy)
+      g.add(at(box(1.1, 1, 0.08, winMat), -w * 0.32, uy + 1.4, d / 2 + 0.12)); g.add(at(box(1.1, 1, 0.08, winMat), w * 0.32, uy + 1.4, d / 2 + 0.12))
+      // a little balcony out the front
+      g.add(at(box(w, 0.15, 1.6, plank), 0, uy - 0.05, d / 2 + 0.8))
+      for (let i = 0; i <= 6; i++) g.add(at(box(0.08, 0.8, 0.08, wood), -w / 2 + i * (w / 6), uy + 0.4, d / 2 + 1.55))
+      g.add(at(box(w, 0.08, 0.08, wood), 0, uy + 0.8, d / 2 + 1.55))
+      // a ladder up on the inside
+      for (let i = 0; i < 6; i++) g.add(at(box(0.7, 0.06, 0.06, wood), w / 2 - 0.6, y0 + 0.4 + i * 0.55, -d / 2 + 0.6))
+      top = uy + 2.6
+    }
+    const roof = new THREE.Mesh(new THREE.CylinderGeometry(0.01, w * 0.77, 2.4, 4, 1), roofM); roof.rotation.y = Math.PI / 4; at(roof, 0, top + 1.2, 0); roof.rotation.y = Math.PI / 4; g.add(roof)
+    roofTop = top + 2.4
+  }
+  // the sign and a lantern
+  g.add(at(box(2.6, 0.7, 0.1, mat(0xe8d8b0)), 0, y0 + h - 0.35, d / 2 + 0.13))
+  g.add(at(sph(0.18, mat(0xffd070, { basic: true }), 8, 6), 0, y0 + h - 0.9, d / 2 + 0.5))
   // the rope ladder (on the +x side)
-  for (let i = 0; i < 12; i++) g.add(at(box(0.8, 0.06, 0.06, wood), 4.75, 0.4 + i * 0.5, 2.5))
-  for (const s of [-1, 1]) g.add(at(box(0.04, 6, 0.04, mat(0xd8c890)), 4.75 + s * 0.38, 3, 2.5))
-  // the workbench and a cosy corner
+  const lx = D + 0.25
+  for (let i = 0; i < 12; i++) g.add(at(box(0.8, 0.06, 0.06, wood), lx, 0.4 + i * 0.5, 2.5))
+  for (const s of [-1, 1]) g.add(at(box(0.04, 6, 0.04, mat(0xd8c890)), lx + s * 0.38, 3, 2.5))
+  // the workbench and the cat bed
   const bench = new THREE.Group(); bench.add(at(box(2.2, 0.15, 1, plank), 0, 1, 0)); for (const [x, z] of [[-1, -0.4], [1, -0.4], [-1, 0.4], [1, 0.4]]) bench.add(at(box(0.12, 1, 0.12, wood), x, 0.5, z)); bench.add(at(box(0.5, 0.3, 0.3, mat(0xa0a0a8)), -0.6, 1.22, 0)); bench.add(at(cyl(0.05, 0.05, 0.6, mat(0x7a5a3a), 5), 0.5, 1.12, 0, 0, 0, Math.PI / 2))
-  at(bench, 0, 6, -2.2); g.add(bench)
-  const bed = new THREE.Group(); bed.add(at(cyl(0.9, 0.9, 0.3, mat(0xc83a5a), 14), 0, 0.15, 0)); bed.add(at(new THREE.Mesh(new THREE.TorusGeometry(0.85, 0.2, 6, 14), mat(0xe86a8a)), 0, 0.3, 0, Math.PI / 2)); at(bed, -1.8, 6, 1.2); bed.visible = false; g.add(bed)
-  const lantern = mat(0xffd070, { basic: true }); g.add(at(sph(0.18, lantern, 8, 6), 0, 8.8, 2.5))
-  g.userData.bed = bed
+  at(bench, S.bench[0], y0, S.bench[1]); g.add(bench)
+  const bed = new THREE.Group(); bed.add(at(cyl(0.9, 0.9, 0.3, mat(0xc83a5a), 14), 0, 0.15, 0)); bed.add(at(new THREE.Mesh(new THREE.TorusGeometry(0.85, 0.2, 6, 14), mat(0xe86a8a)), 0, 0.3, 0, Math.PI / 2)); at(bed, S.bed[0], y0, S.bed[1]); bed.visible = false; g.add(bed)
+  // ── decorations ──
+  if (deco.flag) { g.add(at(cyl(0.05, 0.05, 2.4, mat(0x3a3a3a), 5), 0, roofTop + 1, 0)); const f = box(1.4, 0.9, 0.05, mat(0xffd83a)); g.add(at(f, 0.72, roofTop + 1.7, 0)); g.add(at(sph(0.26, mat(0x2a2a2a), 8, 6), 0.72, roofTop + 1.7, 0.04)); for (const s of [-1, 1]) g.add(at(cone(0.1, 0.18, mat(0x2a2a2a), 4), 0.72 + s * 0.16, roofTop + 1.95, 0.04)) }
+  if (deco.pumpkins) for (const [x, z] of [[-1, 1], [1, 1], [-1, -1], [1, -1]]) { const p = makePumpkin(1.3); at(p, x * (D - 1.3), y0, z * (D - 1.3)); g.add(p) }
+  if (deco.flowers) for (const sx of [-1, 1]) { g.add(at(box(1.4, 0.3, 0.35, mat(0x7a4a2a)), sx * w * 0.32, winY - 0.7, d / 2 + 0.3)); for (let i = 0; i < 4; i++) g.add(at(sph(0.13, mat([0xff6a9a, 0xffd83a, 0xb86aff, 0xff8a3a][i]), 6, 5), sx * w * 0.32 - 0.5 + i * 0.33, winY - 0.45, d / 2 + 0.3)) }
+  if (deco.lights) { const cols = [0xff4a4a, 0x4aff6a, 0x4a8aff, 0xffd83a, 0xff6ad8]; cols.forEach(c => lightMats.push(mat(c, { basic: true, unique: true }))); let k = 0; for (let i = 0; i <= 16; i++) { const t = i / 16; for (const [x, z] of [[-D + t * D * 2, D - 0.1], [-D + 0.1, -D + t * D * 2], [D - 0.1, -D + t * D * 2]]) { g.add(at(sph(0.09, lightMats[k++ % 5], 5, 4), x, (castle ? 7.2 : 7.0) - Math.sin(t * Math.PI * 4) * 0.12, z)) } } for (let i = 0; i < 12; i++) { const t = i / 11; g.add(at(sph(0.09, lightMats[i % 5], 5, 4), -w / 2 + t * w, y0 + h - 0.05, d / 2 + 0.2)) } }
+  if (deco.hammock) { const hm = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.7, 3.6, 10, 1, true, Math.PI, Math.PI), mat(0xe8603a, { side: THREE.DoubleSide })); hm.rotation.z = Math.PI / 2; hm.position.set(0, 1.5, -D + 0.5); g.add(hm); for (const s of [-1, 1]) g.add(at(box(0.04, 0.04, 0.6, mat(0xd8c890)), s * 1.9, 1.9, -D + 0.5, 0, 0, 0)) }
+  if (deco.telescope) { const t = new THREE.Group(); for (const a of [0, 2.1, 4.2]) t.add(at(cyl(0.03, 0.03, 1.2, mat(0x6a4a2a), 4), Math.cos(a) * 0.25, 0.55, Math.sin(a) * 0.25, Math.sin(a) * 0.3, 0, -Math.cos(a) * 0.3)); t.add(at(cyl(0.1, 0.16, 1.2, mat(0xc8a040), 10), 0, 1.25, -0.2, -1.2)); at(t, -D + 1.1, y0, D - 1.1); t.rotation.y = 0.3; g.add(t) }
+  if (deco.slide) { const len = Math.hypot(6.5, 6), sl = new THREE.Group(); sl.add(at(box(1.1, 0.12, len, mat(0x3ad8a8)), 0, 0, 0)); for (const s of [-1, 1]) sl.add(at(box(0.1, 0.35, len, mat(0xffd83a)), s * 0.55, 0.15, 0)); sl.position.set(-D - 3.25, 3, 0); sl.rotation.set(0, -Math.PI / 2, 0); sl.children.forEach(c => { c.rotation.x = Math.atan2(6, 6.5) }); g.add(sl) }
+  g.userData.bed = bed; g.userData.lights = lightMats
   return g
 }

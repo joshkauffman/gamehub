@@ -109,3 +109,20 @@
 .catCard small { color: #c8b8e8; font-size: 11px }
 .swatch { width: 22px; height: 22px; border-radius: 50%; border: 2px solid #fff; display: inline-block }
 .map { max-width: 100%; border: 3px solid #4a3a7a; border-radius: 10px }
+
+/* coins + the treehouse makeover */
+.coins { display: inline-flex; gap: 10px; font-weight: 900; font-size: 15px }
+.secretCount { color: #d8a8ff; font-weight: 900 }
+.homeTab { display: flex; flex-direction: column; gap: 10px; align-items: center; width: 100% }
+.homeTab h3 { margin: 4px 0 0; color: #ffd060; display: flex; gap: 12px; align-items: center }
+.stageRow { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; width: 100% }
+.stage { background: rgba(255, 255, 255, 0.06); border: 2px solid #4a3a7a; border-radius: 12px; padding: 8px; display: flex; flex-direction: column; gap: 3px }
+.stage small { color: #c8b8e8; font-size: 12px }
+.stageOn { border-color: #ffb040; background: rgba(90, 50, 20, 0.6) }
+.stageDone { border-color: #8aff5a; opacity: 0.75 }
+.upgrade { display: flex; flex-direction: column; gap: 6px; align-items: center; background: rgba(184, 106, 255, 0.12); border: 2px dashed #b86aff; border-radius: 14px; padding: 10px 14px }
+.paint { display: flex; flex-direction: column; gap: 8px; align-items: center }
+.paint div { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; justify-content: center }
+.swatchBtn { width: 30px; height: 30px; border-radius: 50%; border: 3px solid #1a0a2a; cursor: pointer }
+.swatchOn { outline: 3px solid #ffd060; outline-offset: 2px }
+.bannerSecret b { color: #d8a8ff; text-shadow: 0 4px 0 #4a1a7a, 0 0 24px rgba(184, 106, 255, 0.7) }

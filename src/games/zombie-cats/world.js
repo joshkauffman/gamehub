@@ -2,7 +2,8 @@
 // 1 unit = 1 metre. Colliders: boxes (you can stand on top, and climb the
 // sides) and round posts. Mr. Chubbs is a cat, so everything is BIG.
 import * as THREE from 'three'
-import { mat, at, box, cyl, sph, makeHouse, makeTrashCan, makeFence, makeIronFence, makeStreetLamp, makeTree, makePumpkin, makeTombstone, makeChurch, makeCrypt, makeSchool, makeSwings, makeSlide, makeSeesaw, makeStall, makeBoat, makeLighthouse, makeMansion, makeGate, makeFountain, makeTreehouse, makeJunk, makeSparkle } from './models.js'
+import { mat, at, box, cyl, sph, makeHouse, makeTrashCan, makeFence, makeIronFence, makeStreetLamp, makeTree, makePumpkin, makeTombstone, makeChurch, makeCrypt, makeSchool, makeSwings, makeSlide, makeSeesaw, makeStall, makeBoat, makeLighthouse, makeMansion, makeGate, makeFountain, makeTreehouse, makeJunk, makeSparkle, makeCoin } from './models.js'
+import { TH_STAGES, WALL_COLORS, ROOF_COLORS } from './data.js'
 
 export function rng(seed) { let s = seed >>> 0 || 1; return () => { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296 } }
 export const BOUNDS = { x0: -100, x1: 100, z0: -100, z1: 96 }
@@ -32,12 +33,13 @@ const RESERVED = [
 const reserved = (x, z, pad = 0) => RESERVED.some(([x0, x1, z0, z1]) => x > x0 - pad && x < x1 + pad && z > z0 - pad && z < z1 + pad)
 
 export function buildWorld(scene) {
-  const W = { boxes: [], circles: [], junk: [], things: [], lamps: [], catSpawns: [], gates: {}, swings: [] }
+  const W = { boxes: [], circles: [], junk: [], things: [], lamps: [], catSpawns: [], gates: {}, swings: [], coins: [], chimneys: [], scene }
   const R = rng(1313)
   const add = (o, x, y, z, ry = 0) => { o.position.set(x, y, z); o.rotation.y = ry; scene.add(o); return o }
   const solid = (x0, x1, z0, z1, y0, y1, tag) => { const b = { x0: Math.min(x0, x1), x1: Math.max(x0, x1), z0: Math.min(z0, z1), z1: Math.max(z0, z1), y0, y1, tag }; W.boxes.push(b); return b }
   const post = (x, z, r, y1 = 10, y0 = 0, tag) => { W.circles.push({ x, z, r, y0, y1, tag }) }
   const junk = (id, kind, x, z, y = 0) => { const m = makeJunk(kind); add(m, x, y, z, R() * 6); const s = makeSparkle(); m.add(s); W.junk.push({ id, kind, x, y, z, mesh: m }) }
+  const coin = (id, x, z, y = 0, secret = null) => { const m = makeCoin(!!secret); add(m, x, y, z); W.coins.push({ id, x, y, z, mesh: m, secret: !!secret, ...(secret || {}) }) }
   const isRoad = (x, z) => ROADS.some(r => Math.abs(x - r) < 4) || ROADS.some(r => Math.abs(z - r) < 4)
 
   // ── ground: roads, sidewalks, grass ──
@@ -72,19 +74,10 @@ export function buildWorld(scene) {
   for (const [x, z, r] of [[-7, 0, Math.PI / 2], [7, 0, -Math.PI / 2], [0, 8, Math.PI]]) { const b = new THREE.Group(); b.add(at(box(2.4, 0.12, 0.7, mat(0x8a5a3a)), 0, 0.5, 0)); b.add(at(box(2.4, 0.6, 0.1, mat(0x8a5a3a)), 0, 0.85, -0.3)); add(b, x, 0, z, r); post(x, z, 0.8, 0.56) }
 
   // ── the treehouse ──
-  { const T = TREE, th = makeTreehouse(); add(th, T.x, 0, T.z); W.treehouse = th
+  { const T = TREE
     post(T.x, T.z, 1.35, 30, 0, 'noclimb')
-    solid(T.x - 4.5, T.x + 4.5, T.z - 4.5, T.z + 4.5, 5.6, T.deck, 'deck')
-    for (const [x, z] of [[-4, -4], [4, -4], [-4, 4], [4, 4]]) post(T.x + x, T.z + z, 0.18, 5.6, 0, 'noclimb')
-    const y0 = T.deck, y1 = T.deck + 3.2
-    solid(T.x - 3.1, T.x + 3.1, T.z - 3.1, T.z - 2.9, y0, y1); solid(T.x - 3.1, T.x - 2.9, T.z - 3, T.z + 3, y0, y1); solid(T.x + 2.9, T.x + 3.1, T.z - 3, T.z + 3, y0, y1)
-    solid(T.x - 3, T.x - 1, T.z + 2.9, T.z + 3.1, y0, y1); solid(T.x + 1, T.x + 3, T.z + 2.9, T.z + 3.1, y0, y1)
-    solid(T.x - 4.5, T.x + 4.5, T.z + 4.35, T.z + 4.45, y0, y0 + 0.9, 'noclimb') // railing
-    solid(T.x + 4.5, T.x + 5.0, T.z + 2.1, T.z + 2.9, 0, T.deck - 0.05, 'ladder')
-    solid(T.x - 1.1, T.x + 1.1, T.z - 2.7, T.z - 1.7, y0, y0 + 1.1, 'noclimb')
-    W.things.push({ kind: 'workbench', x: T.x, y: y0, z: T.z - 1.5, label: 'Use the workbench' })
-    W.things.push({ kind: 'bed', x: T.x - 1.8, y: y0, z: T.z + 1.2, label: 'Sleep in your cat bed' })
-    for (let i = 0; i < 4; i++) add(makePumpkin(1 + R()), T.x + 6 + R() * 4, 0, T.z - 6 + R() * 12)
+    setupTreehouse(W, { stage: 1, deco: {} })
+    for (let i = 0; i < 4; i++) add(makePumpkin(1 + R()), T.x + 8.5 + R() * 2.5, 0, T.z - 8 + R() * 6)
     junk('t-yarn', 'yarn', T.x - 7, T.z + 7); junk('t-card', 'cardboard', T.x + 7, T.z + 8); junk('t-card2', 'cardboard', T.x - 8, T.z - 6)
   }
 
@@ -109,7 +102,10 @@ export function buildWorld(scene) {
     const hw = faceX ? d / 2 : w / 2, hd = faceX ? w / 2 : d / 2
     solid(x - hw - 0.15, x + hw + 0.15, z - hd - 0.15, z + hd + 0.15, 0, h + 0.3)
     // the chimney (in house-local space: (w*0.3, -d*0.2))
-    { const lx = w * 0.3, lz = -d * 0.2, c = Math.cos(ry), s = Math.sin(ry), cx = x + lx * c + lz * s, cz = z - lx * s + lz * c; solid(cx - 0.4, cx + 0.4, cz - 0.4, cz + 0.4, h, h + 1.4) }
+    { const lx = w * 0.3, lz = -d * 0.2, c = Math.cos(ry), s = Math.sin(ry), cx = x + lx * c + lz * s, cz = z - lx * s + lz * c; solid(cx - 0.4, cx + 0.4, cz - 0.4, cz + 0.4, h, h + 1.4); W.chimneys.push({ x: cx, z: cz, y: h + 1.4 }) }
+    // coins: one in the front yard, and sometimes a row of them up on the roof
+    if (R() < 0.55) coin('hc' + hn, x + (faceX ? Math.sign(dxr) * ((faceX ? w : d) / 2 + 3) : (R() - 0.5) * 3), z + (faceX ? (R() - 0.5) * 3 : Math.sign(dzr) * ((faceX ? w : d) / 2 + 3)))
+    if (R() < 0.35) for (let k = -1; k <= 1; k++) coin('hr' + hn + k, x + (faceX ? 0 : k * 1.4), z + (faceX ? k * 1.4 : 0), h + 0.3)
     // the front of the house: a trash can, pumpkins, a little fence
     const fx = faceX ? Math.sign(dxr) : 0, fz = faceX ? 0 : Math.sign(dzr), front = (faceX ? d : w) / 2 // distance to the front wall
     const ox = x + fx * (faceX ? w / 2 : d / 2), oz = z + fz * (faceX ? w / 2 : d / 2)
@@ -194,10 +190,90 @@ export function buildWorld(scene) {
   // ── decorations: dead trees, pumpkins and spooky crows everywhere ──
   for (let i = 0; i < 40; i++) { const x = -95 + R() * 190, z = -95 + R() * 140; if (reserved(x, z, 2) || isRoad(x, z) || W.boxes.some(b => x > b.x0 - 1 && x < b.x1 + 1 && z > b.z0 - 1 && z < b.z1 + 1)) continue; add(makeTree(R, R() < 0.4), x, 0, z); post(x, z, 0.3, 4) }
   for (let i = 0; i < 14; i++) { const x = -90 + R() * 180, z = -90 + R() * 130; if (isRoad(x, z) || reserved(x, z)) continue; if (R() < 0.5) junk('st-s' + i, 'scrap', x, z); else W.catSpawns.push({ x, z }) }
+  // ── coins everywhere ──
+  { let n = 0
+    for (const r of ROADS) for (let t = -90; t <= 46; t += 11) { const side = (n % 2 ? 1 : -1) * 4.9; coin('rd' + n++, r + side, t + R() * 3); coin('rd' + n++, t + R() * 3, r + side) }
+    for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; coin('sq' + i, Math.cos(a) * 6, Math.sin(a) * 6) }
+    for (let i = 0; i < 6; i++) coin('gv' + i, -54 - i * 6, -72 + (i % 2 ? 0.8 : -0.8))
+    for (let i = 0; i < 9; i++) coin('dk' + i, -48 + i * 12, 76.5, 0.3)
+    for (let i = 0; i < 5; i++) coin('pg' + i, 54 + i * 7, -50)
+    for (let i = 0; i < 4; i++) coin('pr' + i, 0, 81 + i * 3, 0.3)
+  }
+  // ── the 20 SECRET coins (with riddles from the hat) ──
+  { const lamp = W.lamps.slice().sort((a, b) => Math.hypot(a.x + 45, a.z + 45) - Math.hypot(b.x + 45, b.z + 45))[0]
+    const chim = []; const quads = [[-1, -1], [1, -1], [-1, 1], [1, 1], [0, 0]]; for (const [qx, qz] of quads) { const c = W.chimneys.filter(c => !chim.includes(c)).sort((a, b) => Math.hypot(a.x - qx * 60, a.z - qz * 40) - Math.hypot(b.x - qx * 60, b.z - qz * 40))[0]; if (c) chim.push(c) }
+    const where = (c) => `${c.z < 0 ? 'north' : 'south'}-${c.x < 0 ? 'west' : 'east'}`
+    const S = [
+      ['s1', -70, -15, 14, 'The bell tower', 'Ding dong! Up where the bell goes BONG.'],
+      ['s2', 0, 94.4, 0.3, 'The end of the long pier', 'Walk to where the boards end and the water begins.'],
+      ['s3', 27, 92, 13.3, 'The top of the lighthouse', 'Up where the light spins round, keeping boats safe and sound.'],
+      ['s4', 70, -80, 14.4, 'The school clock tower', 'It\'s always coin o\'clock, way up by the big clock.'],
+      ['s5', 85, -80, 8.25, 'The school roof', 'Learn your lessons on the rooftop, at the far east end of the school.'],
+      ['s6', 0, 0, 6.5, 'The fountain statue', 'A fancy old cat in a hat is guarding something on his head.'],
+      ['s7', -84, -88.6, 0, 'Behind the crypt', 'Sneak around behind the spooky little stone house.'],
+      ['s8', -94, -94, 0, 'The graveyard corner', 'Where the graveyard ends, in the very darkest corner.'],
+      ['s9', 74, -60, 2.05, 'The top of the slide', 'Climb up, then WHEEE down. But look at the top first!'],
+      ['s10', 84, -66, 0.3, 'The sandbox', 'Dig around where the kids build sandcastles.'],
+      ['s11', 8, 88, 0.7, 'The blue fishing boat', 'A fishy boat is holding something shiny.'],
+      ['s12', -27, 87, 0.3, 'The little pier', 'Not the long pier: the SHORT one.'],
+      ['s13', 30, 60, 1, 'A fish stall', 'Fresh fish! Fresh fish! And something even better on the counter.'],
+      ['s14', lamp.x, lamp.z, 4.4, 'A street lamp', 'Up where a light glows at night, near the graveyard gate.'],
+      ...chim.map((c, i) => ['s' + (15 + i), c.x, c.z, c.y, 'A chimney', `Ho ho ho! On top of a chimney, in the ${i === 4 ? 'middle of town' : where(c) + ' of town'}.`]),
+      ['s20', 58, -57.2, 3.4, 'A swing post', 'Swing high, swing low, climb a swing post and up you go.'],
+    ]
+    for (const [id, x, z, y, name, hint] of S) coin(id, x, z, y, { name, hint })
+    W.secretCount = S.length
+  }
   // nudge anything that ended up inside a wall back out into the open
   for (const sp of W.catSpawns) for (let k = 0; k < 3; k++) { const [x, z] = collide(W, sp.x, sp.z, 0, 0.6, 0.8); sp.x = x; sp.z = z }
+  for (const c of W.coins) if (c.y === 0 && !c.secret) { for (let k = 0; k < 3; k++) { const [x, z] = collide(W, c.x, c.z, 0, 0.3, 0.4); c.x = x; c.z = z } c.mesh.position.set(c.x, 0, c.z) }
   for (const j of W.junk) if (j.y === 0) { for (let k = 0; k < 3; k++) { const [x, z] = collide(W, j.x, j.z, 0, 0.3, 0.4); j.x = x; j.z = z } j.mesh.position.set(j.x, 0, j.z) }
   return W
+}
+
+// the treehouse: its look, its walls & floors and the things in it all change with the stage
+export function setupTreehouse(W, th) {
+  const S = TH_STAGES[th.stage] || TH_STAGES[1], T = TREE, D = S.deck, y0 = T.deck
+  W.boxes = W.boxes.filter(b => !b.th); W.circles = W.circles.filter(c => !c.th); W.things = W.things.filter(t => !t.th)
+  if (W.treehouse) W.scene.remove(W.treehouse)
+  const m = makeTreehouse(th, S, WALL_COLORS, ROOF_COLORS); m.position.set(T.x, 0, T.z); W.scene.add(m); W.treehouse = m
+  const box = (x0, x1, z0, z1, a, b, tag) => W.boxes.push({ x0: T.x + Math.min(x0, x1), x1: T.x + Math.max(x0, x1), z0: T.z + Math.min(z0, z1), z1: T.z + Math.max(z0, z1), y0: a, y1: b, tag, th: true })
+  const post = (x, z, r, a, b, tag) => W.circles.push({ x: T.x + x, z: T.z + z, r, y0: a, y1: b, tag, th: true })
+  const thing = (kind, x, y, z, label) => W.things.push({ kind, x: T.x + x, y, z: T.z + z, label, th: true })
+  box(-D, D, -D, D, 5.6, y0, 'deck')
+  for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) post(x * (D - 0.5), z * (D - 0.5), S.castle ? 0.5 : 0.18, 0, 5.6, 'noclimb')
+  const w = S.w, d = S.d, h = S.h, y1 = y0 + h
+  box(-w / 2 - 0.1, w / 2 + 0.1, -d / 2 - 0.1, -d / 2 + 0.1, y0, y1); box(-w / 2 - 0.1, -w / 2 + 0.1, -d / 2, d / 2, y0, y1); box(w / 2 - 0.1, w / 2 + 0.1, -d / 2, d / 2, y0, y1)
+  box(-w / 2, -1, d / 2 - 0.1, d / 2 + 0.1, y0, y1); box(1, w / 2, d / 2 - 0.1, d / 2 + 0.1, y0, y1); box(-1, 1, d / 2 - 0.1, d / 2 + 0.1, y0 + 2.4, y1)
+  if (S.castle) {
+    box(-w / 2, w / 2, -d / 2, d / 2, y1, y1 + 0.2) // the keep's flat roof (you can walk on it)
+    for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) post(x * (D - 0.9), z * (D - 0.9), 1.35, y0, 15, 'noclimb')
+    box(-D, D, D - 0.5, D, y0, y0 + 0.75, 'noclimb'); box(-D, D, -D, -D + 0.5, y0, y0 + 0.75, 'noclimb'); box(-D, -D + 0.5, -D, D, y0, y0 + 0.75, 'noclimb')
+    box(D - 0.5, D, -D, 1.6, y0, y0 + 0.75, 'noclimb'); box(D - 0.5, D, 3.4, D, y0, y0 + 0.75, 'noclimb')
+  } else if (S.w > 6) {
+    box(-w / 2 - 0.3, w / 2 + 0.3, -d / 2 - 0.4, d / 2 + 0.4, y1, y1 + 1.1); box(-1.2, 1.2, -d / 2 - 0.4, d / 2 + 0.4, y1 + 1.1, y1 + 2.1) // the roof
+    box(w * 0.28 - 0.45, w * 0.28 + 0.45, -d * 0.2 - 0.45, -d * 0.2 + 0.45, y1 + 1.1, y1 + 2.8) // the chimney
+    box(-D, D, D - 0.15, D - 0.05, y0, y0 + 0.9, 'noclimb')
+  } else {
+    box(-D, D, D - 0.15, D - 0.05, y0, y0 + 0.9, 'noclimb')
+    if (S.upper) {
+      const top = y1, uy = top + 0.2
+      box(-w / 2 - 0.2, w / 2 + 0.2, -d / 2 - 0.2, d / 2 + 0.2, top, uy); box(-w / 2, w / 2, d / 2, d / 2 + 1.6, top, uy) // the upstairs floor + balcony
+      box(-w / 2 - 0.1, w / 2 + 0.1, -d / 2 - 0.1, -d / 2 + 0.1, uy, uy + 2.6); box(-w / 2 - 0.1, -w / 2 + 0.1, -d / 2, d / 2, uy, uy + 2.6); box(w / 2 - 0.1, w / 2 + 0.1, -d / 2, d / 2, uy, uy + 2.6)
+      box(-w / 2, -1, d / 2 - 0.1, d / 2 + 0.1, uy, uy + 2.6); box(1, w / 2, d / 2 - 0.1, d / 2 + 0.1, uy, uy + 2.6)
+      box(-w / 2, w / 2, d / 2 + 1.5, d / 2 + 1.6, uy, uy + 0.8, 'noclimb')
+      thing('upstairs', w / 2 - 0.9, y0, -d / 2 + 1.1, 'Climb the ladder upstairs')
+      thing('downstairs', w / 2 - 0.9, uy, -d / 2 + 1.1, 'Climb back down')
+    }
+  }
+  box(D, D + 0.5, 2.1, 2.9, 0, y0 - 0.05, 'ladder')
+  box(S.bench[0] - 1.1, S.bench[0] + 1.1, S.bench[1] - 0.5, S.bench[1] + 0.5, y0, y0 + 1.1, 'noclimb')
+  thing('workbench', S.bench[0], y0, S.bench[1] + 0.8, 'Use the workbench')
+  thing('bed', S.bed[0], y0, S.bed[1], 'Sleep in your cat bed')
+  if (th.deco?.telescope) thing('telescope', -D + 1.1, y0, D - 1.1, 'Look through the telescope')
+  if (th.deco?.slide) thing('slide', -D + 0.5, y0, 0, 'WHEEE! Go down the slide')
+  W.thDeck = D
+  return m
 }
 
 export function floorAt(W, x, z, y, r = 0) {
