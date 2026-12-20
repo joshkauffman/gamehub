@@ -8,14 +8,16 @@
 .overall { position: relative; width: min(420px, 90vw); height: 20px; background: rgba(0, 0, 0, 0.45); border-radius: 10px; overflow: hidden; margin-top: 4px }
 .overall div { height: 100%; background: linear-gradient(90deg, #ffb84a, #8affd8, #c8a8ff) }
 .overall span { position: absolute; inset: 0; font-size: 12px; font-weight: 800; line-height: 20px; text-shadow: 0 1px 2px #000 }
-.tiles { max-width: 1120px; margin: 0 auto; display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px }
-@media (max-width: 900px) { .tiles { grid-template-columns: 1fr } }
+.tiles { max-width: 1400px; margin: 0 auto; display: grid; grid-template-columns: repeat(4, 1fr); gap: 20px }
+@media (max-width: 1200px) { .tiles { grid-template-columns: repeat(2, 1fr) } }
+@media (max-width: 700px) { .tiles { grid-template-columns: 1fr } }
 .tile { position: relative; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 8px; padding: 22px 20px 20px; border-radius: 18px; color: inherit; text-decoration: none; border: 2px solid var(--edge); background: var(--bg); box-shadow: 0 8px 0 rgba(0, 0, 0, 0.45), 0 0 30px var(--glow); transition: transform 0.15s }
 a.tile:hover { transform: translateY(-4px) }
 .tile h2 { margin: 0; font-size: 32px; letter-spacing: 2px; color: var(--title) }
 .root { --bg: linear-gradient(170deg, #24504c, #10282e 60%, #0a1a1e); --edge: #ffb84a; --glow: rgba(255, 184, 74, 0.25); --title: #ffd27a; --bar: linear-gradient(90deg, #c8782a, #ffd27a) }
 .glim { --bg: linear-gradient(170deg, #2a2a6a, #141036 60%, #0a0820); --edge: #8ae8ff; --glow: rgba(138, 232, 255, 0.25); --title: #bff4ff; --bar: linear-gradient(90deg, #8ae8ff, #ff8ac0) }
 .gear { --bg: linear-gradient(170deg, #4a3418, #1e160c 60%, #0e0a06); --edge: #e8b848; --glow: rgba(232, 184, 72, 0.25); --title: #ffe0a0; --bar: linear-gradient(90deg, #c8783a, #ffe080) }
+.frost { --bg: linear-gradient(170deg, #2a5a8a, #10263e 60%, #081420); --edge: #9ad8ff; --glow: rgba(154, 216, 255, 0.3); --title: #e8f8ff; --bar: linear-gradient(90deg, #6ab8e8, #ffffff) }
 .soon { --bg: linear-gradient(170deg, #1a1426, #0a0812); --edge: #4a3a6a; --glow: rgba(120, 90, 180, 0.12); --title: #8a7aaa; opacity: 0.75; border-style: dashed }
 .num { font-size: 12px; letter-spacing: 3px; text-transform: uppercase; font-weight: 800; color: var(--edge) }
 .icon { font-size: 64px; filter: drop-shadow(0 0 16px var(--glow)) }

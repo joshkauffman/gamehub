@@ -1,11 +1,12 @@
-// ── The Deep Trilogy ──────────────────────────────────────────────────
-// A pack of underground adventures: Rootdeep, Glimmerdeep and Geardeep. One card on the home page opens this screen; each
+// ── The Deep ──────────────────────────────────────────────────────────
+// A pack of adventures: the trilogy (Rootdeep, Glimmerdeep, Geardeep) plus game 4, Frostdeep. One card on the home page opens this screen; each
 // game keeps its own save, and the tiles show how far you've got in each.
 import { Link } from 'react-router-dom'
 import styles from './DeepTrilogy.module.css'
 import { ROOMS as ROOT_ROOMS, SAVE_KEY as ROOT_KEY } from '../rootdeep/game.js'
 import { CRYSTAL_ROOMS, SAVE_KEY as GLIM_KEY } from '../glimmerdeep/game.js'
 import { LIGHT_ROOMS, SAVE_KEY as GEAR_KEY } from '../geardeep/game.js'
+import { SHRINE_ROOMS, SAVE_KEY as FROST_KEY } from '../frostdeep/game.js'
 
 const read = (key) => { try { return JSON.parse(localStorage.getItem(key)) } catch { return null } }
 
@@ -25,21 +26,28 @@ function geardeepProgress() {
   const parts = [s.part1, s.part2, s.part3].filter(Boolean).length, lit = LIGHT_ROOMS.filter(r => s.lit?.[r]).length
   return { pct: (parts / 3) * 0.7 + (lit / LIGHT_ROOMS.length) * 0.3, text: `${parts === 3 ? '🏆 THE END! The light is back · ' : parts ? `${parts} part${parts > 1 ? 's' : ''} done · ` : 'Part 1 · '}💡 ${lit}/${LIGHT_ROOMS.length} lights · ⚙ ${s.gears || 0} gears` }
 }
+function frostdeepProgress() {
+  const s = read(FROST_KEY); if (!s) return { pct: 0, text: 'Not started yet' }
+  const lit = SHRINE_ROOMS.filter(r => s.lit?.[r]).length, friends = Object.keys(s.creatures || {}).length
+  const parts = [s.part1, s.part2, s.part3].filter(Boolean).length
+  return { pct: parts * 0.2 + (lit / SHRINE_ROOMS.length) * 0.25 + (friends / 9) * 0.15, text: `${parts === 3 ? '🏆 THE END… the Heart of Winter is safe · ' : parts ? `${parts} part${parts > 1 ? 's' : ''} done · ` : 'Part 1 · '}❄ ${lit}/${SHRINE_ROOMS.length} shrines · ${friends}/9 creature friends` }
+}
 
 const GAMES = [
   { n: 1, id: 'rootdeep', title: 'Rootdeep', path: '/rootdeep', icon: '🌱', hero: 'Thistle, the beetle knight', tag: 'Deep under an old garden, the roots have gone dark.', blurb: 'Slash and pogo through a papercut root kingdom, glide on Leafwings, wall-jump with Bark Claws and blast through the Thorn Tunnel with the Rushroot dash. Beat the Mold Mother, the Bramble Knight and Gnarlroot.', progress: rootdeepProgress, theme: styles.root },
   { n: 2, id: 'glimmerdeep', title: 'Glimmerdeep', path: '/glimmerdeep', icon: '🐸', hero: 'Fen, the frog knight', tag: 'Even deeper, the crystal caves are going dark.', blurb: 'Swim, tongue-grapple and shape-shift into NINE forms, flip gravity, and relight the crystals across three parts, all the way down to the Moth Monster and a secret golden cave.', progress: glimmerdeepProgress, theme: styles.glim },
   { n: 3, id: 'geardeep', title: 'Geardeep', path: '/geardeep', icon: '⚙️', hero: 'Cog, the mole knight', tag: 'Deepest of all: a lost city of gears.', blurb: 'Dig through dirt, swing on a grappling hook, cast Lamp Flash, and build gadgets with Flicker (Mothwick\'s daughter) to find out what\'s stealing the light. Build bombs, rocket boots, a Magnet Glove, a Light Cannon and a Battle Mech, team up with Fen and Thistle, and face the Light Machine itself. All 3 parts, and the trilogy\'s ending!', progress: geardeepProgress, theme: styles.gear },
+  { n: 4, id: 'frostdeep', title: 'Frostdeep', path: '/frostdeep', icon: '❄️', hero: 'Flurry, the ice spirit', tag: 'And then, way up top: the light woke something up.', blurb: 'A fire elemental is melting the frozen lands! Shoot ice shards, freeze fire monsters solid and stand on them, build ice bridges, slide and blow snow storms. Make friends with NINE snow creatures and RIDE them (fox, polar bear, owl, seal, ice bat, penguin, yeti baby, snow leopard and woolly mammoth), then climb the frozen mountain to save the Heart of Winter. All 3 parts!', progress: frostdeepProgress, theme: styles.frost },
 ]
 
 export default function DeepTrilogy() {
   const prog = GAMES.map(g => g.progress())
-  const overall = prog.reduce((a, p) => a + p.pct, 0) / 3
+  const overall = prog.reduce((a, p) => a + p.pct, 0) / GAMES.length
   return <div className={styles.page}>
     <Link className={styles.back} to="/">← GameHub</Link>
     <header className={styles.head}>
-      <div className={styles.kicker}>A pack of 3 underground adventures</div>
-      <h1 className={styles.logo}>THE DEEP TRILOGY</h1>
+      <div className={styles.kicker}>The trilogy, and what came after: 4 adventures</div>
+      <h1 className={styles.logo}>THE DEEP</h1>
       <p className={styles.sub}>Something is stealing the light from under the world. Follow it down, one game at a time.</p>
       <div className={styles.overall}><div style={{ width: `${Math.round(overall * 100)}%` }} /><span>Pack progress: {Math.round(overall * 100)}%</span></div>
     </header>

@@ -46,7 +46,7 @@ export default function Geardeep() {
     <button className={save ? styles.btn : styles.bigBtn} onClick={() => { if (save && !window.confirm('Start a new game? Your old one will be gone.')) return; const s = newSave(); localStorage.setItem(SAVE_KEY, JSON.stringify(s)); setSave(s); setScreen('play') }}>{save ? 'New game' : 'Begin'}</button>
     <Controls />
     <p className={styles.small}>All 3 parts! Part 2 starts on the rooftops past the Clockface. Part 3 starts through the Heart Gate, behind the Clockwork Knight.</p>
-    <Link className={styles.back} to="/deep-trilogy">← Back to The Deep Trilogy</Link>
+    <Link className={styles.back} to="/deep-trilogy">← Back to The Deep</Link>
   </div></div>
 }
 function Controls() {

@@ -226,11 +226,11 @@ export const CATEGORIES = [
       },
       {
         id: 'deep-trilogy',
-        title: 'The Deep Trilogy',
-        description: "A pack of underground adventures! Something is stealing the light from under the world. GAME 1, Rootdeep: Thistle the beetle knight slashes, pogos, glides on Leafwings and Rushroot-dashes through a papercut root kingdom to save the Heart of the Deep. GAME 2, Glimmerdeep: Fen the frog knight swims, tongue-grapples, shape-shifts into nine forms and flips gravity across three parts, down to the Moth Monster and a secret golden cave. GAME 3, Geardeep: Cog the mole knight digs, swings on a grappling hook and builds gadgets with Flicker (Mothwick's daughter) in a lost city of gears: bombs, rocket boots, a Magnet Glove, a Light Cannon and a Battle Mech. Team up with Fen and Thistle and wreck the Light Machine to bring the light home. The whole trilogy is here!",
+        title: 'The Deep',
+        description: "A pack of underground adventures! Something is stealing the light from under the world. GAME 1, Rootdeep: Thistle the beetle knight slashes, pogos, glides on Leafwings and Rushroot-dashes through a papercut root kingdom to save the Heart of the Deep. GAME 2, Glimmerdeep: Fen the frog knight swims, tongue-grapples, shape-shifts into nine forms and flips gravity across three parts, down to the Moth Monster and a secret golden cave. GAME 3, Geardeep: Cog the mole knight digs, swings on a grappling hook and builds gadgets with Flicker (Mothwick's daughter) in a lost city of gears: bombs, rocket boots, a Magnet Glove, a Light Cannon and a Battle Mech. Team up with Fen and Thistle and wreck the Light Machine to bring the light home. The whole trilogy is here! And NEW, GAME 4, Frostdeep: Flurry the ice spirit shoots ice shards, freezes fire monsters solid, builds ice bridges and makes friends with a snow fox, a polar bear and a snowy owl to ride, while a fire elemental tries to melt the frozen lands.",
         emoji: '🕳️',
         path: '/deep-trilogy',
-        alsoAt: ['/rootdeep', '/glimmerdeep', '/geardeep'], // the games inside the pack
+        alsoAt: ['/rootdeep', '/glimmerdeep', '/geardeep', '/frostdeep'], // the games inside the pack
       },
       {
         id: 'glimmerdeep-clicker',
@@ -291,7 +291,7 @@ export const CATEGORIES = [
       {
         id: 'the-game',
         title: 'The Game',
-        description: "It's a game. You play a game. You're a kid in a room with a TV — jump on the bed, pet the cat, open the toy box and kick a ball INTO the TV, pick up the controller and play the kid on the screen yourself, wave at them (they wave back), climb up to the TV and play a game on it… and now you're the kid inside THAT game… in a kitchen. Then a space station, a castle, an underwater room, a jungle treehouse, a disco — each with its own pet (a chicken, a robot dog, a tiny dragon, a dancing penguin…), its own stuff to throw, and a hat to find. Every game down looks older: 16-bit, 8-bit, a pocket handheld, black and white, made of letters, a text adventure, and finally just a button that says Play a game. Then it starts all over again, deeper. You can't win. (But you can lose The Game.)",
+        description: "It's a game. You play a game. You're a kid in a room with a TV — jump on the bed, pet the cat, open the toy box and kick a ball INTO the TV, pick up the controller and play the kid on the screen yourself, wave at them (they wave back), climb up to the TV and play a game on it… and now you're the kid inside THAT game… in a kitchen. Then a space station, a castle, an underwater room, a jungle treehouse, a disco — each with its own pet (a chicken, a robot dog, a tiny dragon, a dancing penguin…), its own stuff to throw, and a hat to find. Every game down looks older: 16-bit, 8-bit, a pocket handheld, black and white, made of letters, a text adventure, and finally just a button that says Play a game. And it never ends: after that, every game down is a brand-new room (a sparkly bakery, a snowy wizard tower, a floaty pirate ship…) with new pets and new stuff to throw, forever. You can't win. (But you can lose The Game.)",
         emoji: '📺',
         path: '/the-game',
       },
