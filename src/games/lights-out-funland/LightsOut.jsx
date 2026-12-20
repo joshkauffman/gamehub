@@ -62,7 +62,7 @@ function Play({ save, onQuit }) {
   const [menu, setMenu] = useState(null), [clue, setClue] = useState(null), [caught, setCaught] = useState(null), [meet, setMeet] = useState(null), [tutorial, setTutorial] = useState(false)
   const [msgs, setMsgs] = useState([]), [banner, setBanner] = useState(null), [floats, setFloats] = useState([]), [flash, setFlash] = useState(0)
   const [pixel, setPixel] = useState(() => +(localStorage.getItem('funland-pixel') || 3))
-  const [bright, setBright] = useState(() => +(localStorage.getItem('funland-bright') ?? 1))
+  const [bright, setBright] = useState(() => +(localStorage.getItem('funland-bright') ?? 2))
   const [, force] = useState(0); const rerender = useCallback(() => force(n => n + 1), [])
   const later = (fn, ms) => { const t = setTimeout(fn, ms); timers.current.push(t) }
   const overlay = !!(menu || clue || caught || tutorial || ask || ending)
@@ -102,7 +102,7 @@ function Play({ save, onQuit }) {
   return <div className={styles.play}>
     <div ref={mountRef} className={styles.mount} />
     {hud && <>
-      <div className={styles.dark} style={{ opacity: (hud.glow === 1 ? 0.35 : hud.glow === 2 ? 0.15 : 0.05) * [1.4, 1, 0.4][bright] }} />
+      <div className={styles.dark} style={{ opacity: (hud.glow === 1 ? 0.35 : hud.glow === 2 ? 0.15 : 0.05) * [1.4, 0.45, 0.15, 0][bright] }} />
       {hud.threat?.lvl === 2 && <div className={styles.danger} />}
       {hud.hidden && <div className={styles.hiding}><div className={styles.slit} /><span>Hiding in the {({ can: 'trash can', cart: 'popcorn cart', bench: 'bench shadows', trunk: 'costume trunk', cannon: 'circus cannon', car: 'ride car (it carries you along the track)' })[hud.hidden]}… shh. (E to come out)</span></div>}
       <div key={flash} className={styles.flash} />
@@ -128,7 +128,7 @@ function Play({ save, onQuit }) {
       <div className={styles.row} onClick={e => e.stopPropagation()}>
         <button className={styles.btn} onClick={() => setMenu('notebook')}>📓 Notebook</button><button className={styles.btn} onClick={() => setMenu('map')}>🗺️ Map</button>
         <button className={styles.btn} onClick={() => { const p = pixel === 3 ? 2 : pixel === 2 ? 4 : 3; setPixel(p); localStorage.setItem('funland-pixel', p); g?.setPixel(p) }}>Pixels: {pixel === 2 ? 'small' : pixel === 3 ? 'chunky' : 'CHUNKIEST'}</button>
-        <button className={styles.btn} onClick={() => { const b = (bright + 1) % 3; setBright(b); localStorage.setItem('funland-bright', b); g?.setBright(b) }}>Brightness: {['🌑 dark', '🌗 normal', '🌕 bright'][bright]}</button>
+        <button className={styles.btn} onClick={() => { const b = (bright + 1) % 4; setBright(b); localStorage.setItem('funland-bright', b); g?.setBright(b) }}>Brightness: {['🌑 dark', '🌗 normal', '🌕 bright', '☀️ super bright'][bright]}</button>
         <button className={styles.btn} onClick={() => { g?.writeSave(); onQuit() }}>💾 Save &amp; quit</button>
       </div>
     </div></div>}
