@@ -225,6 +225,13 @@ export const CATEGORIES = [
         path: '/avatar',
       },
       {
+        id: 'glimmerdeep',
+        title: 'Glimmerdeep',
+        description: "Deep under the world, the crystal caves are going dark. You're Fen, a little frog knight: swim and dive through drowned geodes, zip around on your sticky tongue, and SHAPE-SHIFT into Tiny Fen (squeeze through cracks), a huge Crystal Golem (smash crystal walls, sink in water) and the Mushroom Guardian (super bounces, sleepy spores, grow mushroom platforms, heal). Fight with a sword, spear or hammer: combos, charged spin attacks and Shard Bolt spells, with Jelly the glowing jellyfish zapping enemies beside you. Relight the crystals, shop at Mothwick's, and beat Shellcrack the Quartz Crab and Gloomcap the Dark Mushroom King. Part 1 of 3!",
+        emoji: '🐸',
+        path: '/glimmerdeep',
+      },
+      {
         id: 'zombie-cats',
         title: 'Night of the Living Zombie Cats',
         description: "Every cat in Hollowbrook turned into a zombie cat overnight. You're Mr. Chubbs, the last normal cat, with a top hat that's ALIVE (it tells terrible jokes). First-person and spooky: climb walls and rooftops, throw your hat like a boomerang, and pull things out of it: rubber chickens, catnip bombs, cream pies, a trumpet, a bowling ball, even a bunny. Collect junk, build traps at your treehouse workbench (cardboard boxes, yarn tangles, laser pointers, fish cages, cucumber scares, boing pads, wind-up mice), then trap zombie cats and CURE them back into happy cats who move in at your treehouse. Ride a skateboard and a bike, and survive the nights, when the Shamblers, Skitters, Hairballers and Big Toms swarm. Coins are scattered all over town: spend them on fairy lights, a flag, a hammock, a telescope and a twisty slide for your treehouse. And find the 20 SECRET coins (the hat has riddles!) to turn it into a two-story treehouse, a real treetop house… and a TREETOP CASTLE. Pick Easy, Normal or Nightmare. Part 1 of 3!",

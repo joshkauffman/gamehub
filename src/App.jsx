@@ -73,6 +73,7 @@ import LightsOut from './games/lights-out-funland/LightsOut.jsx'
 import Rootdeep from './games/rootdeep/Rootdeep.jsx'
 import Tailbound from './games/tailbound/Tailbound.jsx'
 import ZombieCats from './games/zombie-cats/ZombieCats.jsx'
+import Glimmerdeep from './games/glimmerdeep/Glimmerdeep.jsx'
 
 // Dev-only tool for comparing every 3D game's characters (never in the production build).
 const CharacterLab = import.meta.env.DEV ? lazy(() => import('./dev/CharacterLab.jsx')) : null
@@ -150,6 +151,7 @@ export default function App() {
         <Route path="/rootdeep" element={<Rootdeep />} />
         <Route path="/tailbound" element={<Tailbound />} />
         <Route path="/zombie-cats" element={<ZombieCats />} />
+        <Route path="/glimmerdeep" element={<Glimmerdeep />} />
         {CharacterLab && <Route path="/dev/characters" element={<Suspense fallback={null}><CharacterLab /></Suspense>} />}
         <Route path="/school-prep/print" element={<PrintWorksheet />} />
         <Route path="/hudson-school-practice" element={<HudsonSchoolPractice />} />
