@@ -31,6 +31,7 @@ const SFX = {
   whale: () => { beep(110, 1.1, 'sine', 0.08, 60); beep(165, 1.0, 'triangle', 0.03, 40, 0.15) }, cheep: () => chime([2093, 2637, 2349], 0.06, 'sine'),
   zap: () => { beep(1800, 0.08, 'square', 0.03, -1200); beep(900, 0.06, 'sawtooth', 0.02, 600, 0.04) }, spin: () => beep(300, 0.6, 'sawtooth', 0.03, 900),
   thunder: () => { beep(50, 0.9, 'sawtooth', 0.1, -20); beep(2000, 0.08, 'square', 0.03, -1500) }, clap: () => { beep(80, 0.5, 'square', 0.09, -40); beep(40, 0.9, 'sawtooth', 0.06) },
+  spirit: () => { chime([523, 784, 1047, 1568, 2093], 0.07, 'sine'); beep(200, 0.8, 'sine', 0.04, 800) }, unspirit: () => beep(900, 0.4, 'sine', 0.03, -600),
   rip: () => { beep(140, 0.3, 'sawtooth', 0.06, -60); beep(220, 0.25, 'square', 0.03, -100, 0.08) }, clank: () => { beep(200, 0.3, 'square', 0.06, -80); chime([440, 330], 0.1, 'square') },
 }
 
@@ -47,7 +48,7 @@ export default function Skydeep() {
     {save && <button className={styles.bigBtn} onClick={() => setScreen('play')}>Continue <small>({ROOMS[save.room].name} · 🎐 {lit}/{CHIME_ROOMS.length} · 🪶 {save.feathers})</small></button>}
     <button className={save ? styles.btn : styles.bigBtn} onClick={() => { if (save && !window.confirm('Start a new game? Your old one will be gone.')) return; const s = newSave(); localStorage.setItem(SAVE_KEY, JSON.stringify(s)); setSave(s); setScreen('play') }}>{save ? 'New game' : 'Begin'}</button>
     <Controls />
-    <p className={styles.small}>Parts 1 and 2 are here: the Smoke Guardian, Captain Cumulus the sky pirate, a wind whale to ride, a baby thunderbird, tornado spin, the Smog Serpent and the Storm Giant. Part 3 (the sky-spirit form and what's at the bottom of the roots) is coming!</p>
+    <p className={styles.small}>All 3 parts are here: the Smoke Guardian, Captain Cumulus the sky pirate, a wind whale to ride, a baby thunderbird, tornado spin, the Smog Serpent, the Storm Giant… and then all the way down the roots, where Zephyr becomes a SKY SPIRIT and faces Gnarlroot's big brother.</p>
     <Link className={styles.back} to="/deep-trilogy">← Back to The Deep</Link>
   </div></div>
 }
@@ -55,7 +56,7 @@ function Controls() {
   return <div className={styles.controls}>
     <span><b>← →</b> move · <b>Space / Z</b> jump · <b>jump again in the air</b> to FLAP · <b>hold jump</b> to glide · <b>↓ + jump</b> drop through a cloud</span>
     <span><b>X</b> wind gust (<b>HOLD</b> and let go for a BIG gust) · <b>C</b> make a cloud · <b>V</b> change your wings</span>
-    <span><b>Q</b> tornado spin · <b>E</b> lightning · <b>F</b> hop on / off the wind whale (then <b>↑ ↓</b> or jump to fly)</span>
+    <span><b>Q</b> tornado spin · <b>E</b> lightning · <b>F</b> hop on / off the wind whale (then <b>↑ ↓</b> or jump to fly) · <b>G</b> become a SKY SPIRIT</span>
     <span><b>↑</b> talk / chime / shop · <b>M</b> map · <b>Esc</b> pause</span>
   </div>
 }
@@ -93,7 +94,9 @@ function Play({ save, onQuit }) {
       else if (e.type === 'bossDown') earn('skydeep-' + e.kind, 20)
       else if (e.type === 'part1') { earn('skydeep-part1', 30); setTimeout(() => setModal('part1'), 2600) }
       else if (e.type === 'part2') { earn('skydeep-part2', 40); setTimeout(() => setModal('part2'), 2600) }
-      else if (e.type === 'whale' || e.type === 'cog' || e.type === 'fen') setModal(e.type)
+      else if (e.type === 'whale' || e.type === 'cog' || e.type === 'fen' || e.type === 'spirit' || e.type === 'farewell') setModal(e.type)
+      else if (e.type === 'family') show({ big: '💗 The whole family is here! 💗' }, 2600)
+      else if (e.type === 'part3') { earn('skydeep-part3', 50); setTimeout(() => setModal('part3'), 3000) }
     }, { dev: UNLOCK_ALL, price: devPrice })
     gameRef.current = game; if (import.meta.env.DEV) window.__skydeep = game
     const down = (e) => { if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space', 'Tab'].includes(e.code)) e.preventDefault(); keys.current.add(e.code); if (!e.repeat) tapped.current.add(e.code)
@@ -107,7 +110,7 @@ function Play({ save, onQuit }) {
       const k = keys.current, pk = prev.current, has = (...c) => c.some(x => k.has(x)), tp = tapped.current, pressed = (...c) => c.some(x => tp.has(x) || (k.has(x) && !pk.has(x)))
       const I = { left: has('ArrowLeft', 'KeyA'), right: has('ArrowRight', 'KeyD'), up: has('ArrowUp', 'KeyW'), down: has('ArrowDown', 'KeyS'), jump: has('Space', 'KeyZ', 'KeyK'),
         jumpPressed: pressed('Space', 'KeyZ', 'KeyK'), attack: has('KeyX', 'KeyJ'), attackPressed: pressed('KeyX', 'KeyJ'), cloudPressed: pressed('KeyC', 'KeyL', 'ShiftLeft', 'ShiftRight'),
-        upPressed: pressed('ArrowUp', 'KeyW'), downPressed: pressed('ArrowDown', 'KeyS'), spinPressed: pressed('KeyQ', 'KeyI'), boltPressed: pressed('KeyE', 'KeyO'), ridePressed: pressed('KeyF', 'KeyR') }
+        upPressed: pressed('ArrowUp', 'KeyW'), downPressed: pressed('ArrowDown', 'KeyS'), spinPressed: pressed('KeyQ', 'KeyI'), boltPressed: pressed('KeyE', 'KeyO'), ridePressed: pressed('KeyF', 'KeyR'), spiritPressed: pressed('KeyG', 'KeyU') }
       prev.current = new Set(k); tapped.current = new Set()
       game.S.paused = !!modalRef.current
       game.step(I); t++
@@ -125,7 +128,7 @@ function Play({ save, onQuit }) {
     </div></div>}
     {modal === 'map' && g && <div className={styles.modalWrap} onClick={() => setModal(null)}><div className={styles.modal}>
       <h2>Map of the Sky</h2>
-      <div className={styles.map}>{Object.entries(ROOMS).map(([id, r]) => <div key={id} className={`${styles.mapRoom} ${g.S.roomId === id ? styles.mapHere : ''} ${sv.visited[id] ? '' : styles.mapUnknown}`} style={{ left: r.map[0] * 72 + 4, top: r.map[1] * 74 + 6 }}>{sv.visited[id] ? <>{r.name}{CHIME_ROOMS.includes(id) && <i>{sv.lit[id] ? ' 🎐' : ' ·'}</i>}</> : '?'}</div>)}</div>
+      <div className={styles.map}>{Object.entries(ROOMS).map(([id, r]) => <div key={id} ref={g.S.roomId === id ? (el) => el?.scrollIntoView({ block: 'nearest', inline: 'center' }) : undefined} className={`${styles.mapRoom} ${g.S.roomId === id ? styles.mapHere : ''} ${sv.visited[id] ? '' : styles.mapUnknown}`} style={{ left: r.map[0] * 72 + 4, top: r.map[1] * 74 + 6 }}>{sv.visited[id] ? <>{r.name}{CHIME_ROOMS.includes(id) && <i>{sv.lit[id] ? ' 🎐' : ' ·'}</i>}</> : '?'}</div>)}</div>
       <p className={styles.small}>🎐 = wind chime rung · Wings: {Object.keys(WINGS).map(k => sv.wings[k] ? WINGS[k].icon + ' ' + WINGS[k].name : '???').join(' · ')}</p>
     </div></div>}
     {modal === 'wardrobe' && g && <div className={styles.modalWrap}><div className={styles.modal}>
@@ -206,8 +209,34 @@ function Play({ save, onQuit }) {
       <p>The Storm Giant falls to one knee, and the dark clouds around him turn soft and white. "Little wind-kid… I was not angry at YOU. Those roots have been tickling my feet for a hundred days. It made me SO grumpy."</p>
       <p>He reaches down and gently pulls one of the roots up out of the clouds. It keeps going down, and down, and down. "These roots go all the way to the bottom of the crack. And at the bottom, someone is pulling them. Someone who calls himself… <b>Gnarlroot's big brother</b>."</p>
       <p>Thistle gasps. Fen grabs his arm. The giant looks at all of you. "To beat him, you will need more than wings, little one. You will need to become the <b>sky itself</b>."</p>
-      <p className={styles.small}>Part 3 is coming: become a SKY SPIRIT, and go all the way down the roots to face Gnarlroot's big brother!</p>
-      <button className={styles.bigBtn} onClick={() => setModal(null)}>Keep exploring</button>
+      <p className={styles.small}>Part 3 starts now: the smoke wall on the right is gone. Fly through it, and follow the roots all the way DOWN.</p>
+      <button className={styles.bigBtn} onClick={() => setModal(null)}>Down the roots!</button>
+    </div></div>}
+    {modal === 'farewell' && <div className={styles.modalWrap}><div className={styles.modal}>
+      <div className={styles.mole}>🪽💗🪽</div><h2>Your family came to see you off</h2>
+      <p>Mom hugs you so tight your wings squish. "Down there? ALL the way down? …Okay. But you take your friends, and you come home for dinner."</p>
+      <p>Grandma Nimbus tucks a feather behind your ear. "Wind-kids are braver than anyone, dear. And remember: the sky isn't just around you. It's IN you."</p>
+      <p>Breeze crosses her arms. "I'm only saying this once. …Be careful, okay? Who else am I gonna beat at racing?"</p>
+      <button className={styles.bigBtn} onClick={() => setModal(null)}>I'll be back!</button>
+    </div></div>}
+    {modal === 'spirit' && <div className={styles.modalWrap}><div className={styles.modal}>
+      <div className={styles.mole}>✨🪽✨</div><h2>Zephyr becomes the sky</h2>
+      <p>The roots pull tighter. It's dark. So dark. Zephyr can't move his wings at all.</p>
+      <p>Then he hears voices. Flurry: <i>"Zephyr! You're not just a kid with wings!"</i> Thistle: <i>"Don't let them win!"</i> And from far, far away, up in the sky… Mom: <i>"You were born in the sky, sweetie. The sky is IN you."</i></p>
+      <p>Zephyr remembers what the Storm Giant said. <b>Become the sky itself.</b> He takes a deep, deep breath… and the wind rushes INTO him. He starts to GLOW.</p>
+      <p><b>Zephyr is a SKY SPIRIT!</b> Made of wind and light. He can fly anywhere, and his wind is strong enough to break the dark roots.</p>
+      <p className={styles.small}>Press <b>G</b> to become a Sky Spirit anytime. Watch the glow meter under the ✨: when it runs out you turn back, and it fills up again.</p>
+      <button className={styles.bigBtn} onClick={() => setModal(null)}>✨ WHOOSH! ✨</button>
+    </div></div>}
+    {modal === 'part3' && g && <div className={styles.modalWrap}><div className={styles.modal}>
+      <div className={styles.mole}>🌱🏆</div><h2>THE END</h2>
+      <p>Gnarlroot's big brother gives one last enormous GROAN… and then he starts to shrink. And shrink. And SHRINK. Until he's just a grumpy little sapling, no bigger than Zephyr's hand.</p>
+      <p>"I just wanted to see the sky," he mumbles. "It's dark down here. All the time. Gnarlroot always said the light was nice…" Thistle kneels down next to him. "It IS nice. You could've just asked."</p>
+      <p>Zephyr scoops him up. "Then come UP. There's lots of sky. Enough for everybody."</p>
+      <p>All across the sky, the giant roots let go. The floating islands drift back up into the sunshine, and Captain Cumulus's pirates cheer from their ship. Back at the nest, Grandma Nimbus plants the little sapling in a pot, right where the sun shines most. They name him <b>Little Gnarl</b>.</p>
+      <p>And that night, everybody comes over for dinner: Mom, Grandma, Breeze, Flurry, Cog and Flicker, Fen and Thistle… and a very big, very happy wind whale, floating just outside the window.</p>
+      <p className={styles.small}>🏆 You finished SKYDEEP! Keep exploring to find every feather, every pair of wings and every wind chime.</p>
+      <button className={styles.bigBtn} onClick={() => { g.goHome(); setModal(null) }}>Fly home!</button>
     </div></div>}
   </div>
 }

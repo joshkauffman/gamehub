@@ -9,6 +9,8 @@
 // Part 2: the storm skies. Tornado spin, a wind whale to ride, a baby
 // thunderbird (lightning!), Cog & Flicker, Fen & Thistle, the Smog Serpent
 // and the Storm Giant.
+// Part 3: down the roots. Zephyr becomes a SKY SPIRIT, and faces Gnarlroot's
+// big brother at the very bottom, with all his friends AND his family.
 import { ROOMS } from './rooms.js'
 export { ROOMS }
 
@@ -18,6 +20,7 @@ export const SAVE_KEY = 'skydeep-save-v1'
 export const POWERS = {
   tornado: { name: 'Tornado Spin', icon: '🌪️', key: 'Q', desc: 'Press Q to SPIN into a little tornado! It whirls around hitting everything near you, sucks up feathers, keeps you floating, and tears right through tangled roots.' },
   lightning: { name: 'Lightning', icon: '⚡', key: 'E', desc: 'Press E and your thunderbird friend calls down LIGHTNING on the nearest enemy in front of you. It blasts smog off things and powers up old lightning rods.' },
+  spirit: { name: 'Sky Spirit', icon: '✨', key: 'G', desc: 'Press G to become a glowing SKY SPIRIT! Fly anywhere you like, and every gust is a BIG gust that breaks dark roots and cracks bark. Watch the glow meter: when it runs out you turn back, and it fills up again.' },
   cloud: { name: 'Cloud Making', icon: '☁️', key: 'C', desc: 'Press C in the air to make a fluffy CLOUD right under your feet (or in front of you on the ground). You can make 2 before you need to land on real ground again. Clouds float away after a while!' },
 }
 // wing SHAPES: each one flies a little differently
@@ -26,6 +29,7 @@ export const WINGS = {
   butterfly: { name: 'Butterfly Wings', icon: '🦋', flaps: 5, gust: 0.8, glide: 1.4, speed: 4.0, desc: '5 flaps, and the floatiest glide. Gusts are a little weaker.' },
   bat: { name: 'Bat Wings', icon: '🦇', flaps: 3, gust: 1.2, glide: 2.6, speed: 5.0, desc: 'FAST! Zoom around, with stronger gusts. Glides less.' },
   dragon: { name: 'Dragon Wings', icon: '🐉', flaps: 2, gust: 1.8, glide: 2.2, speed: 4.3, desc: 'The STRONGEST gusts of all. Only 2 flaps, though.' },
+  phoenix: { name: 'Phoenix Wings', icon: '🔥', flaps: 4, gust: 1.4, glide: 1.7, speed: 4.8, desc: 'Hidden deep in the frozen crack! 4 flaps, strong gusts, fast AND floaty. Flame-tipped feathers!' },
 }
 // wing COLORS: bought from Grandma Nimbus with feathers
 export const COLORS = {
@@ -59,9 +63,20 @@ export const NIMBUS_LINES = [
   'Roots in the SKY. In all my years… hmph.',
   'A gust blows away little bits of smog. For a big wall of smog, you need a BIG gust. Hold that button, dear.',
 ]
-export function newSave() { return { v: 1, room: 'nest', spawn: null, powers: {}, wings: { feather: true }, wing: 'feather', colors: { white: true }, color: 'white', feathers: 0, upgrades: {}, lit: {}, broken: {}, bosses: {}, got: {}, visited: { nest: true }, deaths: 0, talked: 0, flurry: false, raceWon: false, whale: false, bolt: false, cog: false, fen: false, part1: false, part2: false } }
+export const FAMILY_LINES = [
+  'Mom: "We\'re SO proud of you, sweetie. Come home safe, okay?"',
+  'Grandma Nimbus: "Wind-kids are braver than anyone. It\'s in your feathers."',
+  'Breeze: "If you get scared down there, just remember I\'m still faster than you. Ha!"',
+]
+export const SAPLING_LINES = [
+  'Hmph. …It IS nice and sunny up here.',
+  'I\'m not grumpy. I\'m just… a TREE. Trees are like this.',
+  'Gnarlroot was always the little brother. I was always the big BIG brother. Now I\'m the little one. Hmph.',
+  'Can you ask the cloud sheep to stop nibbling my leaves?',
+]
+export function newSave() { return { v: 1, room: 'nest', spawn: null, powers: {}, wings: { feather: true }, wing: 'feather', colors: { white: true }, color: 'white', feathers: 0, upgrades: {}, lit: {}, broken: {}, bosses: {}, got: {}, visited: { nest: true }, deaths: 0, talked: 0, flurry: false, raceWon: false, whale: false, bolt: false, cog: false, fen: false, farewell: false, part1: false, part2: false, part3: false } }
 
-const MARKERS = 'LSMUw*hWKOFBepgnHboCT'
+const MARKERS = 'LSMUw*hWKOFBepgnHboCTYP'
 const ENEMY = 'epg'
 
 export function createSkydeep(save, emit, opts = {}) {
@@ -69,8 +84,8 @@ export function createSkydeep(save, emit, opts = {}) {
   for (const k of ['powers', 'wings', 'colors', 'upgrades', 'lit', 'broken', 'bosses', 'got', 'visited']) save[k] ||= {}
   save.wings.feather = true; save.colors.white = true
   // localhost: every power and every pair of wings is already yours (bosses still need beating)
-  if (dev) { save.powers.cloud = save.powers.tornado = save.powers.lightning = true; save.whale = save.bolt = true; for (const k of Object.keys(WINGS)) save.wings[k] = true; for (const k of Object.keys(COLORS)) save.colors[k] = true }
-  const S = { save, dev, t: 0, shake: 0, flash: 0, p: null, enemies: [], shots: [], parts: [], items: [], fx: [], waves: [], clouds: new Map(), gusts: [], boss: null, paused: false, over: false, fade: 1, msg: null, msgT: 0, tipShown: {}, shotN: 0, race: null, flurry: null, bolt: null, pals: null, strikes: [], zapT: 60 }
+  if (dev) { save.powers.cloud = save.powers.tornado = save.powers.lightning = save.powers.spirit = true; save.whale = save.bolt = true; for (const k of Object.keys(WINGS)) save.wings[k] = true; for (const k of Object.keys(COLORS)) save.colors[k] = true }
+  const S = { save, dev, t: 0, shake: 0, flash: 0, p: null, enemies: [], shots: [], parts: [], items: [], fx: [], waves: [], clouds: new Map(), gusts: [], boss: null, paused: false, over: false, fade: 1, msg: null, msgT: 0, tipShown: {}, shotN: 0, race: null, flurry: null, bolt: null, pals: null, strikes: [], zapT: 60, spikes: [], family: null, pull: 0, cut: null, spiritE: 100 }
   const wing = () => WINGS[save.wing] || WINGS.feather
   const maxHp = () => 5 + (save.upgrades.heart || 0)
   const maxFlaps = () => wing().flaps + (save.upgrades.flap || 0)
@@ -82,20 +97,20 @@ export function createSkydeep(save, emit, opts = {}) {
   const tile = (gx, gy) => (gx < 0 || gx >= COLS || gy < 0 || gy >= ROWS) ? '.' : S.grid[gy][gx]
   const tkey = (gx, gy) => `${S.roomId}-${gx}-${gy}`
   const cloudAt = (gx, gy) => S.clouds.has(gx + ',' + gy)
-  const isSolid = (c, gx, gy) => c === '#' || c === 'r' || ((c === 'X' || c === 'k' || c === 'D') && !save.broken[tkey(gx, gy)]) || (c === 'G' && !save.bosses[S.room.boss])
+  const isSolid = (c, gx, gy) => c === '#' || c === 'r' || ((c === 'X' || c === 'k' || c === 'D' || c === 'V') && !save.broken[tkey(gx, gy)]) || (c === 'G' && !save.bosses[S.room.boss])
   const solidAt = (px, py) => { const gx = Math.floor(px / T), gy = Math.floor(py / T); return isSolid(tile(gx, gy), gx, gy) }
   const ledgeAt = (px, py) => { const gx = Math.floor(px / T), gy = Math.floor(py / T); return tile(gx, gy) === '=' || cloudAt(gx, gy) }
   const thornAt = (px, py) => tile(Math.floor(px / T), Math.floor(py / T)) === 't'
 
   function newPlayer(x, y) {
     return { x, y, w: 18, h: 26, vx: 0, vy: 0, face: 1, ground: false, onCloud: false, coyote: 0, jumpBuf: 0, hp: maxHp(), inv: 0, safe: { x, y }, anim: 0, squash: 1,
-      flaps: maxFlaps(), flapT: 0, clouds: 2, cloudCd: 0, gustCd: 0, charge: 0, atk: 0, swing: 0, dropT: 0, boostUp: false, gliding: false, ride: null, spin: 0, spinCd: 0, spinN: 0, zapCd: 0 }
+      flaps: maxFlaps(), flapT: 0, clouds: 2, cloudCd: 0, gustCd: 0, charge: 0, atk: 0, swing: 0, dropT: 0, boostUp: false, gliding: false, ride: null, spin: 0, spinCd: 0, spinN: 0, zapCd: 0, spirit: false }
   }
   function loadRoom(id, side, px, py) {
     const prevP = S.p
     S.roomId = id; S.room = ROOMS[id]; save.room = id; save.visited[id] = true
     S.grid = buildGrid(S.room)
-    S.enemies = []; S.shots = []; S.items = []; S.boss = null; S.parts = []; S.fx = []; S.waves = []; S.gusts = []; S.clouds = new Map(); S.tipShown = {}; S.msgT = 0; S.race = null; S.strikes = []; S.zapT = 80
+    S.enemies = []; S.shots = []; S.items = []; S.boss = null; S.parts = []; S.fx = []; S.waves = []; S.gusts = []; S.clouds = new Map(); S.tipShown = {}; S.msgT = 0; S.race = null; S.strikes = []; S.zapT = 80; S.spikes = []; S.family = null; S.pull = 0; S.cut = null
     let spawn = null
     S.room.rows.forEach((row, gy) => [...row].forEach((c, gx) => {
       const x = gx * T + T / 2, y = gy * T + T, gid = `${id}-${gx}-${gy}`
@@ -117,13 +132,19 @@ export function createSkydeep(save, emit, opts = {}) {
       if (c === 'o') S.items.push({ kind: 'rod', x, y, on: !!save.broken[tkey(27, 0)] })
       if (c === 'C' && !save.cog) S.items.push({ kind: 'cogNpc', x, y })
       if (c === 'T' && !save.fen) S.items.push({ kind: 'fenNpc', x, y })
+      if (c === 'Y') S.items.push({ kind: 'snare', x, y })
+      if (c === 'P') S.items.push({ kind: 'family', x, y })
       if (c === 'B' && !save.bosses[S.room.boss]) S.boss = makeBoss(S.room.boss, x, y)
     }))
+    // after the end, a grumpy little sapling lives in a pot by the nest
+    if (id === 'nest' && save.part3) { const m = S.items.find(i => i.kind === 'mom'); if (m) S.items.push({ kind: 'sapling', x: m.x + 64, y: m.y }) }
     S.items.filter(i => i.kind === 'ring').sort((a, b) => a.x - b.x).forEach((r, i) => { r.n = i })
     S.p = newPlayer(px ?? spawn?.x ?? 3 * T, py ?? spawn?.y ?? 12 * T)
-    if (prevP) { S.p.hp = prevP.hp; S.p.vx = prevP.vx; S.p.vy = prevP.vy; S.p.face = prevP.face; S.p.flaps = prevP.flaps; S.p.clouds = prevP.clouds; if (prevP.ride) { S.p.ride = prevP.ride; S.p.w = prevP.w; S.p.h = prevP.h } }
+    if (prevP) { S.p.hp = prevP.hp; S.p.vx = prevP.vx; S.p.vy = prevP.vy; S.p.face = prevP.face; S.p.flaps = prevP.flaps; S.p.clouds = prevP.clouds; if (prevP.ride) { S.p.ride = prevP.ride; S.p.w = prevP.w; S.p.h = prevP.h } S.p.spirit = prevP.spirit }
     if (side) S.p.inv = Math.max(S.p.inv, 40)
     // rooms don't all have their floor at the same height: never arrive stuck inside the ground
+    // dropping in from above (or flying up from below): slide over if you'd land inside a wall
+    if ((side === 'U' || side === 'D') && (solidAt(S.p.x, S.p.y - 2) || solidAt(S.p.x, S.p.y - S.p.h + 2))) for (const dx of [32, -32, 64, -64, 96, -96, 128, -128, 160, -160]) { if (!solidAt(S.p.x + dx, S.p.y - 2) && !solidAt(S.p.x + dx, S.p.y - S.p.h + 2) && !solidAt(S.p.x + dx + 9, S.p.y - 2) && !solidAt(S.p.x + dx - 9, S.p.y - 2)) { S.p.x += dx; break } }
     if (side === 'L' || side === 'R') for (let n = 0; n < 6 && (solidAt(S.p.x, S.p.y - 2) || solidAt(S.p.x, S.p.y - S.p.h + 2)); n++) S.p.y = Math.floor((S.p.y - 2) / T) * T
     if (side === 'U') { S.p.vy = Math.min(S.p.vy, -12.5); S.p.boostUp = true; S.p.flaps = maxFlaps() }
     S.flurry = save.flurry ? { x: S.p.x - 40, y: S.p.y - 50, t: 0 } : null
@@ -139,6 +160,7 @@ export function createSkydeep(save, emit, opts = {}) {
     return { ...base, kind: 'grabber', w: 26, h: 50, hp: 3, rise: 0, state: 'hide', st: 0 }
   }
   function makeBoss(kind, x, y) {
+    if (kind === 'brother') return { kind, name: "Gnarlroot's Big Brother", x, y, floor: y, w: 130, h: 190, hp: 120, max: 120, t: 0, act: 'wait', actT: 80, awake: false, face: -1, flash: 0, barkT: 0, barkCd: 0, phase: 1 }
     if (kind === 'serpent') return { kind, name: 'The Smog Serpent', x: x, y: 220, w: 52, h: 44, hp: 56, max: 56, t: 0, act: 'wait', actT: 80, awake: false, face: -1, flash: 0, trail: [], exposed: 0, floor: y }
     if (kind === 'giant') return { kind, name: 'The Storm Giant', bx: 800, x: 800, y: y - 260, w: 110, h: 100, hp: 48, max: 48, t: 0, act: 'wait', actT: 80, awake: false, face: -1, flash: 0, lean: 0, fist: null, floor: y, gale: 0 }
     if (kind === 'captain') return { kind, name: 'Captain Cumulus, Sky Pirate', x, y, floor: y, w: 40, h: 66, hp: 44, max: 44, vx: 0, t: 0, act: 'wait', actT: 80, awake: false, face: -1, flash: 0 }
@@ -195,6 +217,9 @@ export function createSkydeep(save, emit, opts = {}) {
     if (o.spin) for (let gx = Math.floor((box.x - box.w / 2) / T); gx <= Math.floor((box.x + box.w / 2) / T); gx++) for (let gy = Math.floor((box.y - box.h) / T); gy <= Math.floor(box.y / T); gy++) {
       if (tile(gx, gy) === 'k' && !save.broken[tkey(gx, gy)]) { breakChunk(gx, gy, 'k', 'WHIRRRR! Your tornado rips right through the tangled roots!'); hitAny = true }
     }
+    if (o.spirit) for (let gx = Math.floor((box.x - box.w / 2) / T); gx <= Math.floor((box.x + box.w / 2) / T); gx++) for (let gy = Math.floor((box.y - box.h) / T); gy <= Math.floor(box.y / T); gy++) {
+      if (tile(gx, gy) === 'V' && !save.broken[tkey(gx, gy)]) { breakChunk(gx, gy, 'V', 'CRUMBLE! The dark roots fall apart in your sky-spirit wind!'); hitAny = true }
+    }
     if (o.big) for (let gx = Math.floor((box.x - box.w / 2) / T); gx <= Math.floor((box.x + box.w / 2) / T); gx++) for (let gy = Math.floor((box.y - box.h) / T); gy <= Math.floor(box.y / T); gy++) {
       if (tile(gx, gy) === 'X' && !save.broken[tkey(gx, gy)]) { clearSmog(gx, gy); hitAny = true }
     }
@@ -202,8 +227,8 @@ export function createSkydeep(save, emit, opts = {}) {
   }
   function breakChunk(gx, gy, ch, msg) {
     const todo = [[gx, gy]]
-    while (todo.length) { const [x, y] = todo.pop(); if (tile(x, y) !== ch || save.broken[tkey(x, y)]) continue; save.broken[tkey(x, y)] = true; burst(x * T + 16, y * T + 16, ch === 'k' ? '#6a4434' : '#c8c8d4', 4, 3.5, 3); todo.push([x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]) }
-    S.shake = 12; emit({ type: 'sfx', s: ch === 'k' ? 'rip' : 'clank' }); say(msg, 110); write()
+    while (todo.length) { const [x, y] = todo.pop(); if (tile(x, y) !== ch || save.broken[tkey(x, y)]) continue; save.broken[tkey(x, y)] = true; burst(x * T + 16, y * T + 16, ch === 'k' ? '#6a4434' : ch === 'V' ? '#6a3a8a' : '#c8c8d4', 4, 3.5, 3); todo.push([x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]) }
+    S.shake = 12; emit({ type: 'sfx', s: ch === 'D' ? 'clank' : 'rip' }); say(msg, 110); write()
   }
   function powerRod(it) {
     it.on = true; burst(it.x, it.y - 40, '#ffe040', 20, 4); emit({ type: 'sfx', s: 'zap' })
@@ -241,6 +266,12 @@ export function createSkydeep(save, emit, opts = {}) {
       else if (b.lean < 0.5) { d *= 0.15; if (!S.tipShown.high) { S.tipShown.high = true; say('His head is way up in the clouds. Wait for him to slam his fist and LEAN down!', 160) } }
       else d *= 2.5
     }
+    if (b.kind === 'brother') {
+      if (o.spirit && b.barkT <= 0 && b.barkCd > 0 && !S.tipShown.regrow) { S.tipShown.regrow = true; say('His bark grew back, EXTRA hard! Dodge for a bit… when it starts to glow and crack, blow it off again!', 160) }
+      if (o.spirit && b.barkT <= 0 && b.barkCd <= 0) { b.barkT = 180; burst(b.x - 20, b.y - 100, '#8a5a3a', 30, 6, 4); emit({ type: 'sfx', s: 'rip' }); S.shake = 14; say('CRACK! Your sky-spirit wind rips his bark right off! Hit him NOW!', 120) }
+      if (b.barkT > 0) d *= 1
+      else { d *= 0.15; if (!S.tipShown.bark && !o.reflect) { S.tipShown.bark = true; say('His bark is SO thick! Turn into a SKY SPIRIT (G) and blow it off. Or blow his thorn seeds right back at him!', 200) } }
+    }
     if (o.reflect) d = Math.max(d, 3)
     b.hp -= d; b.flash = 6; emit({ type: 'sfx', s: 'hit' })
     if (b.hp <= 0) bossDown()
@@ -256,6 +287,7 @@ export function createSkydeep(save, emit, opts = {}) {
     if (b.kind === 'captain') { save.part1 = true; save.wings.dragon = true; emit({ type: 'part1' }) }
     if (b.kind === 'serpent') say('The Smog Serpent unravels into a long ribbon of smoke and blows away. The smoke wall is gone!', 200)
     if (b.kind === 'giant') { save.part2 = true; S.strikes = []; emit({ type: 'part2' }) }
+    if (b.kind === 'brother') { save.part3 = true; S.spikes = []; S.pull = 0; S.enemies = []; say('The roots shake… and shrink… and SHRINK…', 200); emit({ type: 'part3' }) }
     write()
   }
   function lightChime(it) {
@@ -286,7 +318,10 @@ export function createSkydeep(save, emit, opts = {}) {
     if (I.ridePressed) toggleWhale()
     if (I.spinPressed) startSpin()
     if (I.boltPressed) callLightning()
+    if (I.spiritPressed) toggleSpirit()
+    if (!p.spirit) S.spiritE = Math.min(100, S.spiritE + 0.35)
     for (const k of ['spinCd', 'zapCd']) if (p[k] > 0) p[k]--
+    if (p.spirit) return stepSpirit(I)
     if (p.ride === 'whale') return stepWhale(I)
 
     const target = (I.right - I.left) * Wg.speed
@@ -294,6 +329,7 @@ export function createSkydeep(save, emit, opts = {}) {
     // a headwind blows you backwards (too strong for a little sky kid!)
     if (S.room.headwind) { p.vx += S.room.headwind * 0.25; if (S.t % 3 === 0) S.parts.push({ x: W + 10, y: Math.random() * H, vx: -14 - Math.random() * 6, vy: 0, life: 80, color: 'rgba(255,255,255,0.6)', r: 1.5, z: true }) }
     if (S.gale > 0) p.vx -= 0.9
+    if (S.pull) p.vx += S.pull
     if (I.right && !I.left) p.face = 1; if (I.left && !I.right) p.face = -1
     if (p.vy >= 0) p.boostUp = false
     p.vy = Math.min(11, p.vy + (p.vy < 0 && !I.jump && !p.boostUp ? 1.05 : 0.55))
@@ -318,6 +354,7 @@ export function createSkydeep(save, emit, opts = {}) {
   // the wind whale: big, slow and strong. It flies anywhere, and NO wind can push it around
   function toggleWhale() {
     const p = S.p
+    if (p.spirit) return say('Sky spirits don\'t need a whale. You ARE the wind!', 80)
     if (p.ride === 'whale') { p.ride = null; p.w = 18; p.h = 26; puff(p.x, p.y - 30, 16); emit({ type: 'sfx', s: 'whale' }); return }
     if (!save.whale) { if (!S.tipShown.noWhale) { S.tipShown.noWhale = true; say('You don\'t have a big friend to ride… yet.', 90) } return }
     for (const dx of [-46, 0, 46]) if (solidAt(p.x + dx, p.y - 52) || solidAt(p.x + dx, p.y - 26)) return say('Not enough room for a whale here!', 70)
@@ -335,6 +372,30 @@ export function createSkydeep(save, emit, opts = {}) {
     if (I.attackPressed && p.gustCd <= 0) gust(true)
     if (p.atk > 0) p.atk--
     stepSpin()
+    edges()
+  }
+  // SKY SPIRIT: glowing, flying free, made of wind and light
+  function toggleSpirit() {
+    const p = S.p
+    if (!save.powers.spirit) return
+    if (p.spirit) return endSpirit()
+    if (S.spiritE < 25) { if (!S.tipShown.lowSpirit) { S.tipShown.lowSpirit = true; say('Your sky-spirit glow needs to fill up a little more!', 80) } return }
+    if (p.ride) toggleWhale()
+    p.spirit = true; S.flash = 6; burst(p.x, p.y - 14, '#cfefff', 24, 5); emit({ type: 'sfx', s: 'spirit' })
+  }
+  function endSpirit() { const p = S.p; p.spirit = false; p.vy = Math.min(p.vy, 0); p.flaps = maxFlaps(); puff(p.x, p.y - 14, 12, 'rgba(200,240,255,0.8)'); emit({ type: 'sfx', s: 'unspirit' }) }
+  function stepSpirit(I) {
+    const p = S.p
+    S.spiritE -= 0.18; if (S.spiritE <= 0) { S.spiritE = 0; endSpirit(); edges(); return }
+    p.vx += ((I.right - I.left) * 5.5 - p.vx) * 0.2
+    p.vy += (((I.down ? 1 : 0) - (I.up || I.jump ? 1 : 0)) * 5 - p.vy) * 0.2
+    if (S.pull) p.vx += S.pull * 0.5
+    if (I.right && !I.left) p.face = 1; if (I.left && !I.right) p.face = -1
+    moveBox(p, I.down)
+    p.flaps = maxFlaps(); p.gliding = false
+    if (p.ground && !p.onCloud) p.safe = { x: p.x, y: p.y }
+    if (S.t % 2 === 0) S.parts.push({ x: p.x + (Math.random() - 0.5) * 16, y: p.y - 14 + (Math.random() - 0.5) * 16, vx: -p.vx * 0.3, vy: -p.vy * 0.3, life: 24, color: `hsla(${180 + Math.random() * 40},100%,85%,0.9)`, r: 2.5, z: true })
+    stepGust(I); stepSpin()
     edges()
   }
   // TORNADO SPIN
@@ -369,6 +430,7 @@ export function createSkydeep(save, emit, opts = {}) {
   // the wind gust: tap X for a quick gust, HOLD X and let go for a BIG gust
   function stepGust(I) {
     const p = S.p
+    if (I.attackPressed && p.gustCd <= 0 && p.spirit) { gust(true); p.charge = 0; return }
     if (I.attackPressed && p.gustCd <= 0) { gust(false); p.charge = 1 }
     else if (I.attack && p.charge > 0) { p.charge++; if (p.charge === 40) { emit({ type: 'sfx', s: 'charged' }); puff(p.x, p.y - 14, 6) } }
     if (!I.attack && p.charge > 0) { if (p.charge >= 40) gust(true); p.charge = 0 }
@@ -379,7 +441,7 @@ export function createSkydeep(save, emit, opts = {}) {
     const len = big ? 250 : 110, hgt = big ? 90 : 56
     const box = { x: p.x + p.face * (len / 2 + 6), y: p.y - p.h / 2 + hgt / 2, w: len, h: hgt }
     S.gusts.push({ x: p.x + p.face * 10, y: p.y - p.h / 2, dir: p.face, len, life: big ? 22 : 14, max: big ? 22 : 14, big })
-    hitThings(box, (big ? 2.5 : 1) * gustDmg(), 'g' + p.swing, { push: big ? 12 : 6, dir: p.face, big })
+    hitThings(box, (big ? 2.5 : 1) * gustDmg() * (p.spirit ? 1.3 : 1), 'g' + p.swing, { push: big ? 12 : 6, dir: p.face, big, spirit: p.spirit })
     // gusts blow enemy shots right back where they came from
     for (const s of S.shots) if (!s.mine && !s.cannon && overlap(box, { x: s.x, y: s.y + s.r, w: s.r * 2, h: s.r * 2 })) {
       s.mine = true; s.id = 'r' + (++S.shotN); s.reflect = true; s.life = 140
@@ -460,6 +522,7 @@ export function createSkydeep(save, emit, opts = {}) {
     if (b.kind === 'guardian') stepGuardian(b, p)
     else if (b.kind === 'captain') stepCaptain(b, p)
     else if (b.kind === 'serpent') stepSerpent(b, p)
+    else if (b.kind === 'brother') stepBrother(b, p)
     else stepGiant(b, p)
     if (S.boss === b && !b.smoke && b.kind !== 'giant' && overlap(b, p)) hurt(1, b.x)
   }
@@ -565,6 +628,50 @@ export function createSkydeep(save, emit, opts = {}) {
     }
   }
 
+  // GNARLROOT'S BIG BROTHER: a giant tree-face at the very bottom of the roots.
+  // Root spikes, thorn seeds (blow them back!), breathing IN, root grabbers… and his bark
+  // is so thick only a SKY SPIRIT's wind can crack it.
+  function stepBrother(b, p) {
+    const floor = b.floor
+    if (b.barkT > 0) { b.barkT--; if (b.barkT === 0) { b.barkCd = 200; puff(b.x - 30, b.floor - 140, 10, 'rgba(90,60,40,0.7)'); emit({ type: 'sfx', s: 'rustle' }) } } else if (b.barkCd > 0) b.barkCd--
+    const ph = b.hp < b.max / 3 ? 3 : b.hp < b.max * 2 / 3 ? 2 : 1
+    if (ph > b.phase) {
+      b.phase = ph; S.shake = 16; emit({ type: 'sfx', s: 'roar' })
+      if (ph === 2) say('"MY roots! MY sky! You can\'t HAVE them!" He\'s getting ANGRY!', 160)
+      if (ph === 3 && !S.family) S.family = { t: 0, x: -80, y: 60 }
+    }
+    if (b.act === 'idle') {
+      if (b.actT <= 0) { const opts = ['spikes', 'seeds']; if (b.phase >= 2) opts.push('inhale', 'grabbers'); const pick = opts.filter(o => o !== b.last); b.act = b.last = pick[Math.floor(Math.random() * pick.length)]; b.actT = { spikes: 70, seeds: 60, inhale: 150, grabbers: 40 }[b.act] }
+    } else if (b.act === 'spikes') {
+      if (b.actT === 60) { const n = b.phase >= 3 ? 5 : 3; for (let k = 0; k < n; k++) S.spikes.push({ x: Math.max(40, Math.min(b.x - 110, p.x + (k - (n - 1) / 2) * 110)), floor, warn: 45, up: 0 }); emit({ type: 'sfx', s: 'rustle' }) }
+      if (b.actT <= 0) { b.act = 'idle'; b.actT = b.phase >= 2 ? 45 : 65 }
+    } else if (b.act === 'seeds') {
+      const at = b.phase >= 2 ? [50, 40, 30, 20] : [50, 36, 22]
+      if (at.includes(b.actT)) { const sx = b.x - 50, sy = floor - 95, a = Math.atan2((p.y - 14) - sy, p.x - sx) + (Math.random() - 0.5) * 0.15; S.shots.push({ x: sx, y: sy, vx: Math.cos(a) * 4.6, vy: Math.sin(a) * 4.6, life: 200, r: 8, thorn: true }); emit({ type: 'sfx', s: 'throw' }) }
+      if (b.actT <= 0) { b.act = 'idle'; b.actT = 60 }
+    } else if (b.act === 'inhale') {
+      if (b.actT === 149) { say('He\'s breathing IN! Get AWAY from his mouth!', 100); emit({ type: 'sfx', s: 'whoosh' }) }
+      S.pull = b.actT > 12 ? 0.9 : 0
+      if (S.t % 2 === 0) { const y = 60 + Math.random() * (floor - 80); S.parts.push({ x: 20 + Math.random() * 300, y, vx: 10, vy: ((floor - 95) - y) / 50, life: 50, color: 'rgba(200,190,170,0.6)', r: 2, z: true }) }
+      if (b.actT === 10) { emit({ type: 'sfx', s: 'boom' }); S.shake = 12; if (p.x > b.x - 190) hurt(1, b.x) }
+      if (b.actT <= 0) { S.pull = 0; b.act = 'idle'; b.actT = 60 }
+    } else if (b.act === 'grabbers') {
+      if (b.actT === 30 && S.enemies.filter(e => e.summoned).length < 3) for (let k = 0; k < 2; k++) { const e = makeEnemy('g', 100 + Math.random() * (b.x - 260), floor); e.summoned = true; S.enemies.push(e) }
+      if (b.actT <= 0) { b.act = 'idle'; b.actT = 50 }
+    }
+    // phase 3: the whole family flies down to help!
+    const F = S.family
+    if (F) {
+      F.t++; F.x += (150 - F.x) * 0.04; F.y += (150 + Math.sin(F.t * 0.05) * 12 - F.y) * 0.04
+      if (F.t === 40) { say('Mom, Grandma Nimbus and Breeze come flying down out of the dark! "NOBODY grabs OUR sky!"', 220); emit({ type: 'sfx', s: 'chime' }); emit({ type: 'family' }) }
+      if (F.t === 150 || (F.t > 150 && F.t % 260 === 0)) {
+        S.gusts.push({ x: F.x + 30, y: F.y - 20, dir: 1, len: Math.max(200, b.x - F.x - 60), life: 30, max: 30, big: true })
+        b.barkT = Math.max(b.barkT, F.t === 150 ? 420 : 200); emit({ type: 'sfx', s: 'bigGust' }); S.shake = 10
+        if (F.t === 150) say('"All together now… BLOW!" The whole family blows at once, and his bark goes FLYING!', 160)
+      }
+    }
+  }
+
   // ── shots, gusts, clouds, items ──
   function explode(s, mine) {
     s.life = 0; S.shake = Math.max(S.shake, 8); emit({ type: 'sfx', s: 'boom' }); ring(s.x, s.y, 50, 'rgba(255,190,90,0.9)'); burst(s.x, s.y, '#ffb040', 16, 4); puff(s.x, s.y, 6, 'rgba(80,80,90,0.6)')
@@ -605,6 +712,12 @@ export function createSkydeep(save, emit, opts = {}) {
     S.strikes = S.strikes.filter(z => z.warn > 0 || z.life > 0)
     if (S.room.lightning && --S.zapT <= 0) { S.zapT = 90 + Math.random() * 50; S.zapN = (S.zapN || 0) + 1; S.strikes.push({ x: Math.max(30, Math.min(W - 30, p.x + (S.zapN % 2 ? 0 : (Math.random() - 0.5) * 300))), warn: 50, life: 14, max: 14, hazard: true }) }
     if (S.gale > 0 && !S.boss) S.gale = 0
+    if (!S.boss) S.pull = 0
+    for (const k of S.spikes) {
+      if (k.warn > 0) { k.warn--; if (k.warn === 0) { emit({ type: 'sfx', s: 'rip' }); S.shake = Math.max(S.shake, 5) } continue }
+      k.up++; if (k.up < 16 && Math.abs(p.x - k.x) < 22 && p.y > k.floor - 80) hurt(1, k.x)
+    }
+    S.spikes = S.spikes.filter(k => k.warn > 0 || k.up < 40)
     if (S.gale > 0 && S.t % 2 === 0) S.parts.push({ x: W - 100, y: Math.random() * H * 0.8, vx: -16, vy: 0, life: 60, color: 'rgba(255,255,255,0.6)', r: 1.5, z: true })
     for (const [k, c] of S.clouds) { c.life--; if (c.life <= 0) { S.clouds.delete(k); puff(c.gx * T + 16, c.gy * T + 8, 3) } }
     for (const q of S.fx) { q.t++; q.life-- }
@@ -623,6 +736,8 @@ export function createSkydeep(save, emit, opts = {}) {
       if (it.kind === 'bird' && it.free && touch) { it.gone = true; save.bolt = true; S.bolt = { x: it.x, y: it.y - 30, t: 0, zap: null }; unlockPower('lightning') }
       if (it.kind === 'cogNpc' && touch) { it.gone = true; save.cog = true; initPals(); emit({ type: 'sfx', s: 'unlock' }); emit({ type: 'cog' }); write() }
       if (it.kind === 'fenNpc' && touch) { it.gone = true; save.fen = true; initPals(); emit({ type: 'sfx', s: 'unlock' }); emit({ type: 'fen' }); write() }
+      if (it.kind === 'snare' && !save.powers.spirit && !S.cut && p.ground && Math.abs(p.x - it.x) < 200) { S.cut = { kind: 'snare', t: 0, x: p.x, y: p.y } }
+      if (it.kind === 'family' && !save.farewell && Math.abs(p.x - it.x) < 70) { save.farewell = true; emit({ type: 'farewell' }); emit({ type: 'sfx', s: 'talk' }); write() }
       if (it.kind === 'flurryNpc' && touch) { it.gone = true; save.flurry = true; S.flurry = { x: it.x, y: it.y - 30, t: 0 }; emit({ type: 'sfx', s: 'unlock' }); emit({ type: 'flurry' }); write() }
       if (it.kind === 'sheep') {
         it.t++; if (it.squish > 0) it.squish--
@@ -641,6 +756,8 @@ export function createSkydeep(save, emit, opts = {}) {
         if (it.kind === 'shop') { emit({ type: 'shop', line: NIMBUS_LINES[(save.talked++) % NIMBUS_LINES.length] }); emit({ type: 'sfx', s: 'talk' }) }
         if (it.kind === 'rod' && !it.on) say(save.powers.lightning ? 'An old lightning rod. Zap it with LIGHTNING (E)!' : 'An old lightning rod. It needs a REAL bolt of lightning…', 120)
         if (it.kind === 'whaleNpc' && !it.free) say('The whale moans a long, sad WHOOOOM. Break the glowing root knots!', 120)
+        if (it.kind === 'family') { say(FAMILY_LINES[(save.talked++) % FAMILY_LINES.length], 200); emit({ type: 'sfx', s: 'talk' }) }
+        if (it.kind === 'sapling') { say('Little Gnarl: "' + SAPLING_LINES[(save.talked++) % SAPLING_LINES.length] + '"', 200); emit({ type: 'sfx', s: 'talk' }) }
         if (it.kind === 'mom') { say('Mom: "' + MOM_LINES[(save.talked++) % MOM_LINES.length] + '"', 240); emit({ type: 'sfx', s: 'talk' }) }
       }
     }
@@ -727,6 +844,21 @@ export function createSkydeep(save, emit, opts = {}) {
     }
   }
 
+  // the root snare: the roots grab Zephyr… and he becomes the sky itself
+  function stepCut() {
+    const c = S.cut, p = S.p
+    c.t++; p.x = c.x; p.y = c.y; p.vx = p.vy = 0; p.spin = 0; p.charge = 0
+    if (c.t === 1) { say('Roots burst up out of the dark and WRAP around Zephyr!', 200); emit({ type: 'sfx', s: 'rustle' }); S.shake = 14 }
+    if (c.t === 100) { say('They\'re pulling him DOWN… it\'s so dark… he can\'t even move his wings…', 200); emit({ type: 'sfx', s: 'rustle' }) }
+    if (c.t === 200) emit({ type: 'spirit' })
+    if (c.t >= 210) {
+      S.cut = null; save.powers.spirit = true; S.spiritE = 100; p.spirit = true
+      S.flash = 20; S.shake = 12; burst(p.x, p.y - 14, '#cfefff', 40, 6); ring(p.x, p.y - 14, 160, 'rgba(200,240,255,0.9)', 40); emit({ type: 'sfx', s: 'spirit' })
+      say('You\'re a SKY SPIRIT! ✨ Press X: your wind can break the dark roots now! (Press G to turn it on and off.)', 320); write()
+    }
+  }
+  function goHome() { S.p = null; loadRoom('nest'); S.p.hp = maxHp(); write() }
+
   function step(I) {
     if (S.paused) return
     S.t++
@@ -735,6 +867,7 @@ export function createSkydeep(save, emit, opts = {}) {
     for (const q of S.parts) { q.x += q.vx; q.y += q.vy; q.vy += q.z ? 0 : 0.08; q.life-- }
     S.parts = S.parts.filter(q => q.life > 0)
     if (S.over) return
+    if (S.cut) { stepCut(); return }
     const room = S.roomId
     stepPlayer(I)
     if (S.roomId !== room) return
@@ -742,5 +875,5 @@ export function createSkydeep(save, emit, opts = {}) {
   }
 
   loadRoom(save.room, null, save.spawn?.room === save.room ? save.spawn.x : undefined, save.spawn?.room === save.room ? save.spawn.y : undefined)
-  return { S, step, respawn, warp, write, buyUpgrade, buyColor, setWings, setColor, maxHp, maxFlaps, loadRoom, tileAt: tile, isSolid, cloudAt, unlockPower, giveWings, toggleWhale }
+  return { S, step, respawn, warp, write, buyUpgrade, buyColor, setWings, setColor, maxHp, maxFlaps, loadRoom, tileAt: tile, isSolid, cloudAt, unlockPower, giveWings, toggleWhale, toggleSpirit, goHome }
 }

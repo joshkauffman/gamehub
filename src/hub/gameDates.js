@@ -59,6 +59,7 @@ export const GAME_DATES = {
   'ship-captain-crew': { added: '2026-09-12', updated: '2026-09-13' },
   'shirby-and-the-forgotten-place': { added: '2026-09-07', updated: '2026-12-05' },
   'simpsons-tcg': { added: '2026-07-11', updated: '2026-11-28' },
+  'skydeep': { added: '2026-12-21', updated: '2026-12-21' },
   'snack-squad': { added: '2026-09-06', updated: '2026-12-06' },
   'snake-clash': { added: '2026-07-11', updated: '2026-11-28' },
   'soggy-sock': { added: '2026-11-28', updated: '2026-12-06' },

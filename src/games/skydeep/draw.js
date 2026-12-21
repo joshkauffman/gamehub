@@ -8,6 +8,8 @@ const THEMES = {
   roots: { sky: ['#6a6aa8', '#e8b8a0'], far: 'rgba(255,240,230,0.4)', isle: '#8a7aa8', grass: '#7ac85a', grass2: '#5aa84a', dirt: '#8a5a3a', dirt2: '#6a4228', under: '#5a3a24', roots: true },
   smog: { sky: ['#6a6a78', '#b0a898'], far: 'rgba(200,195,185,0.5)', isle: '#7a7a80', grass: '#8aa86a', grass2: '#6a8a52', dirt: '#7a6048', dirt2: '#5e4836', under: '#4e3a2c', smog: true },
   ship: { sky: ['#5aa8f0', '#cfeaff'], far: 'rgba(255,255,255,0.55)', isle: '#7ab0d8', grass: '#b8864a', grass2: '#9a6a3a', dirt: '#8a5a32', dirt2: '#6a4224', under: '#5a3a20', planks: true },
+  deep: { sky: ['#140c18', '#3a2430'], far: 'rgba(120,90,110,0.25)', isle: '#2a1e28', grass: '#5a7a4a', grass2: '#44603a', dirt: '#4a3428', dirt2: '#3a281e', under: '#2a1c14', roots: true, deep: true },
+  ice: { sky: ['#7aa8d8', '#e8f4ff'], far: 'rgba(255,255,255,0.5)', isle: '#a8c8e8', grass: '#f4faff', grass2: '#c8e0f4', dirt: '#8aa8c8', dirt2: '#6a88a8', under: '#4a6888', roots: true },
   storm: { sky: ['#2a3450', '#7a86a0'], far: 'rgba(150,160,185,0.45)', isle: '#4a5670', grass: '#5a9a6a', grass2: '#447a52', dirt: '#6a5a4a', dirt2: '#524436', under: '#3e3228', storm: true },
 }
 function rnd(seed) { let s = seed; return () => { s = (s * 16807) % 2147483647; return s / 2147483647 } }
@@ -28,14 +30,15 @@ function roomCanvas(R) {
   const bg = cache.bg || document.createElement('canvas'), fg = cache.fg || document.createElement('canvas'); bg.width = fg.width = W; bg.height = fg.height = H
   let g = bg.getContext('2d'); const th = THEMES[S.room.theme] || THEMES.sky, r = rnd(hash(S.roomId))
   const grad = g.createLinearGradient(0, 0, 0, H); grad.addColorStop(0, th.sky[0]); grad.addColorStop(1, th.sky[1]); g.fillStyle = grad; g.fillRect(0, 0, W, H)
-  g.fillStyle = 'rgba(255,250,220,0.5)'; circle(g, 120 + r() * 700, 70, 40)
+  if (th.deep) { for (let i = 0; i < 40; i++) { g.fillStyle = `rgba(${150 + r() * 100},255,${120 + r() * 80},${0.15 + r() * 0.35})`; circle(g, r() * W, r() * H, 1 + r() * 2.5) } }
+  else { g.fillStyle = 'rgba(255,250,220,0.5)'; circle(g, 120 + r() * 700, 70, 40) }
   // far-off floating islands
-  for (let i = 0; i < 7; i++) {
+  for (let i = 0; i < (th.deep ? 0 : 7); i++) {
     const x = r() * W, y = 120 + r() * 280, w = 40 + r() * 90
     g.fillStyle = th.isle; g.beginPath(); g.moveTo(x, y); g.lineTo(x + w, y); g.lineTo(x + w * 0.6, y + w * 0.5); g.lineTo(x + w * 0.3, y + w * 0.4); g.closePath(); g.fill()
     g.fillStyle = 'rgba(255,255,255,0.25)'; g.fillRect(x, y - 3, w, 4)
   }
-  for (let i = 0; i < 6; i++) cloudShape(g, r() * W - 60, 60 + r() * 380, 90 + r() * 120, th.far)
+  for (let i = 0; i < (th.deep ? 0 : 6); i++) cloudShape(g, r() * W - 60, 60 + r() * 380, 90 + r() * 120, th.far)
   if (th.roots) for (let i = 0; i < 5; i++) {
     // GIANT roots reaching up from far, far below
     const x0 = 60 + i * 200 + r() * 80
@@ -89,6 +92,11 @@ function roomCanvas(R) {
       for (let k = 0; k < 3; k++) { g.beginPath(); g.moveTo(x + r() * T, y); g.bezierCurveTo(x + r() * T, y + 10, x + r() * T, y + 22, x + r() * T, y + T); g.stroke() }
       g.strokeStyle = '#2a1a14'; g.lineWidth = 2; g.beginPath(); g.moveTo(x, y + r() * T); g.quadraticCurveTo(x + 16, y + r() * T, x + T, y + r() * T); g.stroke()
       g.fillStyle = '#c8b8a0'; for (let k = 0; k < 2; k++) { const tx = x + 4 + r() * 22, ty = y + 4 + r() * 22; g.beginPath(); g.moveTo(tx, ty); g.lineTo(tx + 3, ty - 5); g.lineTo(tx + 6, ty); g.fill() }
+    } else if (c === 'V' && !broken) {
+      // dark roots: black-purple, with glowing veins. Only a SKY SPIRIT's wind breaks them
+      g.fillStyle = '#1e1226'; g.fillRect(x, y, T, T)
+      g.strokeStyle = '#3a2448'; g.lineWidth = 5; g.lineCap = 'round'; for (let k = 0; k < 2; k++) { g.beginPath(); g.moveTo(x + r() * T, y); g.quadraticCurveTo(x + r() * T, y + 16, x + r() * T, y + T); g.stroke() }
+      g.strokeStyle = 'rgba(190,120,255,0.7)'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(x + 4, y + r() * T); g.lineTo(x + 14, y + r() * T); g.lineTo(x + 28, y + r() * T); g.stroke()
     } else if (c === 'D' && !broken) {
       // the big metal door of Cog's workshop
       g.fillStyle = '#6a6a78'; g.fillRect(x, y, T, T); g.fillStyle = '#8a8a9a'; g.fillRect(x + 2, y + 2, T - 4, T - 4)
@@ -103,7 +111,7 @@ function roomCanvas(R) {
 }
 
 // ── wings: shape + colour ──
-function wingColor(id, t, k = 0) { const c = COLORS[id]?.hex || '#ffffff'; return c === 'rainbow' ? `hsl(${(t * 3 + k * 60) % 360},90%,72%)` : c }
+function wingColor(id, t, k = 0) { if (id === 'spirit') return `hsla(${185 + Math.sin(t * 0.1 + k) * 25},100%,${82 + k * 2}%,0.85)`; const c = COLORS[id]?.hex || '#ffffff'; return c === 'rainbow' ? `hsl(${(t * 3 + k * 60) % 360},90%,72%)` : c }
 export function drawWings(g, shape, color, t, spread, scale = 1) {
   // drawn around (0,0) = the shoulders; spread 0 = folded, 1 = wide open
   for (const s of [-1, 1]) {
@@ -119,6 +127,9 @@ export function drawWings(g, shape, color, t, spread, scale = 1) {
       g.fillStyle = c(0); g.beginPath(); g.moveTo(0, 0); g.lineTo(-8, -20); g.lineTo(-30, -18); g.lineTo(-24, -8); g.lineTo(-30, 0); g.lineTo(-20, 2); g.lineTo(-22, 10); g.lineTo(0, 6); g.fill()
       g.fillStyle = 'rgba(0,0,0,0.2)'; g.beginPath(); g.moveTo(-8, -20); g.lineTo(-10, -26); g.lineTo(-12, -19); g.fill()
       g.strokeStyle = 'rgba(0,0,0,0.3)'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(-8, -20); g.lineTo(-20, 2); g.moveTo(-8, -20); g.lineTo(-24, -8); g.stroke()
+    } else if (shape === 'phoenix') {
+      for (let k = 0; k < 5; k++) { const a = -0.5 + k * 0.28, L = 30 - k * 3; g.save(); g.rotate(a); g.fillStyle = c(k); g.beginPath(); g.ellipse(-L / 2, 0, L / 2, 4, 0, 0, 7); g.fill(); g.fillStyle = k % 2 ? '#ff6a2a' : '#ffb040'; g.beginPath(); g.ellipse(-L + 3, 0, 5, 3.5, 0, 0, 7); g.fill(); g.restore() }
+      g.fillStyle = 'rgba(255,190,80,0.35)'; circle(g, -18, 2, 8 + Math.sin(t * 0.3) * 2)
     } else {
       g.fillStyle = c(0); g.beginPath(); g.ellipse(-14, -4, 17, 7, -0.2, 0, 7); g.fill()
       g.fillStyle = c(1); for (let k = 0; k < 4; k++) { g.beginPath(); g.ellipse(-8 - k * 6, 3 + k * 1.5, 4, 7, 0.3, 0, 7); g.fill() }
@@ -255,6 +266,57 @@ function drawGiant(g, b, t) {
   g.restore()
 }
 
+function drawBrother(g, b, t) {
+  const fl = b.floor, x = b.x, open = b.barkT > 0, angry = b.phase >= 3
+  g.save(); if (b.flash > 0) g.globalAlpha = 0.8
+  // the giant trunk, filling the right side of the cave
+  g.fillStyle = angry ? '#4a2420' : '#3a2620'
+  g.beginPath(); g.moveTo(x - 110, fl); g.bezierCurveTo(x - 80, fl - 140, x - 130, fl - 260, x - 70, 0); g.lineTo(W, 0); g.lineTo(W, fl); g.fill()
+  g.strokeStyle = '#2a1a14'; g.lineWidth = 3; for (let k = 0; k < 6; k++) { g.beginPath(); g.moveTo(x - 60 + k * 30, 0); g.bezierCurveTo(x - 80 + k * 30, 120, x - 40 + k * 30, 240, x - 70 + k * 30, fl); g.stroke() }
+  // roots spreading along the floor
+  g.strokeStyle = '#3a2620'; g.lineCap = 'round'; for (let k = 0; k < 3; k++) { g.lineWidth = 14 - k * 4; g.beginPath(); g.moveTo(x - 90, fl - 4); g.quadraticCurveTo(x - 200 - k * 60, fl - 20 - k * 6, x - 300 - k * 120, fl - 2); g.stroke() }
+  // thorny crown branches
+  g.strokeStyle = '#2a1a14'; g.lineWidth = 6; for (const [dx, a] of [[-70, -2.2], [-20, -1.9], [30, -1.5]]) { g.beginPath(); g.moveTo(x + dx, fl - 230); g.lineTo(x + dx + Math.cos(a) * 50, fl - 230 + Math.sin(a) * 50); g.stroke() }
+  // the face
+  const ey = fl - 150, breathe = b.act === 'inhale' ? 1 : b.act === 'seeds' ? 0.6 : 0.25
+  g.fillStyle = '#120a08'; g.beginPath(); g.ellipse(x - 30, fl - 85, 34, 14 + breathe * 22, 0, 0, 7); g.fill()
+  g.fillStyle = '#c8b8a0'; for (let k = 0; k < 5; k++) { g.beginPath(); g.moveTo(x - 58 + k * 13, fl - 85 - 12 - breathe * 18); g.lineTo(x - 52 + k * 13, fl - 85 - 2 - breathe * 10); g.lineTo(x - 46 + k * 13, fl - 85 - 12 - breathe * 18); g.fill() }
+  const eyeC = angry ? '#ff6a3a' : '#b8ff40'
+  for (const ex of [x - 60, x + 5]) { g.fillStyle = 'rgba(0,0,0,0.6)'; g.beginPath(); g.ellipse(ex, ey, 18, 11, 0, 0, 7); g.fill(); g.fillStyle = eyeC; g.beginPath(); g.ellipse(ex, ey, open ? 12 : 9, open ? 8 : 4, 0, 0, 7); g.fill() }
+  g.strokeStyle = '#120a08'; g.lineWidth = 6; g.beginPath(); g.moveTo(x - 82, ey - 26); g.lineTo(x - 42, ey - 16); g.moveTo(x + 27, ey - 30); g.lineTo(x - 12, ey - 18); g.stroke()
+  if (!open) {
+    // thick bark armour plates over the face
+    g.fillStyle = '#5a3a28'; g.strokeStyle = '#2a1a10'; g.lineWidth = 2
+    for (const [px, py, w, h] of [[-90, -200, 60, 40], [-28, -205, 62, 42], [-95, -130, 50, 34], [-40, -128, 56, 30], [20, -135, 40, 50]]) { g.beginPath(); g.moveTo(x + px, fl + py); g.lineTo(x + px + w, fl + py + 4); g.lineTo(x + px + w - 4, fl + py + h); g.lineTo(x + px + 3, fl + py + h - 3); g.closePath(); g.fill(); g.stroke() }
+    g.fillStyle = eyeC; g.fillRect(x - 70, ey - 2, 20, 3); g.fillRect(x - 5, ey - 2, 20, 3)
+    // ready to crack again: the bark plates glow at the edges
+    if (b.barkCd <= 0) { g.strokeStyle = `rgba(200,240,255,${0.35 + Math.sin(t * 0.25) * 0.3})`; g.lineWidth = 3; g.beginPath(); g.moveTo(x - 90, fl - 200); g.lineTo(x + 40, fl - 195); g.moveTo(x - 95, fl - 130); g.lineTo(x + 60, fl - 128); g.stroke() }
+  } else {
+    g.strokeStyle = `rgba(255,230,120,${0.6 + Math.sin(t * 0.4) * 0.3})`; g.lineWidth = 2.5
+    for (let k = 0; k < 6; k++) { const a = k * 1.05; g.beginPath(); g.moveTo(x - 30, fl - 130); g.lineTo(x - 30 + Math.cos(a) * 40, fl - 130 + Math.sin(a) * 40); g.lineTo(x - 30 + Math.cos(a + 0.3) * 80, fl - 130 + Math.sin(a + 0.3) * 80); g.stroke() }
+  }
+  g.restore()
+}
+function drawSpike(g, k, t) {
+  if (k.warn > 0) {
+    g.strokeStyle = `rgba(40,24,18,${0.5 + (k.warn % 8) / 16})`; g.lineWidth = 3; g.beginPath(); g.moveTo(k.x - 18, k.floor - 1); g.lineTo(k.x - 6, k.floor - 4); g.lineTo(k.x + 4, k.floor - 1); g.lineTo(k.x + 18, k.floor - 4); g.stroke()
+    g.fillStyle = '#6a4a30'; for (let j = 0; j < 3; j++) circle(g, k.x - 10 + j * 10, k.floor - 4 - ((t * 3 + j * 7) % 10), 2); return
+  }
+  const h = 76 * Math.min(1, k.up / 6) * (k.up > 30 ? (40 - k.up) / 10 : 1)
+  g.fillStyle = '#3a2620'; g.beginPath(); g.moveTo(k.x - 16, k.floor); g.lineTo(k.x - 3, k.floor - h); g.lineTo(k.x + 3, k.floor - h); g.lineTo(k.x + 16, k.floor); g.fill()
+  g.fillStyle = '#c8b8a0'; for (let j = 1; j < 4; j++) { const yy = k.floor - h * j / 4; g.beginPath(); g.moveTo(k.x + 6 - j, yy); g.lineTo(k.x + 14 - j, yy - 4); g.lineTo(k.x + 5 - j, yy - 6); g.fill() }
+}
+function drawFamily(g, x, y, t) {
+  drawAdult(g, x - 40, y + Math.sin(t * 0.07) * 4, t, 'nimbus'); drawAdult(g, x, y + Math.sin(t * 0.07 + 1) * 4, t, 'mom'); drawBreeze(g, x + 36, y - 6 + Math.sin(t * 0.07 + 2) * 4, t, true)
+}
+function drawSapling(g, x, y, t) {
+  g.fillStyle = '#c86a3a'; g.beginPath(); g.moveTo(x - 12, y - 18); g.lineTo(x + 12, y - 18); g.lineTo(x + 9, y); g.lineTo(x - 9, y); g.fill(); g.fillStyle = '#a8542a'; g.fillRect(x - 13, y - 20, 26, 4)
+  const sw = Math.sin(t * 0.04) * 2
+  g.strokeStyle = '#5a3a28'; g.lineWidth = 4; g.beginPath(); g.moveTo(x, y - 18); g.quadraticCurveTo(x + sw, y - 30, x + sw * 2, y - 40); g.stroke()
+  g.fillStyle = '#6ad86a'; circle(g, x + sw * 2 - 8, y - 42, 6); circle(g, x + sw * 2 + 7, y - 44, 6); circle(g, x + sw * 2, y - 50, 6)
+  g.fillStyle = '#1a1010'; g.fillRect(x - 5, y - 30, 3, 2); g.fillRect(x + 2, y - 30, 3, 2); g.strokeStyle = '#1a1010'; g.lineWidth = 1.2; g.beginPath(); g.arc(x, y - 22, 3, 3.6, 5.8); g.stroke()
+}
+
 function drawEnemy(g, e, t) {
   g.save(); g.translate(e.x, e.y); g.scale(e.face || 1, 1)
   if (e.inv > 0) g.globalAlpha = 0.6
@@ -286,6 +348,7 @@ function drawEnemy(g, e, t) {
 function drawBoss(g, b, t) {
   if (b.kind === 'serpent') return drawSerpent(g, b, t)
   if (b.kind === 'giant') return drawGiant(g, b, t)
+  if (b.kind === 'brother') return drawBrother(g, b, t)
   g.save(); g.translate(b.x, b.y); g.scale(b.face, 1)
   if (b.flash > 0) g.globalAlpha = 0.7
   if (b.kind === 'guardian') {
@@ -365,7 +428,9 @@ function drawItem(g, it, t, S) {
     drawFlurry(g, it.x, it.y - 4, -1, t, null)
     g.strokeStyle = '#4a3024'; g.lineWidth = 5; g.lineCap = 'round'; g.beginPath(); g.moveTo(it.x - 20, it.y); g.quadraticCurveTo(it.x, it.y - 30, it.x + 18, it.y - 8); g.moveTo(it.x + 16, it.y); g.quadraticCurveTo(it.x - 4, it.y - 24, it.x - 14, it.y - 30); g.stroke()
     label(g, 'Zephyr! Help, I\'m stuck!', it.x, it.y - 46)
-  } else if (it.kind === 'knot') {
+  } else if (it.kind === 'family') { drawFamily(g, it.x, it.y, t); label(g, it.near ? '↑ talk' : 'Your family came to see you off!', it.x, it.y - 70) }
+  else if (it.kind === 'sapling') { drawSapling(g, it.x, it.y, t); label(g, it.near ? '↑ talk' : 'Little Gnarl', it.x, it.y - 60) }
+  else if (it.kind === 'knot') {
     // a glowing knot of root, holding the whale down
     const wh = S.items.find(i => i.kind === 'whaleNpc')
     if (wh) { g.strokeStyle = '#4a3024'; g.lineWidth = 6; g.lineCap = 'round'; g.beginPath(); g.moveTo(it.x, it.y); g.quadraticCurveTo((it.x + wh.x) / 2, Math.max(it.y, wh.y) + 30, wh.x, wh.y - 26); g.stroke() }
@@ -407,7 +472,9 @@ function drawSmog(g, S, t) {
   d.globalCompositeOperation = 'source-over'; d.clearRect(0, 0, W, H); d.fillStyle = `rgba(70,66,64,${a})`; d.fillRect(0, 0, W, H)
   d.globalCompositeOperation = 'destination-out'
   const hole = (x, y, r, k = 1) => { if (!Number.isFinite(x + y + r)) return; const gr = d.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, `rgba(0,0,0,${k})`); gr.addColorStop(1, 'rgba(0,0,0,0)'); d.fillStyle = gr; d.beginPath(); d.arc(x, y, r, 0, 7); d.fill() }
-  hole(p.x, p.y - 16, 220)
+  hole(p.x, p.y - 16, p.spirit ? 360 : 220)
+  if (S.family) hole(S.family.x, S.family.y - 30, 200, 0.9)
+  if (S.boss?.kind === 'brother') hole(S.boss.x - 30, S.boss.floor - 150, 120, S.boss.barkT > 0 ? 0.8 : 0.4)
   for (const gu of S.gusts) hole(gu.x + gu.dir * gu.len / 2, gu.y, gu.len * 0.8, gu.life / gu.max)
   if (S.flurry) hole(S.flurry.x, S.flurry.y, 100, 0.8)
   if (S.bolt) hole(S.bolt.x, S.bolt.y, 130, 0.9)
@@ -431,19 +498,22 @@ export function draw(g, R, t) {
   if (S.room.boss && !sv.bosses[S.room.boss]) for (let gy = 0; gy < ROWS; gy++) for (let gx = 0; gx < COLS; gx++) if (R.tileAt(gx, gy) === 'G') { g.fillStyle = 'rgba(70,66,64,0.75)'; for (let k = 0; k < 3; k++) circle(g, gx * T + 16 + Math.sin(t * 0.05 + gy + k) * 6, gy * T + 8 + k * 9, 12) }
   // clouds you made
   for (const c of S.clouds.values()) { const a = c.life < 60 ? c.life / 60 : 1; cloudShape(g, c.gx * T - 2, c.gy * T + 9, T + 4, `rgba(255,255,255,${0.95 * a})`) }
-  if (S.boss?.kind === 'giant') drawBoss(g, S.boss, t)
+  if (S.boss?.kind === 'giant' || S.boss?.kind === 'brother') drawBoss(g, S.boss, t)
+  for (const k of S.spikes) drawSpike(g, k, t)
   // lightning warnings flicker on the ground first
   const groundY = (x) => { const gx = Math.floor(x / T); for (let gy = 0; gy < ROWS; gy++) { const c = R.tileAt(gx, gy); if (R.isSolid(c, gx, gy) || c === '=') return gy * T } return H }
   for (const z of S.strikes) if (z.warn > 0) { const gy = groundY(z.x), on = Math.floor(z.warn / 5) % 2; g.fillStyle = `rgba(255,240,140,${on ? 0.55 : 0.2})`; g.beginPath(); g.ellipse(z.x, gy, 26, 7, 0, 0, 7); g.fill(); g.fillStyle = 'rgba(255,240,140,0.08)'; g.fillRect(z.x - 20, 0, 40, gy) }
   for (const it of S.items) drawItem(g, it, t, S)
   for (const e of S.enemies) drawEnemy(g, e, t)
-  if (S.boss && S.boss.kind !== 'giant') drawBoss(g, S.boss, t)
+  if (S.boss && S.boss.kind !== 'giant' && S.boss.kind !== 'brother') drawBoss(g, S.boss, t)
+  if (S.family) drawFamily(g, S.family.x, S.family.y, t)
   for (const w of S.waves) { g.fillStyle = 'rgba(90,86,96,0.85)'; circle(g, w.x, w.y - 10, 12); circle(g, w.x - w.dir * 10, w.y - 6, 8) }
   for (const s of S.shots) {
     if (s.warn > 0) { g.strokeStyle = `rgba(255,80,60,${0.3 + (s.warn % 10) / 25})`; g.lineWidth = 2; g.setLineDash([8, 6]); g.beginPath(); g.moveTo(0, s.y); g.lineTo(W, s.y); g.stroke(); g.setLineDash([]); continue }
     if (s.bomb) { g.fillStyle = '#1a1a22'; circle(g, s.x, s.y, s.r); g.fillStyle = s.fuse % 6 < 3 ? '#ffe040' : '#ff6a2a'; circle(g, s.x + 3, s.y - s.r - 2, 2.5); if (s.mine) { g.strokeStyle = 'rgba(255,255,255,0.7)'; g.lineWidth = 2; g.beginPath(); g.arc(s.x, s.y, s.r + 4, 0, 7); g.stroke() } continue }
     if (s.smoke) { g.fillStyle = s.mine ? 'rgba(200,220,255,0.85)' : 'rgba(80,76,84,0.9)'; circle(g, s.x, s.y, s.r); circle(g, s.x - 5, s.y - 4, s.r * 0.6); continue }
     if (s.shard) { g.save(); g.translate(s.x, s.y); g.rotate(Math.atan2(s.vy, s.vx)); g.fillStyle = '#bfe8ff'; g.beginPath(); g.moveTo(10, 0); g.lineTo(0, -4); g.lineTo(-7, 0); g.lineTo(0, 4); g.fill(); g.restore(); continue }
+    if (s.thorn) { g.fillStyle = s.mine ? '#e8fff0' : '#2a4a20'; circle(g, s.x, s.y, s.r); g.fillStyle = s.mine ? '#ffffff' : '#c8b8a0'; for (let k = 0; k < 6; k++) { const a = k * 1.05 + t * 0.2; g.beginPath(); g.moveTo(s.x + Math.cos(a) * s.r, s.y + Math.sin(a) * s.r); g.lineTo(s.x + Math.cos(a + 0.2) * (s.r + 5), s.y + Math.sin(a + 0.2) * (s.r + 5)); g.lineTo(s.x + Math.cos(a + 0.4) * s.r, s.y + Math.sin(a + 0.4) * s.r); g.fill() } continue }
     if (s.seed) { g.fillStyle = '#8affd8'; g.beginPath(); g.ellipse(s.x, s.y, 7, 4, Math.atan2(s.vy, s.vx), 0, 7); g.fill(); continue }
     if (s.cannon) { g.fillStyle = '#1a1a22'; circle(g, s.x, s.y, s.r); g.fillStyle = '#4a4a5a'; circle(g, s.x - 3, s.y - 3, 3); continue }
     g.fillStyle = s.mine ? '#ffffff' : '#2a2a34'; circle(g, s.x, s.y, s.r)
@@ -462,12 +532,29 @@ export function draw(g, R, t) {
   }
   if (S.bolt) { drawBird(g, S.bolt.x, S.bolt.y, S.p.face, t); if (S.bolt.zap) zapLine(S.bolt.x, S.bolt.y, S.bolt.zap, '#ffffff') }
   if (!S.over && S.p.ride === 'whale') { const p = S.p; g.save(); if (p.inv > 0 && Math.floor(t / 4) % 2 === 0) g.globalAlpha = 0.5; drawWhale(g, p.x, p.y + 4, p.face, t); drawZephyr(g, p.x - p.face * 8, p.y - 46, p.face, t, { shape: sv.wing, color: sv.color, spread: 0.2, atk: p.atk, anim: 0 }); g.restore() }
+  else if (!S.over && S.p.spirit) {
+    const p = S.p, gr = g.createRadialGradient(p.x, p.y - 16, 4, p.x, p.y - 16, 54); gr.addColorStop(0, 'rgba(220,250,255,0.75)'); gr.addColorStop(1, 'rgba(160,220,255,0)'); g.fillStyle = gr; circle(g, p.x, p.y - 16, 54)
+    g.save(); if (p.inv > 0 && Math.floor(t / 4) % 2 === 0) g.globalAlpha = 0.5
+    g.save(); g.translate(p.x, p.y - 22); g.scale(p.face, 1); drawWings(g, sv.wing, 'spirit', t, 0.6 + Math.sin(t * 0.2) * 0.4, 1.6); g.restore()
+    drawZephyr(g, p.x, p.y, p.face, t, { shape: sv.wing, color: 'spirit', spread: 0.5 + Math.sin(t * 0.2) * 0.5, atk: p.atk })
+    g.globalCompositeOperation = 'lighter'; g.fillStyle = 'rgba(120,200,255,0.35)'; circle(g, p.x, p.y - 16, 16); g.globalCompositeOperation = 'source-over'
+    for (let k = 0; k < 4; k++) { const a = t * 0.08 + k * 1.57; g.fillStyle = '#ffffff'; circle(g, p.x + Math.cos(a) * 26, p.y - 16 + Math.sin(a) * 26, 1.8) }
+    g.restore()
+  }
   else if (!S.over) { const p = S.p; if (!(p.inv > 0 && Math.floor(t / 4) % 2 === 0)) drawZephyr(g, p.x, p.y, p.face, t, { shape: sv.wing, color: sv.color, spread: p.flapT > 0 ? 0.3 + Math.sin(p.flapT * 0.8) * 0.7 : p.gliding ? 1 : p.ground ? 0.15 : 0.6, atk: p.atk, charge: p.charge, anim: p.anim, moving: p.ground && Math.abs(p.vx) > 0.4, squash: p.squash })
     // TORNADO SPIN: a whirling funnel of wind around Zephyr
     if (p.spin > 0) { const a = Math.min(1, p.spin / 10); for (let k = 0; k < 6; k++) { const yy = p.y - 2 - k * 9, rw = 12 + k * 6, ph = t * 0.6 + k; g.strokeStyle = `rgba(255,255,255,${0.75 * a})`; g.lineWidth = 2.5; g.beginPath(); g.ellipse(p.x, yy, rw, 4 + k * 0.6, 0, ph % 6.28, ph % 6.28 + 4); g.stroke() } } }
   for (const q of S.parts) { g.globalAlpha = Math.min(1, q.life / 20); g.fillStyle = q.color; g.beginPath(); g.arc(q.x, q.y, q.r, 0, 7); g.fill() }
   g.globalAlpha = 1
+  if (S.cut) {
+    // the roots wrap tighter and tighter around Zephyr
+    const c = S.cut, n = Math.min(9, Math.floor(c.t / 18) + 1)
+    g.strokeStyle = '#1e1226'; g.lineCap = 'round'
+    for (let k = 0; k < n; k++) { const s2 = k % 2 ? 1 : -1, yy = c.y - 4 - k * 4; g.lineWidth = 7; g.beginPath(); g.moveTo(c.x + s2 * 60, c.y + 4); g.bezierCurveTo(c.x + s2 * 30, yy - 30, c.x - s2 * 24, yy - 10, c.x - s2 * 4, yy - 26 + Math.sin(t * 0.1 + k) * 2); g.stroke() }
+    g.strokeStyle = 'rgba(190,120,255,0.6)'; g.lineWidth = 1.5; for (let k = 0; k < n; k++) { g.beginPath(); g.arc(c.x, c.y - 14, 12 + k * 1.5, k, k + 2); g.stroke() }
+  }
   drawSmog(g, S, t)
+  if (S.cut) { g.fillStyle = `rgba(10,4,16,${Math.min(0.55, S.cut.t / 300)})`; g.fillRect(0, 0, W, H) }
   g.restore()
   if (S.fade > 0) { g.fillStyle = `rgba(255,255,255,${S.fade})`; g.fillRect(0, 0, W, H) }
   if (S.flash > 0) { g.fillStyle = `rgba(255,250,230,${S.flash / 20})`; g.fillRect(0, 0, W, H) }
@@ -488,6 +575,11 @@ function drawHud(g, R, t) {
   const slot = (icon, have, key) => { g.fillStyle = 'rgba(0,0,0,0.3)'; g.fillRect(x, 70, 34, 34); g.strokeStyle = have ? 'rgba(255,255,255,0.7)' : 'rgba(255,255,255,0.2)'; g.strokeRect(x, 70, 34, 34); g.font = '18px sans-serif'; const A = g.globalAlpha; g.globalAlpha = A * (have ? 1 : 0.25); g.fillText(have ? icon : '?', x + 7, 94); g.globalAlpha = A; g.font = 'bold 10px sans-serif'; g.fillStyle = '#fff'; g.fillText(key, x + 2, 80); x += 38 }
   slot('🌬️', true, 'X'); slot(POWERS.cloud.icon, sv.powers.cloud, 'C')
   if (sv.part1) { slot(POWERS.tornado.icon, sv.powers.tornado, 'Q'); slot(POWERS.lightning.icon, sv.powers.lightning, 'E'); slot('🐋', sv.whale, 'F') }
+  if (sv.powers.spirit) {
+    const sx = x; slot(POWERS.spirit.icon, true, 'G')
+    g.fillStyle = 'rgba(0,0,0,0.4)'; g.fillRect(sx, 107, 34, 5); g.fillStyle = S.spiritE >= 25 || p.spirit ? '#bff0ff' : '#5a7a8a'; g.fillRect(sx, 107, 34 * S.spiritE / 100, 5)
+    if (p.spirit) { g.strokeStyle = `rgba(200,245,255,${0.6 + Math.sin(t * 0.3) * 0.4})`; g.lineWidth = 2; g.strokeRect(sx - 1, 69, 36, 36) }
+  }
   slot(WINGS[sv.wing]?.icon || '🪶', true, 'V')
   g.restore()
   const n = CHIME_ROOMS.filter(r => sv.lit[r]).length
