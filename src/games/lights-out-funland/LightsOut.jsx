@@ -86,7 +86,7 @@ function Play({ save, onQuit }) {
       else if (ev.type === 'everlightAsk') setAsk({ jars: ev.jars })
       else if (ev.type === 'escape') showBanner({ big: 'RUN!', small: 'The darkness won\'t let you go! It\'s coming from the north. Get to the EXIT gate in the south!', gold: false }, 5000)
       else if (ev.type === 'ending') { setEnding({ kind: ev.kind, jars: ev.jars, page: 0 }); earn('funland-escaped', 80) }
-      else if (ev.type === 'part2') { showBanner({ big: '6 OF 9 AREAS LIT', small: 'Far away, behind the prize wall, the STAFF ONLY door swings wide open. The Everlight statue flickers, brighter than ever. Something backstage has noticed you. (Part 3 is coming!)', gold: true }, 11000); earn('funland-part2', 50) }
+      else if (ev.type === 'part2') { showBanner({ big: '6 OF 9 AREAS LIT', small: 'Far away, behind the prize wall, the STAFF ONLY door swings wide open. The Everlight statue flickers, brighter than ever. Something backstage has noticed you. Light Storybook Land, the Aquarium and the backstage costumes to finish the park!', gold: true }, 11000); earn('funland-part2', 50) }
       else if (ev.type === 'part1') { showBanner({ big: '3 OF 9 AREAS LIT', small: 'Deep inside the park, the STAFF ONLY door behind the prize wall creaks open, just a crack. And across the plaza, the Funhouse gate swings open…', gold: true }, 10000); earn('funland-part1', 40) }
       else if (ev.type === 'spotted') { /* handled by HUD threat */ }
     })

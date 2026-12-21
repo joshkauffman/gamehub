@@ -28,7 +28,7 @@ export const GAME_DATES = {
   'intergalactic-poker': { added: '2026-08-30', updated: '2026-12-06' },
   'island-escape': { added: '2026-12-12', updated: '2026-12-19' },
   'kaboom-corral': { added: '2026-08-26', updated: '2026-11-28' },
-  'lights-out-at-funland': { added: '2026-12-19', updated: '2026-12-19' },
+  'lights-out-at-funland': { added: '2026-12-19', updated: '2026-12-21' },
   'lil-monster-battles': { added: '2026-08-26', updated: '2026-11-28' },
   'loot-and-scoot': { added: '2026-08-27', updated: '2026-12-06' },
   'mr-hoppypants': { added: '2026-11-28', updated: '2026-11-29' },
