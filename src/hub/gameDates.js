@@ -66,6 +66,7 @@ export const GAME_DATES = {
   'stardeep': { added: '2026-12-21', updated: '2026-12-21' },
   'tailbound': { added: '2026-12-19', updated: '2026-12-19' },
   'the-game': { added: '2026-12-13', updated: '2026-12-20' },
+  'tidedeep': { added: '2026-12-21', updated: '2026-12-21' },
   'totally-scary-horror-game': { added: '2026-11-14', updated: '2026-12-06' },
   'treasure-dig': { added: '2026-11-23', updated: '2026-11-28' },
   'treehouse-tcg': { added: '2026-07-11', updated: '2026-11-28' },

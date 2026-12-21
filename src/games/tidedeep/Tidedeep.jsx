@@ -30,6 +30,7 @@ const SFX = {
   roar: () => { beep(70, 0.9, 'sawtooth', 0.08, -20); beep(140, 0.6, 'square', 0.03, -40) }, whoosh: () => beep(300, 0.4, 'sawtooth', 0.03, 400), rumble: () => beep(60, 0.6, 'sawtooth', 0.06, -10),
   squirt: () => beep(400, 0.2, 'sawtooth', 0.04, -300), rev: () => { beep(80, 0.6, 'sawtooth', 0.06, 200) }, boom: () => { beep(60, 0.6, 'sawtooth', 0.09, -30); beep(200, 0.3, 'square', 0.05, -150) },
   bossDown: () => chime([523, 659, 784, 1047, 1319, 1568], 0.11), neigh: () => { beep(900, 0.3, 'sine', 0.04, 600); beep(1400, 0.2, 'sine', 0.02, -500, 0.15) },
+  rocket: () => { beep(200, 0.2, 'sawtooth', 0.05, 400); beep(80, 0.3, 'square', 0.04, 40, 0.1) }, mega: () => { chime([262, 330, 392, 523, 659, 784, 1047], 0.06, 'square'); beep(65, 1.2, 'sawtooth', 0.06, 130) },
   shrink: () => beep(1200, 0.3, 'sine', 0.04, 1200), grow: () => beep(300, 0.4, 'sawtooth', 0.04, -200), boo: () => { beep(300, 0.6, 'sine', 0.05, -150); beep(450, 0.5, 'triangle', 0.02, -200, 0.1) }, swish: () => beep(600, 0.12, 'sawtooth', 0.03, -400),
 }
 
@@ -45,7 +46,7 @@ export default function Tidedeep() {
     {save && <button className={styles.bigBtn} onClick={() => setScreen('play')}>Continue <small>({ROOMS[save.room].name} · 🦪 {pearlCount(save)}/{PEARL_IDS.length} · ⚙️ {save.bolts})</small></button>}
     <button className={save ? styles.btn : styles.bigBtn} onClick={() => { if (save && !window.confirm('Start a new game? Your old one will be gone.')) return; const s = newSave(); localStorage.setItem(SAVE_KEY, JSON.stringify(s)); setSave(s); setScreen('play') }}>{save ? 'New game' : 'Begin'}</button>
     <Controls />
-    <p className={styles.small}>Parts 1 and 2 are here: Flash, the Giant Squid, Robo-Shark, Sunny the seahorse, shrink and grow, Captain Bones the ghost pirate, the Great Anglerfish, and the SHARK, CRAB and OCTOPUS mechs. Part 3 (the giant robot suit, MEGA RIVET, Finnigin the shark mutant, and the Collector) is coming!</p>
+    <p className={styles.small}>All 3 parts are here: Flash, Sunny the seahorse, shrink and grow, the Giant Squid, Robo-Shark, Captain Bones, the Great Anglerfish, Finnigin the shark mutant, the SHARK, CRAB, OCTOPUS and ROBOT SUIT mechs, MEGA RIVET… and the Greedy Collector, for good this time.</p>
     <Link className={styles.back} to="/deep-trilogy">← Back to The Deep</Link>
   </div></div>
 }
@@ -53,7 +54,7 @@ function Controls() {
   return <div className={styles.controls}>
     <span><b>← →</b> move · <b>Space / Z</b> jump · <b>in the water</b>: swim any way with the arrows (jump at the surface to hop out)</span>
     <span><b>X</b> arm cannon (<b>HOLD</b> and let go for a BIG shot, hold <b>↑ / ↓</b> to aim) · <b>C</b> grabber arm · <b>V</b> switch mechs</span>
-    <span><b>Q</b> shrink · <b>E</b> grow · <b>F</b> ride Sunny the seahorse (jump at the surface to LEAP)</span>
+    <span><b>Q</b> shrink · <b>E</b> grow · <b>F</b> ride Sunny the seahorse (jump at the surface to LEAP) · <b>G</b> MEGA RIVET</span>
     <span><b>↑</b> talk / beacon / shop · <b>M</b> map · <b>Esc</b> pause</span>
   </div>
 }
@@ -94,7 +95,8 @@ function Play({ save, onQuit }) {
       else if (e.type === 'bossDown') earn('tidedeep-' + e.kind, 20)
       else if (e.type === 'part1') { earn('tidedeep-part1', 30); pending.current = 'part1' }
       else if (e.type === 'part2') { earn('tidedeep-part2', 40); pending.current = 'part2' }
-      else if (e.type === 'seahorse') setModal('seahorse')
+      else if (e.type === 'seahorse' || e.type === 'stranger' || e.type === 'mega') setModal(e.type)
+      else if (e.type === 'part3') { earn('tidedeep-part3', 50); setTimeout(() => setModal('part3'), 3600) }
     }, { dev: UNLOCK_ALL, price: devPrice })
     gameRef.current = game; if (import.meta.env.DEV) window.__tidedeep = game
     if (!save.intro) { save.intro = true; game.write() }
@@ -108,7 +110,7 @@ function Play({ save, onQuit }) {
       const k = keys.current, pk = prev.current, has = (...c) => c.some(x => k.has(x)), tp = tapped.current, pressed = (...c) => c.some(x => tp.has(x) || (k.has(x) && !pk.has(x)))
       const I = { left: has('ArrowLeft', 'KeyA'), right: has('ArrowRight', 'KeyD'), up: has('ArrowUp', 'KeyW'), down: has('ArrowDown', 'KeyS'), jump: has('Space', 'KeyZ', 'KeyK'),
         jumpPressed: pressed('Space', 'KeyZ', 'KeyK'), attack: has('KeyX', 'KeyJ'), attackPressed: pressed('KeyX', 'KeyJ'), grabPressed: pressed('KeyC', 'KeyL', 'ShiftLeft', 'ShiftRight'),
-        mechPressed: pressed('KeyV', 'KeyO'), shrinkPressed: pressed('KeyQ', 'KeyU'), growPressed: pressed('KeyE', 'KeyI'), ridePressed: pressed('KeyF', 'KeyR'), upPressed: pressed('ArrowUp', 'KeyW'), downPressed: pressed('ArrowDown', 'KeyS') }
+        mechPressed: pressed('KeyV', 'KeyO'), shrinkPressed: pressed('KeyQ', 'KeyU'), growPressed: pressed('KeyE', 'KeyI'), ridePressed: pressed('KeyF', 'KeyR'), megaPressed: pressed('KeyG', 'KeyH'), upPressed: pressed('ArrowUp', 'KeyW'), downPressed: pressed('ArrowDown', 'KeyS') }
       prev.current = new Set(k); tapped.current = new Set()
       game.S.paused = !!modalRef.current
       game.step(I); t++
@@ -194,8 +196,35 @@ function Play({ save, onQuit }) {
       <p>The little octopus is called <b>Inky</b>, and she has a LOT to say. "The anglerfish works for the Collector! He feeds it the fish that won't hand over their pearls!" Then she looks at Rivet's mechs. "Ooh. OOH. You need one with EIGHT arms. Trust me."</p>
       <p>Cog, Flicker and Inky draw on the sea floor with sticks for an hour. And then: the OCTOPUS MECH.</p>
       <p>But the dark water rumbles. Far below, something is swimming up, something with fins and teeth and the Collector's crown painted on its side. Inky goes pale. "That's… that's FINNIGIN. He used to be a normal shark."</p>
-      <p className={styles.small}>Part 3 is coming: the giant robot suit, MEGA RIVET, Finnigin the shark mutant, and the Greedy Collector, for good this time!</p>
-      <button className={styles.bigBtn} onClick={() => setModal(null)}>Keep exploring</button>
+      <p className={styles.small}>Part 3 starts now: the anglerfish's gate is open. Somewhere past the giant clams is the Collector's lab…</p>
+      <button className={styles.bigBtn} onClick={() => setModal(null)}>Let's end this!</button>
+    </div></div>}
+    {modal === 'stranger' && <div className={styles.modalWrap}><div className={styles.modal}>
+      <div className={styles.mole}>❓🌊❓</div><h2>Someone is watching…</h2>
+      <p>A figure in a dark hood floats out from behind the glass tanks. Two glowing eyes look Rivet up and down.</p>
+      <p><i>"So you're the little robot who's been wrecking the Collector's plans. Good. I've been following him for a very long time."</i></p>
+      <p>"Who ARE you?" asks Rivet. Flash hides behind his antenna.</p>
+      <p><i>"Someone with a score to settle. Go. Beat him. We'll meet again, Rivet… sooner than you think."</i> And with a swirl of bubbles, the stranger is gone.</p>
+      <p className={styles.small}>Who was that? Maybe you'll find out in Game 8…</p>
+      <button className={styles.bigBtn} onClick={close}>…Whoa.</button>
+    </div></div>}
+    {modal === 'mega' && <div className={styles.modalWrap}><div className={styles.modal}>
+      <div className={styles.mole}>🦈⭐⚡</div><h2>MEGA RIVET!</h2>
+      <p>Finnigin shrinks back into a normal, slightly confused shark. "Huh? Where am I? Why is everything so… small?" Then he sees Rivet. "You saved me! The Collector fed me STARS. It made me huge and grumpy. Thank you!"</p>
+      <p>The stolen star power floats up in a glowing cloud… and Flash catches it. "Rivet! It's STAR power! Hold still!" Flash pours all the light into Rivet's mechs, and the shark, the crab, the octopus and the robot suit start to GLOW, and click together, piece by piece, into one HUGE robot…</p>
+      <p><b>MEGA RIVET!</b></p>
+      <p className={styles.small}>{POWERS.mega.desc} And Finnigin swims along with you now!</p>
+      <button className={styles.bigBtn} onClick={close}>⚡ MEGA! ⚡</button>
+    </div></div>}
+    {modal === 'part3' && g && <div className={styles.modalWrap}><div className={styles.modal}>
+      <div className={styles.mole}>🐉💧🏆</div><h2>THE END</h2>
+      <p>The Collector's big golden helmet cracks open, and he just… sits down on his treasure pile and CRIES. Big, bubbly dragon tears.</p>
+      <p>"I just… I like SHINY things," he sniffles. "And nobody ever came to visit me. But when I had ALL the treasure, everybody came! …Even if they were mostly yelling."</p>
+      <p>Rivet rolls up next to him. "BEEP. You don't need to steal stuff to have friends. You could just… ASK people to come over." Flash nods. Inky nods. Even Finnigin nods.</p>
+      <p>So the Collector gives EVERYTHING back. Every pearl goes home to its clam. Every shell, every coin, every baby sea creature. And the next day, he throws a party at Cog's Dock, and EVERYONE comes.</p>
+      <p>Far away, on a rock above the waves, a figure in a dark hood watches the party… then turns, and disappears into the mist.</p>
+      <p className={styles.small}>🏆 You finished TIDEDEEP! The Collector is beaten for good. But who was that stranger? Find out in Game 8! You can keep exploring to find every pearl and free every sea creature.</p>
+      <button className={styles.bigBtn} onClick={() => { g.goHome(); setModal(null) }}>To the party!</button>
     </div></div>}
   </div>
 }

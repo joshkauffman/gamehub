@@ -6,6 +6,8 @@
 // from Cog & Flicker, pearls, nets full of baby sea creatures… and MECHS.
 // Part 2: Sunny the seahorse, shrink & grow, ghost pirates, Captain Bones, the
 // Great Anglerfish, and the CRAB and OCTOPUS mechs.
+// Part 3: the giant ROBOT SUIT, Finnigin the shark mutant, MEGA RIVET, a
+// mysterious stranger, and the Greedy Collector, beaten for good.
 import { ROOMS } from './rooms.js'
 export { ROOMS }
 
@@ -18,6 +20,8 @@ export const POWERS = {
   grow: { name: 'Grow Ray', icon: '🔶', key: 'E', desc: 'Press E to GROW! BIG Rivet smashes right through rock walls just by walking into them, and BIG shots hit twice as hard. Slow, though! Press E again to go back to normal.' },
   crab: { name: 'Crab Mech', icon: '🦀', key: 'V', desc: 'The CRAB MECH! It walks on the sea floor (currents can\'t push it), jumps, and X SNAPS its giant pincers: enough to crack big rocks. Press V to switch mechs.' },
   octopus: { name: 'Octopus Mech', icon: '🐙', key: 'V', desc: 'The OCTOPUS MECH! X spins all EIGHT arms and hits everything around you, its arms grab rings and treasure all by themselves (C), and it\'s strong enough to pull open giant clam doors.' },
+  suit: { name: 'Giant Robot Suit', icon: '🤖', key: 'V', desc: 'The GIANT ROBOT SUIT! Big, heavy and SUPER strong. X fires a ROCKET PUNCH that smashes steel doors. Nothing can knock it around.' },
+  mega: { name: 'MEGA RIVET', icon: '⚡', key: 'G', desc: 'When the lightning meter is full, press G: ALL your mechs come together into MEGA RIVET! Swim and fly anywhere, nothing can hurt you, X fires rocket fists, and you smash through everything you touch. The meter fills up as you fight and collect bolts and pearls.' },
   shark: { name: 'Shark Mech', icon: '🦈', key: 'V', desc: 'Press V in the water to climb into the SHARK MECH! It swims super fast (even against currents), X is a big BITE that zooms you forward, and it rams right through weak coral. Press V again to hop out.' },
 }
 // Rivet's paint: bought from Cog & Flicker with PEARLS
@@ -55,16 +59,16 @@ export const COG_LINES = [
   'Flicker: "And pearls! I\'ll paint you any colour you want. I think purple. Purple is good."',
   'Cog: "Remember, Rivet: in the water you\'re a SUB, on land you\'re a ROBOT. We built you to do both!"',
 ]
-export function newSave() { return { v: 1, room: 'dock', spawn: null, powers: {}, paints: { brass: true }, paint: 'brass', bolts: 0, upgrades: {}, lit: {}, broken: {}, bosses: {}, got: {}, freed: {}, visited: { dock: true }, deaths: 0, talked: 0, flash: false, dolphin: false, seahorse: false, inky: false, intro: false, part1: false, part2: false } }
+export function newSave() { return { v: 1, room: 'dock', spawn: null, powers: {}, paints: { brass: true }, paint: 'brass', bolts: 0, upgrades: {}, lit: {}, broken: {}, bosses: {}, got: {}, freed: {}, visited: { dock: true }, deaths: 0, talked: 0, flash: false, dolphin: false, seahorse: false, inky: false, finnigin: false, stranger: false, intro: false, part1: false, part2: false, part3: false } }
 
-const MARKERS = 'LSEFUo*ncBkjedaQp'
-const ENEMY = 'kjedap'
+const MARKERS = 'LSEFUo*ncBkjedaQpZu'
+const ENEMY = 'kjedapu'
 
 export function createTidedeep(save, emit, opts = {}) {
   const dev = !!opts.dev
   for (const k of ['powers', 'paints', 'upgrades', 'lit', 'broken', 'bosses', 'got', 'freed', 'visited']) save[k] ||= {}
   save.paints.brass = true
-  const S = { save, dev, t: 0, shake: 0, flash: 0, p: null, enemies: [], shots: [], parts: [], items: [], fx: [], waves: [], boss: null, paused: false, over: false, fade: 1, msg: null, msgT: 0, tipShown: {}, shotN: 0, star: null, dolphin: null, inks: [], horse: null, tinyPass: false, decoys: [] }
+  const S = { save, dev, t: 0, shake: 0, flash: 0, p: null, enemies: [], shots: [], parts: [], items: [], fx: [], waves: [], boss: null, paused: false, over: false, fade: 1, msg: null, msgT: 0, tipShown: {}, shotN: 0, star: null, dolphin: null, inks: [], horse: null, tinyPass: false, decoys: [], fin: null, megaE: 0, anchors: [], beams: [], pull: 0 }
   // localhost: every power and paint is already yours (bosses still need beating)
   if (dev) { for (const k of Object.keys(POWERS)) save.powers[k] = true; for (const k of Object.keys(PAINTS)) save.paints[k] = true; save.flash = true }
   const maxHp = () => 5 + (save.upgrades.hull || 0)
@@ -76,7 +80,7 @@ export function createTidedeep(save, emit, opts = {}) {
   function buildGrid(room) { return room.rows.map(row => [...row].map(c => MARKERS.includes(c) ? (c === 'o' ? 'o' : '.') : c)) }
   const tile = (gx, gy) => (gx < 0 || gx >= COLS || gy < 0 || gy >= ROWS) ? '.' : S.grid[gy][gx]
   const tkey = (gx, gy) => `${S.roomId}-${gx}-${gy}`
-  const isSolid = (c, gx, gy) => c === '#' || (c === 'h' && !S.tinyPass) || ((c === 'W' || c === 'X' || c === 'D') && !save.broken[tkey(gx, gy)]) || (c === 'G' && !save.bosses[S.room.boss])
+  const isSolid = (c, gx, gy) => c === '#' || (c === 'h' && !S.tinyPass) || ((c === 'W' || c === 'X' || c === 'D' || c === 'M') && !save.broken[tkey(gx, gy)]) || (c === 'G' && !save.bosses[S.room.boss])
   const solidAt = (px, py) => { const gx = Math.floor(px / T), gy = Math.floor(py / T); return isSolid(tile(gx, gy), gx, gy) }
   const ledgeAt = (px, py) => tile(Math.floor(px / T), Math.floor(py / T)) === '='
   const waterY = () => S.room.water == null ? 99999 : S.room.water * T
@@ -85,13 +89,13 @@ export function createTidedeep(save, emit, opts = {}) {
 
   function newPlayer(x, y) {
     return { x, y, w: 24, h: 26, vx: 0, vy: 0, face: 1, ground: false, coyote: 0, jumpBuf: 0, hp: maxHp(), inv: 0, safe: { x, y }, anim: 0, squash: 1,
-      sub: false, shotCd: 0, charge: 0, grab: null, cling: 0, clingAt: null, mech: null, biteT: 0, biteCd: 0, swing: 0, morph: 0, size: 'normal', ride: false, snap: 0, spinT: 0 }
+      sub: false, shotCd: 0, charge: 0, grab: null, cling: 0, clingAt: null, mech: null, biteT: 0, biteCd: 0, swing: 0, morph: 0, size: 'normal', ride: false, snap: 0, spinT: 0, mega: 0 }
   }
   function loadRoom(id, side, px, py) {
     const prevP = S.p
     S.roomId = id; S.room = ROOMS[id]; save.room = id; save.visited[id] = true
     S.grid = buildGrid(S.room)
-    S.enemies = []; S.shots = []; S.items = []; S.boss = null; S.parts = []; S.fx = []; S.waves = []; S.tipShown = {}; S.msgT = 0; S.inks = []; S.decoys = []
+    S.enemies = []; S.shots = []; S.items = []; S.boss = null; S.parts = []; S.fx = []; S.waves = []; S.tipShown = {}; S.msgT = 0; S.inks = []; S.decoys = []; S.anchors = []; S.beams = []; S.pull = 0
     let spawn = null
     S.room.rows.forEach((row, gy) => [...row].forEach((c, gx) => {
       const x = gx * T + T / 2, y = gy * T + T, gid = `${id}-${gx}-${gy}`
@@ -105,15 +109,18 @@ export function createTidedeep(save, emit, opts = {}) {
       if (c === 'U' && !save.powers[S.room.altar]) S.items.push({ kind: 'crate', id: S.room.altar, x, y })
       if (c === 'o') S.items.push({ kind: 'ring', x, y: y - 16 })
       if (c === 'c' && !save.freed[gid]) S.items.push({ kind: 'net', id: gid, x, y, hp: 3, flash: 0, critter: ['fish', 'turtle', 'octopus', 'seahorse'][gx % 4] })
+      if (c === 'Z' && !save.stranger) S.items.push({ kind: 'stranger', x, y: y - 20, t: 0 })
       if (c === 'Q' && !save.seahorse) S.items.push({ kind: 'horseNpc', x, y: y - 16 })
       if (c === 'B' && !save.bosses[S.room.boss]) S.boss = makeBoss(S.room.boss, x, y)
     }))
     S.p = newPlayer(px ?? spawn?.x ?? 3 * T, py ?? spawn?.y ?? 12 * T)
-    if (prevP) { Object.assign(S.p, { hp: prevP.hp, vx: prevP.vx, vy: prevP.vy, face: prevP.face, mech: prevP.mech, sub: prevP.sub, size: prevP.size, ride: prevP.ride, w: prevP.w, h: prevP.h }) }
+    if (prevP) { Object.assign(S.p, { hp: prevP.hp, vx: prevP.vx, vy: prevP.vy, face: prevP.face, mech: prevP.mech, sub: prevP.sub, size: prevP.size, ride: prevP.ride, w: prevP.w, h: prevP.h, mega: prevP.mega }) }
     if (side) S.p.inv = Math.max(S.p.inv, 40)
     if ((side === 'L' || side === 'R') && !wet(S.p.y - S.p.h / 2)) for (let n = 0; n < 6 && (solidAt(S.p.x, S.p.y - 2) || solidAt(S.p.x, S.p.y - S.p.h + 2)); n++) S.p.y = Math.floor((S.p.y - 2) / T) * T
     if (side && (solidAt(S.p.x, S.p.y - 2) || solidAt(S.p.x, S.p.y - S.p.h + 2))) for (let n = 0; n < 8 && (solidAt(S.p.x, S.p.y - 2) || solidAt(S.p.x, S.p.y - S.p.h + 2)); n++) S.p.y -= T / 2
     S.star = save.flash ? { x: S.p.x - 30, y: S.p.y - 60, t: 0, zap: null } : null
+    if (id === 'dock' && save.part3) S.items.push({ kind: 'reformed', x: 16 * T, y: 8 * T })
+    S.fin = save.finnigin ? { x: S.p.x - 70, y: S.p.y - 30, t: 0, face: 1, ram: 0 } : null
     S.horse = save.seahorse ? { x: S.p.x - 40, y: S.p.y - 10, t: 0, face: 1 } : null
     S.dolphin = save.dolphin ? { x: S.p.x - 60, y: S.p.y - 20, t: 0, face: 1, ram: 0, tx: 0, ty: 0 } : null
     S.fade = 1
@@ -123,12 +130,15 @@ export function createTidedeep(save, emit, opts = {}) {
     const base = { x, y, vx: 0, vy: 0, t: Math.random() * 99, face: Math.random() < 0.5 ? -1 : 1, inv: 0, stun: 0, hx: x, hy: y }
     if (c === 'k') return { ...base, kind: 'crab', w: 28, h: 18, hp: 2 }
     if (c === 'j') return { ...base, kind: 'jelly', y: y - 16, hy: y - 16, w: 24, h: 26, hp: 1.5 }
+    if (c === 'u') return { ...base, kind: 'mutant', y: y - 16, hy: y - 16, w: 30, h: 18, hp: 3, dash: 0, st: 0 }
     if (c === 'p') return { ...base, kind: 'ghost', y: y - 20, hy: y - 20, w: 26, h: 34, hp: 2, fade: 0 }
     if (c === 'e') return { ...base, kind: 'eel', y: y - 16, hy: y - 16, w: 30, h: 16, hp: 2, state: 'hide', st: 0 }
     if (c === 'd') return { ...base, kind: 'drone', y: y - 16, hy: y - 16, w: 30, h: 18, hp: 2.5, fireT: 60 + Math.random() * 60 }
     return { ...base, kind: 'lantern', y: y - 16, hy: y - 16, w: 28, h: 22, hp: 2 }
   }
   function makeBoss(kind, x, y) {
+    if (kind === 'fin') return { kind, name: 'Finnigin the Shark Mutant', x, y, w: 110, h: 56, hp: 70, max: 70, vx: 0, vy: 0, t: 0, act: 'wait', actT: 80, awake: false, face: -1, flash: 0, stun: 0, tired: 0 }
+    if (kind === 'collector') return { kind, name: 'The Greedy Collector', x, y, floor: y, w: 120, h: 110, hp: 180, max: 180, vx: 0, vy: 0, t: 0, act: 'wait', actT: 80, awake: false, face: -1, flash: 0, stun: 0, dizzy: 0 }
     if (kind === 'ghost') return { kind, name: 'Captain Bones, the Ghost Pirate', x, y, hx: x, hy: y, w: 46, h: 70, hp: 50, max: 50, vx: 0, vy: 0, t: 0, act: 'wait', actT: 80, awake: false, face: -1, flash: 0, stun: 0, faded: 0, lanes: [] }
     if (kind === 'angler') return { kind, name: 'The Great Anglerfish', x, y: y - 40, hx: x, hy: y - 40, w: 110, h: 80, hp: 55, max: 55, vx: 0, vy: 0, t: 0, act: 'wait', actT: 80, awake: false, face: -1, flash: 0, stun: 0, stuck: 0, glow: 0 }
     if (kind === 'robo') return { kind, name: 'Robo-Shark, Rivet\'s Evil Twin', x, y, w: 96, h: 40, hp: 55, max: 55, vx: 0, vy: 0, t: 0, act: 'wait', actT: 80, awake: false, face: -1, flash: 0, stun: 0, dizzy: 0 }
@@ -161,9 +171,9 @@ export function createTidedeep(save, emit, opts = {}) {
 
   // ── getting hurt ──
   function hurt(n = 1, fromX) {
-    const p = S.p; if (p.inv > 0 || p.biteT > 0 || S.over) return
+    const p = S.p; if (p.inv > 0 || p.biteT > 0 || p.mega > 0 || S.over) return
     p.hp -= n; p.inv = 70; S.shake = 10; S.flash = 6; emit({ type: 'sfx', s: 'hurt' })
-    const kb = p.mech === 'crab' || p.size === 'big' ? 0.4 : 1; p.vx = (p.x < (fromX ?? p.x - p.face) ? -1 : 1) * 4 * kb; p.vy = p.sub ? -1.5 : -6 * kb; p.cling = 0; p.grab = null
+    const kb = p.mech === 'crab' || p.mech === 'suit' || p.size === 'big' ? 0.4 : 1; p.vx = (p.x < (fromX ?? p.x - p.face) ? -1 : 1) * 4 * kb; p.vy = p.sub ? -1.5 : -6 * kb; p.cling = 0; p.grab = null
     burst(p.x, p.y - 12, '#ffd080', 10)
     if (p.hp <= 0) { S.over = true; save.deaths++; emit({ type: 'sfx', s: 'die' }); emit({ type: 'die' }); write() }
   }
@@ -181,6 +191,9 @@ export function createTidedeep(save, emit, opts = {}) {
       if (it.kind === 'beacon' && overlap(box, { x: it.x, y: it.y, w: 30, h: 60 })) lightBeacon(it)
       if (it.kind === 'net' && overlap(box, { x: it.x, y: it.y, w: 38, h: 40 }) && fresh(it, swing)) { hitNet(it); hitAny = true }
     }
+    if (o.mega || o.suit) for (let gx = Math.floor((box.x - box.w / 2) / T); gx <= Math.floor((box.x + box.w / 2) / T); gx++) for (let gy = Math.floor((box.y - box.h) / T); gy <= Math.floor(box.y / T); gy++) {
+      const c = tile(gx, gy); if ((c === 'M' || (o.mega && (c === 'X' || c === 'W' || c === 'D'))) && !save.broken[tkey(gx, gy)]) { breakChunk(gx, gy, c, c === 'M' ? 'KA-POW! The rocket punch knocks the steel door flat!' : null); hitAny = true }
+    }
     if (o.crab || o.octo) for (let gx = Math.floor((box.x - box.w / 2) / T); gx <= Math.floor((box.x + box.w / 2) / T); gx++) for (let gy = Math.floor((box.y - box.h) / T); gy <= Math.floor(box.y / T); gy++) {
       if (o.crab && tile(gx, gy) === 'X' && !save.broken[tkey(gx, gy)]) { breakChunk(gx, gy, 'X', 'SNAP! The Crab Mech cracks the rocks apart!'); hitAny = true }
       if (o.octo && tile(gx, gy) === 'D' && !save.broken[tkey(gx, gy)]) { breakChunk(gx, gy, 'D', 'All eight arms PULL… and the giant clam swings open!'); hitAny = true }
@@ -192,7 +205,7 @@ export function createTidedeep(save, emit, opts = {}) {
   }
   function breakChunk(gx, gy, ch, msg) {
     const todo = [[gx, gy]]
-    while (todo.length) { const [x, y] = todo.pop(); if (tile(x, y) !== ch || save.broken[tkey(x, y)]) continue; save.broken[tkey(x, y)] = true; burst(x * T + 16, y * T + 16, ch === 'W' ? '#ff9ac0' : ch === 'D' ? '#e8d8f0' : '#8a7a6a', 4, 3.5, 3); todo.push([x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]) }
+    while (todo.length) { const [x, y] = todo.pop(); if (tile(x, y) !== ch || save.broken[tkey(x, y)]) continue; save.broken[tkey(x, y)] = true; burst(x * T + 16, y * T + 16, ch === 'W' ? '#ff9ac0' : ch === 'D' ? '#e8d8f0' : ch === 'M' ? '#c8c8d4' : '#8a7a6a', 4, 3.5, 3); todo.push([x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]) }
     S.shake = 12; emit({ type: 'sfx', s: 'crash' }); if (msg) say(msg, 110); write()
   }
   function hitNet(it) {
@@ -204,20 +217,23 @@ export function createTidedeep(save, emit, opts = {}) {
   }
   function hitEnemy(e, dmg, o = {}) {
     const p = S.p
-    e.hp -= dmg * (e.stun > 0 ? 1.5 : 1); e.inv = 8
+    e.hp -= dmg * (e.stun > 0 ? 1.5 : 1); e.inv = 8; if (save.powers.mega && S.p.mega <= 0) S.megaE = Math.min(100, S.megaE + 2)
     if (o.push) { e.vx = (o.dir || (e.x > p.x ? 1 : -1)) * o.push }
     if (o.stun) e.stun = Math.max(e.stun, o.stun)
     burst(e.x, e.y - e.h / 2, '#ffffff', 5, 2.5); emit({ type: 'sfx', s: 'hit' })
-    if (e.hp <= 0) { bubbles(e.x, e.y - e.h / 2, 10); emit({ type: 'sfx', s: 'pop' }); dropBolts(e.x, e.y, e.kind === 'drone' ? 3 : 1) }
+    if (e.hp <= 0) { bubbles(e.x, e.y - e.h / 2, 10); emit({ type: 'sfx', s: 'pop' }); dropBolts(e.x, e.y, e.kind === 'drone' || e.kind === 'mutant' ? 3 : 1) }
   }
   function hitBoss(dmg, o = {}) {
     const b = S.boss; if (!b) return; if (!b.awake) wakeBoss()
     let d = dmg
     if (b.kind === 'squid') { if (b.tired > 0) d *= 2; else { d *= 0.5; if (!S.tipShown.squidTough) { S.tipShown.squidTough = true; say('Its skin is all rubbery! Dodge its tentacles: after two big slams it gets TIRED and sinks down. Then aim for its eyes!', 220) } } }
+    if (b.kind === 'fin') { if (b.tired > 0) d *= 2; else { d *= 0.6; if (!S.tipShown.finTough) { S.tipShown.finTough = true; say('His star-powered skin is TOUGH! Make him charge into a wall, then hit him while he\'s tired!', 200) } } }
+    if (b.kind === 'collector') { if (o.mega) d *= 1.2; else if (b.dizzy > 0) d *= 1.4; else { d *= 0.35; if (!S.tipShown.suitTough) { S.tipShown.suitTough = true; say(save.powers.mega ? 'His golden diving suit is TOO tough! Press G for MEGA RIVET when the lightning meter is full!' : 'His golden diving suit is TOO tough!', 220) } } }
     if (b.kind === 'ghost') d *= 1
     if (b.kind === 'angler') { if (b.stuck > 0) d *= 2; else { d *= 0.6; if (!S.tipShown.anglerTough) { S.tipShown.anglerTough = true; say('It\'s too fast in the dark! Make it LUNGE at you and miss: when it crashes, it gets stuck. Hit it then!', 200) } } }
     if (b.kind === 'robo') { if (b.dizzy > 0) d *= 1.7; else { d *= 0.6; if (!S.tipShown.roboTough) { S.tipShown.roboTough = true; say('Thick metal armour! Make it charge into a WALL, then hit it while it\'s dizzy!', 200) } } }
     if (b.stun > 0) d *= 1.3
+    if (save.powers.mega && S.p.mega <= 0) S.megaE = Math.min(100, S.megaE + 1.2)
     b.hp -= d; b.flash = 6; emit({ type: 'sfx', s: 'hit' })
     if (b.hp <= 0) bossDown()
   }
@@ -229,6 +245,8 @@ export function createTidedeep(save, emit, opts = {}) {
     S.boss = null; S.shots = S.shots.filter(s => s.mine); S.inks = []
     emit({ type: 'bossDown', kind: b.kind })
     if (b.kind === 'squid') { save.dolphin = true; S.dolphin = { x: b.x, y: b.y - 60, t: 0, face: -1, ram: 0 }; say('The Giant Squid squirts one last cloud of ink and zooms away… and it lets go of the DOLPHIN it was holding!', 220); emit({ type: 'dolphin' }) }
+    if (b.kind === 'fin') { save.finnigin = true; save.powers.mega = true; S.megaE = 100; S.fin = { x: b.x, y: b.y - 30, t: 0, face: -1, ram: 0 }; for (let k = 0; k < 40; k++) S.parts.push({ x: b.x + (Math.random() - 0.5) * 80, y: b.y - 30 + (Math.random() - 0.5) * 40, vx: (Math.random() - 0.5) * 3, vy: -1 - Math.random() * 2, life: 80, color: '#fff4b0', r: 2.5, z: true }); say('The star power floats out of Finnigin… and he shrinks back into a normal little shark!', 220); emit({ type: 'mega' }) }
+    if (b.kind === 'collector') { save.part3 = true; S.anchors = []; S.beams = []; S.pull = 0; S.enemies = []; say('The Collector\'s helmet cracks… and he sits down on his treasure pile and starts to CRY.', 260); emit({ type: 'part3' }) }
     if (b.kind === 'ghost') { S.items.push({ kind: 'crate', id: 'crab', x: Math.max(120, Math.min(W - 120, b.x)), y: 12 * T }); say('"Arrr… thank ye, little robot. The Collector CURSED me to guard his loot. Take me treasure chest… there be a BLUEPRINT inside!"', 260) }
     if (b.kind === 'angler') { S.items.push({ kind: 'crate', id: 'octopus', x: Math.max(120, Math.min(W - 120, b.x)), y: 12 * T }); save.inky = true; say('The Great Anglerfish swims off into the dark… and out of its mouth pops a tiny, VERY grateful octopus!', 240) }
     if (b.kind === 'robo') { S.items.push({ kind: 'crate', id: 'shark', x: Math.max(120, Math.min(W - 120, b.x)), y: 12 * T }); say('Robo-Shark sputters, sparks… and sinks to the floor. Cog\'s voice crackles on the radio: "Rivet! Bring me those PARTS!"', 220) }
@@ -251,11 +269,12 @@ export function createTidedeep(save, emit, opts = {}) {
   }
 
   // ── the player ──
-  const SIZES = { normal: { w: 24, h: 26 }, tiny: { w: 12, h: 12 }, big: { w: 40, h: 46 }, crab: { w: 40, h: 30 }, octopus: { w: 36, h: 30 } }
-  const dims = (p) => p.mech === 'crab' || p.mech === 'octopus' ? SIZES[p.mech] : SIZES[p.size] || SIZES.normal
+  const SIZES = { normal: { w: 24, h: 26 }, tiny: { w: 12, h: 12 }, big: { w: 40, h: 46 }, crab: { w: 40, h: 30 }, octopus: { w: 36, h: 30 }, suit: { w: 44, h: 56 }, mega: { w: 52, h: 60 } }
+  const BODY = ['crab', 'octopus', 'suit', 'mega']
+  const dims = (p) => BODY.includes(p.mech) ? SIZES[p.mech] : SIZES[p.size] || SIZES.normal
   const boxFree = (x, y, w, h) => !solidAt(x - w / 2 + 1, y - 2) && !solidAt(x + w / 2 - 1, y - 2) && !solidAt(x - w / 2 + 1, y - h + 2) && !solidAt(x + w / 2 - 1, y - h + 2) && !solidAt(x, y - h / 2)
   function reshape(p, mech, size) {
-    const d = mech === 'crab' || mech === 'octopus' ? SIZES[mech] : SIZES[size]
+    const d = BODY.includes(mech) ? SIZES[mech] : SIZES[size]
     S.tinyPass = size === 'tiny' && !mech
     let ok = boxFree(p.x, p.y, d.w, d.h)
     if (!ok) for (const dy of [-8, -16, -24]) if (boxFree(p.x, p.y + dy, d.w, d.h)) { p.y += dy; ok = true; break }
@@ -272,6 +291,9 @@ export function createTidedeep(save, emit, opts = {}) {
     if (nowSub !== p.sub) { p.sub = nowSub; p.morph = 16; bubbles(p.x, p.y - 12, 8); emit({ type: 'sfx', s: nowSub ? 'toSub' : 'toBot' }); if (!nowSub && p.mech === 'shark') { reshape(p, null, p.size); say('The Shark Mech only works in the water!', 70) } if (nowSub && !S.tipShown.subMode) { S.tipShown.subMode = true; say('SUB MODE! Swim any way you like. Jump at the surface to hop out.', 160) } }
     if (p.ride && !p.sub && p.ground) { p.ride = false; if (S.horse) { S.horse.x = p.x; S.horse.y = Math.min(p.y, waterY() + 30) } say('Sunny waits for you in the water.', 70) }
     if (I.jumpPressed) p.jumpBuf = 7; else if (p.jumpBuf > 0) p.jumpBuf--
+    if (save.powers.mega && p.mega <= 0) S.megaE = Math.min(100, S.megaE + 0.04)
+    if (I.megaPressed) startMega()
+    if (p.mega > 0) return stepMega(I)
     if (I.mechPressed) cycleMech()
     if (I.shrinkPressed) setSize(p.size === 'tiny' ? 'normal' : 'tiny')
     if (I.growPressed) setSize(p.size === 'big' ? 'normal' : 'big')
@@ -281,7 +303,7 @@ export function createTidedeep(save, emit, opts = {}) {
     if (p.cling > 0) return stepCling(I)
     if (p.biteT > 0) return stepBite()
     S.tinyPass = p.size === 'tiny' && !p.mech
-    if (p.mech === 'crab') stepCrab(I)
+    if (p.mech === 'crab' || p.mech === 'suit') stepCrab(I)
     else if (p.sub) stepSwim(I)
     else stepWalk(I)
     S.tinyPass = false
@@ -312,6 +334,7 @@ export function createTidedeep(save, emit, opts = {}) {
     const up = I.up || I.jump
     p.vx = (p.vx + (I.right - I.left) * acc) * drag
     p.vy = (p.vy + ((I.down ? 1 : 0) - (up ? 1 : 0)) * acc) * drag + (up || I.down ? 0 : p.size === 'big' ? 0.08 : 0.02)
+    if (S.pull) p.vx += S.pull
     const cur = currentAt(p.x, p.y - p.h / 2); if (cur) { p.vx += cur * (shark || horse ? 0.42 : 0.5); if (S.t % 3 === 0) bubbles(p.x - cur * 10, p.y - 12, 1) }
     if (I.right && !I.left) p.face = 1; if (I.left && !I.right) p.face = -1
     // hop out at the surface (the seahorse LEAPS)
@@ -325,10 +348,11 @@ export function createTidedeep(save, emit, opts = {}) {
   function stepCrab(I) {
     const p = S.p, inW = p.sub
     if (p.ground) p.coyote = 7; else if (p.coyote > 0) p.coyote--
-    p.vx += ((I.right - I.left) * 4.2 - p.vx) * (p.ground ? 0.4 : 0.15)
+    const suit = p.mech === 'suit'
+    p.vx += ((I.right - I.left) * (suit ? 3.4 : 4.2) - p.vx) * (p.ground ? 0.4 : 0.15)
     if (I.right && !I.left) p.face = 1; if (I.left && !I.right) p.face = -1
     p.vy = Math.min(inW ? 6 : 11, p.vy + (inW ? 0.35 : 0.55))
-    if (p.jumpBuf > 0 && p.coyote > 0) { p.vy = inW ? -8.5 : -9.5; p.coyote = 0; p.jumpBuf = 0; emit({ type: 'sfx', s: 'clank' }) }
+    if (p.jumpBuf > 0 && p.coyote > 0) { p.vy = inW ? (suit ? -9 : -8.5) : (suit ? -10.5 : -9.5); p.coyote = 0; p.jumpBuf = 0; emit({ type: 'sfx', s: 'clank' }) }
     moveBox(p)
     if (p.ground) p.safe = { x: p.x, y: p.y }
     if (p.ground && Math.abs(p.vx) > 1 && S.t % 8 === 0) bubbles(p.x, p.y - 4, 1)
@@ -338,6 +362,7 @@ export function createTidedeep(save, emit, opts = {}) {
     const p = S.p
     if (p.mech === 'shark') { if (I.attackPressed && p.biteCd <= 0) { p.biteT = 14; p.biteCd = 26; p.swing++; emit({ type: 'sfx', s: 'chomp' }) } return }
     if (p.mech === 'crab') { if (I.attackPressed && p.biteCd <= 0) { p.snap = 12; p.biteCd = 22; p.swing++; S.shake = 4; emit({ type: 'sfx', s: 'snip' }); hitThings({ x: p.x + p.face * 30, y: p.y + 2, w: 46, h: 38 }, 3 * gunDmg(), 'c' + p.swing, { crab: true, push: 6, dir: p.face }) } return }
+    if (p.mech === 'suit') { if (I.attackPressed && p.biteCd <= 0) { p.biteCd = 22; p.snap = 10; p.swing++; S.shots.push({ id: 'f' + (++S.shotN), x: p.x + p.face * 30, y: p.y - 34, vx: p.face * 9, vy: 0, life: 60, r: 10, mine: true, fist: true, big: true, dmg: 4 * gunDmg() }); emit({ type: 'sfx', s: 'rocket' }) } return }
     if (p.mech === 'octopus') {
       if (I.attackPressed && p.biteCd <= 0) { p.spinT = 24; p.biteCd = 34; emit({ type: 'sfx', s: 'whoosh' }) }
       if (p.spinT > 0 && p.spinT % 6 === 0) { p.swing++; hitThings({ x: p.x, y: p.y + 40, w: 120, h: 110 }, 1.1 * gunDmg(), 'o' + p.swing, { octo: true, push: 5 }) }
@@ -366,7 +391,7 @@ export function createTidedeep(save, emit, opts = {}) {
     edges()
   }
   // V: hop into the next mech you have (or out)
-  const MECHS = ['shark', 'crab', 'octopus']
+  const MECHS = ['shark', 'crab', 'octopus', 'suit']
   function cycleMech() {
     const p = S.p, have = MECHS.filter(m => save.powers[m] && (m !== 'shark' || p.sub))
     if (!have.length) { if (save.powers.shark && !p.sub && !S.tipShown.mechLand) { S.tipShown.mechLand = true; say('The Shark Mech only works in the water!', 80) } if (p.mech) { reshape(p, null, 'normal'); emit({ type: 'sfx', s: 'toBot' }) } return }
@@ -374,6 +399,30 @@ export function createTidedeep(save, emit, opts = {}) {
     if (p.ride && next) p.ride = false
     if (!reshape(p, next, 'normal')) return
     if (next) { burst(p.x, p.y - 14, '#8ad4ff', 16, 3); emit({ type: 'sfx', s: 'mech' }); emit({ type: 'mech', id: next }) } else { bubbles(p.x, p.y - 14, 14); emit({ type: 'sfx', s: 'toBot' }) }
+  }
+  // G: MEGA RIVET
+  function startMega() {
+    const p = S.p
+    if (!save.powers.mega || p.mega > 0) return
+    if (S.megaE < 100) { if (!S.tipShown.megaLow) { S.tipShown.megaLow = true; say('The MEGA meter isn\'t full yet! It fills up as you fight and collect bolts and pearls.', 120) } return }
+    p.ride = false; p.grab = null; p.cling = 0
+    const d = SIZES.mega; for (let n = 0; n < 6 && !boxFree(p.x, p.y, d.w, d.h); n++) p.y -= 16
+    p.mech = 'mega'; p.size = 'normal'; p.w = d.w; p.h = d.h; p.mega = 300
+    S.flash = 16; S.shake = 12; ring(p.x, p.y - 30, 260, 'rgba(160,240,255,0.9)', 36); burst(p.x, p.y - 30, '#8ad4ff', 40, 6); emit({ type: 'sfx', s: 'mega' })
+  }
+  function stepMega(I) {
+    const p = S.p
+    p.mega--; S.megaE = p.mega / 3
+    p.vx += ((I.right - I.left) * 5.5 - p.vx) * 0.2; p.vy += ((((I.down ? 1 : 0) - (I.up || I.jump ? 1 : 0)) * 5) - p.vy) * 0.2
+    if (I.right && !I.left) p.face = 1; if (I.left && !I.right) p.face = -1
+    moveBox(p, I.down)
+    if (p.hitWall) hitThings({ x: p.x + p.hitWall * 34, y: p.y, w: 30, h: p.h }, 2, 'mw' + S.t, { mega: true })
+    if (I.attack && p.shotCd <= 0) { p.shotCd = 9; S.shots.push({ id: 'm' + (++S.shotN), x: p.x + p.face * 34, y: p.y - 30 + (Math.random() - 0.5) * 16, vx: p.face * 11, vy: I.up ? -5 : I.down ? 5 : 0, life: 60, r: 11, mine: true, fist: true, big: true, mega: true, dmg: 2.2 }); emit({ type: 'sfx', s: 'rocket' }) }
+    if (p.shotCd > 0) p.shotCd--
+    if (S.t % 10 === 0) { p.swing++; hitThings({ x: p.x, y: p.y + 10, w: p.w + 30, h: p.h + 20 }, 1.5, 'ma' + p.swing, { mega: true }) }
+    if (S.t % 3 === 0) burst(p.x - p.face * 26, p.y - 20, '#8ad4ff', 1, 1.5, 2)
+    if (p.mega <= 0) { S.megaE = 0; p.mech = null; const d = SIZES.normal; p.w = d.w; p.h = d.h; bubbles(p.x, p.y - 20, 20); emit({ type: 'sfx', s: 'toBot' }) }
+    edges()
   }
   // Q: shrink · E: grow
   function setSize(s) {
@@ -459,6 +508,11 @@ export function createTidedeep(save, emit, opts = {}) {
         // eels hide, then LUNGE
         if (e.state === 'hide') { e.x += (e.hx - e.x) * 0.2; e.y += (e.hy - e.y) * 0.2; if (dist < 150 && ++e.st > 30) { e.state = 'lunge'; e.st = 0; const a = Math.atan2((p.y - 13) - e.y, dx); e.vx = Math.cos(a) * 5.5; e.vy = Math.sin(a) * 5.5; e.face = Math.sign(e.vx) || 1; emit({ type: 'sfx', s: 'hiss' }) } }
         else { e.st++; e.x += e.vx; e.y += e.vy; e.vx *= 0.96; e.vy *= 0.96; if (e.st > 40) { e.state = 'hide'; e.st = 0 } }
+      } else if (e.kind === 'mutant') {
+        // star-mutant fish: glowing, and they DASH
+        e.st++
+        if (e.dash > 0) { e.dash--; e.x += e.vx; e.y += e.vy; if (e.dash === 0) e.st = 0 }
+        else { e.x += (e.hx + Math.sin(e.t * 0.03) * 60 - e.x) * 0.03; e.y += (e.hy + Math.cos(e.t * 0.04) * 20 - e.y) * 0.03; e.face = Math.sign(dx) || e.face; if (dist < 260 && e.st > 70) { const a = Math.atan2((p.y - 13) - e.y, dx); e.vx = Math.cos(a) * 7; e.vy = Math.sin(a) * 7; e.dash = 22; e.face = Math.sign(e.vx) || 1; emit({ type: 'sfx', s: 'hiss' }) } }
       } else if (e.kind === 'ghost') {
         // ghost pirates float right through walls, fading in and out
         e.fade = (e.t % 220) > 160 ? 1 : 0
@@ -487,6 +541,8 @@ export function createTidedeep(save, emit, opts = {}) {
     if (b.kind === 'squid') stepSquid(b, p)
     else if (b.kind === 'ghost') stepGhost(b, p)
     else if (b.kind === 'angler') stepAngler(b, p)
+    else if (b.kind === 'fin') stepFin(b, p)
+    else if (b.kind === 'collector') stepCollector(b, p)
     else stepRobo(b, p)
   }
   // the GIANT SQUID: tentacle slams across the room (watch the warning lines!), and clouds of ink
@@ -596,6 +652,69 @@ export function createTidedeep(save, emit, opts = {}) {
     b.x = Math.max(70, Math.min(W - 70, b.x)); b.y = Math.max(100, Math.min(12 * T, b.y))
   }
 
+  // FINNIGIN THE SHARK MUTANT: circles, star-charged CHARGES (into walls: tired!), a star-beam roar, and tail-whipped rocks
+  function stepFin(b, p) {
+    const angry = b.hp < b.max / 2
+    for (const bm of S.beams) { bm.t++; if (bm.t > 45 && bm.t < 65 && Math.abs((p.y - p.h / 2) - bm.y) < 26) hurt(1, b.x) }
+    S.beams = S.beams.filter(bm => bm.t < 70)
+    if (b.tired > 0) { b.tired--; b.vx *= 0.9; b.x = Math.max(70, Math.min(W - 70, b.x + b.vx)); b.y += Math.sin(b.t * 0.2) * 0.5; return }
+    if (b.act === 'idle') {
+      const a = b.t * 0.03, tx = p.x + Math.cos(a) * 260, ty = Math.max(100, Math.min(360, p.y - 20 + Math.sin(a) * 100))
+      b.vx += Math.sign(tx - b.x) * 0.15; b.vy += Math.sign(ty - b.y) * 0.12; b.vx *= 0.93; b.vy *= 0.93; b.x += b.vx; b.y += b.vy; b.face = Math.sign(b.vx) || b.face
+      if (b.actT <= 0) { const SEQ = ['charge', 'beam', 'charge', 'rocks']; b.act = SEQ[(b.seq = ((b.seq ?? -1) + 1) % SEQ.length)]; b.actT = { charge: 110, beam: 70, rocks: 50 }[b.act] }
+    } else if (b.act === 'charge') {
+      if (b.actT > 75) { b.face = Math.sign(p.x - b.x) || b.face; b.y += ((p.y - 10) - b.y) * 0.08; b.vx = 0; if (b.actT === 109) emit({ type: 'sfx', s: 'rev' }) }
+      else { b.vx = b.face * (angry ? 12.5 : 10.5); b.x += b.vx
+        if (Math.abs(p.x - b.x) < 60 && Math.abs((p.y - 13) - (b.y - 28)) < 34) hurt(1, b.x)
+        if (b.x < 70 || b.x > W - 70) { b.x = Math.max(70, Math.min(W - 70, b.x)); b.vx = 0; b.tired = angry ? 120 : 150; S.shake = 16; emit({ type: 'sfx', s: 'crash' }); bubbles(b.x, b.y - 30, 20); if (!S.tipShown.finTired) { S.tipShown.finTired = true; say('BONK! He crashed into the wall and he\'s TIRED! Hit him now!', 110) } b.act = 'idle'; b.actT = 40; return } }
+      if (b.actT <= 0) { b.act = 'idle'; b.actT = 40 }
+    } else if (b.act === 'beam') {
+      if (b.actT === 69) { S.beams.push({ y: p.y - 13, t: 0 }); if (angry) S.beams.push({ y: p.y - 13 + (p.y > 250 ? -120 : 120), t: 0 }); emit({ type: 'sfx', s: 'roar' }); say('He\'s glowing with STAR power… a star-beam ROAR! Get out of that line!', 90) }
+      if (b.actT <= 0) { b.act = 'idle'; b.actT = 40 }
+    } else if (b.act === 'rocks') {
+      if (b.actT === 40 || b.actT === 28 || (angry && b.actT === 16)) { const tt = 40, sx = b.x, sy = b.y - 30; S.shots.push({ x: sx, y: sy, vx: (p.x - sx) / tt, vy: ((p.y - 13) - sy) / tt - 0.5 * 0.15 * tt, g: 0.15, life: 160, r: 9, rock: true }); emit({ type: 'sfx', s: 'whoosh' }) }
+      if (b.actT <= 0) { b.act = 'idle'; b.actT = 40 }
+    }
+    b.x = Math.max(60, Math.min(W - 60, b.x)); b.y = Math.max(90, Math.min(12 * T, b.y))
+    if (b.act !== 'charge' && overlap(b, p)) hurt(1, b.x)
+  }
+  // THE GREEDY COLLECTOR (in a golden diving suit): boiling bubbles, falling anchors, charges, robo-fish, and a WHIRLPOOL tantrum
+  function stepCollector(b, p) {
+    const angry = b.hp < b.max / 2, floor = b.floor
+    for (const an of S.anchors) { an.t++; if (an.t > 45) { an.y += 14; if (an.y > floor - 10) { an.y = floor - 10; if (!an.landed) { an.landed = true; S.shake = 8; emit({ type: 'sfx', s: 'clank' }); bubbles(an.x, floor - 10, 8) } } if (!an.landed && Math.abs(p.x - an.x) < 26 && Math.abs((p.y - 13) - an.y) < 34) hurt(1, an.x) } }
+    S.anchors = S.anchors.filter(an => an.t < 90)
+    S.pull = 0
+    if (b.dizzy > 0) { b.dizzy--; b.vx *= 0.9; b.x = Math.max(80, Math.min(W - 80, b.x + b.vx)); return }
+    if (b.act === 'idle') {
+      b.face = Math.sign(p.x - b.x) || b.face; const tx = p.x + (b.x < p.x ? -240 : 240), ty = Math.max(160, Math.min(floor, p.y + 20))
+      b.vx += Math.sign(tx - b.x) * 0.1; b.vy += Math.sign(ty - b.y) * 0.08; b.vx *= 0.93; b.vy *= 0.93; b.x += b.vx; b.y += b.vy
+      if (b.actT <= 0) { const SEQ = angry ? ['bubbles', 'anchors', 'charge', 'whirl', 'robos', 'charge'] : ['bubbles', 'anchors', 'charge', 'robos', 'charge']; b.act = SEQ[(b.seq = ((b.seq ?? -1) + 1) % SEQ.length)]; b.actT = { bubbles: 60, anchors: 50, charge: 110, robos: 40, whirl: 140 }[b.act] }
+    } else if (b.act === 'bubbles') {
+      if (b.actT === 59) { say('"MY treasure! MINE!" He blows a stream of BOILING bubbles!', 80); emit({ type: 'sfx', s: 'roar' }) }
+      if (b.actT < 50 && b.actT % 6 === 0) { const sx = b.x + b.face * 60, sy = b.y - 70, a = Math.atan2((p.y - 13) - sy, p.x - sx) + (Math.random() - 0.5) * 0.3; S.shots.push({ x: sx, y: sy, vx: Math.cos(a) * 4.5, vy: Math.sin(a) * 4.5, life: 150, r: 9, boil: true }) }
+      if (b.actT <= 0) { b.act = 'idle'; b.actT = 40 }
+    } else if (b.act === 'anchors') {
+      if (b.actT === 49) { const n = angry ? 5 : 4; for (let k = 0; k < n; k++) S.anchors.push({ x: Math.max(40, Math.min(W - 40, p.x + (k - (n - 1) / 2) * 110)), y: 60, t: 0 }); say('"Have some ANCHORS!" Watch the shadows!', 80) }
+      if (b.actT <= 0) { b.act = 'idle'; b.actT = 40 }
+    } else if (b.act === 'charge') {
+      if (b.actT > 75) { b.face = Math.sign(p.x - b.x) || b.face; b.y += ((p.y + 20) - b.y) * 0.08; b.vx = 0; if (b.actT === 109) emit({ type: 'sfx', s: 'rev' }) }
+      else { b.vx = b.face * (angry ? 11 : 9); b.x += b.vx
+        if (Math.abs(p.x - b.x) < 70 && Math.abs((p.y - 13) - (b.y - 55)) < 50) hurt(1, b.x)
+        if (b.x < 80 || b.x > W - 80) { b.x = Math.max(80, Math.min(W - 80, b.x)); b.vx = 0; b.dizzy = 110; S.shake = 16; emit({ type: 'sfx', s: 'crash' }); bubbles(b.x, b.y - 60, 20); b.act = 'idle'; b.actT = 40; return } }
+      if (b.actT <= 0) { b.act = 'idle'; b.actT = 40 }
+    } else if (b.act === 'robos') {
+      if (b.actT === 30 && S.enemies.filter(e => e.summoned).length < 3) { for (const sx of [-1, 1]) { const e = makeEnemy('d', b.x + sx * 80, b.y - 40); e.summoned = true; e.hx = e.x; e.hy = e.y; S.enemies.push(e) } say('"Robo-fish! GET HIM!"', 70) }
+      if (b.actT <= 0) { b.act = 'idle'; b.actT = 40 }
+    } else if (b.act === 'whirl') {
+      if (b.actT === 139) { say('"It\'s MINE! ALL MINE!" He spins into a WHIRLPOOL! Swim away!', 100); emit({ type: 'sfx', s: 'whoosh' }) }
+      b.x += (W / 2 - b.x) * 0.05; S.pull = b.actT > 15 ? Math.sign(b.x - p.x) * 0.32 : 0
+      if (S.t % 4 === 0) { const a = Math.random() * 7, r = 200; S.parts.push({ x: b.x + Math.cos(a) * r, y: b.y - 50 + Math.sin(a) * r * 0.6, vx: -Math.cos(a) * 4, vy: -Math.sin(a) * 2.4, life: 40, color: 'rgba(220,245,255,0.6)', r: 2, z: true }) }
+      if (b.actT <= 0) { S.pull = 0; b.act = 'idle'; b.actT = 40 }
+    }
+    b.x = Math.max(80, Math.min(W - 80, b.x)); b.y = Math.max(140, Math.min(floor, b.y))
+    if (b.act !== 'charge' && overlap(b, p)) hurt(1, b.x)
+  }
+
   // ── shots, items ──
   function stepShots() {
     const p = S.p
@@ -605,8 +724,8 @@ export function createTidedeep(save, emit, opts = {}) {
         if (s.torp && S.t % 3 === 0) bubbles(s.x - s.vx * 2, s.y, 1)
         // shoot down enemy torpedoes and mines
         for (const o of S.shots) if (!o.mine && (o.torpEnemy || o.mineBomb) && o.life > 0 && Math.hypot(o.x - s.x, o.y - s.y) < o.r + s.r + 2) { o.life = 0; burst(o.x, o.y, '#ffb040', 12, 3); emit({ type: 'sfx', s: 'pop' }); if (!s.big) s.life = 0 }
-        if (hitThings({ x: s.x, y: s.y + s.r + 6, w: s.r * 2 + 6, h: s.r * 2 + 12 }, s.dmg || 1, s.id, { dir: Math.sign(s.vx) })) { if (!s.big) { s.life = 0; bubbles(s.x, s.y, 4) } }
-        if (solidAt(s.x, s.y)) { s.life = 0; bubbles(s.x, s.y, 3) }
+        if (hitThings({ x: s.x, y: s.y + s.r + 6, w: s.r * 2 + 6, h: s.r * 2 + 12 }, s.dmg || 1, s.id, { dir: Math.sign(s.vx), suit: s.fist, mega: s.mega })) { if (!s.big) { s.life = 0; bubbles(s.x, s.y, 4) } }
+        if (solidAt(s.x, s.y)) { if (s.fist) hitThings({ x: s.x + Math.sign(s.vx) * 8, y: s.y + 10, w: 20, h: 20 }, 0, s.id + 'w', { suit: true, mega: s.mega }); s.life = 0; bubbles(s.x, s.y, 3) }
         continue
       }
       if (s.torpEnemy && s.home > 0) { s.home--; const a = Math.atan2((p.y - 13) - s.y, p.x - s.x); s.vx += (Math.cos(a) * 3 - s.vx) * 0.05; s.vy += (Math.sin(a) * 3 - s.vy) * 0.05; if (S.t % 4 === 0) bubbles(s.x, s.y, 1) }
@@ -624,8 +743,8 @@ export function createTidedeep(save, emit, opts = {}) {
   function inkCloud(x, y) { S.inks.push({ x, y, r: 90, life: 220, max: 220 }); emit({ type: 'sfx', s: 'squirt' }) }
   function collect(it) {
     it.gone = true
-    if (it.kind === 'pearl') { save.got[it.id] = true; burst(it.x, it.y, '#ffffff', 14, 3); emit({ type: 'sfx', s: 'pearl' }); emit({ type: 'pearl', n: pearlCount(save), total: PEARL_IDS.length }); write() }
-    else { save.bolts++; if (it.id) save.got[it.id] = true; emit({ type: 'sfx', s: 'bolt' }) }
+    if (it.kind === 'pearl') { save.got[it.id] = true; if (save.powers.mega) S.megaE = Math.min(100, S.megaE + 20); burst(it.x, it.y, '#ffffff', 14, 3); emit({ type: 'sfx', s: 'pearl' }); emit({ type: 'pearl', n: pearlCount(save), total: PEARL_IDS.length }); write() }
+    else { save.bolts++; if (it.id) save.got[it.id] = true; emit({ type: 'sfx', s: 'bolt' }); if (save.powers.mega) S.megaE = Math.min(100, S.megaE + 3) }
   }
   function stepItems(I) {
     const p = S.p
@@ -635,6 +754,7 @@ export function createTidedeep(save, emit, opts = {}) {
       if ((it.kind === 'pearl' || it.kind === 'bolt' || (it.kind === 'boltDrop' && it.t > 15)) && reach) collect(it)
       const touch = Math.abs(p.x - it.x) < 26 + p.w / 2 && Math.abs((p.y - p.h / 2) - (it.y - 16)) < 30 + p.h / 2
       if (it.kind === 'crate' && touch) { it.gone = true; burst(it.x, it.y - 20, '#ffd040', 30, 5); S.flash = 8; unlockPower(it.id); if (it.id === 'shark') { save.part1 = true; write(); emit({ type: 'part1' }) } if (it.id === 'octopus') { save.part2 = true; write(); emit({ type: 'part2' }) } }
+      if (it.kind === 'stranger') { it.t++; if (!it.met && Math.abs(p.x - it.x) < 110 && Math.abs(p.y - it.y) < 110) { it.met = true; save.stranger = true; emit({ type: 'stranger' }); write() } if (it.met) { it.fadeT = (it.fadeT || 0) + 1; if (it.fadeT > 40) { it.gone = true; bubbles(it.x, it.y - 20, 20) } } }
       if (it.kind === 'horseNpc' && touch) { it.gone = true; save.seahorse = true; S.horse = { x: it.x, y: it.y, t: 0, face: 1 }; emit({ type: 'sfx', s: 'neigh' }); emit({ type: 'seahorse' }); write() }
       if (it.kind === 'flashNpc' && touch) { it.gone = true; save.flash = true; S.star = { x: it.x, y: it.y - 30, t: 0, zap: null }; emit({ type: 'sfx', s: 'unlock' }); emit({ type: 'flashJoins' }); write() }
       if (it.kind === 'net' && it.flash > 0) it.flash--
@@ -663,6 +783,11 @@ export function createTidedeep(save, emit, opts = {}) {
       if (F.zap) { F.zap.t--; if (F.zap.t <= 0) F.zap = null }
       if (F.t % 110 === 0) { const tg = nearestFoe(F.x, F.y, 260); if (tg) { F.zap = { x: tg.x, y: tg.y, t: 10 }; tg.hit(0.7); emit({ type: 'sfx', s: 'zap' }) } }
     }
+    const Fn = S.fin
+    if (Fn) { Fn.t++
+      if (Fn.ram > 0) { Fn.ram--; Fn.x += (Fn.tx - Fn.x) * 0.25; Fn.y += (Fn.ty - Fn.y) * 0.25; if (Fn.ram === 6) Fn.hit?.(1.5) }
+      else if (wet(p.y - p.h / 2)) { Fn.x += ((p.x - p.face * 80) - Fn.x) * 0.05; Fn.y += ((p.y + 10 + Math.sin(Fn.t * 0.04) * 10) - Fn.y) * 0.05; Fn.face = Math.sign(p.x - Fn.x) || Fn.face
+        if (Fn.t % 170 === 85) { const tg = nearestFoe(Fn.x, Fn.y, 300); if (tg) { Fn.ram = 18; Fn.tx = tg.x; Fn.ty = tg.y; Fn.hit = tg.hit; Fn.face = Math.sign(tg.x - Fn.x) || 1; emit({ type: 'sfx', s: 'chomp' }) } } } }
     const Hs = S.horse
     if (Hs) { Hs.t++; if (p.ride) { Hs.x = p.x; Hs.y = p.y; Hs.face = p.face } else if (wet(p.y - p.h / 2)) { Hs.x += ((p.x - p.face * 40) - Hs.x) * 0.06; Hs.y += ((p.y - 10 + Math.sin(Hs.t * 0.06) * 6) - Hs.y) * 0.06; Hs.face = Math.sign(p.x - Hs.x) || Hs.face } }
     const D = S.dolphin
@@ -673,6 +798,8 @@ export function createTidedeep(save, emit, opts = {}) {
         if (D.t % 150 === 75) { const tg = nearestFoe(D.x, D.y, 300); if (tg) { D.ram = 18; D.tx = tg.x; D.ty = tg.y; D.hit = tg.hit; D.face = Math.sign(tg.x - D.x) || 1; emit({ type: 'sfx', s: 'squeak' }) } } }
     }
   }
+
+  function goHome() { S.p = null; loadRoom('dock'); S.p.hp = maxHp(); write() }
 
   function step(I) {
     if (S.paused) return
@@ -689,5 +816,5 @@ export function createTidedeep(save, emit, opts = {}) {
   }
 
   loadRoom(save.room, null, save.spawn?.room === save.room ? save.spawn.x : undefined, save.spawn?.room === save.room ? save.spawn.y : undefined)
-  return { S, step, respawn, warp, write, buyUpgrade, buyPaint, setPaint, maxHp, loadRoom, tileAt: tile, isSolid, unlockPower, waterY, pearlsLeft: () => pearlCount(save) - spentPearls() }
+  return { S, step, respawn, warp, write, buyUpgrade, buyPaint, setPaint, maxHp, loadRoom, tileAt: tile, isSolid, unlockPower, goHome, waterY, pearlsLeft: () => pearlCount(save) - spentPearls() }
 }
