@@ -7,6 +7,7 @@ import { ROOMS as ROOT_ROOMS, SAVE_KEY as ROOT_KEY } from '../rootdeep/game.js'
 import { CRYSTAL_ROOMS, SAVE_KEY as GLIM_KEY } from '../glimmerdeep/game.js'
 import { LIGHT_ROOMS, SAVE_KEY as GEAR_KEY } from '../geardeep/game.js'
 import { SHRINE_ROOMS, SAVE_KEY as FROST_KEY } from '../frostdeep/game.js'
+import { CHIME_ROOMS, WINGS, SAVE_KEY as SKY_KEY } from '../skydeep/game.js'
 
 const read = (key) => { try { return JSON.parse(localStorage.getItem(key)) } catch { return null } }
 
@@ -32,12 +33,19 @@ function frostdeepProgress() {
   const parts = [s.part1, s.part2, s.part3].filter(Boolean).length
   return { pct: parts * 0.2 + (lit / SHRINE_ROOMS.length) * 0.25 + (friends / 9) * 0.15, text: `${parts === 3 ? '🏆 THE END… the Heart of Winter is safe · ' : parts ? `${parts} part${parts > 1 ? 's' : ''} done · ` : 'Part 1 · '}❄ ${lit}/${SHRINE_ROOMS.length} shrines · ${friends}/9 creature friends` }
 }
+function skydeepProgress() {
+  const s = read(SKY_KEY); if (!s) return { pct: 0, text: 'Not started yet' }
+  const lit = CHIME_ROOMS.filter(r => s.lit?.[r]).length, wings = Object.keys(s.wings || {}).filter(k => WINGS[k]).length
+  const parts = [s.part1, s.part2].filter(Boolean).length
+  return { pct: parts * 0.25 + (lit / CHIME_ROOMS.length) * 0.3 + (wings / Object.keys(WINGS).length) * 0.2, text: `${parts ? `🏆 ${parts === 2 ? 'Parts 1 & 2' : 'Part 1'} done · ` : 'Part 1 · '}🎐 ${lit}/${CHIME_ROOMS.length} chimes · 🪽 ${wings}/${Object.keys(WINGS).length} wings` }
+}
 
 const GAMES = [
   { n: 1, id: 'rootdeep', title: 'Rootdeep', path: '/rootdeep', icon: '🌱', hero: 'Thistle, the beetle knight', tag: 'Deep under an old garden, the roots have gone dark.', blurb: 'Slash and pogo through a papercut root kingdom, glide on Leafwings, wall-jump with Bark Claws and blast through the Thorn Tunnel with the Rushroot dash. Beat the Mold Mother, the Bramble Knight and Gnarlroot.', progress: rootdeepProgress, theme: styles.root },
   { n: 2, id: 'glimmerdeep', title: 'Glimmerdeep', path: '/glimmerdeep', icon: '🐸', hero: 'Fen, the frog knight', tag: 'Even deeper, the crystal caves are going dark.', blurb: 'Swim, tongue-grapple and shape-shift into NINE forms, flip gravity, and relight the crystals across three parts, all the way down to the Moth Monster and a secret golden cave.', progress: glimmerdeepProgress, theme: styles.glim },
   { n: 3, id: 'geardeep', title: 'Geardeep', path: '/geardeep', icon: '⚙️', hero: 'Cog, the mole knight', tag: 'Deepest of all: a lost city of gears.', blurb: 'Dig through dirt, swing on a grappling hook, cast Lamp Flash, and build gadgets with Flicker (Mothwick\'s daughter) to find out what\'s stealing the light. Build bombs, rocket boots, a Magnet Glove, a Light Cannon and a Battle Mech, team up with Fen and Thistle, and face the Light Machine itself. All 3 parts, and the trilogy\'s ending!', progress: geardeepProgress, theme: styles.gear },
   { n: 4, id: 'frostdeep', title: 'Frostdeep', path: '/frostdeep', icon: '❄️', hero: 'Flurry, the ice spirit', tag: 'And then, way up top: the light woke something up.', blurb: 'A fire elemental is melting the frozen lands! Shoot ice shards, freeze fire monsters solid and stand on them, build ice bridges, slide and blow snow storms. Make friends with NINE snow creatures and RIDE them (fox, polar bear, owl, seal, ice bat, penguin, yeti baby, snow leopard and woolly mammoth), then climb the frozen mountain to save the Heart of Winter. All 3 parts!', progress: frostdeepProgress, theme: styles.frost },
+  { n: 5, id: 'skydeep', title: 'Skydeep', path: '/skydeep', icon: '🪽', hero: 'Zephyr, the winged sky kid', tag: 'And now the roots are reaching for the SKY.', blurb: 'Flap, glide and blow wind gusts across floating islands, make clouds to stand on, bounce on cloud sheep, race your sister Breeze, and customize your wings (shapes AND colours!). Then ride a WIND WHALE into the storm, team up with a baby thunderbird for lightning, spin into a tornado, and face the Smog Serpent and the Storm Giant, with Flurry, Cog & Flicker and Fen & Thistle. Parts 1 and 2 are here!', progress: skydeepProgress, theme: styles.sky },
 ]
 
 export default function DeepTrilogy() {
@@ -46,7 +54,7 @@ export default function DeepTrilogy() {
   return <div className={styles.page}>
     <Link className={styles.back} to="/">← GameHub</Link>
     <header className={styles.head}>
-      <div className={styles.kicker}>The trilogy, and what came after: 4 adventures</div>
+      <div className={styles.kicker}>The trilogy, and what came after: 5 adventures</div>
       <h1 className={styles.logo}>THE DEEP</h1>
       <p className={styles.sub}>Something is stealing the light from under the world. Follow it down, one game at a time.</p>
       <div className={styles.overall}><div style={{ width: `${Math.round(overall * 100)}%` }} /><span>Pack progress: {Math.round(overall * 100)}%</span></div>
