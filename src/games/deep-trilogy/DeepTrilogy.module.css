@@ -20,6 +20,7 @@ a.tile:hover { transform: translateY(-4px) }
 .frost { --bg: linear-gradient(170deg, #2a5a8a, #10263e 60%, #081420); --edge: #9ad8ff; --glow: rgba(154, 216, 255, 0.3); --title: #e8f8ff; --bar: linear-gradient(90deg, #6ab8e8, #ffffff) }
 .sky { --bg: linear-gradient(170deg, #4a8ad0, #1a3a6a 60%, #0a1830); --edge: #ffe080; --glow: rgba(255, 224, 128, 0.3); --title: #ffffff; --bar: linear-gradient(90deg, #8ad4ff, #ffe080) }
 .star { --bg: linear-gradient(170deg, #5a2030, #200c1a 60%, #0a0610); --edge: #ffe066; --glow: rgba(255, 200, 80, 0.3); --title: #fff4c0; --bar: linear-gradient(90deg, #ff8a3a, #ffe066) }
+.tide { --bg: linear-gradient(170deg, #1a6aa8, #0a2a4a 60%, #041424); --edge: #8affd0; --glow: rgba(120, 230, 255, 0.3); --title: #eafffa; --bar: linear-gradient(90deg, #2a8ad8, #8affd0) }
 .soon { --bg: linear-gradient(170deg, #1a1426, #0a0812); --edge: #4a3a6a; --glow: rgba(120, 90, 180, 0.12); --title: #8a7aaa; opacity: 0.75; border-style: dashed }
 .num { font-size: 12px; letter-spacing: 3px; text-transform: uppercase; font-weight: 800; color: var(--edge) }
 .icon { font-size: 64px; filter: drop-shadow(0 0 16px var(--glow)) }
