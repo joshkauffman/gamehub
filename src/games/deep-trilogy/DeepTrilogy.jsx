@@ -8,6 +8,7 @@ import { CRYSTAL_ROOMS, SAVE_KEY as GLIM_KEY } from '../glimmerdeep/game.js'
 import { LIGHT_ROOMS, SAVE_KEY as GEAR_KEY } from '../geardeep/game.js'
 import { SHRINE_ROOMS, SAVE_KEY as FROST_KEY } from '../frostdeep/game.js'
 import { CHIME_ROOMS, WINGS, SAVE_KEY as SKY_KEY } from '../skydeep/game.js'
+import { LANTERN_ROOMS, STAR_IDS, CAGE_IDS, SAVE_KEY as STAR_KEY } from '../stardeep/game.js'
 
 const read = (key) => { try { return JSON.parse(localStorage.getItem(key)) } catch { return null } }
 
@@ -39,6 +40,12 @@ function skydeepProgress() {
   const parts = [s.part1, s.part2, s.part3].filter(Boolean).length
   return { pct: parts / 3 * 0.5 + (lit / CHIME_ROOMS.length) * 0.3 + (wings / Object.keys(WINGS).length) * 0.2, text: `${parts === 3 ? '🏆 THE END… the sky is safe · ' : parts ? `${parts} part${parts > 1 ? 's' : ''} done · ` : 'Part 1 · '}🎐 ${lit}/${CHIME_ROOMS.length} chimes · 🪽 ${wings}/${Object.keys(WINGS).length} wings` }
 }
+function stardeepProgress() {
+  const s = read(STAR_KEY); if (!s) return { pct: 0, text: 'Not started yet' }
+  const stars = STAR_IDS.filter(id => s.got?.[id]).length, friends = CAGE_IDS.filter(id => s.freed?.[id]).length, lit = LANTERN_ROOMS.filter(r => s.lit?.[r]).length
+  const parts = [s.part1, s.part2, s.part3].filter(Boolean).length
+  return { pct: parts / 3 * 0.5 + (stars / STAR_IDS.length) * 0.3 + (lit / LANTERN_ROOMS.length) * 0.1 + (friends / CAGE_IDS.length) * 0.1, text: `${parts === 3 ? '🏆 THE END… the stars are home · ' : parts ? `${parts} part${parts > 1 ? 's' : ''} done · ` : 'Part 1 · '}⭐ ${stars}/${STAR_IDS.length} stars home · ✨ ${friends}/${CAGE_IDS.length} star friends` }
+}
 
 const GAMES = [
   { n: 1, id: 'rootdeep', title: 'Rootdeep', path: '/rootdeep', icon: '🌱', hero: 'Thistle, the beetle knight', tag: 'Deep under an old garden, the roots have gone dark.', blurb: 'Slash and pogo through a papercut root kingdom, glide on Leafwings, wall-jump with Bark Claws and blast through the Thorn Tunnel with the Rushroot dash. Beat the Mold Mother, the Bramble Knight and Gnarlroot.', progress: rootdeepProgress, theme: styles.root },
@@ -46,6 +53,7 @@ const GAMES = [
   { n: 3, id: 'geardeep', title: 'Geardeep', path: '/geardeep', icon: '⚙️', hero: 'Cog, the mole knight', tag: 'Deepest of all: a lost city of gears.', blurb: 'Dig through dirt, swing on a grappling hook, cast Lamp Flash, and build gadgets with Flicker (Mothwick\'s daughter) to find out what\'s stealing the light. Build bombs, rocket boots, a Magnet Glove, a Light Cannon and a Battle Mech, team up with Fen and Thistle, and face the Light Machine itself. All 3 parts, and the trilogy\'s ending!', progress: geardeepProgress, theme: styles.gear },
   { n: 4, id: 'frostdeep', title: 'Frostdeep', path: '/frostdeep', icon: '❄️', hero: 'Flurry, the ice spirit', tag: 'And then, way up top: the light woke something up.', blurb: 'A fire elemental is melting the frozen lands! Shoot ice shards, freeze fire monsters solid and stand on them, build ice bridges, slide and blow snow storms. Make friends with NINE snow creatures and RIDE them (fox, polar bear, owl, seal, ice bat, penguin, yeti baby, snow leopard and woolly mammoth), then climb the frozen mountain to save the Heart of Winter. All 3 parts!', progress: frostdeepProgress, theme: styles.frost },
   { n: 5, id: 'skydeep', title: 'Skydeep', path: '/skydeep', icon: '🪽', hero: 'Zephyr, the winged sky kid', tag: 'And now the roots are reaching for the SKY.', blurb: 'Flap, glide and blow wind gusts across floating islands, make clouds to stand on, bounce on cloud sheep, race your sister Breeze, and customize your wings (shapes AND colours!). Then ride a WIND WHALE into the storm, team up with a baby thunderbird for lightning, spin into a tornado, and face the Smog Serpent and the Storm Giant, with Flurry, Cog & Flicker and Fen & Thistle. Then go all the way DOWN the roots, become a glowing SKY SPIRIT, and face Gnarlroot\'s big brother with your whole family. All 3 parts!', progress: skydeepProgress, theme: styles.sky },
+  { n: 6, id: 'stardeep', title: 'Stardeep', path: '/stardeep', icon: '⭐', hero: 'Flash, the littlest star', tag: 'Then a greedy dragon stole every star in the sky.', blurb: 'The Collector dragon stuffed the whole sky into his sack and dove into a volcano! Throw star shots, star-hop, dash like a shooting star and flash super-bright. Rescue caged star friends, find a moon kitten who can smell stars, turn into the STAR WOLF, BEAR, WHALE and DRAGON, wake up Rivet the robot, become the STAR GOD and a BLACK HOLE, team up with ALL your old friends, and take on the Greedy Collector himself. All 3 parts!', progress: stardeepProgress, theme: styles.star },
 ]
 
 export default function DeepTrilogy() {
@@ -54,7 +62,7 @@ export default function DeepTrilogy() {
   return <div className={styles.page}>
     <Link className={styles.back} to="/">← GameHub</Link>
     <header className={styles.head}>
-      <div className={styles.kicker}>The trilogy, and what came after: 5 adventures</div>
+      <div className={styles.kicker}>The trilogy, and what came after: 6 adventures</div>
       <h1 className={styles.logo}>THE DEEP</h1>
       <p className={styles.sub}>Something is stealing the light from under the world. Follow it down, one game at a time.</p>
       <div className={styles.overall}><div style={{ width: `${Math.round(overall * 100)}%` }} /><span>Pack progress: {Math.round(overall * 100)}%</span></div>
