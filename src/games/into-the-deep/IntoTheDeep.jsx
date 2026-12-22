@@ -20,6 +20,17 @@ function migrate(s) {
   return s
 }
 const loadSave = () => { try { const s = JSON.parse(localStorage.getItem(SAVE_KEY)); return s?.room && (ROOMS[s.room] || s.room === MOUNTAIN_ROOM || OLD_PART3_ROOMS[s.room]) ? migrate(s) : null } catch { return null } }
+// GOD MODE: localhost only. Press G (or use the pause menu). It stays on until you turn it off.
+const GOD_KEY = 'intothedeep-god'
+const godOn = () => UNLOCK_ALL && localStorage.getItem(GOD_KEY) === '1'
+function useGod(gameRef) {
+  const [god, setGod] = useState(godOn)
+  const toggle = () => { if (!UNLOCK_ALL) return; const v = !godOn(); localStorage.setItem(GOD_KEY, v ? '1' : '0'); setGod(v); if (gameRef.current) gameRef.current.S.god = v; SFX[v ? 'unlock' : 'door']?.() }
+  useEffect(() => { const k = (e) => { if (e.code === 'KeyG' && !e.repeat) toggle() }; window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k) })
+  return [god, toggle]
+}
+function GodBadge({ god }) { return god ? <div className={styles.god}>😇 GOD MODE</div> : null }
+function GodButton({ god, toggle }) { return UNLOCK_ALL ? <button className={`${styles.btn} ${god ? styles.picked : ''}`} onClick={toggle}>😇 God mode: {god ? 'ON' : 'off'} (G)</button> : null }
 const roomName = (id) => id === MOUNTAIN_ROOM ? MOUNTAIN_NAME : ROOMS[id]?.name
 
 let actx = null
@@ -142,7 +153,7 @@ function Play({ save, onQuit, onEnter3d }) {
       else if (e.type === 'part3') { earn('intothedeep-part3', 30); pending.current = 'part3' }
       else if (e.type === 'part2') { earn('intothedeep-part2', 30); setTimeout(() => setModal('part2'), 1800) }
     }, { dev: UNLOCK_ALL, price: devPrice })
-    gameRef.current = game; if (import.meta.env.DEV) window.__intothedeep = game
+    game.S.god = godOn(); gameRef.current = game; if (import.meta.env.DEV) window.__intothedeep = game
     if (!save.intro) { save.intro = true; game.write() }
     const down = (e) => { if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space', 'Tab'].includes(e.code)) e.preventDefault(); keys.current.add(e.code); if (!e.repeat) tapped.current.add(e.code)
       if (e.code === 'KeyM') setModal(m => m === 'map' ? null : m ? m : 'map')
@@ -161,6 +172,7 @@ function Play({ save, onQuit, onEnter3d }) {
     }, () => { ctx.resetFrame(); draw(ctx, game, t) })
     return () => { stop?.(); window.removeEventListener('keydown', down); window.removeEventListener('keyup', up); game.write(); if (window.__intothedeep === game) delete window.__intothedeep }
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  const [god, toggleGod] = useGod(gameRef)
   const g = gameRef.current, sv = g?.S.save
   const buddy2d = (id) => { g.setBuddy(id); force(x => x + 1) }
   // travelling into the mountain switches to 3D
@@ -169,6 +181,7 @@ function Play({ save, onQuit, onEnter3d }) {
     <canvas ref={canvasRef} className={styles.canvas} />
     {banner && <div className={`${styles.banner} ${banner.boss ? styles.bannerBoss : ''}`}><b>{banner.big}</b>{banner.small && <small>{banner.small}</small>}</div>}
     <button className={styles.pauseBtn} onClick={() => setModal('pause')}>❚❚</button>
+    <GodBadge god={god} />
     {modal === 'intro' && <div className={styles.modalWrap}><div className={styles.modal}>
       <div className={styles.mole}>🪴➡️🌿</div><h2>The shadow that walked away</h2>
       <p>Remember Little Gnarl, the grumpy sapling who lived in a flowerpot by Zephyr's nest? Little Gnarl grew up. Tall and strong, with a hood and a root whip, and a new name: <b>Shade</b>.</p>
@@ -179,6 +192,7 @@ function Play({ save, onQuit, onEnter3d }) {
     </div></div>}
     {modal === 'pause' && <div className={styles.modalWrap}><div className={styles.modal}>
       <h2>Paused</h2><Controls />
+      <GodButton god={god} toggle={toggleGod} />
       {g && <TravelMenu save={sv} here={'2d:' + g.S.roomId} onBuddy={buddy2d} onTravel={travel2d} />}
       <div className={styles.row}><button className={styles.bigBtn} onClick={() => setModal(null)}>Resume</button><button className={styles.btn} onClick={() => setModal('map')}>Map</button><button className={styles.btn} onClick={() => { g?.write(); onQuit() }}>Save &amp; quit</button></div>
     </div></div>}
@@ -280,10 +294,11 @@ function MountainPlay({ save, onQuit, onExit }) {
       else if (e.type === 'exit3d') { show({ big: 'Down, down, DOWN…', small: 'all the way to the volcano' }, 2000); later(onExit, 1400) }
     }, { dev: UNLOCK_ALL, saveKey: SAVE_KEY })
     const V = createMountainView(mountRef.current, G, { onLock: setLocked })
-    gameRef.current = G; viewRef.current = V; if (import.meta.env.DEV) window.__mountain = G
+    G.S.god = godOn(); gameRef.current = G; viewRef.current = V; if (import.meta.env.DEV) window.__mountain = G
     const hud = setInterval(() => force(x => x + 1), 100)
     return () => { clearInterval(hud); timers.current.forEach(clearTimeout); V.destroy(); G.write(); if (window.__mountain === G) delete window.__mountain }
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  const [god, toggleGod] = useGod(gameRef)
   const paused = !!modal || !locked
   useEffect(() => { viewRef.current?.setPaused(paused); if (gameRef.current) gameRef.current.S.paused = paused }, [paused])
   useEffect(() => { const k = (e) => { if (e.code === 'Escape' && (modal === 'pause' || modal === 'travel')) close(); else if (e.code === 'KeyP' && !modal) setModal('pause'); else if (e.code === 'KeyM' && !modal) setModal('travel'); else if (e.code === 'KeyM' && modal === 'travel') close() }; window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k) })
@@ -297,6 +312,7 @@ function MountainPlay({ save, onQuit, onExit }) {
   const G = gameRef.current, p = G?.S.p, sv = save, b = G?.S.boss
   return <div className={styles.play}>
     <div ref={mountRef} className={styles.mount3d} />
+    <GodBadge god={god} />
     {p && <div className={styles.hud3d}>
       <div className={styles.hearts}>{Array.from({ length: G.maxHp() }, (_, i) => <span key={i} style={{ opacity: i < p.hp ? 1 : 0.25 }}>❤️</span>)}</div>
       <div>🌰 {sv.acorns || 0} · 🌱 {seedCount(sv)}/{SEED_IDS.length}</div>
@@ -329,6 +345,7 @@ function MountainPlay({ save, onQuit, onExit }) {
     </div></div>}
     {modal === 'pause' && <div className={styles.modalWrap}><div className={styles.modal}>
       <h2>Paused</h2><Controls3d />
+      <GodButton god={god} toggle={toggleGod} />
       <TravelMenu save={sv} here={'3d:' + sv.mtn?.cp} onBuddy={buddy3d} onTravel={travel3d} />
       <div className={styles.row}><button className={styles.bigBtn} onClick={close}>Resume</button><button className={styles.btn} onClick={() => { G?.write(); onQuit() }}>Save &amp; quit</button></div>
     </div></div>}

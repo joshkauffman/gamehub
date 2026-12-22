@@ -204,6 +204,7 @@ export function createMountain(save, emit, opts = {}) {
   // ── getting hurt ──
   function hurt(n = 1, fx, fz) {
     const p = S.p; if (p.inv > 0 || p.ghost > 0 || S.over) return
+    if (S.god) { p.hp = maxHp(); return } // GOD MODE (localhost only): nothing can hurt you
     p.hp -= n; p.inv = 70; emit({ type: 'hurt' }); sfx('hurt')
     if (fx != null) { const dx = p.x - fx, dz = p.z - fz, d = Math.hypot(dx, dz) || 1; p.vx = dx / d * 6; p.vz = dz / d * 6; p.vy = 4 }
     if (p.hp <= 0) { S.over = true; save.deaths = (save.deaths || 0) + 1; sfx('die'); emit({ type: 'die' }); write() }
@@ -512,6 +513,7 @@ export function createMountain(save, emit, opts = {}) {
   function step(I) {
     if (S.paused || S.over) return
     S.t++
+    if (S.god) S.p.hp = maxHp()
     stepPlayer(I); if (S.over) return
     stepEnemies(); stepBoss(); stepSpikes(); stepShots(); stepItems()
   }

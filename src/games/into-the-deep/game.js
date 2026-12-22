@@ -187,6 +187,7 @@ export function createIntoTheDeep(save, emit, opts = {}) {
   // ── getting hurt ──
   function hurt(n = 1, fromX) {
     const p = S.p; if (p.inv > 0 || p.ghost > 0 || S.over) return
+    if (S.god) { p.hp = maxHp(); return } // GOD MODE (localhost only): nothing can hurt you
     p.hp -= n; p.inv = 70; S.shake = 10; S.flash = 6; emit({ type: 'sfx', s: 'hurt' })
     p.vx = (p.x < (fromX ?? p.x - p.face) ? -1 : 1) * 4; p.vy = p.swim ? -1.5 : -6; p.cling = 0; p.grab = null
     burst(p.x, p.y - 14, '#c8ffb0', 10)
@@ -819,6 +820,7 @@ export function createIntoTheDeep(save, emit, opts = {}) {
     for (const q of S.parts) { q.x += q.vx; q.y += q.vy; q.vy += q.z ? 0 : 0.08; if (q.bub && !wet(q.y)) q.life = 0; q.life-- }
     S.parts = S.parts.filter(q => q.life > 0)
     if (S.over) return
+    if (S.god && S.p) S.p.hp = maxHp()
     const room = S.roomId
     stepPlayer(I)
     if (S.roomId !== room) return
