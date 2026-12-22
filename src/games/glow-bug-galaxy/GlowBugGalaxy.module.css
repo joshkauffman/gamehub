@@ -1,0 +1,140 @@
+/* Glow Bug Galaxy: pixel-art screens in the "Deep ocean" colours the designer picked */
+@import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap');
+.page { position: fixed; inset: 0; overflow: auto; background: #0a2040; color: #f8e8a8; font-family: 'VT323', monospace; font-size: 22px; display: grid; place-items: start center; padding: 20px 16px 60px }
+.title { max-width: 760px; width: 100%; display: flex; flex-direction: column; gap: 16px; align-items: center; text-align: center }
+.titleArt { position: relative; width: 100%; max-width: 760px; border: 4px solid #3ad8d8; box-shadow: 0 6px 0 #061428 }
+.titleArt canvas { display: block; width: 100%; image-rendering: pixelated }
+.logo { position: absolute; top: 8%; left: 0; right: 0; margin: 0; font-family: 'Press Start 2P', monospace; display: flex; flex-direction: column; align-items: center; gap: 8px; color: #f8e8a8; text-shadow: 4px 4px 0 #ff7a6a, 0 0 24px #3ad8d8 }
+.logo span:first-child { font-size: clamp(20px, 5vw, 40px) }
+.logo span:last-child { font-size: clamp(28px, 8vw, 64px); color: #3ad8d8; text-shadow: 4px 4px 0 #0a2040, 0 0 30px #3ad8d8 }
+.who { position: absolute; bottom: 6px; right: 10px; font-size: 18px; color: #0a2040 }
+.titleBtns { display: flex; flex-direction: column; gap: 10px; align-items: center }
+.blurb { max-width: 640px; margin: 0; line-height: 1.25 }
+.blurb b { color: #3ad8d8 }
+.back { color: #3ad8d8 }
+.btn, .big { font: inherit; font-size: 22px; cursor: pointer; color: #0a2040; background: #f8e8a8; border: 3px solid #0a2040; box-shadow: 0 4px 0 #061428, inset 0 -3px 0 #d8c88a; padding: 6px 16px }
+.btn:hover, .big:hover { filter: brightness(1.08) }
+.btn:active, .big:active { transform: translateY(3px); box-shadow: 0 1px 0 #061428 }
+.btn:disabled, .big:disabled { opacity: 0.45; cursor: default }
+.big { font-family: 'Press Start 2P', monospace; font-size: 15px; padding: 12px 20px; background: #3ad8d8; display: flex; flex-direction: column; align-items: center; gap: 6px; line-height: 1.3 }
+.big small { font-family: 'VT323', monospace; font-size: 18px }
+.on { background: #ff7a6a !important; color: #fff !important }
+.wrong { background: #5a2a2a !important; color: #fff !important }
+.row { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; align-items: center }
+.onlineRow { display: flex; gap: 8px; align-items: center }
+.codeIn, .textIn { font: inherit; font-size: 22px; background: #061428; color: #f8e8a8; border: 3px solid #3ad8d8; padding: 4px 10px; width: 100px; text-transform: uppercase; text-align: center }
+.textIn { width: 220px; text-transform: none; text-align: left }
+.controls { display: flex; flex-direction: column; gap: 2px; font-size: 19px; background: rgba(0, 0, 0, 0.3); padding: 8px 12px; border: 2px solid #1a6a9a }
+.controls b { color: #3ad8d8 }
+.panel, .panelWide { background: #0a2040; border: 4px solid #3ad8d8; box-shadow: 0 8px 0 #061428; padding: 18px 20px; display: flex; flex-direction: column; gap: 10px; align-items: center; text-align: center; max-width: 620px; width: min(620px, 94vw); max-height: 92vh; overflow: auto }
+.panelWide { max-width: 980px; width: min(980px, 96vw) }
+.panel h2, .panelWide h2 { font-family: 'Press Start 2P', monospace; font-size: 18px; margin: 0; color: #3ad8d8; line-height: 1.4 }
+.panel h3, .panelWide h3 { font-family: 'Press Start 2P', monospace; font-size: 12px; margin: 6px 0 0; color: #ff7a6a }
+.panel p, .panelWide p { margin: 0; line-height: 1.2 }
+.small { font-size: 18px; color: #b8d8e8 }
+.field { display: flex; flex-direction: column; gap: 6px; align-items: center }
+.chip { font: inherit; font-size: 18px; background: #1a6a9a; color: #f8e8a8; border: 2px solid #3ad8d8; padding: 2px 10px; cursor: pointer }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 8px; width: 100% }
+.pick { font: inherit; font-size: 19px; background: #1a3a5a; color: #f8e8a8; border: 3px solid #1a6a9a; padding: 8px; display: flex; flex-direction: column; gap: 2px; align-items: center; cursor: pointer; line-height: 1.1 }
+.pick small { color: #b8d8e8; font-size: 17px }
+.pick:disabled { cursor: default; opacity: 0.7 }
+.picEm { font-size: 30px }
+.locked { opacity: 0.5 }
+.portrait { width: 96px; height: 96px; image-rendering: pixelated }
+.portraitSm { width: 64px; height: 64px; image-rendering: pixelated }
+.play { position: fixed; inset: 0; background: #000; overflow: hidden; user-select: none; font-family: 'VT323', monospace; color: #f8e8a8 }
+.mount { position: absolute; inset: 0 }
+.hud { position: absolute; top: 10px; left: 12px; display: flex; flex-direction: column; gap: 4px; pointer-events: none; text-shadow: 2px 2px 0 #000; font-size: 22px }
+.hp b { font-family: 'Press Start 2P', monospace; font-size: 18px; color: #ff7a8a }
+.hp small { margin-left: 6px }
+.stats { display: flex; gap: 12px; flex-wrap: wrap }
+.xp { display: flex; gap: 8px; align-items: center } .xp i { width: 140px; height: 8px; background: #061428; border: 2px solid #3ad8d8; display: block } .xp b { display: block; height: 100%; background: #3ad8d8 }
+.powers { display: flex; gap: 4px; font-size: 22px } .off { opacity: 0.25; filter: grayscale(1) }
+.place { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); text-align: center; display: flex; flex-direction: column; text-shadow: 2px 2px 0 #000; pointer-events: none }
+.place b { font-family: 'Press Start 2P', monospace; font-size: 12px }
+.minimap { position: absolute; top: 10px; right: 12px; width: 150px; height: 150px; border: 3px solid #3ad8d8; image-rendering: pixelated; background: #061428 }
+.bigMap { width: min(300px, 80vw); height: min(300px, 80vw); border: 3px solid #3ad8d8; image-rendering: pixelated }
+.mapWrap { display: flex; gap: 16px; flex-wrap: wrap; justify-content: center; align-items: flex-start }
+.legend { display: flex; flex-direction: column; gap: 2px; text-align: left; font-size: 19px }
+.hint { position: absolute; bottom: 22%; left: 50%; transform: translateX(-50%); background: rgba(10, 32, 64, 0.88); border: 3px solid #3ad8d8; padding: 4px 14px; font-size: 22px; pointer-events: none }
+.cross { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); font-size: 26px; color: rgba(248, 232, 168, 0.8); pointer-events: none }
+.timer { position: absolute; top: 70px; left: 50%; transform: translateX(-50%); font-family: 'Press Start 2P', monospace; font-size: 14px; background: #ff7a6a; color: #fff; padding: 6px 10px; pointer-events: none }
+.flyBar { position: absolute; bottom: 16px; left: 50%; transform: translateX(-50%); width: 160px; height: 8px; background: #061428; border: 2px solid #f8e8a8 } .flyBar i { display: block; height: 100%; background: #f8e8a8 }
+.hurt { position: absolute; inset: 0; pointer-events: none; box-shadow: inset 0 0 120px rgba(255, 60, 60, 0.8); opacity: 0; animation: hurt 0.5s }
+@keyframes hurt { from { opacity: 1 } to { opacity: 0 } }
+.msgs { position: absolute; bottom: 8%; left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; gap: 4px; align-items: center; width: min(700px, 92vw); pointer-events: none }
+.msgs div { background: rgba(10, 32, 64, 0.9); border: 2px solid #1a6a9a; padding: 4px 12px; font-size: 21px; text-align: center }
+.banner { position: absolute; top: 22%; left: 50%; transform: translateX(-50%); text-align: center; display: flex; flex-direction: column; gap: 4px; pointer-events: none; text-shadow: 3px 3px 0 #000 }
+.banner b { font-family: 'Press Start 2P', monospace; font-size: clamp(18px, 4vw, 34px); color: #ffe066 }
+.modalWrap { position: absolute; inset: 0; background: rgba(6, 20, 40, 0.72); display: grid; place-items: center; z-index: 5; padding: 10px }
+.tabs { display: flex; gap: 4px; flex-wrap: wrap; justify-content: center }
+.tab { font: inherit; font-size: 19px; background: #1a3a5a; color: #f8e8a8; border: 2px solid #1a6a9a; padding: 4px 10px; cursor: pointer }
+.menuBody { width: 100%; display: flex; flex-direction: column; gap: 10px; align-items: center }
+.shopList { width: 100%; display: flex; flex-direction: column; gap: 6px; max-height: 50vh; overflow: auto }
+.shopRow { display: flex; justify-content: space-between; align-items: center; gap: 10px; background: #1a3a5a; padding: 6px 10px; text-align: left; width: 100% }
+.swatch { display: inline-block; width: 16px; height: 16px; border: 2px solid #f8e8a8; vertical-align: middle }
+.travel { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center }
+.code { font-family: 'Press Start 2P', monospace; color: #ff7a6a; letter-spacing: 3px }
+.cardGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 8px; width: 100% }
+.buyCard { display: flex; flex-direction: column; gap: 4px; align-items: center; font-size: 16px }
+/* cards */
+.card { position: relative; width: 132px; min-height: 172px; font: inherit; color: #0a2040; background: #f8e8a8; border: 4px solid #0a2040; box-shadow: 0 5px 0 #061428; padding: 22px 6px 6px; display: flex; flex-direction: column; gap: 2px; align-items: center; text-align: center; cursor: pointer; line-height: 1 }
+.card:not(:disabled):hover { transform: translateY(-8px) }
+.card:disabled { cursor: default; filter: saturate(0.4) brightness(0.75) }
+.card b { font-size: 19px } .card small { font-size: 15px; color: #3a4a6a }
+.cardSmall { width: 112px; min-height: 104px }
+.cardIcon { font-size: 34px }
+.cost { position: absolute; top: -6px; left: -6px; width: 30px; height: 30px; background: #3ad8d8; border: 3px solid #0a2040; font-family: 'Press Start 2P', monospace; font-size: 13px; display: grid; place-items: center }
+.r_rare { background: #bfe8ff } .r_epic { background: #e8c8ff } .r_legendary { background: #ffe066; box-shadow: 0 5px 0 #061428, 0 0 18px #ffe066 } .r_monster { background: #ffc8c8 }
+/* the battle screen */
+.battle { position: absolute; inset: 0; z-index: 6; background: linear-gradient(#0a2040, #1a6a9a 70%, #0a2040); display: flex; flex-direction: column; justify-content: space-between; padding: 14px; gap: 8px }
+.foe { display: flex; gap: 20px; align-items: center; justify-content: center }
+.foeArt { width: min(200px, 28vh); height: min(200px, 28vh); image-rendering: pixelated; animation: bounce 1.2s ease-in-out infinite }
+@keyframes bounce { 50% { transform: translateY(-8px) } }
+.poof { animation: poof 0.6s forwards } @keyframes poof { to { transform: scale(1.6) rotate(20deg); opacity: 0 } }
+.foeInfo, .meInfo { display: flex; flex-direction: column; gap: 4px; text-shadow: 2px 2px 0 #000 }
+.foeInfo b, .meInfo b { font-family: 'Press Start 2P', monospace; font-size: 14px }
+.foeInfo i { color: #b8d8e8; max-width: 320px }
+.bigHp { font-family: 'Press Start 2P', monospace; font-size: 20px; color: #ff7a8a }
+.badges { display: flex; gap: 6px; flex-wrap: wrap } .badges span { background: rgba(0, 0, 0, 0.45); padding: 0 6px; border: 2px solid #3ad8d8 }
+.mana { display: flex; gap: 2px; align-items: center; color: #3ad8d8; font-size: 26px } .mana small { font-size: 18px; margin-left: 6px; color: #f8e8a8 }
+.log { align-self: center; width: min(640px, 94vw); background: rgba(6, 20, 40, 0.75); border: 2px solid #1a6a9a; padding: 6px 10px; font-size: 19px; min-height: 110px; display: flex; flex-direction: column; gap: 1px }
+.logMe { color: #8af8f8 } .logThem { color: #ffb0a0 }
+.me { display: flex; flex-direction: column; gap: 8px; align-items: center }
+.hand { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center }
+@media (max-height: 720px) { .card { min-height: 140px; width: 118px } .card small { font-size: 13px } .foeArt { width: 120px; height: 120px } }
+/* little monsters on the board */
+.stats2 { display: flex; gap: 8px; font-size: 18px; font-weight: bold } .stats2 i { font-style: normal }
+.picked { transform: translateY(-14px); outline: 4px solid #ffe066; box-shadow: 0 0 22px #ffe066 }
+.board { display: grid; grid-template-columns: repeat(4, minmax(0, 128px)); gap: 10px; justify-content: center }
+.myBoard { padding-top: 4px }
+.slot { position: relative; height: 112px; border: 3px dashed rgba(58, 216, 216, 0.4); background: rgba(6, 20, 40, 0.35); font: inherit; color: #f8e8a8; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; padding: 4px; line-height: 1 }
+.slot:disabled { cursor: default }
+.slotTarget { border: 3px solid #ffe066; background: rgba(255, 224, 102, 0.18); cursor: pointer; animation: glowPulse 0.9s ease-in-out infinite }
+.slotTarget small { font-size: 17px; color: #ffe066 }
+@keyframes glowPulse { 50% { box-shadow: 0 0 18px #ffe066 } }
+.mon { border: 3px solid #3ad8d8; background: #1a3a5a; border-style: solid; animation: popIn 0.35s }
+.mon b { font-size: 16px; text-align: center } .mon.slotTarget { border-color: #ffe066 }
+.monIcon { font-size: 36px }
+.monHit { animation: monHit 0.45s }
+@keyframes popIn { from { transform: scale(0.3) translateY(20px); opacity: 0 } }
+@keyframes monHit { 25% { transform: translateX(-6px); filter: brightness(2) sepia(1) hue-rotate(-40deg) } 50% { transform: translateX(6px) } }
+.lowHp { color: #ff7a8a }
+.tags { font-size: 15px }
+.swap { position: absolute; top: 2px; right: 4px; color: #ffe066 }
+.wizHit { animation: monHit 0.45s }
+.meInfo { flex-direction: row !important; align-items: center; gap: 12px !important; flex-wrap: wrap; justify-content: center }
+.meArt { width: 48px; height: 48px; image-rendering: pixelated }
+.tip { margin: 0; font-size: 19px; color: #b8d8e8; text-align: center }
+.battle { overflow: auto }
+@media (max-height: 820px) { .slot { height: 92px } .monIcon { font-size: 28px } .foeArt { width: 96px !important; height: 96px !important } .log { min-height: 70px } .card { min-height: 132px; width: 116px; padding-top: 18px } .card small { font-size: 13px } .cardIcon { font-size: 26px } }
+.presetIcons { font-size: 18px !important; letter-spacing: 1px }
+.battle { justify-content: flex-start !important; gap: 6px !important; padding: 8px 14px !important }
+.battle > * { flex-shrink: 0 }
+.battle .log { min-height: 0; height: 84px; overflow: hidden; justify-content: flex-end; font-size: 18px }
+@media (max-height: 720px) {
+  .slot { height: 78px } .monIcon { font-size: 24px } .mon b { font-size: 14px }
+  .foeArt { width: 64px !important; height: 64px !important } .battle .log { height: 66px; font-size: 16px }
+  .battle .card { min-height: 112px; width: 108px; padding-top: 16px } .battle .card small { font-size: 12px } .battle .cardIcon { font-size: 22px }
+  .meArt { width: 36px; height: 36px } .bigHp { font-size: 16px } .tip { font-size: 16px }
+}

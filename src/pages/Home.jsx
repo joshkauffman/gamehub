@@ -282,6 +282,13 @@ export const CATEGORIES = [
         path: '/hollowstar',
       },
       {
+        id: 'glow-bug-galaxy',
+        title: 'Glow Bug Galaxy',
+        description: "You're Nova, a little glow wizard made of light (robes, horns, the works), and one morning your house is GONE. Just a giant glowing footprint. Explore a whole galaxy in first-person pixel 3D: Glow Meadow, Candy Land, the Desert, the Snowy Peaks, Bubble Beach, the Jumbo Jungle, Castle City, a Wacky Theme Park, floating sky islands and the Grumpy Volcano. Bump into monsters (Gary the Slime, Sir Snorts-a-Lot, Toasty the Dragon…) to start CARD BATTLES: Fire Blast, Freeze Ray, Shape-Shift, Teleport, Banana Peel, Tickle Attack and lots more. Win cards, coins and gems, build your deck, climb a skill tree, hatch pets, grow magic orbs, and dress up with hats, robes, wands and rides. Beat four Card Captains to learn DIG, SWIM, FLY and TELEPORT, solve puzzles (levers, pushing blocks, a riddling sphinx, a hedge maze, a memory pillar puzzle, a ring race, a light-beam mirror puzzle), find the secret behind the lava waterfall, and take on THE CARD MASTER deep underground. Day and night, storms, tornadoes, rainbows and weird weather (it rains frogs. And cards.). Play alone, or with a ROOM CODE: see your friends and challenge them to card duels!",
+        emoji: '🃏',
+        path: '/glow-bug-galaxy',
+      },
+      {
         id: 'wizard-wars',
         title: 'Wizard Wars',
         description: "You're the newest student at Mixwell Academy of Magic, where wizards learn the secret: MIX two magics and you get a brand-new spell. Fire + ice = Steam Cloud! Fire + wind = Fire Tornado! Cheese + shadow = The Stinky Darkness?! 16 kinds of magic and 136 mixes to find. Explore six huge lands in first person — sneak up on monster camps, open treasure chests, hunt for hidden spell books, then find the boss lair and beat the giant boss inside, pick a pet (an owl, a tiny dragon, a frog, or a talking hat), buy hats and robes… and defeat GRUKK, THE ORC GOD.",

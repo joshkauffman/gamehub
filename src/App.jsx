@@ -81,6 +81,7 @@ import Skydeep from './games/skydeep/Skydeep.jsx'
 import Stardeep from './games/stardeep/Stardeep.jsx'
 import Tidedeep from './games/tidedeep/Tidedeep.jsx'
 import IntoTheDeep from './games/into-the-deep/IntoTheDeep.jsx'
+import GlowBugGalaxy from './games/glow-bug-galaxy/GlowBugGalaxy.jsx'
 import GlimmerClicker from './games/glimmer-clicker/GlimmerClicker.jsx'
 import RootdeepClicker from './games/rootdeep-clicker/RootdeepClicker.jsx'
 
@@ -168,6 +169,7 @@ export default function App() {
         <Route path="/stardeep" element={<Stardeep />} />
         <Route path="/tidedeep" element={<Tidedeep />} />
         <Route path="/into-the-deep" element={<IntoTheDeep />} />
+        <Route path="/glow-bug-galaxy" element={<GlowBugGalaxy />} />
         <Route path="/glimmerdeep-clicker" element={<GlimmerClicker />} />
         <Route path="/rootdeep-clicker" element={<RootdeepClicker />} />
         {CharacterLab && <Route path="/dev/characters" element={<Suspense fallback={null}><CharacterLab /></Suspense>} />}
