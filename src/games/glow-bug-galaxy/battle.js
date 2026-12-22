@@ -119,7 +119,7 @@ export function play(B, side, index, lane) {
     if (p.freeze) { front.frozen = 1; say(B, side, `🧊 ${front.name} is frozen solid!`) }
     if (p.slip) { front.slip = 1; say(B, side, `🍌 ${front.name} is going to slip!`) }
     if (p.weaken) { front.atk = Math.max(0, front.atk - p.weaken); say(B, side, `🔍 ${front.name} shrinks! -${p.weaken} ⚔️`) }
-    if (p.copy) { m.atk = front.atk; m.hp = m.maxHp = Math.max(1, front.maxHp); m.icon = front.icon; m.kw = { ...front.kw }; m.name = 'Copycat ' + front.name; say(B, side, `🦎 It turns into a copy of ${front.name}!`) }
+    if (p.copy) { m.atk = front.atk; m.hp = m.maxHp = Math.max(1, front.maxHp); m.icon = front.icon; m.art = front.art || front.id; m.kw = { ...front.kw }; m.name = 'Copycat ' + front.name; say(B, side, `🦎 It turns into a copy of ${front.name}!`) }
   }
   if (p.zap) { if (front) { say(B, side, `${c.icon} Pinch!`); hurtMon(B, es, lane, p.zap, c.name) } else hurtWizard(B, es, p.zap, `${c.icon} ${c.name}`) }
   if (p.zapAll) { say(B, side, `🎆 ${c.name} hits EVERY enemy monster for ${p.zapAll}!`); for (let l = 0; l < LANES; l++) hurtMon(B, es, l, p.zapAll, '') }

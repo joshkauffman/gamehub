@@ -1,4 +1,5 @@
 // ── Glow Bug Galaxy: pixel-art sprites, drawn in code (32 × 32 pixels each) ──
+import { CRITTERS, CRITTER_ALIAS } from './critters.js'
 const cache = {}
 function canvas(w = 32, h = 32) { const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); g.imageSmoothingEnabled = false; return [c, g] }
 const P = (g, x, y, w, h, c) => { g.fillStyle = c; g.fillRect(x, y, w, h) }
@@ -69,11 +70,15 @@ export function art(name, tint) {
   const key = name + (tint || '')
   if (cache[key]) return cache[key]
   const [c, g] = canvas()
-  ;(ART[name] || ART.slime)(g, tint)
+  const cid = name.startsWith('c_') ? name.slice(2) : null
+  ;((cid && (CRITTERS[cid] || ART[CRITTER_ALIAS[cid]])) || ART[name] || ART.slime)(g, tint)
   if (tint && name === 'nova') { const d = g.getImageData(0, 0, 32, 32), a = d.data, [r, gg, b] = [parseInt(tint.slice(1, 3), 16), parseInt(tint.slice(3, 5), 16), parseInt(tint.slice(5, 7), 16)]; for (let i = 0; i < a.length; i += 4) if (a[i] === 0x3a && a[i + 1] === 0xd8 && a[i + 2] === 0xd8) { a[i] = r; a[i + 1] = gg; a[i + 2] = b } g.putImageData(d, 0, 0) }
   outline(g, 32, 32)
   cache[key] = c
   return c
 }
 export const MONSTER_ART = { slime: 'slime', bug: 'bug', boar: 'animal', alien: 'alien', plant: 'plant', shadow: 'shadow', monster: 'monster', soldier: 'soldier', wizard: 'wizard', dragon: 'dragon' }
-export function dataUrl(name, tint) { return art(name, tint).toDataURL() }
+const urls = {}
+export function dataUrl(name, tint) { const k = name + (tint || ''); return urls[k] || (urls[k] = art(name, tint).toDataURL()) }
+// the pixel picture of a little-monster card
+export const cardArt = (id) => dataUrl('c_' + id)

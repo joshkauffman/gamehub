@@ -10,7 +10,7 @@ import { createGame, newSave, xpFor } from './game.js'
 import { createView } from './view.js'
 import { createBattle, play, endTurn, aiChoose, cardCost, canPlay, boardFull, bestLane } from './battle.js'
 import { biomeAt, overH } from './world.js'
-import { dataUrl, MONSTER_ART } from './sprites.js'
+import { dataUrl, MONSTER_ART, cardArt } from './sprites.js'
 import { audio, sfx, setMusic, stopMusic, setMuted, isMuted } from './sound.js'
 import { hostRoom, joinRoom } from './net.js'
 import { earn } from '../../hub/coins.js'
@@ -240,7 +240,7 @@ function MiniMap({ G, big }) {
 function Card({ id, onClick, disabled, cost, small, picked }) {
   const c = CARDS[id]
   return <button className={`${styles.card} ${styles['r_' + c.rarity]} ${small ? styles.cardSmall : ''} ${picked ? styles.picked : ''}`} onClick={onClick} disabled={disabled || !onClick} title={c.text}>
-    <span className={styles.cost}>{cost ?? c.cost}</span><span className={styles.cardIcon}>{c.icon}</span><b>{c.name}</b>
+    <span className={styles.cost}>{cost ?? c.cost}</span><img className={styles.cardArt} src={cardArt(id)} alt="" /><b>{c.name}</b>
     <span className={styles.stats2}><i>⚔️{c.atk}</i><i>❤️{c.hp}</i></span>
     {!small && <small>{c.text}</small>}
   </button>
@@ -263,7 +263,7 @@ function Mon({ m, onClick, target, hint }) {
   if (!m) return <button className={`${styles.slot} ${target ? styles.slotTarget : ''}`} onClick={onClick} disabled={!onClick}>{target ? <small>{hint || 'put it here!'}</small> : null}</button>
   const tags = [m.kw.fly && '🪽', m.kw.shell && '🛡️', m.kw.thorns && '🌵', m.kw.twice && '✌️', m.kw.regen && '💗', m.dodge && '🌀', m.frozen && '🧊', m.slip && '🍌'].filter(Boolean)
   return <button key={m.uid + '-' + m.hitN} className={`${styles.slot} ${styles.mon} ${m.hitN ? styles.monHit : ''} ${target ? styles.slotTarget : ''}`} onClick={onClick} disabled={!onClick} title={CARDS[m.id]?.text}>
-    <span className={styles.monIcon}>{m.icon}</span><b>{m.name}</b>
+    <img className={styles.monArt} src={cardArt(m.art || m.id)} alt="" /><b>{m.name}</b>
     <span className={styles.stats2}><i>⚔️{m.atk}</i><i className={m.hp < m.maxHp ? styles.lowHp : ''}>❤️{m.hp}</i></span>
     {tags.length > 0 && <span className={styles.tags}>{tags.join('')}</span>}
     {target && <small className={styles.swap}>swap</small>}
@@ -429,8 +429,8 @@ function Menu({ G, tab, setTab, onClose, onQuit, net, netInfo, refresh, challeng
 }
 function PresetPicker({ value, onPick }) {
   return <div className={styles.grid}>{Object.entries(PRESET_DECKS).map(([id, P]) => <button key={id} className={`${styles.pick} ${value === id ? styles.on : ''}`} onClick={() => onPick(id)}>
-    <span className={styles.picEm}>{P.icon}</span><b>{P.name}</b><small>{P.desc}</small>
-    <small className={styles.presetIcons}>{[...new Set(P.deck)].map(c => CARDS[c].icon).join(' ')}</small></button>)}</div>
+    <img className={styles.presetArt} src={cardArt(P.deck[0])} alt="" /><b>{P.name}</b><small>{P.desc}</small>
+    <span className={styles.presetIcons}>{[...new Set(P.deck)].map(c => <img key={c} src={cardArt(c)} alt={CARDS[c].name} title={CARDS[c].name} />)}</span></button>)}</div>
 }
 function DeckTab({ G, refresh }) {
   const sv = G.save, counts = {}; for (const id of sv.deck) counts[id] = (counts[id] || 0) + 1
