@@ -534,6 +534,13 @@ export const CATEGORIES = [
     name: 'Tools & Hangouts',
     games: [
       {
+        id: 'animation-station',
+        title: 'Animation Station',
+        description: "A pixel movie theater! Watch little cartoons (a bouncy ball, a glow bug under the stars, a walking cat, a rocket launch, a rainy frog, a robot that can DANCE), then make your OWN animations in the flipbook maker: draw a picture, copy the frame, change it a tiny bit, and press play. It has a pencil, eraser, paint bucket, 17 colours, see-through frames, sliding, flipping, undo, a speed slider, and a shelf for everything you make. You can even remix the cartoons!",
+        emoji: '🎬',
+        path: '/animation-station',
+      },
+      {
         id: 'dice-roller',
         title: 'Dice Roller',
         description: 'Roll any combination of dice. d4 through d100, built for D&D.',

@@ -20,6 +20,7 @@ export const GAME_DATES = {
   'geometry-rush': { added: '2026-08-30', updated: '2026-11-28' },
   'glimmerdeep': { added: '2026-12-19', updated: '2026-12-22' },
   'glimmerdeep-clicker': { added: '2026-12-20', updated: '2026-12-20' },
+  'glow-bug-galaxy': { added: '2026-12-22', updated: '2026-12-22' },
   'guugle': { added: '2026-10-18', updated: '2026-10-18' },
   'hangman': { added: '2026-06-20', updated: '2026-06-20' },
   'hogwarts-spellbound': { added: '2026-09-12', updated: '2026-11-28' },

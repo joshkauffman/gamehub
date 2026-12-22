@@ -1,0 +1,61 @@
+/* Animation Station: a cozy pixel movie theater */
+@import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap');
+.page { position: fixed; inset: 0; overflow: auto; background: radial-gradient(circle at 50% 0, #4a1a3a, #1a0a1a 70%); color: #ffe8c8; font-family: 'VT323', monospace; font-size: 22px; padding: 18px 16px 50px; display: flex; flex-direction: column; align-items: center; gap: 14px }
+.marquee { text-align: center; display: flex; flex-direction: column; gap: 10px; align-items: center; max-width: 760px; padding: 18px 24px; border: 6px double #ffcd75; background: #2a0a1a; box-shadow: 0 0 0 4px #b13e53, 0 0 40px rgba(255, 205, 117, 0.3) }
+.marquee h1 { margin: 0; font-family: 'Press Start 2P', monospace; font-size: clamp(18px, 4vw, 32px); color: #ffcd75; text-shadow: 3px 3px 0 #b13e53 }
+.marquee p { margin: 0 }
+.shelf { font-family: 'Press Start 2P', monospace; font-size: 15px; color: #ffcd75; margin: 8px 0 0; align-self: center }
+.gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 14px; width: min(1000px, 100%) }
+.ticket { background: #3a1028; border: 3px solid #ef7d57; padding: 8px; display: flex; flex-direction: column; align-items: center; gap: 4px; color: inherit; font: inherit; cursor: pointer; box-shadow: 0 5px 0 #12040c }
+.ticket:hover { transform: translateY(-3px) }
+.plain { background: none; border: 0; color: inherit; font: inherit; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 0 }
+.thumbPlay { width: 128px; height: 128px; image-rendering: pixelated; border: 3px solid #1a0a1a }
+.ticket small, .plain small { color: #d8a8a8; font-size: 17px }
+.empty { max-width: 640px; text-align: center; margin: 0 }
+.back { color: #ffcd75; margin-top: 10px }
+.row { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; align-items: center }
+.btn, .bigBtn, .btnRed { font: inherit; font-size: 20px; cursor: pointer; color: #1a0a1a; background: #ffe8c8; border: 3px solid #1a0a1a; box-shadow: 0 4px 0 #12040c; padding: 4px 12px }
+.bigBtn { font-family: 'Press Start 2P', monospace; font-size: 12px; padding: 10px 14px; background: #ffcd75 }
+.btnRed { background: #b13e53; color: #fff }
+.btn:active, .bigBtn:active, .btnRed:active { transform: translateY(3px); box-shadow: 0 1px 0 #12040c }
+.btn:disabled { opacity: 0.4; cursor: default }
+.small { color: #d8a8a8; font-size: 18px }
+/* watching */
+.theater { position: relative; display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; padding: 24px 70px; max-width: 900px }
+.theater h2 { font-family: 'Press Start 2P', monospace; font-size: 18px; color: #ffcd75; margin: 6px 0 0 }
+.theater p { margin: 0 }
+.screenBox { padding: 10px; background: #12040c; border: 6px solid #ffcd75; box-shadow: 0 0 50px rgba(255, 255, 220, 0.25) }
+.bigPlay { display: block; width: min(384px, 70vw); height: min(384px, 70vw); image-rendering: pixelated }
+.curtainL, .curtainR { position: absolute; top: 0; bottom: 0; width: 60px; background: repeating-linear-gradient(90deg, #b13e53 0 10px, #8a2a3e 10px 20px); box-shadow: inset 0 -20px 30px rgba(0, 0, 0, 0.4) }
+.curtainL { left: 0; border-radius: 0 0 40px 0 } .curtainR { right: 0; border-radius: 0 0 0 40px }
+/* making */
+.maker { display: flex; flex-direction: column; gap: 12px; width: min(1200px, 100%) }
+.topBar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap }
+.titleIn { font: inherit; font-size: 24px; background: #12040c; color: #ffe8c8; border: 3px solid #ffcd75; padding: 4px 10px; flex: 1; min-width: 180px }
+.msg { color: #a7f070 }
+.workArea { display: grid; grid-template-columns: 220px 1fr 240px; gap: 14px; align-items: start }
+@media (max-width: 1000px) { .workArea { grid-template-columns: 1fr } }
+.side { background: #2a0a1a; border: 3px solid #5d275d; padding: 10px; display: flex; flex-direction: column; gap: 6px }
+.side h3 { margin: 4px 0 0; font-family: 'Press Start 2P', monospace; font-size: 10px; color: #ffcd75 }
+.tools { display: grid; grid-template-columns: 1fr 1fr; gap: 6px }
+.tool { font: inherit; font-size: 24px; cursor: pointer; background: #3a1028; color: #ffe8c8; border: 3px solid #5d275d; padding: 4px; display: flex; flex-direction: column; align-items: center; min-width: 44px; min-height: 44px; justify-content: center }
+.tool small { font-size: 15px }
+.on { border-color: #ffcd75 !important; background: #5d275d !important }
+.dot { display: block; background: #ffe8c8; border-radius: 50% }
+.palette { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px }
+.swatch { aspect-ratio: 1; border: 3px solid #1a0a1a; cursor: pointer; min-width: 26px }
+.swatchOn { border-color: #fff; outline: 3px solid #ffcd75; transform: scale(1.1) }
+.center { display: flex; flex-direction: column; gap: 10px; align-items: center }
+.canvas { width: min(512px, 92vw); height: min(512px, 92vw); image-rendering: pixelated; border: 6px solid #ffcd75; touch-action: none; cursor: crosshair; background: #fff }
+.canvasPlaying { cursor: default; border-color: #a7f070 }
+.speed { display: flex; gap: 6px; align-items: center } .speed small { color: #d8a8a8 }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 6px }
+.grid2 .btn { font-size: 18px; padding: 4px 6px }
+.check { display: flex; gap: 6px; align-items: center; font-size: 19px; cursor: pointer }
+.preview { display: flex; flex-direction: column; align-items: center; gap: 2px; margin-top: 6px } .preview canvas { image-rendering: pixelated; border: 3px solid #1a0a1a }
+.tip { font-size: 18px; margin: 4px 0 0; color: #d8c8b8 }
+.strip { background: #2a0a1a; border: 3px solid #5d275d; padding: 10px; display: flex; flex-direction: column; gap: 10px }
+.frames { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 6px }
+.frame { flex-shrink: 0; background: #3a1028; border: 3px solid #5d275d; padding: 3px; cursor: pointer; color: #ffe8c8; font: inherit; display: flex; flex-direction: column; align-items: center }
+.frame canvas { width: 64px; height: 64px; image-rendering: pixelated } .frame small { font-size: 16px }
+.frameOn { border-color: #ffcd75; transform: translateY(-3px) }
