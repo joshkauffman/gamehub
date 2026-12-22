@@ -1,5 +1,5 @@
 // ── Into the Deep: drawing (everything is drawn in code) ──────────────
-import { W, H, T, COLS, ROWS, HEROES, POWERS, SEEDLING_ROOMS, SEED_IDS, seedCount } from './game.js'
+import { W, H, T, COLS, ROWS, HEROES, POWERS, SEEDLING_ROOMS, SEED_IDS, seedCount, ROOM_PART } from './game.js'
 import { drawFen as drawGlimmerFen } from '../glimmerdeep/draw.js'
 import { drawThistle as drawRootdeepThistle } from '../rootdeep/game.js'
 import { drawCog as drawGearCog, drawFlicker, gearShape } from '../geardeep/draw.js'
@@ -29,7 +29,7 @@ const glowDot = (g, x, y, r, color) => { const gr = g.createRadialGradient(x, y,
 // ── the room's background + ground, drawn once and cached ──
 const cache = { key: null, bg: null, fg: null }
 function roomCanvas(R) {
-  const S = R.S, key = [S.roomId, Object.keys(S.save.broken).length, Object.keys(S.save.grown).length].join(':')
+  const S = R.S, style = ROOM_PART[S.roomId] || 1, key = [S.roomId, Object.keys(S.save.broken).length, Object.keys(S.save.grown).length, style].join(':')
   if (cache.key === key) return cache
   const bg = cache.bg || document.createElement('canvas'), fg = cache.fg || document.createElement('canvas'); bg.width = fg.width = W; bg.height = fg.height = H
   let g = bg.getContext('2d'); const th = THEMES[S.room.theme] || THEMES.garden, r = rnd(hash(S.roomId))
@@ -337,7 +337,37 @@ function drawDark(g, R, t) {
   g.drawImage(darkCv, 0, 0)
 }
 
+// ── each part has its own look ──
+// 1: normal · 2: PIXELATED (drawn small, blown up into chunky pixels) · 3: the mountain is real first-person 3D (mountainView.js) · 4: GLOWING (bright things bloom)
+const fx = { buf: null, bg: null, small: null, sg: null, bloom: null, bgl: null }
+function canvasOf(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; return c }
 export function draw(g, R, t) {
+  const style = ROOM_PART[R.S.roomId] || 1
+  if (style === 1) { drawWorld(g, R, t, style); drawHud(g, R, t); return }
+  const bs = style === 2 ? 1 : 2
+  if (!fx.buf || fx.buf.width !== W * bs) { fx.buf = canvasOf(W * bs, H * bs); fx.bg = fx.buf.getContext('2d') }
+  const b = fx.bg; b.setTransform(bs, 0, 0, bs, 0, 0); b.clearRect(0, 0, W, H); b.imageSmoothingEnabled = true
+  drawWorld(b, R, t, style)
+  g.save()
+  if (style === 2) {
+    // PIXEL ART: squash the picture down to a tiny one, then blow it back up with no smoothing
+    const PX = 3, sw = Math.ceil(W / PX), sh = Math.ceil(H / PX)
+    if (!fx.small) { fx.small = canvasOf(sw, sh); fx.sg = fx.small.getContext('2d') }
+    fx.sg.imageSmoothingEnabled = true; fx.sg.clearRect(0, 0, sw, sh); fx.sg.drawImage(fx.buf, 0, 0, sw, sh)
+    g.imageSmoothingEnabled = false; g.drawImage(fx.small, 0, 0, sw * PX, sh * PX); g.imageSmoothingEnabled = true
+  } else {
+    // GLOWING: the picture, a bit punchier, with the bright parts blooming
+    g.filter = 'saturate(1.25) contrast(1.05)'; g.drawImage(fx.buf, 0, 0, W, H); g.filter = 'none'
+    const bw = W / 4, bh = H / 4
+    if (!fx.bloom) { fx.bloom = canvasOf(bw, bh); fx.bgl = fx.bloom.getContext('2d') }
+    fx.bgl.clearRect(0, 0, bw, bh); fx.bgl.filter = 'brightness(0.85) contrast(2.4) saturate(1.6)'; fx.bgl.drawImage(fx.buf, 0, 0, bw, bh); fx.bgl.filter = 'none'
+    g.globalCompositeOperation = 'lighter'; g.globalAlpha = 0.45 + Math.sin(t * 0.03) * 0.05; g.drawImage(fx.bloom, -6, -6, W + 12, H + 12); g.globalAlpha = 0.25; g.drawImage(fx.bloom, -30, -30, W + 60, H + 60)
+    g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'
+  }
+  g.restore()
+  drawHud(g, R, t)
+}
+function drawWorld(g, R, t, style) {
   const S = R.S, sv = S.save, p = S.p, wy = R.waterY()
   g.save()
   if (S.shake > 0) g.translate((Math.random() - 0.5) * S.shake, (Math.random() - 0.5) * S.shake)
@@ -368,30 +398,18 @@ export function draw(g, R, t) {
       else { if (!(b.flash > 0 && Math.floor(t / 3) % 2)) drawShadowHero(g, 'cog', b.x, b.y, b.face, t, 1.5, -19); if (b.stuck > 0) { g.fillStyle = '#4a3a2e'; g.beginPath(); g.ellipse(b.x, b.floor, 30, 10, 0, Math.PI, 0); g.fill(); label(g, 'stuck!', b.x, b.y - 66, '#ffe0a0') } }
     }
     else if (b.kind === 'engine') drawEngine(g, b, t)
-    else if (b.kind === 'sflurry') {
-      if (b.act === 'snowball' && b.dizzy <= 0) { const rr = 26; glowDot(g, b.x, b.y - rr, 50, 'rgba(140,70,220,0.3)'); g.fillStyle = '#16121e'; circle(g, b.x, b.y - rr, rr); g.fillStyle = '#2e283c'; for (let k = 0; k < 6; k++) { const a = (b.spin || 0) + k * 1.05; circle(g, b.x + Math.cos(a) * 15, b.y - rr + Math.sin(a) * 15, 4) } g.fillStyle = '#d88aff'; circle(g, b.x + b.face * 6, b.y - rr - 4, 3); circle(g, b.x + b.face * 14, b.y - rr - 4, 3) }
-      else if (!(b.flash > 0 && Math.floor(t / 3) % 2)) drawShadowHero(g, 'flurry', b.x, b.y, b.face, t, 1.5, -15)
-      if (b.dizzy > 0) for (let k = 0; k < 3; k++) { const a = t * 0.15 + k * 2.1; g.fillStyle = '#fff4b0'; circle(g, b.x + Math.cos(a) * 16, b.y - 58 + Math.sin(a) * 4, 3) }
-    } else if (b.kind === 'sflash') {
+    else if (b.kind === 'sflash') {
       if (!(b.flash > 0 && Math.floor(t / 3) % 2)) drawShadowHero(g, 'flash', b.x, b.y, b.face, t, 1.4, -31)
       if (b.dizzy > 0) for (let k = 0; k < 3; k++) { const a = t * 0.15 + k * 2.1; g.fillStyle = '#fff4b0'; circle(g, b.x + Math.cos(a) * 16, b.y - 70 + Math.sin(a) * 4, 3) }
     } else if (b.kind === 'srivet') {
       if (b.hidden) { const wy = R.waterY(); for (let k = 0; k < 4; k++) { const ph = (t * 0.05 + k * 0.25) % 1; g.strokeStyle = `rgba(255,220,160,${1 - ph})`; g.lineWidth = 2; g.beginPath(); g.arc(b.gapX + (k - 1.5) * 12, wy - ph * 14, 3 + ph * 4, 0, 7); g.stroke() } g.save(); g.globalAlpha = 0.6; g.filter = 'brightness(0.15) saturate(0)'; drawTideRivet(g, b.x, b.y, b.face, t, { sub: true, sc: 1.3 }); g.restore(); g.filter = 'none' }
       else if (!(b.flash > 0 && Math.floor(t / 3) % 2)) drawShadowHero(g, 'rivet', b.x, b.y, b.face, t, 1.3, -38)
       if (b.dizzy > 0) { for (let k = 0; k < 5; k++) { const ph = (t * 0.04 + k * 0.2) % 1; g.fillStyle = `rgba(230,230,240,${0.6 * (1 - ph)})`; circle(g, b.x + (k - 2) * 7, b.y - 60 - ph * 40, 4 + ph * 6) } label(g, 'steaming!', b.x, b.y - 74, '#ffe0a0') }
-    } else if (b.kind === 'szephyr') {
-      if (!(b.flash > 0 && Math.floor(t / 3) % 2)) drawShadowHero(g, 'zephyr', b.x, b.y, b.face, t, 1.4, -29)
-      if (b.dizzy > 0) for (let k = 0; k < 3; k++) { const a = t * 0.15 + k * 2.1; g.fillStyle = '#fff4b0'; circle(g, b.x + Math.cos(a) * 16, b.y - 66 + Math.sin(a) * 4, 3) }
-      if (b.act === 'dive' && b.actT > 75) { g.strokeStyle = 'rgba(220,120,255,0.5)'; g.setLineDash([8, 8]); g.lineWidth = 3; g.beginPath(); g.moveTo(b.x, b.y); g.lineTo(b.x, H); g.stroke(); g.setLineDash([]) }
     }
     else if (b.hidden) { g.strokeStyle = 'rgba(200,220,255,0.5)'; g.lineWidth = 2; g.beginPath(); g.ellipse(b.x, wy + 6, 26 + Math.sin(t * 0.2) * 4, 5, 0, 0, 7); g.stroke() }
     else { if (!(b.flash > 0 && Math.floor(t / 3) % 2)) drawShadowHero(g, 'fen', b.x, b.y, b.face, t, 1.5, -14); if (b.dizzy > 0) for (let k = 0; k < 3; k++) { const a = t * 0.15 + k * 2.1; g.fillStyle = '#fff4b0'; circle(g, b.x + Math.cos(a) * 16, b.y - 44 + Math.sin(a) * 4, 3) } }
   }
   if (S.umbra) { const U = S.umbra; drawShade(g, U.x, U.y, U.face, t, { shadow: true, anim: S.t, moving: Math.abs(U.vx) > 0.5 && U.ground }); label(g, 'Umbra', U.x, U.y - 56, '#d88aff') }
-  // ice spikes: a glow on the floor first, then they shoot up
-  for (const k of S.spikes) { if (k.t <= 30) glowDot(g, k.x, k.y, 26 + (k.t % 10), `rgba(150,210,255,${0.3 + (k.t % 10) / 25})`); else { const h = Math.min(1, (k.t - 30) / 5) * 64 * (k.t > 54 ? (64 - k.t) / 10 : 1); g.fillStyle = '#1e1a30'; g.beginPath(); g.moveTo(k.x - 14, k.y); g.lineTo(k.x, k.y - h); g.lineTo(k.x + 14, k.y); g.fill(); g.fillStyle = '#8ac8ee'; g.beginPath(); g.moveTo(k.x - 4, k.y); g.lineTo(k.x, k.y - h); g.lineTo(k.x + 2, k.y); g.fill() } }
-  // Shadow Zephyr's wind
-  if (S.boss?.act === 'gust' && S.boss.windDir) for (let i = 0; i < 24; i++) { const d = S.boss.windDir, x = ((t * 14 * d + i * 173) % (W + 200) + W + 200) % (W + 200) - 100, y = 60 + (i * 47) % (H - 120); g.strokeStyle = 'rgba(220,230,255,0.45)'; g.lineWidth = 2; g.beginPath(); g.moveTo(x, y); g.lineTo(x - d * 40, y); g.stroke() }
   for (const w of S.waves) { g.fillStyle = 'rgba(140,70,200,0.85)'; g.beginPath(); g.moveTo(w.x - 12, w.y); g.lineTo(w.x, w.y - 18); g.lineTo(w.x + 12, w.y); g.fill() }
   for (const s of S.shots) {
     if (s.thorn) { g.fillStyle = '#2a1018'; circle(g, s.x, s.y, s.r); g.fillStyle = '#b07ad8'; for (let k = 0; k < 5; k++) { const a = k * 1.26 + t * 0.2; g.beginPath(); g.moveTo(s.x + Math.cos(a) * s.r, s.y + Math.sin(a) * s.r); g.lineTo(s.x + Math.cos(a + 0.2) * (s.r + 5), s.y + Math.sin(a + 0.2) * (s.r + 5)); g.lineTo(s.x + Math.cos(a + 0.4) * s.r, s.y + Math.sin(a + 0.4) * s.r); g.fill() } continue }
@@ -432,7 +450,6 @@ export function draw(g, R, t) {
   g.restore()
   if (S.fade > 0) { g.fillStyle = `rgba(10,4,16,${S.fade})`; g.fillRect(0, 0, W, H) }
   if (S.flash > 0) { g.fillStyle = `rgba(240,230,255,${S.flash / 20})`; g.fillRect(0, 0, W, H) }
-  drawHud(g, R, t)
 }
 
 // THE TWISTED ENGINE: a giant machine, gears all turning backwards, a glowing core behind iron plates

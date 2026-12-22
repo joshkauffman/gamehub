@@ -47,3 +47,24 @@
 .swatch { width: 28px; height: 28px; border-radius: 50%; border: 2px solid #fff; display: inline-block }
 .wingPreview { width: 220px; height: 120px }
 .row .picked { border-color: #ffd040; box-shadow: 0 0 12px rgba(255,208,64,0.6) }
+
+/* Part 3: the 3D mountain */
+.mount3d { position: absolute; inset: 0 }
+.hud3d { position: absolute; top: 12px; left: 14px; display: flex; flex-direction: column; gap: 6px; font-weight: 800; text-shadow: 0 2px 3px #000; pointer-events: none }
+.hearts { font-size: 22px; letter-spacing: 2px }
+.slots { display: flex; gap: 6px }
+.slots span { background: rgba(0, 0, 0, 0.45); border: 2px solid rgba(220, 255, 210, 0.5); border-radius: 8px; padding: 3px 7px; font-size: 14px }
+.slots .slotOff { opacity: 0.3 }
+.slots .slotOn { background: rgba(140, 230, 110, 0.4) }
+.bossBar { position: absolute; bottom: 22px; left: 50%; transform: translateX(-50%); width: min(460px, 80vw); text-align: center; font-weight: 900; text-shadow: 0 2px 3px #000; pointer-events: none }
+.bossBar div { height: 12px; background: rgba(0, 0, 0, 0.5); border-radius: 6px; overflow: hidden; margin-top: 4px }
+.bossBar i { display: block; height: 100% }
+.cross { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); font-size: 22px; color: rgba(255, 255, 255, 0.7); pointer-events: none }
+.msgs3d { position: absolute; bottom: 70px; left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; gap: 6px; align-items: center; pointer-events: none; width: min(640px, 90vw) }
+.msgs3d div { background: rgba(20, 10, 34, 0.85); border: 1px solid rgba(200, 150, 255, 0.6); border-radius: 8px; padding: 6px 12px; font-weight: 700; text-align: center }
+.hurt3d { position: absolute; inset: 0; pointer-events: none; box-shadow: inset 0 0 120px rgba(255, 40, 60, 0.7); opacity: 0; animation: hurtFlash 0.5s }
+@keyframes hurtFlash { from { opacity: 1 } to { opacity: 0 } }
+.ghost3d { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse at center, rgba(40, 10, 70, 0.2) 30%, rgba(20, 4, 40, 0.9) 100%) }
+.armor3d { position: absolute; inset: 0; pointer-events: none; box-shadow: inset 0 0 60px rgba(120, 230, 100, 0.45) }
+.travel { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px; width: 100% }
+.travel .btn { font-size: 14px; padding: 7px 10px }
