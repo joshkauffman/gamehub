@@ -64,7 +64,7 @@ export const GAME_DATES = {
   'snack-squad': { added: '2026-09-06', updated: '2026-12-06' },
   'snake-clash': { added: '2026-07-11', updated: '2026-11-28' },
   'soggy-sock': { added: '2026-11-28', updated: '2026-12-06' },
-  'stardeep': { added: '2026-12-21', updated: '2026-12-21' },
+  'stardeep': { added: '2026-12-21', updated: '2026-12-22' },
   'tailbound': { added: '2026-12-19', updated: '2026-12-19' },
   'the-game': { added: '2026-12-13', updated: '2026-12-20' },
   'tidedeep': { added: '2026-12-21', updated: '2026-12-21' },

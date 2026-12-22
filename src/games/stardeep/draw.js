@@ -250,7 +250,7 @@ function drawRaven(g, x, y, face, t, sc = 1, o = {}) {
   g.fillStyle = o.angry ? '#ff3a3a' : '#5a6aff'; circle(g, 14, -7, 2.6)
   g.restore()
 }
-function drawCollector(g, b, t, flying = false) {
+export function drawCollector(g, b, t, flying = false) {
   const x = b.x, y = b.y
   g.save(); g.translate(x, y); g.scale(b.face, 1); if (b.flash > 0) g.globalAlpha = 0.75
   const breath = b.act === 'breath' && b.actT < 64, tailUp = b.act === 'tail' && b.actT > 26

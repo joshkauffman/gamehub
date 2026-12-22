@@ -5,6 +5,8 @@ import { drawThistle as drawRootdeepThistle } from '../rootdeep/game.js'
 import { drawCog as drawGearCog, drawFlicker, gearShape } from '../geardeep/draw.js'
 import { drawFlurry as drawFrostFlurry, drawToboggan } from '../frostdeep/draw.js'
 import { drawZephyr as drawSkyZephyr, cloudShape } from '../skydeep/draw.js'
+import { drawFlash as drawStarFlash, drawCollector, starPath } from '../stardeep/draw.js'
+import { drawRivet as drawTideRivet } from '../tidedeep/draw.js'
 
 const THEMES = {
   hill: { sky: ['#2a1e4a', '#c87a8a'], ground: '#4a3a3a', ground2: '#3a2c2c', top: '#6a9a5a', hill: true },
@@ -14,6 +16,8 @@ const THEMES = {
   mine: { sky: ['#0e0a08', '#1e1610'], ground: '#3a2a1e', ground2: '#2a1e14', top: '#6a5038', gear: 'rgba(70,50,36,0.5)' },
   snow: { sky: ['#1a1a2a', '#4a4a5e'], ground: '#3a3e4e', ground2: '#2a2e3c', top: '#1a1a22', mountains: true, blackSnow: true },
   sky: { sky: ['#0e1a3a', '#6a8ac8'], ground: '#4a4a5e', ground2: '#34344a', top: '#1a1a22', skyBelow: true, blackSnow: true },
+  volcano: { sky: ['#0e1428', '#2a3a5a'], ground: '#2a2a36', ground2: '#1e1e28', top: '#6a8ab8', volcano: true },
+  sea: { sky: ['#2a0a08', '#8a3a14'], ground: '#2e2420', ground2: '#1e1814', top: '#5a4a3a', fireSea: true },
   engine: { sky: ['#1e0a10', '#4a1e1a'], ground: '#3e2a26', ground2: '#2a1a18', top: '#d8783a', city: true, gear: 'rgba(110,60,50,0.55)' },
 }
 function rnd(seed) { let s = seed; return () => { s = (s * 16807) % 2147483647; return s / 2147483647 } }
@@ -45,6 +49,16 @@ function roomCanvas(R) {
   if (th.mountains) {
     // black-snow mountains… and some hang UPSIDE-DOWN from the top of the world
     for (let i = 0; i < 7; i++) { const x = r() * W, w = 140 + r() * 160, h = 120 + r() * 140, down = i % 2 === 0; g.fillStyle = `rgba(${30 + r() * 20},${30 + r() * 20},${46 + r() * 20},0.85)`; g.beginPath(); if (down) { g.moveTo(x - w / 2, 0); g.lineTo(x, h); g.lineTo(x + w / 2, 0) } else { g.moveTo(x - w / 2, H); g.lineTo(x, H - h - 80); g.lineTo(x + w / 2, H) } g.fill(); g.fillStyle = 'rgba(16,16,24,0.9)'; g.beginPath(); if (down) { g.moveTo(x - w * 0.12, h * 0.76); g.lineTo(x, h); g.lineTo(x + w * 0.12, h * 0.76) } else { g.moveTo(x - w * 0.12, H - h - 80 + h * 0.24); g.lineTo(x, H - h - 80); g.lineTo(x + w * 0.12, H - h - 80 + h * 0.24) } g.fill() }
+  }
+  if (th.volcano) {
+    // the volcano went COLD: blue-white glow where the fire used to be
+    for (let i = 0; i < 4; i++) { const x = 120 + i * 260 + r() * 60, w = 260 + r() * 120, h = 180 + r() * 120; g.fillStyle = 'rgba(30,30,44,0.9)'; g.beginPath(); g.moveTo(x - w / 2, H); g.lineTo(x - 30, H - h); g.lineTo(x + 30, H - h); g.lineTo(x + w / 2, H); g.fill(); glowDot(g, x, H - h, 70, 'rgba(140,200,255,0.45)'); g.strokeStyle = 'rgba(160,220,255,0.4)'; g.lineWidth = 4; g.beginPath(); g.moveTo(x - 10, H - h + 4); g.quadraticCurveTo(x - 30, H - h / 2, x - 50, H - 40); g.stroke() }
+    for (let i = 0; i < 40; i++) { g.fillStyle = `rgba(200,230,255,${0.2 + r() * 0.5})`; circle(g, r() * W, r() * 240, 1 + r()) }
+  }
+  if (th.fireSea) {
+    // the sky glows orange: the sea is burning
+    for (let i = 0; i < 8; i++) { const x = r() * W; g.fillStyle = 'rgba(40,14,10,0.7)'; g.beginPath(); g.moveTo(x - 60, H); g.lineTo(x, 120 + r() * 160); g.lineTo(x + 60, H); g.fill() }
+    for (let i = 0; i < 30; i++) { g.fillStyle = `rgba(255,${120 + r() * 100},60,${0.3 + r() * 0.4})`; circle(g, r() * W, r() * H, 1 + r() * 1.5) }
   }
   if (th.skyBelow) {
     // the mountain hangs from the top; clouds and the bright sky are BELOW
@@ -148,6 +162,10 @@ function drawHero(g, who, x, y, face, t, o = {}) {
   if (who === 'flurry') return drawFrostFlurry(g, x, y, face, t, { squash: o.squash || 1, atk: o.atk || 0, charge: 0, slide: 0 })
   // Zephyr looks just like he did in Skydeep (game 5)
   if (who === 'zephyr') return drawSkyZephyr(g, x, y, face, t, { atk: o.atk || 0, anim: o.anim || t, moving: !!o.moving, squash: o.squash || 1, spread: o.gliding ? 0.9 : o.moving === false && o.air ? 0.6 + Math.sin(t * 0.4) * 0.4 : 0.3 })
+  // Flash looks just like he did in Stardeep (game 6)
+  if (who === 'flash') return drawStarFlash(g, x, y, face, t, { anim: o.anim || t, moving: !!o.moving, squash: o.squash || 1, glow: o.shadow ? 0 : 1 })
+  // Rivet looks just like he did in Tidedeep (game 7): a robot on land, a submarine in the water
+  if (who === 'rivet') return drawTideRivet(g, x, y, face, t, { sub: !!o.swim, anim: o.anim || t, moving: !!o.moving, squash: o.squash || 1 })
   // Cog looks just like he did in Geardeep (game 3)
   if (who === 'cog') return drawGearCog(g, { x, y, face, squash: o.squash || 1, ground: !o.gliding, vx: o.moving ? face : 0, anim: o.anim || t, inv: 0, flash: 0, atk: o.atk || 0, atkDir: o.atkDir || 'side', charge: 0, mech: null, hook: null, hang: null, boosted: false }, t, COG_R)
   // Fen looks just like he did in Glimmerdeep (game 2), with his sword
@@ -191,12 +209,25 @@ function drawNimbus(g, x, y, t) {
 function drawEnemy(g, e, t) {
   g.save(); g.translate(e.x, e.y); g.scale(e.face || 1, 1)
   if (e.inv > 0) g.globalAlpha = 0.6
+  if (e.stun > 0) { g.globalAlpha = 0.7; g.fillStyle = '#fff4b0'; for (let k = 0; k < 3; k++) { const a = t * 0.15 + k * 2.1; circle(g, Math.cos(a) * 12, -e.h - 10 + Math.sin(a) * 3, 2.4) } }
   if (e.kind === 'beetle') {
     const step = Math.sin(t * 0.3) * 2
     g.strokeStyle = '#120a18'; g.lineWidth = 2.5; for (let k = 0; k < 3; k++) { g.beginPath(); g.moveTo(-8 + k * 8, -5); g.lineTo(-11 + k * 8 + (k % 2 ? step : -step), 0); g.stroke() }
     g.fillStyle = '#1e1428'; g.beginPath(); g.ellipse(0, -10, 14, 9, 0, Math.PI, 0); g.fill(); g.fillRect(-14, -10, 28, 4)
     g.strokeStyle = 'rgba(180,110,255,0.6)'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(0, -18); g.lineTo(0, -6); g.stroke()
     g.fillStyle = '#d88aff'; circle(g, 12, -9, 2)
+  } else if (e.kind === 'sala') {
+    // a cold salamander: icy blue, frosty spines
+    const wig = Math.sin(t * 0.3) * 2
+    g.fillStyle = '#2a4a7a'; g.beginPath(); g.ellipse(0, -7, 15, 6, 0, 0, 7); g.fill(); g.beginPath(); g.moveTo(-13, -7); g.quadraticCurveTo(-24, -4 + wig, -28, -10); g.lineTo(-12, -4); g.fill()
+    g.fillStyle = '#c8ecff'; for (let k = 0; k < 4; k++) { g.beginPath(); g.moveTo(-8 + k * 5, -12); g.lineTo(-6 + k * 5, -17); g.lineTo(-4 + k * 5, -12); g.fill() }
+    g.fillStyle = '#2a4a7a'; g.beginPath(); g.ellipse(14, -8, 6, 4.5, 0, 0, 7); g.fill(); g.fillStyle = '#d88aff'; circle(g, 16, -10, 1.8)
+    g.strokeStyle = '#1a2a4a'; g.lineWidth = 2.5; for (const lx of [-8, 8]) { g.beginPath(); g.moveTo(lx, -4); g.lineTo(lx + (lx > 0 ? wig : -wig), 0); g.stroke() }
+  } else if (e.kind === 'bat') {
+    const f = Math.sin(t * 0.6 + e.hx) * 0.9
+    glowDot(g, 0, -8, 18, 'rgba(255,140,60,0.25)')
+    g.fillStyle = '#2a1414'; for (const s2 of [-1, 1]) { g.beginPath(); g.moveTo(0, -8); g.lineTo(s2 * 14, -14 - f * 6); g.lineTo(s2 * 10, -6); g.lineTo(s2 * 16, -4 - f * 3); g.closePath(); g.fill() }
+    g.fillStyle = '#3a1a1a'; circle(g, 0, -8, 5); g.fillStyle = '#ffb040'; circle(g, -2, -9, 1.4); circle(g, 2, -9, 1.4)
   } else if (e.kind === 'snowball') {
     g.fillStyle = '#1e1a2a'; circle(g, 0, -11, 11); g.fillStyle = '#3a3448'; for (let k = 0; k < 4; k++) { const a = (e.spin || 0) + k * 1.57; circle(g, Math.cos(a) * 6, -11 + Math.sin(a) * 6, 2.5) }
     g.fillStyle = '#d88aff'; circle(g, 4, -13, 1.8); circle(g, 8, -13, 1.8)
@@ -237,7 +268,8 @@ function drawItem(g, it, t, S) {
     if (lit) glowDot(g, it.x, it.y - 26, 40, 'rgba(180,255,150,0.4)')
     if (!lit && Math.floor(t / 40) % 2) label(g, 'hit me!', it.x, it.y - 46); if (lit && it.near) label(g, '↑ rest', it.x, it.y - 46)
   } else if (it.kind === 'shop') {
-    if (it.keeper === 'toboggan') { g.save(); g.filter = 'brightness(0.92)'; drawToboggan(g, it.x, it.y, t); g.restore(); label(g, it.near ? '↑ shop & talk' : 'Old Toboggan', it.x, it.y - 80) }
+    if (it.keeper === 'collector') { g.save(); g.translate(it.x, it.y); g.scale(0.42, 0.42); g.translate(-it.x, -it.y); drawCollector(g, { x: it.x, y: it.y, face: 1, act: 'idle', actT: 0, flash: 0, stun: 0 }, t); g.restore(); g.fillStyle = '#c8943a'; g.fillRect(it.x + 30, it.y - 14, 26, 14); g.fillStyle = '#ffd040'; circle(g, it.x + 37, it.y - 16, 4); circle(g, it.x + 47, it.y - 17, 4); label(g, it.near ? '↑ shop & talk' : 'The Collector', it.x, it.y - 92) }
+    else if (it.keeper === 'toboggan') { g.save(); g.filter = 'brightness(0.92)'; drawToboggan(g, it.x, it.y, t); g.restore(); label(g, it.near ? '↑ shop & talk' : 'Old Toboggan', it.x, it.y - 80) }
     else if (it.keeper === 'flicker') { g.fillStyle = '#5a4030'; g.fillRect(it.x - 22, it.y - 22, 44, 22); g.fillStyle = '#c8a050'; g.fillRect(it.x - 24, it.y - 24, 48, 4); gearShape(g, it.x + 12, it.y - 30, 7, 8, t * 0.05, '#c8a050', 0.3); drawFlicker(g, { x: it.x - 6, y: it.y - 44 + Math.sin(t * 0.08) * 4 }, t, -1); label(g, it.near ? '↑ shop & talk' : 'Flicker', it.x, it.y - 72) }
     else { drawNimbus(g, it.x, it.y, t); label(g, it.near ? '↑ shop & talk' : 'Grandma Nimbus', it.x, it.y - 64) }
   }
@@ -249,7 +281,7 @@ function drawItem(g, it, t, S) {
     drawHero(g, it.who, it.x, it.y, -1, t)
     g.strokeStyle = '#2a1018'; g.lineWidth = 3; for (let k = 0; k < 7; k++) { const a = k * 0.9 + Math.sin(t * 0.05) * 0.1; g.beginPath(); g.ellipse(it.x, it.y - 18, 18, 22, a, 0, Math.PI); g.stroke() }
     g.fillStyle = '#b07ad8'; for (let k = 0; k < 8; k++) { const a = k * 0.78; g.beginPath(); g.moveTo(it.x + Math.cos(a) * 18, it.y - 18 + Math.sin(a) * 22); g.lineTo(it.x + Math.cos(a) * 24, it.y - 18 + Math.sin(a) * 28); g.lineTo(it.x + Math.cos(a + 0.2) * 18, it.y - 18 + Math.sin(a + 0.2) * 22); g.fill() }
-    label(g, { fen: 'Shade? Is that YOU?', cog: 'Hello? Is somebody there? I can\'t see!', flurry: 'Brrr… even I\'m cold in here!', zephyr: 'Let me OUT! I need to FLY!' }[it.who] || 'Get me out of here!', it.x, it.y - 52)
+    label(g, { fen: 'Shade? Is that YOU?', cog: 'Hello? Is somebody there? I can\'t see!', flurry: 'Brrr… even I\'m cold in here!', zephyr: 'Let me OUT! I need to FLY!', flash: 'Is it dark out there? I can GLOW!', rivet: 'BEEP! Error: stuck in cocoon!' }[it.who] || 'Get me out of here!', it.x, it.y - 52)
   }
 }
 
@@ -270,6 +302,16 @@ function drawMachinery(g, R, t) {
       g.fillStyle = '#d8a858'; const off = ((t * 1.7 * dir) % 16 + 16) % 16
       g.save(); g.beginPath(); g.rect(x, y, T, 9); g.clip(); for (let k = -1; k < 3; k++) { const ax = x + k * 16 + off; g.beginPath(); g.moveTo(ax, y + 1); g.lineTo(ax + dir * 6, y + 4.5); g.lineTo(ax, y + 8); g.lineTo(ax + 3, y + 4.5); g.fill() } g.restore()
       g.fillStyle = '#6a6474'; circle(g, x + 8, y + 20, 5); circle(g, x + 24, y + 20, 5)
+    } else if (c === 'l') {
+      // COLD lava: blue-white, slowly bubbling, freezing
+      const gr = g.createLinearGradient(0, y, 0, y + T); gr.addColorStop(0, '#d8f4ff'); gr.addColorStop(1, '#3a7ac8'); g.fillStyle = gr; g.fillRect(x, y + 6, T, T - 6)
+      g.fillStyle = '#ffffff'; for (let k = 0; k < 2; k++) { const bx = x + 6 + ((gx * 11 + k * 15) % 22), ph = (t * 0.04 + gx + k * 2) % 1; g.globalAlpha = 1 - ph; circle(g, bx, y + 12 - ph * 10, 2 + ph * 2); g.globalAlpha = 1 }
+      g.strokeStyle = 'rgba(255,255,255,0.8)'; g.lineWidth = 2; g.beginPath(); for (let k = 0; k <= T; k += 4) g.lineTo(x + k, y + 7 + Math.sin(t * 0.08 + (x + k) * 0.2) * 1.5); g.stroke()
+    } else if (c === 'a') {
+      // a STAR BLOCK: only solid (and bright) while Flash is flashing
+      const on = R.S.flashT > 0, blink = on && R.S.flashT < 70 && Math.floor(t / 5) % 2
+      if (on) { g.globalAlpha = blink ? 0.45 : 1; glowDot(g, x + 16, y + 16, 26, 'rgba(255,240,150,0.5)'); g.fillStyle = '#ffe066'; g.fillRect(x + 1, y + 1, T - 2, 10); g.fillStyle = '#fff8c8'; starPath(g, x + 16, y + 6, 5, 0); g.fill(); g.globalAlpha = 1 }
+      else { g.strokeStyle = `rgba(255,240,170,${0.12 + Math.sin(t * 0.05 + gx) * 0.06})`; g.lineWidth = 1.5; g.setLineDash([3, 4]); g.strokeRect(x + 2, y + 2, T - 4, 8); g.setLineDash([]) }
     } else if (c === 'j') {
       const br = R.S.bridge, blink = br && br.life < 90 && Math.floor(t / 5) % 2
       g.globalAlpha = blink ? 0.4 : 0.9; g.fillStyle = '#bfe8ff'; g.fillRect(x, y, T, 8); g.fillStyle = '#ffffff'; g.fillRect(x + 3, y + 1, 10, 2); g.fillStyle = '#8ac8ee'; for (let k = 0; k < 3; k++) { g.beginPath(); g.moveTo(x + 4 + k * 10, y + 8); g.lineTo(x + 7 + k * 10, y + 15); g.lineTo(x + 10 + k * 10, y + 8); g.fill() } g.globalAlpha = 1
@@ -279,7 +321,7 @@ function drawMachinery(g, R, t) {
 
 let darkCv = null
 function drawDark(g, R, t) {
-  const S = R.S, a = S.room.dark || 0
+  const S = R.S, a = S.flashT > 0 ? 0 : S.room.dark || 0
   if (a <= 0.02) return
   darkCv = darkCv || document.createElement('canvas'); darkCv.width = W; darkCv.height = H
   const d = darkCv.getContext('2d'), p = S.p
@@ -309,7 +351,10 @@ export function draw(g, R, t) {
   g.drawImage(layers.fg, 0, 0)
   drawMachinery(g, R, t)
   if (THEMES[S.room.theme]?.blackSnow) for (let i = 0; i < 40; i++) { const x = (i * 131 + Math.sin(t * 0.02 + i) * 40 + t * 0.4) % W, y = (t * (0.8 + (i % 4) * 0.3) + i * 53) % H; g.fillStyle = i % 3 ? 'rgba(20,16,30,0.85)' : 'rgba(80,60,110,0.7)'; circle(g, x, y, 1.5 + (i % 3)) }
-  if (wy < H) { g.fillStyle = 'rgba(40,60,140,0.35)'; g.fillRect(0, wy, W, H - wy); g.strokeStyle = 'rgba(200,220,255,0.6)'; g.lineWidth = 2; g.beginPath(); for (let x = 0; x <= W; x += 16) g.lineTo(x, wy + Math.sin(x * 0.03 + t * 0.06) * 3); g.stroke() }
+  if (wy < H && S.room.fire) {
+    const gr = g.createLinearGradient(0, wy, 0, H); gr.addColorStop(0, 'rgba(255,120,40,0.55)'); gr.addColorStop(1, 'rgba(120,20,20,0.6)'); g.fillStyle = gr; g.fillRect(0, wy, W, H - wy)
+    for (let x = 0; x < W; x += 14) { const h = 10 + Math.sin(t * 0.2 + x * 0.7) * 6 + Math.sin(t * 0.13 + x) * 4; g.fillStyle = (x / 14) % 2 ? 'rgba(255,200,60,0.85)' : 'rgba(255,110,30,0.85)'; g.beginPath(); g.moveTo(x, wy + 2); g.quadraticCurveTo(x + 7, wy - h * 1.6, x + 14, wy + 2); g.fill() }
+  } else if (wy < H) { g.fillStyle = 'rgba(40,60,140,0.35)'; g.fillRect(0, wy, W, H - wy); g.strokeStyle = 'rgba(200,220,255,0.6)'; g.lineWidth = 2; g.beginPath(); for (let x = 0; x <= W; x += 16) g.lineTo(x, wy + Math.sin(x * 0.03 + t * 0.06) * 3); g.stroke() }
   if (S.room.boss && !sv.bosses[S.room.boss]) for (let gy = 0; gy < ROWS; gy++) for (let gx = 0; gx < COLS; gx++) if (R.tileAt(gx, gy) === 'G') { g.fillStyle = 'rgba(30,14,40,0.85)'; for (let k = 0; k < 3; k++) circle(g, gx * T + 16 + Math.sin(t * 0.05 + gy + k) * 5, gy * T + 8 + k * 9, 11); g.fillStyle = '#d88aff'; if (gy % 3 === 0) circle(g, gx * T + 16, gy * T + 16, 1.5) }
   for (const it of S.items) drawItem(g, it, t, S)
   for (const e of S.enemies) drawEnemy(g, e, t)
@@ -327,6 +372,13 @@ export function draw(g, R, t) {
       if (b.act === 'snowball' && b.dizzy <= 0) { const rr = 26; glowDot(g, b.x, b.y - rr, 50, 'rgba(140,70,220,0.3)'); g.fillStyle = '#16121e'; circle(g, b.x, b.y - rr, rr); g.fillStyle = '#2e283c'; for (let k = 0; k < 6; k++) { const a = (b.spin || 0) + k * 1.05; circle(g, b.x + Math.cos(a) * 15, b.y - rr + Math.sin(a) * 15, 4) } g.fillStyle = '#d88aff'; circle(g, b.x + b.face * 6, b.y - rr - 4, 3); circle(g, b.x + b.face * 14, b.y - rr - 4, 3) }
       else if (!(b.flash > 0 && Math.floor(t / 3) % 2)) drawShadowHero(g, 'flurry', b.x, b.y, b.face, t, 1.5, -15)
       if (b.dizzy > 0) for (let k = 0; k < 3; k++) { const a = t * 0.15 + k * 2.1; g.fillStyle = '#fff4b0'; circle(g, b.x + Math.cos(a) * 16, b.y - 58 + Math.sin(a) * 4, 3) }
+    } else if (b.kind === 'sflash') {
+      if (!(b.flash > 0 && Math.floor(t / 3) % 2)) drawShadowHero(g, 'flash', b.x, b.y, b.face, t, 1.4, -31)
+      if (b.dizzy > 0) for (let k = 0; k < 3; k++) { const a = t * 0.15 + k * 2.1; g.fillStyle = '#fff4b0'; circle(g, b.x + Math.cos(a) * 16, b.y - 70 + Math.sin(a) * 4, 3) }
+    } else if (b.kind === 'srivet') {
+      if (b.hidden) { const wy = R.waterY(); for (let k = 0; k < 4; k++) { const ph = (t * 0.05 + k * 0.25) % 1; g.strokeStyle = `rgba(255,220,160,${1 - ph})`; g.lineWidth = 2; g.beginPath(); g.arc(b.gapX + (k - 1.5) * 12, wy - ph * 14, 3 + ph * 4, 0, 7); g.stroke() } g.save(); g.globalAlpha = 0.6; g.filter = 'brightness(0.15) saturate(0)'; drawTideRivet(g, b.x, b.y, b.face, t, { sub: true, sc: 1.3 }); g.restore(); g.filter = 'none' }
+      else if (!(b.flash > 0 && Math.floor(t / 3) % 2)) drawShadowHero(g, 'rivet', b.x, b.y, b.face, t, 1.3, -38)
+      if (b.dizzy > 0) { for (let k = 0; k < 5; k++) { const ph = (t * 0.04 + k * 0.2) % 1; g.fillStyle = `rgba(230,230,240,${0.6 * (1 - ph)})`; circle(g, b.x + (k - 2) * 7, b.y - 60 - ph * 40, 4 + ph * 6) } label(g, 'steaming!', b.x, b.y - 74, '#ffe0a0') }
     } else if (b.kind === 'szephyr') {
       if (!(b.flash > 0 && Math.floor(t / 3) % 2)) drawShadowHero(g, 'zephyr', b.x, b.y, b.face, t, 1.4, -29)
       if (b.dizzy > 0) for (let k = 0; k < 3; k++) { const a = t * 0.15 + k * 2.1; g.fillStyle = '#fff4b0'; circle(g, b.x + Math.cos(a) * 16, b.y - 66 + Math.sin(a) * 4, 3) }
@@ -344,6 +396,10 @@ export function draw(g, R, t) {
   for (const s of S.shots) {
     if (s.thorn) { g.fillStyle = '#2a1018'; circle(g, s.x, s.y, s.r); g.fillStyle = '#b07ad8'; for (let k = 0; k < 5; k++) { const a = k * 1.26 + t * 0.2; g.beginPath(); g.moveTo(s.x + Math.cos(a) * s.r, s.y + Math.sin(a) * s.r); g.lineTo(s.x + Math.cos(a + 0.2) * (s.r + 5), s.y + Math.sin(a + 0.2) * (s.r + 5)); g.lineTo(s.x + Math.cos(a + 0.4) * s.r, s.y + Math.sin(a + 0.4) * s.r); g.fill() } continue }
     if (s.shard || s.eshard) { const a = Math.atan2(s.vy, s.vx); g.save(); g.translate(s.x, s.y); g.rotate(a); g.fillStyle = s.mine ? '#c8f0ff' : '#2a1e40'; g.beginPath(); g.moveTo(9, 0); g.lineTo(-6, -4); g.lineTo(-3, 0); g.lineTo(-6, 4); g.fill(); g.fillStyle = s.mine ? '#ffffff' : '#d88aff'; g.fillRect(-2, -1, 6, 2); g.restore(); continue }
+    if (s.star || s.estar) { g.fillStyle = s.mine ? '#ffe066' : '#2a1640'; starPath(g, s.x, s.y, s.r + 2, t * 0.2); g.fill(); g.fillStyle = s.mine ? '#ffffff' : '#d88aff'; circle(g, s.x, s.y, 2); continue }
+    if (s.cannon || s.ecannon) { g.fillStyle = s.mine ? 'rgba(140,255,210,0.5)' : 'rgba(170,110,255,0.5)'; circle(g, s.x, s.y, s.r + 4); g.fillStyle = s.mine ? '#c8ffe8' : '#2a1640'; circle(g, s.x, s.y, s.r); continue }
+    if (s.missile) { const a = Math.atan2(s.vy, s.vx); g.save(); g.translate(s.x, s.y); g.rotate(a); g.fillStyle = '#2a2236'; g.fillRect(-9, -4, 16, 8); g.beginPath(); g.moveTo(7, -4); g.lineTo(12, 0); g.lineTo(7, 4); g.fill(); g.fillStyle = Math.floor(t / 3) % 2 ? '#ffb040' : '#ff5a3a'; g.beginPath(); g.moveTo(-9, -3); g.lineTo(-16, 0); g.lineTo(-9, 3); g.fill(); g.fillStyle = '#d88aff'; circle(g, 2, 0, 1.6); g.restore(); continue }
+    if (s.frost) { glowDot(g, s.x, s.y, 12, 'rgba(170,220,255,0.5)'); g.fillStyle = '#e8f8ff'; circle(g, s.x, s.y, s.r); continue }
     if (s.feather) { const a = Math.atan2(s.vy, s.vx); g.save(); g.translate(s.x, s.y); g.rotate(a); g.fillStyle = '#1a1424'; g.beginPath(); g.ellipse(0, 0, 9, 3, 0, 0, 7); g.fill(); g.strokeStyle = '#d88aff'; g.lineWidth = 1; g.beginPath(); g.moveTo(-9, 0); g.lineTo(9, 0); g.stroke(); g.restore(); continue }
     if (s.gear) { gearShape(g, s.x, s.y, s.r, 9, s.x * 0.06 * Math.sign(s.vx), '#9a96a4', 0.3); g.fillStyle = 'rgba(160,90,220,0.5)'; circle(g, s.x, s.y, 5); continue }
     if (s.bolt) { g.fillStyle = '#8a8490'; g.fillRect(s.x - 3, s.y - 9, 6, 14); g.fillStyle = '#c8c0d0'; g.fillRect(s.x - 6, s.y - 11, 12, 4); continue }
@@ -359,13 +415,20 @@ export function draw(g, R, t) {
     if (p.atkLine) { const sx = p.x + p.face * 8, sy = p.y - 18; g.strokeStyle = p.who === 'fen' ? '#ff7a9a' : '#6a4a32'; g.lineWidth = p.who === 'fen' ? 3.5 : 4; g.lineCap = 'round'; g.beginPath(); g.moveTo(sx, sy); g.quadraticCurveTo((sx + p.atkLine.x) / 2, Math.min(sy, p.atkLine.y) - 12, p.atkLine.x, p.atkLine.y); g.stroke(); if (p.who !== 'fen') { g.fillStyle = '#6ad86a'; circle(g, p.atkLine.x, p.atkLine.y, 3) } }
     if (p.who === 'thistle' && p.atk > 0) { g.strokeStyle = 'rgba(230,255,220,0.85)'; g.lineWidth = 3; g.beginPath(); if (p.atkDir === 'down') g.arc(p.x, p.y + 8, 22, 0.3, Math.PI - 0.3); else g.arc(p.x + p.face * 12, p.y - 16, 24, p.face > 0 ? -1.2 : Math.PI - 1.2 - 0.4, p.face > 0 ? 1.2 : Math.PI + 1.2 - 0.4); g.stroke() }
     if (p.ghost > 0) drawGhost(g, p, t)
-    else if (!(p.inv > 0 && Math.floor(t / 4) % 2 === 0)) drawHero(g, p.who, p.x, p.y, p.face, t, { anim: p.anim, moving: p.ground && Math.abs(p.vx) > 0.4, squash: p.squash, atk: p.atk, atkDir: p.atkDir, gliding: p.gliding, air: !p.ground })
+    else if (!(p.inv > 0 && Math.floor(t / 4) % 2 === 0)) drawHero(g, p.who, p.x, p.y, p.face, t, { anim: p.anim, moving: p.ground && Math.abs(p.vx) > 0.4, squash: p.squash, atk: p.atk, atkDir: p.atkDir, gliding: p.gliding, air: !p.ground, swim: p.swim })
     if (p.armor > 0) drawArmor(g, p, t)
     if (p.tagT > 0) { g.strokeStyle = `rgba(255,255,220,${p.tagT / 16})`; g.lineWidth = 3; g.beginPath(); g.arc(p.x, p.y - 15, 30 - p.tagT, 0, 7); g.stroke() }
   }
   for (const q of S.parts) { g.globalAlpha = Math.min(1, q.life / 20); if (q.bub) { g.strokeStyle = q.color; g.lineWidth = 1.2; g.beginPath(); g.arc(q.x, q.y, q.r, 0, 7); g.stroke() } else { g.fillStyle = q.color; g.beginPath(); g.arc(q.x, q.y, q.r, 0, 7); g.fill() } }
   g.globalAlpha = 1
   drawDark(g, R, t)
+  if (S.blackout > 0) {
+    // Shadow Flash's blackout: everything goes dark except his eyes (and a little light around you)
+    const k = Math.min(1, S.blackout / 10, (110 - S.blackout + 1) / 10)
+    g.fillStyle = `rgba(2,0,6,${0.96 * k})`; g.fillRect(0, 0, W, H)
+    glowDot(g, p.x, p.y - 16, 60, `rgba(184,255,138,${0.25 * k})`)
+    if (S.boss) { g.fillStyle = '#d88aff'; circle(g, S.boss.x + S.boss.face * 4, S.boss.y - 43, 3); circle(g, S.boss.x + S.boss.face * 11, S.boss.y - 43, 3) }
+  }
   g.restore()
   if (S.fade > 0) { g.fillStyle = `rgba(10,4,16,${S.fade})`; g.fillRect(0, 0, W, H) }
   if (S.flash > 0) { g.fillStyle = `rgba(240,230,255,${S.flash / 20})`; g.fillRect(0, 0, W, H) }
@@ -409,7 +472,7 @@ function drawHud(g, R, t) {
   g.fillStyle = '#ffffff'; g.font = 'bold 15px system-ui, sans-serif'; g.fillText(`${sv.acorns}`, 38, 57)
   let x = 18
   const slot = (icon, have, key, lit = false) => { g.fillStyle = lit ? 'rgba(160,255,120,0.35)' : 'rgba(0,0,0,0.4)'; g.fillRect(x, 66, 34, 34); g.strokeStyle = have ? 'rgba(220,255,210,0.7)' : 'rgba(255,255,255,0.2)'; g.strokeRect(x, 66, 34, 34); g.font = '18px sans-serif'; g.globalAlpha = have ? 1 : 0.25; g.fillText(have ? icon : '?', x + 7, 90); g.globalAlpha = 1; g.font = 'bold 10px sans-serif'; g.fillStyle = '#fff'; g.fillText(key, x + 2, 76); x += 38 }
-  slot(HEROES[p.who].icon, true, 'X', true); slot(p.who === 'flurry' ? '🧊' : POWERS.grow.icon, p.who === 'flurry' || sv.powers.grow, 'C'); slot(POWERS.step.icon, sv.powers.step, 'V', p.ghost > 0); slot(POWERS.armor.icon, sv.powers.armor, 'Q', p.armor > 0)
+  slot(HEROES[p.who].icon, true, 'X', true); slot(p.who === 'flurry' ? '🧊' : p.who === 'flash' ? '✨' : POWERS.grow.icon, p.who === 'flurry' || p.who === 'flash' || sv.powers.grow, 'C', p.who === 'flash' && S.flashT > 0); slot(POWERS.step.icon, sv.powers.step, 'V', p.ghost > 0); slot(POWERS.armor.icon, sv.powers.armor, 'Q', p.armor > 0)
   x += 6; slot(sv.buddy ? HEROES[p.who === 'shade' ? sv.buddy : 'shade'].icon : '?', !!sv.buddy, 'T')
   g.font = 'bold 11px sans-serif'; g.fillStyle = '#e8ffe0'; g.fillText(`Team: ${HEROES.shade.icon} Shade${sv.buddy ? ' + ' + HEROES[sv.buddy].icon + ' ' + HEROES[sv.buddy].name : ''}`, 18, 116)
   const lines = [`🌱 ${seedCount(sv)}/${SEED_IDS.length} light seeds`, `🌿 ${SEEDLING_ROOMS.filter(r => sv.lit[r]).length}/${SEEDLING_ROOMS.length} seedlings`, S.room.name]
