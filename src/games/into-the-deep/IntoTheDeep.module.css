@@ -70,3 +70,7 @@
 .travel .btn { font-size: 14px; padding: 7px 10px }
 .god { position: absolute; top: 46px; right: 12px; font-weight: 900; font-size: 14px; color: #fff4b0; background: rgba(60, 40, 0, 0.55); border: 2px solid #ffe066; border-radius: 10px; padding: 4px 10px; text-shadow: 0 0 8px #ffd040; pointer-events: none; z-index: 4 }
 .goal { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); max-width: min(620px, 60vw); text-align: center; font-weight: 800; font-size: 14px; color: #fff4c8; background: rgba(20, 10, 34, 0.7); border: 1px solid rgba(255, 224, 120, 0.6); border-radius: 10px; padding: 6px 12px; text-shadow: 0 1px 2px #000; pointer-events: none }
+.looks { display: flex; flex-direction: column; gap: 10px; width: 100%; background: rgba(0, 0, 0, 0.3); border-radius: 12px; padding: 12px }
+.lookRow { display: flex; flex-direction: column; gap: 6px; align-items: center }
+.lookRow .btn { font-size: 14px; padding: 6px 10px }
+.lookDetails { width: 100% } .lookDetails summary { cursor: pointer; font-weight: 800; color: #b8ff8a; margin-bottom: 8px }

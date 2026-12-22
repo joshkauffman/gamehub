@@ -9,6 +9,7 @@ import { setupCanvas, fixedLoop } from '../shared/knockoffKit.js'
 import { W, H, ROOMS, POWERS, HEROES, UPGRADES, SAVE_KEY, SEEDLING_ROOMS, SEED_IDS, seedCount, newSave, createIntoTheDeep, TOBOGGAN_LINES, seedlingSpot, ROOM_PART } from './game.js'
 import { createMountain, MOUNTAIN_ROOM, MOUNTAIN_NAME, OLD_PART3_ROOMS, MOUNTAIN_CHECKPOINTS } from './mountain.js'
 import { createMountainView } from './mountainView.js'
+import { LOOK_OPTIONS, LOOK_3D, PART_NAMES, DEFAULT_LOOKS, getLooks, saveLooks } from './looks.js'
 import { draw } from './draw.js'
 import { earn } from '../../hub/coins.js'
 import { devPrice, UNLOCK_ALL } from '../../shared/devUnlock.js'
@@ -56,6 +57,7 @@ const SFX = {
 export default function IntoTheDeep() {
   const [screen, setScreen] = useState('title')
   const [save, setSave] = useState(loadSave)
+  const [showLooks, setShowLooks] = useState(false)
   const quit = () => { setSave(loadSave()); setScreen('title') }
   // Part 3 is first-person 3D; everything else is 2D. Falling in or out switches between them.
   if (screen === 'play') return save.room === MOUNTAIN_ROOM ? <MountainPlay key="3d" save={save} onQuit={quit} onExit={() => setSave(loadSave())} /> : <Play key="2d" save={save} onQuit={quit} onEnter3d={() => setSave(loadSave())} />
@@ -66,6 +68,8 @@ export default function IntoTheDeep() {
     <p className={styles.blurb}>Remember Little Gnarl, the grumpy sapling in a flowerpot? All grown up now, and called <b>Shade</b>. Long ago, the Collector stole Shade's magic seed: the last seed of the very first tree, the one that grew every Deep world. And now Shade's own SHADOW, <b>Umbra</b>, has come alive, planted that seed at the very bottom of everything, and twisted every world upside-down. Go in with a buddy and tag in and out!</p>
     {save && <button className={styles.bigBtn} onClick={() => setScreen('play')}>Continue <small>({roomName(save.room)} · 🌱 {seedCount(save)}/{SEED_IDS.length} · 🌰 {save.acorns})</small></button>}
     <button className={save ? styles.btn : styles.bigBtn} onClick={() => { if (save && !window.confirm('Start a new game? Your old one will be gone.')) return; const s = newSave(); localStorage.setItem(SAVE_KEY, JSON.stringify(s)); setSave(s); setScreen('play') }}>{save ? 'New game' : 'Begin'}</button>
+    <button className={styles.btn} onClick={() => setShowLooks(v => !v)}>🎨 Choose the looks</button>
+    {showLooks && <LooksPicker />}
     <Controls />
     <p className={styles.small}>All 5 parts are here: the Twisted Garden and Crystal Caves, the backwards Gear City, the Twisted Mountain and Sky (in 3D!), the Volcano and the burning Sea, and the finale: the Twisted Stars, Umbra, the Dark Tree, and the GNARL KING.</p>
     <Link className={styles.back} to="/deep-trilogy">← Back to The Deep</Link>
@@ -114,6 +118,20 @@ function TravelMenu({ save, here, onBuddy, onTravel }) {
     {places.length > 1 && <><p className={styles.small}>Travel to a glowing seedling:</p>
       <div className={styles.travel}>{places.map(pl => { const at = pl.kind + ':' + pl.id === here; return <button key={pl.kind + pl.id} className={`${styles.btn} ${at ? styles.picked : ''}`} disabled={at} onClick={() => onTravel(pl)}>{pl.icon} {pl.name}{at ? ' (here)' : ''}</button> })}</div></>}
   </>
+}
+// ── 🎨 Choose the looks: pick how each part is drawn ──
+function LooksPicker({ live3d }) {
+  const [looks, setLooks] = useState(getLooks)
+  const set = (part, v) => { const l = { ...looks, [part]: v }; setLooks(l); saveLooks(l) }
+  const setAll = (v) => { const l = { ...looks }; for (const k of [1, 2, 4, 5]) l[k] = v; setLooks(l); saveLooks(l) }
+  return <div className={styles.looks}>
+    {[1, 2, 3, 4, 5].map(part => { const opts = part === 3 ? LOOK_3D : LOOK_OPTIONS; return <div key={part} className={styles.lookRow}>
+      <b>{PART_NAMES[part]}</b>
+      <div className={styles.row}>{Object.entries(opts).map(([id, o]) => <button key={id} className={`${styles.btn} ${looks[part] === id ? styles.picked : ''}`} onClick={() => set(part, id)}>{o.icon} {o.name}</button>)}</div>
+    </div> })}
+    <div className={styles.row}><span className={styles.small}>Set all the flat parts to:</span>{Object.entries(LOOK_OPTIONS).map(([id, o]) => <button key={id} className={styles.btn} onClick={() => setAll(id)}>{o.icon} {o.name}</button>)}<button className={styles.btn} onClick={() => { setLooks({ ...DEFAULT_LOOKS }); saveLooks({ ...DEFAULT_LOOKS }) }}>↺ The way they were made</button></div>
+    {live3d && <p className={styles.small}>(The 3D change happens next time you go into the mountain.)</p>}
+  </div>
 }
 function Controls() {
   return <div className={styles.controls}>
@@ -195,6 +213,7 @@ function Play({ save, onQuit, onEnter3d }) {
     </div></div>}
     {modal === 'pause' && <div className={styles.modalWrap}><div className={styles.modal}>
       <h2>Paused</h2><Controls />
+      <details className={styles.lookDetails}><summary>🎨 Choose the looks</summary><LooksPicker /></details>
       <GodButton god={god} toggle={toggleGod} />
       {g && <TravelMenu save={sv} here={'2d:' + g.S.roomId} onBuddy={buddy2d} onTravel={travel2d} />}
       <div className={styles.row}><button className={styles.bigBtn} onClick={() => setModal(null)}>Resume</button><button className={styles.btn} onClick={() => setModal('map')}>Map</button><button className={styles.btn} onClick={() => { g?.write(); onQuit() }}>Save &amp; quit</button></div>
@@ -319,7 +338,7 @@ function MountainPlay({ save, onQuit, onExit }) {
       else if (e.type === 'part3') { earn('intothedeep-part3', 30); pending.current = 'part3' }
       else if (e.type === 'exit3d') { show({ big: 'Down, down, DOWN…', small: 'all the way to the volcano' }, 2000); later(onExit, 1400) }
     }, { dev: UNLOCK_ALL, saveKey: SAVE_KEY })
-    const V = createMountainView(mountRef.current, G, { onLock: setLocked })
+    const V = createMountainView(mountRef.current, G, { onLock: setLocked, pixel: getLooks()[3] === 'smooth' ? 1 : 2 })
     G.S.god = godOn(); gameRef.current = G; viewRef.current = V; if (import.meta.env.DEV) window.__mountain = G
     const hud = setInterval(() => force(x => x + 1), 100)
     return () => { clearInterval(hud); timers.current.forEach(clearTimeout); V.destroy(); G.write(); if (window.__mountain === G) delete window.__mountain }
@@ -372,6 +391,7 @@ function MountainPlay({ save, onQuit, onExit }) {
     </div></div>}
     {modal === 'pause' && <div className={styles.modalWrap}><div className={styles.modal}>
       <h2>Paused</h2><Controls3d />
+      <details className={styles.lookDetails}><summary>🎨 Choose the looks</summary><LooksPicker live3d /></details>
       <GodButton god={god} toggle={toggleGod} />
       <TravelMenu save={sv} here={'3d:' + sv.mtn?.cp} onBuddy={buddy3d} onTravel={travel3d} />
       <div className={styles.row}><button className={styles.bigBtn} onClick={close}>Resume</button><button className={styles.btn} onClick={() => { G?.write(); onQuit() }}>Save &amp; quit</button></div>

@@ -1,5 +1,6 @@
 // ── Into the Deep: drawing (everything is drawn in code) ──────────────
 import { W, H, T, COLS, ROWS, HEROES, POWERS, SEEDLING_ROOMS, SEED_IDS, seedCount, ROOM_PART } from './game.js'
+import { getLooks } from './looks.js'
 import { drawFen as drawGlimmerFen } from '../glimmerdeep/draw.js'
 import { drawThistle as drawRootdeepThistle } from '../rootdeep/game.js'
 import { drawCog as drawGearCog, drawFlicker, gearShape } from '../geardeep/draw.js'
@@ -368,12 +369,16 @@ function drawDark(g, R, t) {
   g.drawImage(darkCv, 0, 0)
 }
 
-// ── each part has its own look ──
+// ── the looks (which part gets which is up to the player: looks.js) ──
 // 1: normal · 2: PIXELATED (drawn small, blown up into chunky pixels) · 3: the mountain is real first-person 3D (mountainView.js) · 4: GLOWING (bright things bloom) · 5: STARRY NEON (every edge glows) · 6: the new world, plain bright colour
 const fx = { buf: null, bg: null, small: null, sg: null, bloom: null, bgl: null, edge: null, eg: null, nb: null, ng: null }
 function canvasOf(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; return c }
+// the player picks each part's look (looks.js); the new world at the very end is always plain bright colour
+const STYLE = { normal: 1, pixel: 2, glow: 4, neon: 5 }
+let looks = getLooks(), looksT = 0
 export function draw(g, R, t) {
-  const style = ROOM_PART[R.S.roomId] || 1
+  if (++looksT % 30 === 0) looks = getLooks()
+  const part = ROOM_PART[R.S.roomId] || 1, style = part === 6 ? 1 : STYLE[looks[part]] || 1
   if (style === 1 || style === 6) { drawWorld(g, R, t, style); drawHud(g, R, t); return }
   const bs = style === 4 ? 2 : 1
   if (!fx.buf || fx.buf.width !== W * bs) { fx.buf = canvasOf(W * bs, H * bs); fx.bg = fx.buf.getContext('2d') }

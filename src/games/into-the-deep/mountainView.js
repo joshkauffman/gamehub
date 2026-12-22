@@ -125,7 +125,7 @@ function pillar(x, y, z, h) { const g = new THREE.Group(); const col = new THREE
 export function createMountainView(mount, G, opts = {}) {
   const S = G.S, L = G.L, save = S.save, onLock = opts.onLock || (() => {})
   // ── renderer: small, then blown up (chunky pixels) ──
-  const PIXEL = 2
+  const PIXEL = opts.pixel || 2 // chunky pixels (2) or smooth (1): the player picks (looks.js)
   const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' }); renderer.setPixelRatio(1)
   const cv = renderer.domElement; Object.assign(cv.style, { width: '100%', height: '100%', imageRendering: 'pixelated', display: 'block' }); mount.appendChild(cv)
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(75, 1, 0.05, 600); camera.rotation.order = 'YXZ'; scene.add(camera)
