@@ -1,0 +1,12 @@
+.tool { font: inherit; cursor: pointer; background: #2a4a2a; border: 3px solid #5ac85a; color: inherit; padding: 3px 5px; display: flex; flex-direction: column; align-items: center; width: 86px }
+.tool small { font-size: 14px; line-height: 1 }
+.toolOn { border-color: #ffcd75; background: #4a6a3a }
+.icon { width: 32px; height: 32px; image-rendering: pixelated }
+.boardWrap { display: flex; flex-direction: column; align-items: center; gap: 4px }
+.board { width: min(900px, 94vw); aspect-ratio: 20 / 13; border: 5px solid #ffcd75; image-rendering: pixelated; touch-action: none; cursor: crosshair }
+.hud { display: flex; gap: 16px; font-size: 24px } .hud b { color: #ffcd75 }
+.note { color: #73eff7 }
+.result { display: flex; flex-direction: column; gap: 6px; align-items: center; text-align: center }
+.result b { font-family: 'Press Start 2P', monospace; font-size: 18px; color: #ffcd75 }
+.list { display: flex; flex-direction: column; gap: 6px; align-items: center; width: min(900px, 100%) }
+.pair { display: inline-flex; gap: 2px }

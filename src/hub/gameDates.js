@@ -51,6 +51,7 @@ export const GAME_DATES = {
   'obvious-zelda-knockoff': { added: '2026-10-17', updated: '2026-12-05' },
   'orbit-maze': { added: '2026-08-30', updated: '2026-11-23' },
   'pixel-beasts': { added: '2026-12-05', updated: '2026-12-05' },
+  'pixel-pets': { added: '2026-12-22', updated: '2026-12-22' },
   'pixelvale-legends': { added: '2026-12-06', updated: '2026-12-06' },
   'poetry-for-neanderthals': { added: '2026-06-19', updated: '2026-06-20' },
   'rabbit-hole': { added: '2026-12-13', updated: '2026-12-13' },

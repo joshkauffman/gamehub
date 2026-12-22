@@ -1,0 +1,9 @@
+.tempo { display: flex; gap: 6px; align-items: center } .tempo input { accent-color: #ffcd75 } .tempo small { opacity: 0.8 }
+.grid { display: grid; gap: 3px; width: min(980px, 100%); user-select: none; touch-action: none }
+.label { display: grid; place-items: center; font-family: 'Press Start 2P', monospace; font-size: 11px; color: #ffcd75 }
+.cell { aspect-ratio: 1; min-height: 22px; background: #3a2a4a; border: 2px solid #1a0a2a; cursor: pointer; padding: 0 }
+.beat { background: #4a3a5a }
+.drum { background: #2a2a3a }
+.now { outline: 2px solid rgba(255, 255, 255, 0.6) }
+.save { display: flex; flex-direction: column; gap: 6px; align-items: center; width: min(800px, 100%) }
+.mine { display: inline-flex; gap: 2px }

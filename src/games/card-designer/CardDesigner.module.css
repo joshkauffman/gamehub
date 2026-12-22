@@ -1,0 +1,24 @@
+.work { display: grid; grid-template-columns: 280px 1fr; gap: 16px; width: min(1050px, 100%); align-items: start }
+@media (max-width: 800px) { .work { grid-template-columns: 1fr } }
+.left { display: flex; flex-direction: column; gap: 10px; align-items: center; text-align: center }
+.right { display: flex; flex-direction: column; gap: 8px }
+.card { position: relative; width: 200px; min-height: 270px; background: linear-gradient(160deg, #fff6b0, #ffcfe8); color: #0a2040; border: 5px solid #0a2040; box-shadow: 0 6px 0 #061428, 0 0 18px #ff8fc8; padding: 22px 8px 8px; display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center }
+.cost { position: absolute; top: -8px; left: -8px; width: 38px; height: 38px; background: #3ad8d8; border: 4px solid #0a2040; font-family: 'Press Start 2P', monospace; font-size: 16px; display: grid; place-items: center }
+.art { width: 112px; height: 112px; image-rendering: pixelated }
+.card b { font-size: 22px }
+.stats { display: flex; gap: 12px; font-size: 22px; font-weight: bold } .stats i { font-style: normal }
+.card small { font-size: 17px; color: #3a4a6a }
+.badge { font-size: 15px; background: #ff8fc8; color: #fff; padding: 0 6px; margin-top: auto }
+.pics { display: flex; flex-wrap: wrap; gap: 6px }
+.pic { width: 64px; height: 64px; background: rgba(255, 255, 255, 0.1); border: 3px solid #1a6a9a; cursor: pointer; font-size: 30px; padding: 2px }
+.pic img { width: 100%; height: 100%; image-rendering: pixelated }
+.picOn { border-color: #ffe066; background: rgba(255, 224, 102, 0.25) }
+.link { color: #3ad8d8 }
+.stepper { display: flex; gap: 6px; align-items: center } .stepper b { font-family: 'Press Start 2P', monospace; font-size: 16px; min-width: 28px; text-align: center }
+.powers { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 6px }
+.power { font: inherit; cursor: pointer; background: #1a3a5a; color: #f8e8a8; border: 3px solid #1a6a9a; padding: 6px; display: flex; flex-direction: column; align-items: center; gap: 1px; text-align: center; line-height: 1.05 }
+.power span { font-size: 24px } .power small { font-size: 15px; color: #b8d8e8 }
+.powerOn { border-color: #ffe066; background: #3a4a2a }
+.mine { width: min(1050px, 100%); display: flex; flex-direction: column; gap: 8px; align-items: center }
+.mineCard { display: flex; flex-direction: column; gap: 4px; align-items: center }
+.plain { background: none; border: 0; padding: 0; cursor: pointer; font: inherit }

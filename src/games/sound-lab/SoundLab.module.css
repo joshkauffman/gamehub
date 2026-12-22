@@ -1,0 +1,11 @@
+.pads { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 10px; width: min(900px, 100%) }
+.pad { font: inherit; font-size: 20px; cursor: pointer; background: #2a4a6a; color: #fff8e8; border: 3px solid #73eff7; box-shadow: 0 5px 0 #0a1a2a; padding: 10px 4px; display: flex; flex-direction: column; align-items: center; gap: 2px; touch-action: manipulation; user-select: none }
+.pad span { font-size: 36px }
+.lit { background: #73eff7; color: #1a1c2c; transform: translateY(4px) scale(1.05); box-shadow: 0 1px 0 #0a1a2a, 0 0 24px #73eff7 }
+.knobs { display: flex; flex-direction: column; gap: 8px; width: min(600px, 100%) }
+.knob { display: grid; grid-template-columns: 110px 1fr 110px; gap: 8px; align-items: center; text-align: center }
+.knob input { accent-color: #73eff7 }
+.story { display: flex; flex-direction: column; gap: 8px; width: min(700px, 100%); align-items: center }
+.recOn { background: #ff5a5a !important; animation: blink 1s infinite }
+@keyframes blink { 50% { opacity: 0.6 } }
+.storyRow { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; justify-content: center }

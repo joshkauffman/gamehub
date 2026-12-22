@@ -83,8 +83,19 @@ import Tidedeep from './games/tidedeep/Tidedeep.jsx'
 import IntoTheDeep from './games/into-the-deep/IntoTheDeep.jsx'
 import GlowBugGalaxy from './games/glow-bug-galaxy/GlowBugGalaxy.jsx'
 import AnimationStation from './games/animation-station/AnimationStation.jsx'
-import IdeaBoard from './games/idea-board/IdeaBoard.jsx'
 import PixelPets from './games/pixel-pets/PixelPets.jsx'
+import SoundLab from './games/sound-lab/SoundLab.jsx'
+import MusicMaker from './games/music-maker/MusicMaker.jsx'
+import RobotCoding from './games/robot-coding/RobotCoding.jsx'
+import MonsterBuilder from './games/monster-builder/MonsterBuilder.jsx'
+import CardDesigner from './games/card-designer/CardDesigner.jsx'
+import PetHatchery from './games/pet-hatchery/PetHatchery.jsx'
+import TrophyRoom from './games/trophy-room/TrophyRoom.jsx'
+import LevelMaker from './games/level-maker/LevelMaker.jsx'
+import MiniGolf from './games/mini-golf/MiniGolf.jsx'
+import RaceTracks from './games/race-tracks/RaceTracks.jsx'
+import SpaceStation from './games/space-station/SpaceStation.jsx'
+import WorldMaker from './games/world-maker/WorldMaker.jsx'
 import PixelPetLayer from './hub/PixelPetLayer.jsx'
 import GlimmerClicker from './games/glimmer-clicker/GlimmerClicker.jsx'
 import RootdeepClicker from './games/rootdeep-clicker/RootdeepClicker.jsx'
@@ -175,8 +186,19 @@ export default function App() {
         <Route path="/into-the-deep" element={<IntoTheDeep />} />
         <Route path="/glow-bug-galaxy" element={<GlowBugGalaxy />} />
         <Route path="/animation-station" element={<AnimationStation />} />
-        <Route path="/idea-board" element={<IdeaBoard />} />
         <Route path="/pixel-pets" element={<PixelPets />} />
+        <Route path="/world-maker" element={<WorldMaker />} />
+        <Route path="/space-station" element={<SpaceStation />} />
+        <Route path="/race-tracks" element={<RaceTracks />} />
+        <Route path="/mini-golf" element={<MiniGolf />} />
+        <Route path="/level-maker" element={<LevelMaker />} />
+        <Route path="/trophy-room" element={<TrophyRoom />} />
+        <Route path="/pet-hatchery" element={<PetHatchery />} />
+        <Route path="/card-designer" element={<CardDesigner />} />
+        <Route path="/monster-builder" element={<MonsterBuilder />} />
+        <Route path="/robot-coding" element={<RobotCoding />} />
+        <Route path="/music-maker" element={<MusicMaker />} />
+        <Route path="/sound-lab" element={<SoundLab />} />
         <Route path="/glimmerdeep-clicker" element={<GlimmerClicker />} />
         <Route path="/rootdeep-clicker" element={<RootdeepClicker />} />
         {CharacterLab && <Route path="/dev/characters" element={<Suspense fallback={null}><CharacterLab /></Suspense>} />}

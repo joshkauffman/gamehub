@@ -1,0 +1,22 @@
+.levels { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; width: min(800px, 100%) }
+.levelBtn { font: inherit; font-size: 19px; cursor: pointer; background: #2a4a3a; color: #fff8e8; border: 3px solid #a7f070; box-shadow: 0 5px 0 #0a1a1a; padding: 10px; display: flex; flex-direction: column; gap: 2px; align-items: center }
+.levelBtn b { font-family: 'Press Start 2P', monospace; font-size: 20px; color: #a7f070 }
+.levelBtn:disabled { opacity: 0.45; cursor: default }
+.board { display: grid; gap: 0; border: 4px solid #a7f070; background: #0a1a1a }
+.wall { background: #3a4a5a; box-shadow: inset -3px -3px 0 #2a3a4a, inset 3px 3px 0 #4a5a6a }
+.floor { background: #e8e0c8; box-shadow: inset 0 0 0 1px #d8d0b8; display: grid; place-items: center; position: relative }
+.thing { font-size: 26px }
+.bot { width: 90%; height: 90%; image-rendering: pixelated; position: absolute; transition: transform 0.15s }
+.bonk { animation: bonk 0.5s }
+@keyframes bonk { 25% { translate: -4px 0; rotate: -12deg } 50% { translate: 4px 0; rotate: 12deg } }
+.code { display: flex; flex-direction: column; gap: 8px; width: min(640px, 100%); align-items: center }
+.progLine { display: flex; justify-content: space-between; width: 100% }
+.prog { display: flex; gap: 6px; flex-wrap: wrap; min-height: 48px; width: 100%; background: rgba(0, 0, 0, 0.3); padding: 6px; align-items: center }
+.chip { font: inherit; font-size: 22px; background: #fff8e8; border: 3px solid #1a1c2c; padding: 2px 6px; cursor: pointer; display: inline-flex; gap: 2px; align-items: center }
+.chip i { font-style: normal; font-size: 17px; background: #ffcd75; padding: 0 3px }
+.chipNow { background: #a7f070; transform: translateY(-3px) }
+.pending { opacity: 0.6; border-style: dashed }
+.arrow { font-size: 34px; width: 70px; height: 60px; cursor: pointer; background: #2a4a3a; border: 3px solid #a7f070; box-shadow: 0 4px 0 #0a1a1a }
+.arrow:disabled { opacity: 0.4 }
+.speed { display: flex; gap: 4px; align-items: center } .speed input { accent-color: #a7f070; width: 90px }
+.result { text-align: center; display: flex; flex-direction: column; gap: 6px; align-items: center } .result p { margin: 0 }

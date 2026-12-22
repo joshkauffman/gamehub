@@ -59,6 +59,19 @@ export const CARDS = {
   tower: { name: 'Card Castle', cost: 2, atk: 0, hp: 8, rarity: 'monster', icon: '🏰', kw: { shell: 1 }, text: 'A wall of cards.' },
 }
 export const PLAYER_CARDS = Object.keys(CARDS).filter(k => CARDS[k].rarity !== 'monster')
+// ── cards YOU designed in the Card Designer (/card-designer) ──
+export const CUSTOM_KEY = 'glowbug-custom-cards'
+export function refreshCustomCards() {
+  let list = []
+  try { list = JSON.parse(localStorage.getItem(CUSTOM_KEY)) || [] } catch { list = [] }
+  for (const c of list) {
+    if (!c?.id?.startsWith('custom_')) continue
+    CARDS[c.id] = { name: c.name, cost: c.cost, atk: c.atk, hp: c.hp, rarity: 'custom', icon: '⭐', kw: c.kw, play: c.play, text: c.text, spec: c.spec, custom: true }
+    if (!PLAYER_CARDS.includes(c.id)) PLAYER_CARDS.push(c.id)
+  }
+  return list
+}
+refreshCustomCards()
 // ready-made decks: pick one at the start, or any time in the 🃏 Deck menu
 export const PRESET_DECKS = {
   glow: { name: 'Glow Gang', icon: '🐞', desc: 'A bit of everything. Great for starting out!', deck: ['bolt', 'bolt', 'bolt', 'fire', 'heal', 'shield', 'shield', 'teleport', 'grow', 'dig', 'banana', 'bloop'] },

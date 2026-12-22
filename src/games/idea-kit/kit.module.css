@@ -1,0 +1,19 @@
+/* Shared pixel look for the Idea Board games. Each page sets --bg, --panel, --accent, --ink. */
+@import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap');
+.page { position: fixed; inset: 0; overflow: auto; background: var(--bg, #1a1c2c); color: var(--ink, #fff8e8); font-family: 'VT323', monospace; font-size: 21px; padding: 16px 14px 50px; display: flex; flex-direction: column; align-items: center; gap: 12px }
+.head { text-align: center; display: flex; flex-direction: column; gap: 4px; align-items: center; max-width: 760px }
+.head h1 { margin: 0; font-family: 'Press Start 2P', monospace; font-size: clamp(16px, 3.6vw, 28px); color: var(--accent, #ffcd75); text-shadow: 3px 3px 0 rgba(0, 0, 0, 0.45) }
+.head p { margin: 0 }
+.h2 { font-family: 'Press Start 2P', monospace; font-size: 12px; color: var(--accent, #ffcd75); margin: 6px 0 0 }
+.panel { background: var(--panel, rgba(0, 0, 0, 0.3)); border: 3px solid var(--accent, #ffcd75); padding: 10px; box-shadow: 0 5px 0 rgba(0, 0, 0, 0.35) }
+.row { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; align-items: center }
+.btn, .big { font: inherit; font-size: 20px; cursor: pointer; color: #1a1c2c; background: #fff8e8; border: 3px solid #1a1c2c; box-shadow: 0 4px 0 rgba(0, 0, 0, 0.45); padding: 4px 12px }
+.big { font-family: 'Press Start 2P', monospace; font-size: 12px; padding: 10px 14px; background: var(--accent, #ffcd75) }
+.btn:active, .big:active { transform: translateY(3px); box-shadow: 0 1px 0 rgba(0, 0, 0, 0.45) }
+.btn:disabled, .big:disabled { opacity: 0.4; cursor: default }
+.on { background: var(--accent, #ffcd75) !important; outline: 3px solid #fff }
+.small { font-size: 18px; opacity: 0.8 }
+.msg { background: #fff8e8; color: #1a1c2c; padding: 3px 10px; border: 3px solid #1a1c2c }
+.back { color: var(--accent, #ffcd75); margin-top: 8px }
+.input { font: inherit; font-size: 22px; background: rgba(0, 0, 0, 0.35); color: inherit; border: 3px solid var(--accent, #ffcd75); padding: 3px 8px }
+.pixel { image-rendering: pixelated }

@@ -1,7 +1,7 @@
 // ── Glow Bug Galaxy: exploring (pure rules, no THREE) ───────────────────
 // Walk around in first person, bump into monsters (that starts a card battle,
 // run by the screen with battle.js), pick things up, solve puzzles.
-import { SAVE_KEY, DIFFICULTY, MONSTERS, CAPTAINS, CARD_MASTER, STARTER_DECK, PLAYER_CARDS, SKILLS, WANDS, VEHICLES, BLOOP_LINES, CARDS, PRESET_DECKS } from './data.js'
+import { SAVE_KEY, DIFFICULTY, MONSTERS, CAPTAINS, CARD_MASTER, STARTER_DECK, PLAYER_CARDS, SKILLS, WANDS, VEHICLES, BLOOP_LINES, CARDS, PRESET_DECKS, refreshCustomCards } from './data.js'
 import { pixelPetPower } from '../../hub/pixelPet.js'
 import { buildWorld, groundH, biomeAt, beamPath, WATER_Y, LAVA_Y, VOLCANO } from './world.js'
 
@@ -19,6 +19,9 @@ export const xpFor = (lvl) => 20 + lvl * 15
 
 export function createGame(save, emit, opts = {}) {
   const W = buildWorld(), dev = !!opts.dev
+  for (const c of refreshCustomCards()) if (CARDS[c.id] && !(save.cards[c.id] >= 2)) save.cards[c.id] = 2 // cards you designed: 2 of each
+  save.deck = save.deck.filter(id => CARDS[id]); for (const id of Object.keys(save.cards)) if (!CARDS[id]) delete save.cards[id]
+  if (save.deck.length < 8) save.deck = STARTER_DECK.slice()
   if (dev) { for (const k of ['dig', 'swim', 'fly', 'teleport']) save.powers[k] = true; for (const id of PLAYER_CARDS) save.cards[id] = Math.max(save.cards[id] || 0, 2) }
   const S = { save, W, t: 0, paused: false, over: false, p: null, mons: [], spawnT: {}, msgCool: {}, time: 0.3, weather: 'clear', weatherT: 60, tornado: null, cardRain: 0, others: {}, simon: null, race: null, safe: null, invuln: 0, cheatJump: false, tiny: false }
   const say = (text, key, cool = 8) => { const now = S.t / 60; if (key && S.msgCool[key] > now) return; if (key) S.msgCool[key] = now + cool; emit({ type: 'msg', text }) }

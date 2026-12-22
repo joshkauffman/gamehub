@@ -22,7 +22,7 @@ export default function PixelPetLayer() {
   return <Pet key={pet} id={pet} />
 }
 
-const HUB_PAGES = ['/', '/pixel-pets', '/idea-board']
+const HUB_PAGES = ['/', '/pixel-pets']
 let styleAdded = false
 function addStyle() {
   if (styleAdded) return; styleAdded = true

@@ -1,0 +1,25 @@
+.work { display: grid; grid-template-columns: 300px 1fr; gap: 16px; width: min(1050px, 100%); align-items: start }
+@media (max-width: 800px) { .work { grid-template-columns: 1fr } }
+.left { display: flex; flex-direction: column; gap: 10px; align-items: center }
+.right { display: flex; flex-direction: column; gap: 10px }
+.card { width: 240px; background: linear-gradient(160deg, var(--c), var(--a)); border: 6px solid #1a1c2c; border-radius: 10px; padding: 10px; display: flex; flex-direction: column; align-items: center; gap: 6px; box-shadow: 0 8px 0 rgba(0, 0, 0, 0.4), inset 0 0 0 3px rgba(255, 255, 255, 0.5); color: #1a1c2c }
+.cardSmall { width: 120px; padding: 6px; border-width: 4px; gap: 2px }
+.cardName { font-family: 'Press Start 2P', monospace; font-size: 13px; background: #fff8e8; padding: 4px 8px; border: 3px solid #1a1c2c; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.cardSmall .cardName { font-size: 8px; padding: 3px 4px }
+.cardArt { width: 192px; height: 192px; image-rendering: pixelated; background: rgba(255, 255, 255, 0.55); border: 3px solid #1a1c2c }
+.cardSmall .cardArt { width: 96px; height: 96px }
+.cardStats { display: flex; gap: 10px; background: #fff8e8; padding: 2px 10px; border: 3px solid #1a1c2c; font-size: 20px }
+.cardPower { background: #fff8e8; padding: 2px 8px; border: 3px solid #1a1c2c; text-align: center; font-size: 18px }
+.options { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px }
+.option { font: inherit; cursor: pointer; background: rgba(0, 0, 0, 0.3); border: 3px solid #3a5a3a; color: inherit; padding: 4px; display: flex; flex-direction: column; align-items: center }
+.option img { width: 72px; height: 72px; image-rendering: pixelated }
+.option small { font-size: 16px }
+.optOn { border-color: #a7f070; background: rgba(167, 240, 112, 0.25) }
+.swatches { display: flex; flex-wrap: wrap; gap: 6px }
+.swatch { width: 40px; height: 40px; border: 3px solid #1a1c2c; cursor: pointer }
+.swOn { outline: 4px solid #fff; transform: scale(1.1) }
+.shelf { width: min(1050px, 100%); display: flex; flex-direction: column; gap: 8px; align-items: center }
+.collection { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center }
+.mine { display: flex; flex-direction: column; gap: 4px; align-items: center }
+.plain { background: none; border: 0; padding: 0; cursor: pointer }
+.link { color: #a7f070 }

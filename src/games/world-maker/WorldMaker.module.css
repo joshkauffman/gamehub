@@ -1,0 +1,46 @@
+/* World Maker: always full screen — a tool bar down the side, the world fills the rest */
+@import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap');
+.root { position: fixed; inset: 0; display: grid; grid-template-columns: 300px 1fr; background: #0a0e1a; color: #fff8e8; font-family: 'VT323', monospace; font-size: 19px; overflow: hidden; user-select: none }
+@media (max-width: 760px) { .root { grid-template-columns: 220px 1fr } }
+.side { display: flex; flex-direction: column; background: #141a2a; border-right: 4px solid #a7f070; min-height: 0 }
+.brand { display: flex; align-items: center; gap: 8px; padding: 8px 10px; background: #1e2a3e; border-bottom: 3px solid #2a3a5a }
+.brand b { font-family: 'Press Start 2P', monospace; font-size: 11px; color: #a7f070; flex: 1 }
+.home { color: #a7f070; text-decoration: none; font-size: 24px; line-height: 1 }
+.small { font: inherit; font-size: 20px; background: #2a3a5a; color: #fff8e8; border: 2px solid #3a4a6a; cursor: pointer; padding: 0 6px }
+.cats { display: grid; grid-template-columns: repeat(5, 1fr); gap: 3px; padding: 6px; border-bottom: 3px solid #2a3a5a }
+.cat { font: inherit; cursor: pointer; background: #1e2a3e; border: 2px solid #2a3a5a; color: inherit; padding: 3px 0; display: flex; flex-direction: column; align-items: center; line-height: 1 }
+.cat span { font-size: 22px } .cat small { font-size: 12px; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100% }
+.catOn { border-color: #a7f070; background: #2f4a2f }
+.panel { flex: 1; overflow-y: auto; padding: 8px; display: flex; flex-direction: column; gap: 8px; min-height: 0 }
+.tools { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px }
+.tool { font: inherit; cursor: pointer; background: #24304a; border: 3px solid #3a4a6a; color: inherit; padding: 4px 2px; display: flex; flex-direction: column; align-items: center; box-shadow: 0 3px 0 rgba(0, 0, 0, 0.5); min-height: 58px }
+.tool span { font-size: 24px; height: 28px } .tool img { width: 28px; height: 28px; image-rendering: pixelated; border: 2px solid #1a1c2c }
+.tool small { font-size: 14px; line-height: 1.05; text-align: center }
+.on { border-color: #a7f070; background: #3a5a3a; transform: translateY(-2px) }
+.size { display: flex; gap: 8px; align-items: center } .size input { flex: 1; accent-color: #a7f070 }
+.tip { font-size: 16px; color: #b8c8d8; margin: 0 }
+.msg { margin: 0; padding: 6px 10px; background: #fff8e8; color: #1a1c2c; border-top: 3px solid #a7f070 }
+.main { position: relative; display: grid; place-items: center; min-width: 0; min-height: 0; background: radial-gradient(circle, #1a2236, #06080f) }
+.canvas { display: block; image-rendering: pixelated; touch-action: none; cursor: crosshair; box-shadow: 0 0 0 3px #a7f070, 0 10px 40px rgba(0, 0, 0, 0.6) }
+.ageBadge { position: absolute; top: 10px; left: 10px; font: inherit; cursor: pointer; display: flex; align-items: center; gap: 8px; background: rgba(10, 14, 30, 0.82); color: inherit; border: 3px solid #ffcd45; padding: 4px 10px }
+.ageBadge span { font-size: 24px } .ageBadge b { font-family: 'Press Start 2P', monospace; font-size: 10px; color: #ffcd45 }
+.bar { display: block; width: 90px; height: 8px; background: #2a2a3a; border: 2px solid #1a1c2c } .bar i { display: block; height: 100%; background: #ffcd45 }
+.stats { position: absolute; top: 10px; right: 10px; display: flex; gap: 10px; background: rgba(10, 14, 30, 0.82); padding: 4px 10px; border: 3px solid #a7f070; pointer-events: none; font-size: 20px }
+.log { position: absolute; left: 10px; bottom: 10px; display: flex; flex-direction: column; gap: 2px; pointer-events: none; max-width: 70% }
+.log div { background: rgba(10, 14, 30, 0.82); padding: 1px 8px; font-size: 18px; width: fit-content }
+.ageUp { position: absolute; top: 30%; left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 6px; background: rgba(10, 14, 30, 0.88); border: 4px solid #ffcd45; padding: 14px 26px; pointer-events: none; animation: pop 0.5s; text-align: center }
+.ageUp span { font-size: 56px } .ageUp b { font-family: 'Press Start 2P', monospace; font-size: 18px; color: #ffcd45 }
+@keyframes pop { from { transform: translateX(-50%) scale(0.3); opacity: 0 } }
+.civ { display: flex; flex-direction: column; gap: 6px }
+.civ h3 { margin: 6px 0 0; font-family: 'Press Start 2P', monospace; font-size: 10px; color: #ffcd45 }
+.civHead { display: flex; gap: 10px; align-items: center } .civHead span { font-size: 40px } .civHead b { font-family: 'Press Start 2P', monospace; font-size: 12px; color: #ffcd45; display: block } .civHead small { font-size: 16px; color: #b8c8d8 }
+.bigBar { display: block; height: 14px; background: #2a2a3a; border: 3px solid #1a1c2c } .bigBar i { display: block; height: 100%; background: linear-gradient(90deg, #ffcd45, #a7f070); transition: width 0.4s }
+.ages { display: flex; justify-content: space-between; font-size: 22px }
+.past { opacity: 0.6 } .now { transform: scale(1.35); filter: drop-shadow(0 0 6px #ffcd45) } .future { opacity: 0.25; filter: grayscale(1) }
+.giftAge { display: flex; flex-direction: column; gap: 4px } .giftAge > small { color: #b8c8d8; font-size: 15px; margin-top: 4px }
+.gift { font: inherit; cursor: pointer; display: grid; grid-template-columns: 32px 1fr; grid-template-rows: auto auto; column-gap: 6px; text-align: left; background: #24304a; color: inherit; border: 3px solid #3a4a6a; padding: 4px 6px }
+.gift span { grid-row: span 2; font-size: 26px; align-self: center } .gift b { font-size: 18px } .gift small { font-size: 14px; color: #b8c8d8; line-height: 1.05 }
+.ready { border-color: #ffcd45; animation: glow 1.4s ease-in-out infinite }
+@keyframes glow { 50% { box-shadow: 0 0 12px #ffcd45 } }
+.got { opacity: 0.55; border-color: #38b764; cursor: default }
+.locked { opacity: 0.35; cursor: default }

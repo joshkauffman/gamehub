@@ -1,5 +1,7 @@
 // ── Glow Bug Galaxy: pixel-art sprites, drawn in code (32 × 32 pixels each) ──
 import { CRITTERS, CRITTER_ALIAS } from './critters.js'
+import { CARDS } from './data.js'
+import { monsterUrl } from '../monster-builder/parts.js'
 const cache = {}
 function canvas(w = 32, h = 32) { const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); g.imageSmoothingEnabled = false; return [c, g] }
 const P = (g, x, y, w, h, c) => { g.fillStyle = c; g.fillRect(x, y, w, h) }
@@ -81,4 +83,4 @@ export const MONSTER_ART = { slime: 'slime', bug: 'bug', boar: 'animal', alien: 
 const urls = {}
 export function dataUrl(name, tint) { const k = name + (tint || ''); return urls[k] || (urls[k] = art(name, tint).toDataURL()) }
 // the pixel picture of a little-monster card
-export const cardArt = (id) => dataUrl('c_' + id)
+export const cardArt = (id) => CARDS[id]?.spec ? monsterUrl(CARDS[id].spec) : dataUrl('c_' + id) // cards you designed use your own monster

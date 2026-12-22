@@ -149,3 +149,4 @@
 @media (max-height: 720px) { .monArt { width: 30px; height: 30px } .battle .cardArt { width: 30px; height: 30px } }
 @media (max-height: 720px) { .monArt { width: 38px; height: 38px } .mon b { font-size: 13px } }
 .tip { margin-bottom: 12px !important }
+.r_custom { background: linear-gradient(160deg, #fff6b0, #ffcfe8) !important; box-shadow: 0 5px 0 #061428, 0 0 14px #ff8fc8 !important }

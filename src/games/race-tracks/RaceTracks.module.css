@@ -1,0 +1,15 @@
+.tool { font: inherit; cursor: pointer; background: #3a3a4a; border: 3px solid #566c86; color: inherit; padding: 3px 5px; display: flex; flex-direction: column; align-items: center; width: 92px }
+.tool small { font-size: 15px }
+.toolOn { border-color: #ff5a5a; background: #5a3a4a }
+.icon { width: 32px; height: 32px }
+.canvas { width: min(960px, 94vw); aspect-ratio: 12 / 8; border: 5px solid #ff5a5a; display: block }
+.carSw { width: 34px; height: 24px; border: 3px solid #1a1c2c; cursor: pointer }
+.carOn { outline: 3px solid #fff; transform: scale(1.15) }
+.list { display: flex; flex-direction: column; gap: 6px; align-items: center; width: min(900px, 100%) }
+.pair { display: inline-flex; gap: 2px }
+.hud { display: flex; gap: 16px; font-size: 24px; flex-wrap: wrap; justify-content: center } .hud b { color: #ff5a5a }
+.warn { color: #ffcd75 }
+.box { position: relative }
+.win { position: absolute; inset: 0; background: rgba(20, 20, 40, 0.8); display: flex; flex-direction: column; gap: 8px; align-items: center; justify-content: center; text-align: center; border: 5px solid transparent }
+.win b { font-family: 'Press Start 2P', monospace; font-size: 22px; color: #ffcd75 }
+.touch { display: flex; gap: 8px } .touch button { font: inherit; font-size: 22px; padding: 8px 14px; background: #3a3a4a; color: #fff8e8; border: 3px solid #ff5a5a; touch-action: none; user-select: none }
