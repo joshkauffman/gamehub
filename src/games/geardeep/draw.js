@@ -453,4 +453,4 @@ function drawHud(g, R, t) {
     g.fillStyle = '#fff0d8'; g.textAlign = 'center'; lines.forEach((l, i) => g.fillText(l, W / 2, by + 26 + i * 22)); g.textAlign = 'left'; g.globalAlpha = 1
   }
 }
-export { drawFlicker, drawFen, drawThistle }
+export { drawFlicker, drawFen, drawThistle, drawCog }

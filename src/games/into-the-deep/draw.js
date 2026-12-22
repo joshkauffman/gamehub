@@ -2,11 +2,15 @@
 import { W, H, T, COLS, ROWS, HEROES, POWERS, SEEDLING_ROOMS, SEED_IDS, seedCount } from './game.js'
 import { drawFen as drawGlimmerFen } from '../glimmerdeep/draw.js'
 import { drawThistle as drawRootdeepThistle } from '../rootdeep/game.js'
+import { drawCog as drawGearCog, drawFlicker, gearShape } from '../geardeep/draw.js'
 
 const THEMES = {
   hill: { sky: ['#2a1e4a', '#c87a8a'], ground: '#4a3a3a', ground2: '#3a2c2c', top: '#6a9a5a', hill: true },
   garden: { sky: ['#1e0e24', '#6a2a3a'], ground: '#3a2430', ground2: '#2a1a22', top: '#7a3a6a', roots: true },
   caves: { sky: ['#08061a', '#1e1236'], ground: '#2a2442', ground2: '#1e1a30', top: '#5a4a8a', crystals: true },
+  gears: { sky: ['#140e1e', '#3a2826'], ground: '#3a3036', ground2: '#2a2228', top: '#b8864a', city: true, gear: 'rgba(90,70,60,0.55)' },
+  mine: { sky: ['#0e0a08', '#1e1610'], ground: '#3a2a1e', ground2: '#2a1e14', top: '#6a5038', gear: 'rgba(70,50,36,0.5)' },
+  engine: { sky: ['#1e0a10', '#4a1e1a'], ground: '#3e2a26', ground2: '#2a1a18', top: '#d8783a', city: true, gear: 'rgba(110,60,50,0.55)' },
 }
 function rnd(seed) { let s = seed; return () => { s = (s * 16807) % 2147483647; return s / 2147483647 } }
 const hash = (str) => { let h = 7; for (const c of str) h = (h * 31 + c.charCodeAt(0)) % 2147483647; return h || 1 }
@@ -34,6 +38,10 @@ function roomCanvas(R) {
     for (let i = 0; i < 9; i++) { const x0 = r() * W; g.strokeStyle = 'rgba(30,14,24,0.85)'; g.lineWidth = 8 + r() * 10; g.lineCap = 'round'; g.beginPath(); g.moveTo(x0, 0); g.bezierCurveTo(x0 + 40 - r() * 80, 80, x0 - 30 + r() * 60, 160, x0 + 20 - r() * 40, 200 + r() * 140); g.stroke() }
     for (let i = 0; i < 14; i++) { const x = r() * W, y = 30 + r() * 140; g.strokeStyle = 'rgba(80,140,70,0.6)'; g.lineWidth = 2; g.beginPath(); g.moveTo(x, 0); g.lineTo(x, y); g.stroke(); g.fillStyle = ['rgba(200,80,160,0.7)', 'rgba(150,90,220,0.7)'][i % 2]; for (let k = 0; k < 5; k++) circle(g, x + Math.cos(k * 1.26) * 6, y + Math.sin(k * 1.26) * 6, 4) }
   }
+  if (th.city) {
+    // a far-off clockwork city, upside-down towers hanging from the top
+    for (let i = 0; i < 12; i++) { const x = r() * W, w = 30 + r() * 50, h = 80 + r() * 160, down = i % 3 === 0; g.fillStyle = `rgba(${40 + r() * 20},${30 + r() * 14},${40 + r() * 20},0.8)`; if (down) g.fillRect(x, 0, w, h * 0.7); else g.fillRect(x, H - 120 - h, w, h + 120); g.fillStyle = 'rgba(255,190,110,0.35)'; for (let k = 0; k < 6; k++) g.fillRect(x + 5 + r() * (w - 12), (down ? 10 : H - 110 - h) + r() * h * 0.6, 4, 6) }
+  }
   if (th.crystals) {
     for (let i = 0; i < 16; i++) { const x = r() * W, h = 30 + r() * 80, w = 10 + r() * 14; g.fillStyle = `rgba(${120 + r() * 60},90,${200 + r() * 55},0.45)`; g.beginPath(); g.moveTo(x - w / 2, 0); g.lineTo(x + w / 2, 0); g.lineTo(x, h); g.fill() }
     for (let i = 0; i < 40; i++) { g.fillStyle = `rgba(200,160,255,${0.2 + r() * 0.4})`; circle(g, r() * W, r() * H, 1 + r() * 1.5) }
@@ -55,6 +63,14 @@ function roomCanvas(R) {
     } else if (c === 't') {
       g.strokeStyle = '#2a1018'; g.lineWidth = 4; g.beginPath(); g.moveTo(x, y + 26); g.bezierCurveTo(x + 10, y + 6, x + 22, y + 30, x + T, y + 10); g.stroke()
       g.fillStyle = '#b07ad8'; for (let k = 0; k < 5; k++) { const tx = x + 3 + k * 6, ty = y + 12 + (k % 2) * 8; g.beginPath(); g.moveTo(tx, ty); g.lineTo(tx + 2, ty - 8); g.lineTo(tx + 4, ty); g.fill() }
+    } else if (c === 'd' && !broken) {
+      g.fillStyle = '#6a4a30'; g.fillRect(x, y, T, T); g.fillStyle = '#5a3c26'; for (let k = 0; k < 4; k++) circle(g, x + 4 + r() * 24, y + 4 + r() * 24, 2 + r() * 3)
+      g.fillStyle = '#8a6a4a'; for (let k = 0; k < 3; k++) circle(g, x + 4 + r() * 24, y + 4 + r() * 24, 1.5)
+      g.strokeStyle = 'rgba(30,20,10,0.5)'; g.lineWidth = 1; g.strokeRect(x + 0.5, y + 0.5, T - 1, T - 1)
+    } else if (c === 'h') {
+      // an iron grate: Shade's shadow can slip through
+      g.fillStyle = 'rgba(20,14,28,0.5)'; g.fillRect(x, y, T, T); g.fillStyle = '#4a4450'; for (let k = 0; k < 4; k++) g.fillRect(x + 2 + k * 8, y, 4, T); g.fillRect(x, y + 13, T, 5)
+      g.fillStyle = '#6a6474'; for (let k = 0; k < 4; k++) g.fillRect(x + 2 + k * 8, y, 1.5, T)
     } else if (c === 'D' && !broken) {
       g.fillStyle = '#1a0e24'; g.fillRect(x, y, T, T); g.strokeStyle = 'rgba(180,110,255,0.6)'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(x + 4, y + r() * T); g.quadraticCurveTo(x + 16, y + r() * T, x + 28, y + r() * T); g.stroke()
     }
@@ -108,10 +124,13 @@ function drawHero(g, who, x, y, face, t, o = {}) {
   if (who === 'shade') return drawShade(g, x, y, face, t, o)
   // Thistle looks just like he did in Rootdeep (game 1)
   if (who === 'thistle') return drawRootdeepThistle(g, { x, y, face, vx: o.moving ? face : 0, ground: !o.gliding, inv: 0, charge: 0, rushCharge: 0, squash: o.squash || 1, rush: 0, gliding: !!o.gliding, atk: 0, spin: 0, wall: 0, bloom: 0 }, t)
+  // Cog looks just like he did in Geardeep (game 3)
+  if (who === 'cog') return drawGearCog(g, { x, y, face, squash: o.squash || 1, ground: !o.gliding, vx: o.moving ? face : 0, anim: o.anim || t, inv: 0, flash: 0, atk: o.atk || 0, atkDir: o.atkDir || 'side', charge: 0, mech: null, hook: null, hang: null, boosted: false }, t, COG_R)
   // Fen looks just like he did in Glimmerdeep (game 2), with his sword
   drawGlimmerFen(g, { x, y, face, form: 'frog', flip: false, squash: o.squash || 1, anim: o.anim || t, vx: o.moving ? face : 0, ground: !o.swim, inv: 0, atk: 0, charge: 0, tongue: false, hang: false, h: 26 }, t, FEN_R)
 }
 const FEN_R = { S: { save: { crown: false, weapon: 'sword' } } }
+const COG_R = { S: { save: { powers: { dig: true } } } }
 // the shadow copies: the real thing, drawn in darkness with glowing purple eyes
 function drawShadowHero(g, who, x, y, face, t, sc = 1.35, eyeY = -24) {
   glowDot(g, x, y - 20 * sc, 46 * sc, 'rgba(140,70,220,0.35)')
@@ -121,6 +140,12 @@ function drawShadowHero(g, who, x, y, face, t, sc = 1.35, eyeY = -24) {
   g.filter = 'none'
   g.restore()
   g.fillStyle = '#d88aff'; circle(g, x + face * 3 * sc, y + eyeY * sc, 2.2 * sc); circle(g, x + face * 8 * sc, y + eyeY * sc, 2.2 * sc)
+}
+// Shade, melted into a shadow puddle zipping along
+function drawGhost(g, p, t) {
+  glowDot(g, p.x, p.y - 15, 30, 'rgba(120,60,200,0.45)')
+  g.fillStyle = 'rgba(16,6,28,0.9)'; g.beginPath(); g.ellipse(p.x, p.y - 15, 16 + Math.sin(t * 0.8) * 3, 11, 0, 0, 7); g.fill()
+  g.fillStyle = '#b8ff8a'; circle(g, p.x + p.face * 4, p.y - 18, 1.8); circle(g, p.x + p.face * 9, p.y - 18, 1.8)
 }
 function drawNimbus(g, x, y, t) {
   g.save(); g.translate(x, y); g.scale(-1, 1)
@@ -140,6 +165,14 @@ function drawEnemy(g, e, t) {
     g.strokeStyle = '#120a18'; g.lineWidth = 2.5; for (let k = 0; k < 3; k++) { g.beginPath(); g.moveTo(-8 + k * 8, -5); g.lineTo(-11 + k * 8 + (k % 2 ? step : -step), 0); g.stroke() }
     g.fillStyle = '#1e1428'; g.beginPath(); g.ellipse(0, -10, 14, 9, 0, Math.PI, 0); g.fill(); g.fillRect(-14, -10, 28, 4)
     g.strokeStyle = 'rgba(180,110,255,0.6)'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(0, -18); g.lineTo(0, -6); g.stroke()
+    g.fillStyle = '#d88aff'; circle(g, 12, -9, 2)
+  } else if (e.kind === 'clock') {
+    // a clockwork beetle wound up backwards (its key spins the wrong way)
+    const step = Math.sin(t * 0.35) * 2
+    g.strokeStyle = '#2a2018'; g.lineWidth = 2.5; for (let k = 0; k < 3; k++) { g.beginPath(); g.moveTo(-8 + k * 8, -5); g.lineTo(-11 + k * 8 + (k % 2 ? step : -step), 0); g.stroke() }
+    g.fillStyle = '#6a5030'; g.beginPath(); g.ellipse(0, -11, 14, 10, 0, Math.PI, 0); g.fill(); g.fillRect(-14, -11, 28, 5)
+    g.fillStyle = '#2a1e30'; g.beginPath(); g.ellipse(0, -11, 9, 7, 0, Math.PI, 0); g.fill()
+    g.save(); g.translate(-4, -20); g.rotate(-t * 0.2); g.fillStyle = '#c8a050'; g.fillRect(-1.5, -8, 3, 8); g.beginPath(); g.ellipse(-4, -8, 4, 2.5, 0, 0, 7); g.ellipse(4, -8, 4, 2.5, 0, 0, 7); g.fill(); g.restore()
     g.fillStyle = '#d88aff'; circle(g, 12, -9, 2)
   } else if (e.kind === 'moth') {
     const f = Math.sin(t * 0.5 + e.hx) * 0.8
@@ -165,7 +198,10 @@ function drawItem(g, it, t, S) {
     g.fillStyle = lit ? '#a8ff7a' : '#4a6a3a'; g.beginPath(); g.ellipse(it.x - 7, it.y - 26, 8, 4, -0.5, 0, 7); g.ellipse(it.x + 9, it.y - 30, 8, 4, 0.5, 0, 7); g.fill()
     if (lit) glowDot(g, it.x, it.y - 26, 40, 'rgba(180,255,150,0.4)')
     if (!lit && Math.floor(t / 40) % 2) label(g, 'hit me!', it.x, it.y - 46); if (lit && it.near) label(g, '↑ rest', it.x, it.y - 46)
-  } else if (it.kind === 'shop') { drawNimbus(g, it.x, it.y, t); label(g, it.near ? '↑ shop & talk' : 'Grandma Nimbus', it.x, it.y - 64) }
+  } else if (it.kind === 'shop') {
+    if (it.keeper === 'flicker') { g.fillStyle = '#5a4030'; g.fillRect(it.x - 22, it.y - 22, 44, 22); g.fillStyle = '#c8a050'; g.fillRect(it.x - 24, it.y - 24, 48, 4); gearShape(g, it.x + 12, it.y - 30, 7, 8, t * 0.05, '#c8a050', 0.3); drawFlicker(g, { x: it.x - 6, y: it.y - 44 + Math.sin(t * 0.08) * 4 }, t, -1); label(g, it.near ? '↑ shop & talk' : 'Flicker', it.x, it.y - 72) }
+    else { drawNimbus(g, it.x, it.y, t); label(g, it.near ? '↑ shop & talk' : 'Grandma Nimbus', it.x, it.y - 64) }
+  }
   else if (it.kind === 'oldseed') { const y = it.y - 40 + Math.sin(t * 0.05) * 4; g.fillStyle = '#5a4a3a'; g.fillRect(it.x - 14, it.y - 14, 28, 14); glowDot(g, it.x, y, 50, 'rgba(180,255,150,0.55)'); g.fillStyle = '#c8ff9a'; g.beginPath(); g.ellipse(it.x, y, 10, 15, 0.2, 0, 7); g.fill(); g.font = '18px sans-serif'; g.textAlign = 'center'; g.fillText(POWERS[it.id]?.icon || '🌱', it.x, y - 24); g.textAlign = 'left' }
   else if (it.kind === 'hook') { g.strokeStyle = '#8a6a4a'; g.lineWidth = 4; g.beginPath(); g.arc(it.x, it.y, 9, 0, 7); g.stroke(); g.strokeStyle = '#5a3a2a'; g.lineWidth = 3; g.beginPath(); g.moveTo(it.x, it.y - 9); g.lineTo(it.x, it.y - 30); g.stroke() }
   else if (it.kind === 'sprout') { g.strokeStyle = '#4ab84a'; g.lineWidth = 3; g.beginPath(); g.moveTo(it.x, it.y); g.lineTo(it.x, it.y - 10); g.stroke(); g.fillStyle = '#6ae86a'; g.beginPath(); g.ellipse(it.x - 5, it.y - 12, 5, 3, -0.4, 0, 7); g.ellipse(it.x + 5, it.y - 12, 5, 3, 0.4, 0, 7); g.fill(); if (S.save.powers.grow && it.near) label(g, 'C: grow!', it.x, it.y - 24); glowDot(g, it.x, it.y - 10, 16, 'rgba(160,255,120,0.4)') }
@@ -174,7 +210,28 @@ function drawItem(g, it, t, S) {
     drawHero(g, it.who, it.x, it.y, -1, t)
     g.strokeStyle = '#2a1018'; g.lineWidth = 3; for (let k = 0; k < 7; k++) { const a = k * 0.9 + Math.sin(t * 0.05) * 0.1; g.beginPath(); g.ellipse(it.x, it.y - 18, 18, 22, a, 0, Math.PI); g.stroke() }
     g.fillStyle = '#b07ad8'; for (let k = 0; k < 8; k++) { const a = k * 0.78; g.beginPath(); g.moveTo(it.x + Math.cos(a) * 18, it.y - 18 + Math.sin(a) * 22); g.lineTo(it.x + Math.cos(a) * 24, it.y - 18 + Math.sin(a) * 28); g.lineTo(it.x + Math.cos(a + 0.2) * 18, it.y - 18 + Math.sin(a + 0.2) * 22); g.fill() }
-    label(g, it.who === 'fen' ? 'Shade? Is that YOU?' : 'Get me out of here!', it.x, it.y - 52)
+    label(g, { fen: 'Shade? Is that YOU?', cog: 'Hello? Is somebody there? I can\'t see!' }[it.who] || 'Get me out of here!', it.x, it.y - 52)
+  }
+}
+
+// big gears in the background, all turning BACKWARDS (that's the twist)
+function drawBigGears(g, S, t) {
+  const th = THEMES[S.room.theme]; if (!th?.gear) return
+  const r = rnd(hash(S.roomId + 'gears'))
+  for (let i = 0; i < 7; i++) { const x = r() * W, y = 40 + r() * (H - 160), rad = 30 + r() * 60, dir = i % 2 ? 1 : -1; gearShape(g, x, y, rad, 8 + Math.floor(rad / 10), -dir * t * 0.6 / rad, th.gear, 0.3) }
+}
+// saw gears, conveyor belts and grates, animated every frame
+function drawMachinery(g, R, t) {
+  for (let gy = 0; gy < ROWS; gy++) for (let gx = 0; gx < COLS; gx++) {
+    const c = R.tileAt(gx, gy), x = gx * T, y = gy * T
+    if (c === 'x') { g.save(); g.beginPath(); g.rect(x - 8, y - 20, T + 16, T + 20); g.clip(); gearShape(g, x + 16, y + 22, 19, 9, -t * 0.18 + gx, '#9a96a4', 0.25); g.fillStyle = 'rgba(160,90,220,0.35)'; circle(g, x + 16, y + 22, 7); g.restore(); g.fillStyle = '#2a2228'; g.fillRect(x, y + 24, T, 8) }
+    else if (c === '<' || c === '>') {
+      const dir = c === '>' ? 1 : -1
+      g.fillStyle = '#2a2630'; g.fillRect(x, y, T, T); g.fillStyle = '#4a4450'; g.fillRect(x, y, T, 9)
+      g.fillStyle = '#d8a858'; const off = ((t * 1.7 * dir) % 16 + 16) % 16
+      g.save(); g.beginPath(); g.rect(x, y, T, 9); g.clip(); for (let k = -1; k < 3; k++) { const ax = x + k * 16 + off; g.beginPath(); g.moveTo(ax, y + 1); g.lineTo(ax + dir * 6, y + 4.5); g.lineTo(ax, y + 8); g.lineTo(ax + 3, y + 4.5); g.fill() } g.restore()
+      g.fillStyle = '#6a6474'; circle(g, x + 8, y + 20, 5); circle(g, x + 24, y + 20, 5)
+    } else if (c === 'h' && (gx + gy + Math.floor(t / 20)) % 7 === 0) { g.fillStyle = 'rgba(180,110,255,0.25)'; g.fillRect(x, y, T, T) }
   }
 }
 
@@ -187,7 +244,8 @@ function drawDark(g, R, t) {
   d.globalCompositeOperation = 'source-over'; d.clearRect(0, 0, W, H); d.fillStyle = `rgba(4,2,10,${a})`; d.fillRect(0, 0, W, H)
   d.globalCompositeOperation = 'destination-out'
   const hole = (x, y, r, s = 1) => { if (!Number.isFinite(x + y + r)) return; const gr = d.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, `rgba(0,0,0,${s})`); gr.addColorStop(1, 'rgba(0,0,0,0)'); d.fillStyle = gr; d.beginPath(); d.arc(x, y, r, 0, 7); d.fill() }
-  hole(p.x, p.y - 16, 170)
+  hole(p.x, p.y - 16, p.who === 'cog' ? 290 : 170)
+  if (p.who === 'cog') hole(p.x + p.face * 140, p.y - 26, 150, 0.8)
   for (const it of S.items) { if (it.kind === 'seedling' && S.save.lit[S.roomId]) hole(it.x, it.y - 26, 170); if (it.kind === 'seed' || it.kind === 'sprout') hole(it.x, it.y, 50, 0.6); if (it.kind === 'oldseed') hole(it.x, it.y - 40, 120); if (it.kind === 'cocoon' || it.kind === 'plate') hole(it.x, it.y - 18, 60, 0.6) }
   for (const e of S.enemies) hole(e.x, e.y - e.h / 2, 40, 0.5)
   if (S.boss) hole(S.boss.x, S.boss.y - 20, 110, 0.7)
@@ -203,18 +261,25 @@ export function draw(g, R, t) {
   if (S.room.flip) { g.translate(0, H); g.scale(1, -1) }
   const layers = roomCanvas(R)
   g.drawImage(layers.bg, 0, 0)
+  drawBigGears(g, S, t)
   // twist sparks drifting the wrong way
   for (let i = 0; i < 20; i++) { const x = (i * 97 + Math.sin(t * 0.01 + i) * 30) % W, y = ((t * (0.3 + (i % 5) * 0.1) + i * 61) % (H + 40)) - 20; g.fillStyle = 'rgba(200,140,255,0.4)'; g.fillRect(x, y, 2, 2) }
   g.drawImage(layers.fg, 0, 0)
+  drawMachinery(g, R, t)
   if (wy < H) { g.fillStyle = 'rgba(40,60,140,0.35)'; g.fillRect(0, wy, W, H - wy); g.strokeStyle = 'rgba(200,220,255,0.6)'; g.lineWidth = 2; g.beginPath(); for (let x = 0; x <= W; x += 16) g.lineTo(x, wy + Math.sin(x * 0.03 + t * 0.06) * 3); g.stroke() }
   if (S.room.boss && !sv.bosses[S.room.boss]) for (let gy = 0; gy < ROWS; gy++) for (let gx = 0; gx < COLS; gx++) if (R.tileAt(gx, gy) === 'G') { g.fillStyle = 'rgba(30,14,40,0.85)'; for (let k = 0; k < 3; k++) circle(g, gx * T + 16 + Math.sin(t * 0.05 + gy + k) * 5, gy * T + 8 + k * 9, 11); g.fillStyle = '#d88aff'; if (gy % 3 === 0) circle(g, gx * T + 16, gy * T + 16, 1.5) }
   for (const it of S.items) drawItem(g, it, t, S)
   for (const e of S.enemies) drawEnemy(g, e, t)
   // tongue warnings and lashes
-  for (const ln of S.lines) { if (ln.t <= 34) { g.strokeStyle = `rgba(220,120,255,${0.25 + (ln.t % 8) / 20})`; g.lineWidth = 3; g.setLineDash([10, 8]); g.beginPath(); g.moveTo(ln.x0, ln.y0); g.lineTo(ln.x1, ln.y1); g.stroke(); g.setLineDash([]) } else { g.strokeStyle = '#2a1030'; g.lineWidth = 7; g.lineCap = 'round'; g.beginPath(); g.moveTo(ln.x0, ln.y0); g.lineTo(ln.x1, ln.y1); g.stroke() } }
+  for (const ln of S.lines) { if (ln.beam && ln.t > 34) { g.strokeStyle = 'rgba(30,6,50,0.92)'; g.lineWidth = 22; g.lineCap = 'butt'; g.beginPath(); g.moveTo(ln.x0, ln.y0); g.lineTo(ln.x1, ln.y1); g.stroke(); g.strokeStyle = 'rgba(200,120,255,0.8)'; g.lineWidth = 3; g.stroke(); continue } if (ln.t <= 34) { g.strokeStyle = `rgba(220,120,255,${0.25 + (ln.t % 8) / 20})`; g.lineWidth = 3; g.setLineDash([10, 8]); g.beginPath(); g.moveTo(ln.x0, ln.y0); g.lineTo(ln.x1, ln.y1); g.stroke(); g.setLineDash([]) } else { g.strokeStyle = '#2a1030'; g.lineWidth = 7; g.lineCap = 'round'; g.beginPath(); g.moveTo(ln.x0, ln.y0); g.lineTo(ln.x1, ln.y1); g.stroke() } }
   if (S.boss) {
     const b = S.boss
     if (b.kind === 'sthistle') { if (!(b.flash > 0 && Math.floor(t / 3) % 2)) drawShadowHero(g, 'thistle', b.x, b.y, b.face, t, 1.4, -26); if (b.recover > 0) label(g, 'huff… puff…', b.x, b.y - 70, '#ffe0a0') }
+    else if (b.kind === 'scog') {
+      if (b.hidden) { g.fillStyle = '#4a3a2e'; g.beginPath(); g.ellipse(b.x, b.floor, 26, 12 + Math.sin(t * 0.4) * 2, 0, Math.PI, 0); g.fill(); g.fillStyle = '#d88aff'; circle(g, b.x - 4, b.floor - 6, 1.5); circle(g, b.x + 4, b.floor - 6, 1.5) }
+      else { if (!(b.flash > 0 && Math.floor(t / 3) % 2)) drawShadowHero(g, 'cog', b.x, b.y, b.face, t, 1.5, -19); if (b.stuck > 0) { g.fillStyle = '#4a3a2e'; g.beginPath(); g.ellipse(b.x, b.floor, 30, 10, 0, Math.PI, 0); g.fill(); label(g, 'stuck!', b.x, b.y - 66, '#ffe0a0') } }
+    }
+    else if (b.kind === 'engine') drawEngine(g, b, t)
     else if (b.hidden) { g.strokeStyle = 'rgba(200,220,255,0.5)'; g.lineWidth = 2; g.beginPath(); g.ellipse(b.x, wy + 6, 26 + Math.sin(t * 0.2) * 4, 5, 0, 0, 7); g.stroke() }
     else { if (!(b.flash > 0 && Math.floor(t / 3) % 2)) drawShadowHero(g, 'fen', b.x, b.y, b.face, t, 1.5, -14); if (b.dizzy > 0) for (let k = 0; k < 3; k++) { const a = t * 0.15 + k * 2.1; g.fillStyle = '#fff4b0'; circle(g, b.x + Math.cos(a) * 16, b.y - 44 + Math.sin(a) * 4, 3) } }
   }
@@ -222,6 +287,9 @@ export function draw(g, R, t) {
   for (const w of S.waves) { g.fillStyle = 'rgba(140,70,200,0.85)'; g.beginPath(); g.moveTo(w.x - 12, w.y); g.lineTo(w.x, w.y - 18); g.lineTo(w.x + 12, w.y); g.fill() }
   for (const s of S.shots) {
     if (s.thorn) { g.fillStyle = '#2a1018'; circle(g, s.x, s.y, s.r); g.fillStyle = '#b07ad8'; for (let k = 0; k < 5; k++) { const a = k * 1.26 + t * 0.2; g.beginPath(); g.moveTo(s.x + Math.cos(a) * s.r, s.y + Math.sin(a) * s.r); g.lineTo(s.x + Math.cos(a + 0.2) * (s.r + 5), s.y + Math.sin(a + 0.2) * (s.r + 5)); g.lineTo(s.x + Math.cos(a + 0.4) * s.r, s.y + Math.sin(a + 0.4) * s.r); g.fill() } continue }
+    if (s.gear) { gearShape(g, s.x, s.y, s.r, 9, s.x * 0.06 * Math.sign(s.vx), '#9a96a4', 0.3); g.fillStyle = 'rgba(160,90,220,0.5)'; circle(g, s.x, s.y, 5); continue }
+    if (s.bolt) { g.fillStyle = '#8a8490'; g.fillRect(s.x - 3, s.y - 9, 6, 14); g.fillStyle = '#c8c0d0'; g.fillRect(s.x - 6, s.y - 11, 12, 4); continue }
+    if (s.bomb) { g.fillStyle = '#1a0e24'; circle(g, s.x, s.y, s.r); g.fillStyle = '#d88aff'; circle(g, s.x - 2, s.y - 2, 2); g.strokeStyle = '#8a6a4a'; g.lineWidth = 2; g.beginPath(); g.moveTo(s.x, s.y - s.r); g.lineTo(s.x + 4, s.y - s.r - 5); g.stroke(); g.fillStyle = Math.floor(t / 3) % 2 ? '#ffe080' : '#c86aff'; circle(g, s.x + 4, s.y - s.r - 6, 2.5); continue }
     if (s.bubble) { g.strokeStyle = 'rgba(220,160,255,0.9)'; g.lineWidth = 2; g.beginPath(); g.arc(s.x, s.y, s.r, 0, 7); g.stroke(); g.fillStyle = 'rgba(120,60,180,0.35)'; circle(g, s.x, s.y, s.r); continue }
     g.fillStyle = '#d88aff'; circle(g, s.x, s.y, s.r)
   }
@@ -232,7 +300,8 @@ export function draw(g, R, t) {
     if (other) { g.save(); g.globalAlpha = 0.45; drawHero(g, other, p.x - p.face * 34, p.y - 30 + Math.sin(t * 0.06) * 4, p.face, t); g.restore() }
     if (p.atkLine) { const sx = p.x + p.face * 8, sy = p.y - 18; g.strokeStyle = p.who === 'fen' ? '#ff7a9a' : '#6a4a32'; g.lineWidth = p.who === 'fen' ? 3.5 : 4; g.lineCap = 'round'; g.beginPath(); g.moveTo(sx, sy); g.quadraticCurveTo((sx + p.atkLine.x) / 2, Math.min(sy, p.atkLine.y) - 12, p.atkLine.x, p.atkLine.y); g.stroke(); if (p.who !== 'fen') { g.fillStyle = '#6ad86a'; circle(g, p.atkLine.x, p.atkLine.y, 3) } }
     if (p.who === 'thistle' && p.atk > 0) { g.strokeStyle = 'rgba(230,255,220,0.85)'; g.lineWidth = 3; g.beginPath(); if (p.atkDir === 'down') g.arc(p.x, p.y + 8, 22, 0.3, Math.PI - 0.3); else g.arc(p.x + p.face * 12, p.y - 16, 24, p.face > 0 ? -1.2 : Math.PI - 1.2 - 0.4, p.face > 0 ? 1.2 : Math.PI + 1.2 - 0.4); g.stroke() }
-    if (!(p.inv > 0 && Math.floor(t / 4) % 2 === 0)) drawHero(g, p.who, p.x, p.y, p.face, t, { anim: p.anim, moving: p.ground && Math.abs(p.vx) > 0.4, squash: p.squash, atk: p.atk, gliding: p.gliding })
+    if (p.ghost > 0) drawGhost(g, p, t)
+    else if (!(p.inv > 0 && Math.floor(t / 4) % 2 === 0)) drawHero(g, p.who, p.x, p.y, p.face, t, { anim: p.anim, moving: p.ground && Math.abs(p.vx) > 0.4, squash: p.squash, atk: p.atk, atkDir: p.atkDir, gliding: p.gliding })
     if (p.tagT > 0) { g.strokeStyle = `rgba(255,255,220,${p.tagT / 16})`; g.lineWidth = 3; g.beginPath(); g.arc(p.x, p.y - 15, 30 - p.tagT, 0, 7); g.stroke() }
   }
   for (const q of S.parts) { g.globalAlpha = Math.min(1, q.life / 20); if (q.bub) { g.strokeStyle = q.color; g.lineWidth = 1.2; g.beginPath(); g.arc(q.x, q.y, q.r, 0, 7); g.stroke() } else { g.fillStyle = q.color; g.beginPath(); g.arc(q.x, q.y, q.r, 0, 7); g.fill() } }
@@ -244,6 +313,36 @@ export function draw(g, R, t) {
   drawHud(g, R, t)
 }
 
+// THE TWISTED ENGINE: a giant machine, gears all turning backwards, a glowing core behind iron plates
+function drawEngine(g, b, t) {
+  const x = b.x, y = b.floor, open = b.plates <= 0, angry = b.hp < b.max / 2
+  g.fillStyle = '#2a2026'; g.fillRect(x - 50, y - 300, W - x + 60, 300)
+  g.fillStyle = '#4a3a3a'; g.fillRect(x - 50, y - 300, 10, 300)
+  gearShape(g, x + 40, y - 220, 60, 12, -t * 0.02 * (angry ? 1.8 : 1), '#6a5040', 0.3)
+  gearShape(g, x - 10, y - 160, 34, 9, t * 0.035 * (angry ? 1.8 : 1), '#8a6a48', 0.3)
+  gearShape(g, x + 110, y - 120, 40, 10, t * 0.03, '#5a4436', 0.3)
+  // pipes puffing dark smoke
+  g.fillStyle = '#3a3030'; g.fillRect(x - 30, y - 340, 16, 60); g.fillRect(x + 70, y - 330, 14, 50)
+  for (let k = 0; k < 3; k++) { const a = ((t * 0.6 + k * 40) % 120) / 120; g.fillStyle = `rgba(30,14,40,${0.6 * (1 - a)})`; circle(g, x - 22 + Math.sin(t * 0.03 + k) * 6, y - 340 - a * 120, 8 + a * 16) }
+  // the core
+  const cy = y - 55, pulse = 0.6 + Math.sin(t * 0.15) * 0.3
+  glowDot(g, x - 10, cy, open ? 90 : 50, `rgba(190,100,255,${open ? 0.7 : 0.35})`)
+  g.fillStyle = '#1a0e24'; circle(g, x - 10, cy, 34)
+  g.fillStyle = b.flash > 0 ? '#ffffff' : `rgba(210,140,255,${pulse})`; circle(g, x - 10, cy, open ? 22 : 16)
+  g.fillStyle = '#1a0e24'; circle(g, x - 6, cy - 2, 5)
+  // the iron plates
+  for (let i = 0; i < b.plates; i++) {
+    const px = x - 52 + i * 9, cracked = i === b.plates - 1 ? 3 - b.plateHp : 0
+    g.fillStyle = '#6a6470'; g.fillRect(px, cy - 44, 14, 88); g.fillStyle = '#8a8490'; g.fillRect(px, cy - 44, 14, 5)
+    g.fillStyle = '#3a3440'; circle(g, px + 7, cy - 32, 2); circle(g, px + 7, cy + 32, 2)
+    if (cracked) { g.strokeStyle = '#1a1420'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(px + 2, cy - 20); g.lineTo(px + 9, cy - 4); g.lineTo(px + 4, cy + 10); if (cracked > 1) { g.moveTo(px + 12, cy - 30); g.lineTo(px + 6, cy + 24) } g.stroke() }
+  }
+  if (b.hatch > 0 && b.act !== 'backgears') { glowDot(g, x - 50, y - 16, 40, 'rgba(255,200,120,0.6)'); label(g, 'gear coming!', x - 70, y - 40, '#ffe0a0') }
+  if (b.act === 'backgears' && b.hatch > 0) { glowDot(g, 20, y - 16, 40, 'rgba(255,200,120,0.6)'); label(g, 'gear coming!', 60, y - 40, '#ffe0a0') }
+  if (open) label(g, 'HIT THE CORE!', x - 10, cy - 60, '#ffe0a0')
+  else if (b.plates > 0 && Math.floor(t / 50) % 2) label(g, 'iron plates: Cog\'s pick!', x - 20, cy - 60, '#d8d0e0')
+}
+
 function drawHud(g, R, t) {
   const S = R.S, p = S.p, sv = S.save
   for (let i = 0; i < R.maxHp(); i++) { const x = 18 + i * 26, y = 18; g.fillStyle = i < p.hp ? '#ff6a8a' : 'rgba(255,255,255,0.3)'; g.beginPath(); g.moveTo(x + 10, y + 18); g.bezierCurveTo(x - 6, y + 6, x + 2, y - 4, x + 10, y + 4); g.bezierCurveTo(x + 18, y - 4, x + 26, y + 6, x + 10, y + 18); g.fill() }
@@ -251,14 +350,14 @@ function drawHud(g, R, t) {
   g.fillStyle = '#ffffff'; g.font = 'bold 15px system-ui, sans-serif'; g.fillText(`${sv.acorns}`, 38, 57)
   let x = 18
   const slot = (icon, have, key, lit = false) => { g.fillStyle = lit ? 'rgba(160,255,120,0.35)' : 'rgba(0,0,0,0.4)'; g.fillRect(x, 66, 34, 34); g.strokeStyle = have ? 'rgba(220,255,210,0.7)' : 'rgba(255,255,255,0.2)'; g.strokeRect(x, 66, 34, 34); g.font = '18px sans-serif'; g.globalAlpha = have ? 1 : 0.25; g.fillText(have ? icon : '?', x + 7, 90); g.globalAlpha = 1; g.font = 'bold 10px sans-serif'; g.fillStyle = '#fff'; g.fillText(key, x + 2, 76); x += 38 }
-  slot(HEROES[p.who].icon, true, 'X', true); slot(POWERS.grow.icon, sv.powers.grow, 'C')
+  slot(HEROES[p.who].icon, true, 'X', true); slot(POWERS.grow.icon, sv.powers.grow, 'C'); slot(POWERS.step.icon, sv.powers.step, 'V', p.ghost > 0)
   x += 6; slot(sv.buddy ? HEROES[p.who === 'shade' ? sv.buddy : 'shade'].icon : '?', !!sv.buddy, 'T')
   g.font = 'bold 11px sans-serif'; g.fillStyle = '#e8ffe0'; g.fillText(`Team: ${HEROES.shade.icon} Shade${sv.buddy ? ' + ' + HEROES[sv.buddy].icon + ' ' + HEROES[sv.buddy].name : ''}`, 18, 116)
   const lines = [`🌱 ${seedCount(sv)}/${SEED_IDS.length} light seeds`, `🌿 ${SEEDLING_ROOMS.filter(r => sv.lit[r]).length}/${SEEDLING_ROOMS.length} seedlings`, S.room.name]
   g.font = 'bold 14px system-ui, sans-serif'; g.textAlign = 'right'
   lines.forEach((l, i) => { g.fillStyle = 'rgba(0,0,0,0.55)'; g.fillText(l, W - 49, 29 + i * 20); g.fillStyle = '#ffffff'; g.fillText(l, W - 50, 28 + i * 20) })
   g.textAlign = 'left'
-  if (S.boss?.awake) { const b = S.boss; g.fillStyle = '#fff'; g.font = 'bold 16px system-ui, sans-serif'; g.textAlign = 'center'; g.fillText(b.name, W / 2, H - 46); g.fillStyle = 'rgba(0,0,0,0.5)'; g.fillRect(W / 2 - 220, H - 38, 440, 12); g.fillStyle = b.recover > 0 || b.dizzy > 0 ? '#ffe066' : '#c86aff'; g.fillRect(W / 2 - 220, H - 38, 440 * Math.max(0, b.hp / b.max), 12); g.textAlign = 'left' }
+  if (S.boss?.awake) { const b = S.boss; g.fillStyle = '#fff'; g.font = 'bold 16px system-ui, sans-serif'; g.textAlign = 'center'; g.fillText(b.name, W / 2, H - 46); g.fillStyle = 'rgba(0,0,0,0.5)'; g.fillRect(W / 2 - 220, H - 38, 440, 12); g.fillStyle = b.recover > 0 || b.dizzy > 0 || b.stuck > 0 || b.open > 0 ? '#ffe066' : '#c86aff'; g.fillRect(W / 2 - 220, H - 38, 440 * Math.max(0, b.hp / b.max), 12); g.textAlign = 'left' }
   if (S.msgT > 0 && S.msg) {
     g.globalAlpha = Math.min(1, S.msgT / 20); g.font = 'bold 16px system-ui, sans-serif'
     const words = S.msg.split(' '), out = [''], maxW = 640
