@@ -686,7 +686,7 @@ function buildRoomCanvas(S, gateOpen) {
 }
 
 // Thistle: a little beetle knight woven out of roots, with a glowing spirit core
-function drawThistle(g, p, t) {
+export function drawThistle(g, p, t) {
   const blink = p.inv > 0 && Math.floor(t / 4) % 2 === 0
   if (blink) return
   const run = Math.abs(p.vx) > 0.5 && p.ground ? Math.sin(t * 0.45) : 0

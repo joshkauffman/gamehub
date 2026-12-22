@@ -10,6 +10,7 @@ import { SHRINE_ROOMS, SAVE_KEY as FROST_KEY } from '../frostdeep/game.js'
 import { CHIME_ROOMS, WINGS, SAVE_KEY as SKY_KEY } from '../skydeep/game.js'
 import { LANTERN_ROOMS, STAR_IDS, CAGE_IDS, SAVE_KEY as STAR_KEY } from '../stardeep/game.js'
 import { BEACON_ROOMS, PEARL_IDS, NET_IDS, SAVE_KEY as TIDE_KEY } from '../tidedeep/game.js'
+import { SEED_IDS, SEEDLING_ROOMS, SAVE_KEY as INTO_KEY } from '../into-the-deep/game.js'
 
 const read = (key) => { try { return JSON.parse(localStorage.getItem(key)) } catch { return null } }
 
@@ -53,6 +54,11 @@ function tidedeepProgress() {
   const parts = [s.part1, s.part2, s.part3].filter(Boolean).length
   return { pct: parts / 3 * 0.5 + (pearls / PEARL_IDS.length) * 0.25 + (lit / BEACON_ROOMS.length) * 0.1 + (freed / NET_IDS.length) * 0.15, text: `${parts === 3 ? '🏆 THE END… the sea is safe · ' : parts ? `${parts} part${parts > 1 ? 's' : ''} done · ` : 'Part 1 · '}🦪 ${pearls}/${PEARL_IDS.length} pearls · 🐠 ${freed}/${NET_IDS.length} rescued` }
 }
+function intoTheDeepProgress() {
+  const s = read(INTO_KEY); if (!s) return { pct: 0, text: 'Not started yet' }
+  const seeds = SEED_IDS.filter(id => s.got?.[id]).length, lit = SEEDLING_ROOMS.filter(r => s.lit?.[r]).length, parts = ['part1', 'part2', 'part3', 'part4', 'part5'].filter(k => s[k]).length
+  return { pct: parts / 5 * 0.6 + (seeds / SEED_IDS.length) * 0.3 + (lit / SEEDLING_ROOMS.length) * 0.1, text: `${parts === 5 ? '🏆 THE END · ' : `Part ${Math.min(5, parts + 1)} of 5 · `}🌱 ${seeds}/${SEED_IDS.length} light seeds` }
+}
 
 const GAMES = [
   { n: 1, id: 'rootdeep', title: 'Rootdeep', path: '/rootdeep', icon: '🌱', hero: 'Thistle, the beetle knight', tag: 'Deep under an old garden, the roots have gone dark.', blurb: 'Slash and pogo through a papercut root kingdom, glide on Leafwings, wall-jump with Bark Claws and blast through the Thorn Tunnel with the Rushroot dash. Beat the Mold Mother, the Bramble Knight and Gnarlroot.', progress: rootdeepProgress, theme: styles.root },
@@ -62,6 +68,7 @@ const GAMES = [
   { n: 5, id: 'skydeep', title: 'Skydeep', path: '/skydeep', icon: '🪽', hero: 'Zephyr, the winged sky kid', tag: 'And now the roots are reaching for the SKY.', blurb: 'Flap, glide and blow wind gusts across floating islands, make clouds to stand on, bounce on cloud sheep, race your sister Breeze, and customize your wings (shapes AND colours!). Then ride a WIND WHALE into the storm, team up with a baby thunderbird for lightning, spin into a tornado, and face the Smog Serpent and the Storm Giant, with Flurry, Cog & Flicker and Fen & Thistle. Then go all the way DOWN the roots, become a glowing SKY SPIRIT, and face Gnarlroot\'s big brother with your whole family. All 3 parts!', progress: skydeepProgress, theme: styles.sky },
   { n: 6, id: 'stardeep', title: 'Stardeep', path: '/stardeep', icon: '⭐', hero: 'Flash, the littlest star', tag: 'Then a greedy dragon stole every star in the sky.', blurb: 'The Collector dragon stuffed the whole sky into his sack and dove into a volcano! Throw star shots, star-hop, dash like a shooting star and flash super-bright. Rescue caged star friends, find a moon kitten who can smell stars, turn into the STAR WOLF, BEAR, WHALE and DRAGON, wake up Rivet the robot, become the STAR GOD and a BLACK HOLE, team up with ALL your old friends, and take on the Greedy Collector himself. All 3 parts!', progress: stardeepProgress, theme: styles.star },
   { n: 7, id: 'tidedeep', title: 'Tidedeep', path: '/tidedeep', icon: '🤖', hero: 'Rivet, the little robot', tag: 'And the Collector ran away… to the bottom of the sea.', blurb: 'Rivet, the robot Cog and Flicker built, dives under the sea! A robot on land, a SUBMARINE in the water. Blast with the arm cannon, grab with the grabber arm, rescue baby sea creatures from the Collector\'s nets, collect bolts and pearls for upgrades and paint jobs, ride Sunny the seahorse, shrink and grow, beat a ghost pirate and the Great Anglerfish, build the SHARK, CRAB, OCTOPUS and ROBOT SUIT mechs, and combine them all into MEGA RIVET to beat the Greedy Collector for good. All 3 parts!', progress: tidedeepProgress, theme: styles.tide },
+  { n: 8, id: 'into-the-deep', title: 'Into the Deep', path: '/into-the-deep', icon: '🌿', hero: 'Shade (Little Gnarl, all grown up)', tag: 'The last one. Every world, twisted upside-down.', blurb: 'Shade\'s own shadow, UMBRA, came alive, stole the magic seed that grew every Deep world, and twisted them all upside-down. Crack your root whip, swing from hooks, grow beanstalks, and team up with a buddy you can tag in and out. Beat the shadow copies of every hero to free the real ones! Part 1 of 5 is here!', progress: intoTheDeepProgress, theme: styles.into },
 ]
 
 export default function DeepTrilogy() {
@@ -70,7 +77,7 @@ export default function DeepTrilogy() {
   return <div className={styles.page}>
     <Link className={styles.back} to="/">← GameHub</Link>
     <header className={styles.head}>
-      <div className={styles.kicker}>The trilogy, and what came after: 7 adventures</div>
+      <div className={styles.kicker}>The trilogy, and what came after: 8 adventures</div>
       <h1 className={styles.logo}>THE DEEP</h1>
       <p className={styles.sub}>Something is stealing the light from under the world. Follow it down, one game at a time.</p>
       <div className={styles.overall}><div style={{ width: `${Math.round(overall * 100)}%` }} /><span>Pack progress: {Math.round(overall * 100)}%</span></div>

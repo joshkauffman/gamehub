@@ -98,7 +98,7 @@ function roomCanvas(R) {
 }
 
 // ── Fen the frog knight (and his other shapes) ──
-function drawFen(g, p, t, R) {
+export function drawFen(g, p, t, R) {
   const blink = p.inv > 0 && Math.floor(t / 4) % 2 === 0
   if (blink) return
   g.save(); g.translate(p.x, p.y)
