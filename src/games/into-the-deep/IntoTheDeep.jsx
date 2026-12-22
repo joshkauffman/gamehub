@@ -67,7 +67,7 @@ export default function IntoTheDeep() {
     {save && <button className={styles.bigBtn} onClick={() => setScreen('play')}>Continue <small>({roomName(save.room)} · 🌱 {seedCount(save)}/{SEED_IDS.length} · 🌰 {save.acorns})</small></button>}
     <button className={save ? styles.btn : styles.bigBtn} onClick={() => { if (save && !window.confirm('Start a new game? Your old one will be gone.')) return; const s = newSave(); localStorage.setItem(SAVE_KEY, JSON.stringify(s)); setSave(s); setScreen('play') }}>{save ? 'New game' : 'Begin'}</button>
     <Controls />
-    <p className={styles.small}>Parts 1 to 4 of 5 are here: the Twisted Garden and Crystal Caves (Shadow Thistle, Umbra, Shadow Fen), the Twisted Gear City (Shadow Step, Shadow Cog, the Twisted Engine), the Twisted Mountain and Sky (Thorn Armor, Shadow Flurry, Shadow Zephyr), and the Twisted Volcano and Sea (Shadow Flash, Shadow Rivet). Part 5 (the Twisted Stars, and the very bottom of everything) is coming!</p>
+    <p className={styles.small}>All 5 parts are here: the Twisted Garden and Crystal Caves, the backwards Gear City, the Twisted Mountain and Sky (in 3D!), the Volcano and the burning Sea, and the finale: the Twisted Stars, Umbra, the Dark Tree, and the GNARL KING.</p>
     <Link className={styles.back} to="/deep-trilogy">← Back to The Deep</Link>
   </div></div>
 }
@@ -118,7 +118,7 @@ function TravelMenu({ save, here, onBuddy, onTravel }) {
 function Controls() {
   return <div className={styles.controls}>
     <span><b>← →</b> move · <b>Space / Z</b> jump · <b>in the water</b>: swim any way with the arrows · <b>↓ + jump</b> drop through a ledge</span>
-    <span><b>X</b> attack (Shade's root whip grabs HOOKS) · <b>C</b> grow plants (Shade) · <b>V</b> shadow step (Shade) · <b>Q</b> thorn armor (Shade) · <b>T</b> tag in your buddy</span>
+    <span><b>X</b> attack (Shade's root whip grabs HOOKS) · <b>C</b> grow plants (Shade) · <b>V</b> shadow step (Shade) · <b>Q</b> thorn armor (Shade) · <b>B</b> the Gnarl King · <b>T</b> tag in your buddy</span>
     <span><b>↑</b> talk / seedling / shop · <b>M</b> map · <b>Esc</b> pause</span>
   </div>
 }
@@ -149,6 +149,9 @@ function Play({ save, onQuit, onEnter3d }) {
       else if (e.type === 'boss') show({ big: e.name, boss: true }, 3000)
       else if (e.type === 'bossDown') earn('intothedeep-' + e.kind, 20)
       else if (e.type === 'part1') { earn('intothedeep-part1', 30); pending.current = 'part1' }
+      else if (e.type === 'starbeam') show({ big: '✨ THE TWISTED STARS ✨', small: 'The starlight carries you up, up, up… Part 5: the finale!' }, 3400)
+      else if (e.type === 'kingtime') setTimeout(() => setModal('kingtime'), 900)
+      else if (e.type === 'ending') { earn('intothedeep-part5', 60); setTimeout(() => setModal({ ending: 0 }), 1600) }
       else if (e.type === 'part4') { earn('intothedeep-part4', 30); pending.current = 'part4' }
       else if (e.type === 'part3') { earn('intothedeep-part3', 30); pending.current = 'part3' }
       else if (e.type === 'part2') { earn('intothedeep-part2', 30); setTimeout(() => setModal('part2'), 1800) }
@@ -164,7 +167,7 @@ function Play({ save, onQuit, onEnter3d }) {
     const stop = fixedLoop(() => {
       const k = keys.current, pk = prev.current, has = (...c) => c.some(x => k.has(x)), tp = tapped.current, pressed = (...c) => c.some(x => tp.has(x) || (k.has(x) && !pk.has(x)))
       const I = { left: has('ArrowLeft', 'KeyA'), right: has('ArrowRight', 'KeyD'), up: has('ArrowUp', 'KeyW'), down: has('ArrowDown', 'KeyS'), jump: has('Space', 'KeyZ', 'KeyK'),
-        jumpPressed: pressed('Space', 'KeyZ', 'KeyK'), attack: has('KeyX', 'KeyJ'), attackPressed: pressed('KeyX', 'KeyJ'), growPressed: pressed('KeyC', 'KeyL'), stepPressed: pressed('KeyV', 'KeyE'), armorPressed: pressed('KeyQ', 'KeyR'), tagPressed: pressed('KeyT', 'Tab', 'ShiftLeft', 'ShiftRight'),
+        jumpPressed: pressed('Space', 'KeyZ', 'KeyK'), attack: has('KeyX', 'KeyJ'), attackPressed: pressed('KeyX', 'KeyJ'), growPressed: pressed('KeyC', 'KeyL'), stepPressed: pressed('KeyV', 'KeyE'), armorPressed: pressed('KeyQ', 'KeyR'), kingPressed: pressed('KeyB'), tagPressed: pressed('KeyT', 'Tab', 'ShiftLeft', 'ShiftRight'),
         upPressed: pressed('ArrowUp', 'KeyW'), downPressed: pressed('ArrowDown', 'KeyS') }
       prev.current = new Set(k); tapped.current = new Set()
       game.S.paused = !!modalRef.current
@@ -244,13 +247,36 @@ function Play({ save, onQuit, onEnter3d }) {
       <p className={styles.small}>Part 2 is here! The shadow gate on the right side of the pool is open now. Swim through it, into the Twisted Gear City.</p>
       <button className={styles.bigBtn} onClick={() => setModal(null)}>Keep exploring</button>
     </div></div>}
+    {modal === 'kingtime' && <div className={styles.modalWrap}><div className={styles.modal}>
+      <div className={styles.mole}>🌑➡️👑</div><h2>THE GNARL KING</h2>
+      <p>Umbra falls to his knees… and then the whole floor SHAKES. Behind him, the Dark Tree opens a giant purple eye in its trunk. Its roots burst out of the ground and grab Shade, squeezing tight, pulling down into the dark.</p>
+      <p>And then, far up above, a light. Then another. Thistle, Fen, Cog, Flurry, Zephyr, Flash and Rivet, all glowing. Grandma Nimbus. Flicker. Old Toboggan. Even the Collector. Every friend from every world, shining down into the deep.</p>
+      <p><i>"You came from a seed too, little one,"</i> says a voice. <i>"And every root in every world grew from that same first tree. They're YOUR roots."</i></p>
+      <p>Shade's bark cracks… and GROWS. Bigger. And bigger. A crown of roots. Shade is the <b>GNARL KING</b>, and every root in every world listens.</p>
+      <p className={styles.small}>X: ROOT WAVE along the ground · C: ROOT LAUNCH, up into the air · V: ROOT GRAB and SLAM. Only the Gnarl King's roots can crack the Dark Tree's heart!</p>
+      <button className={styles.bigBtn} onClick={() => { setModal(null); gameRef.current?.startTree() }}>RISE, GNARL KING!</button>
+    </div></div>}
+    {typeof modal?.ending === 'number' && <div className={styles.modalWrap}><div className={styles.modal}>
+      {modal.ending === 0 && <><div className={styles.mole}>🌳💥🌱</div><h2>The Dark Tree falls</h2>
+        <p>The Gnarl King's roots wrap all the way around the Dark Tree's heart… and SQUEEZE. With a sound like a thousand branches snapping at once, the heart cracks open. Out pours light. So much light.</p>
+        <p>And falling out of it, spinning slowly, glowing green: the magic seed. The last seed of the very first tree. Shade catches it.</p></>}
+      {modal.ending === 1 && <><div className={styles.mole}>🌑🤝🌿</div><h2>Umbra</h2>
+        <p>Umbra is just a little shadow again, lying on the ground. Shade kneels down next to it. "You were me, weren't you? The grumpy part. The part that wanted to keep everything for itself."</p>
+        <p>The shadow nods. Then it slides over… and joins Shade's own shadow again, right where a shadow belongs. It doesn't feel heavy any more. It just feels like being whole.</p></>}
+      {modal.ending === 2 && <><div className={styles.mole}>🌱🌳🌍</div><h2>A NEW BEGINNING</h2>
+        <p>Shade plants the seed right there, at the very bottom of everything. A sprout pokes out. Then a stem. Then a trunk, and branches, and leaves, growing faster than anyone has ever seen anything grow…</p>
+        <p>…and the tree grows a WORLD. A brand-new one, green and bright and full of places nobody has ever explored. Every Deep world untwists. And all the heroes are standing together at the edge of somewhere completely new.</p>
+        <p><b>THE END</b> of the Deep. And the beginning of everything after it.</p></>}
+      {modal.ending < 2 ? <button className={styles.bigBtn} onClick={() => setModal({ ending: modal.ending + 1 })}>Next ➜</button>
+        : <button className={styles.bigBtn} onClick={() => { setModal(null); gameRef.current?.loadRoom('newworld') }}>Go explore the new world!</button>}
+    </div></div>}
     {modal === 'part4' && <div className={styles.modalWrap}><div className={styles.modal}>
       <div className={styles.mole}>🌿⭐🤖</div><h2>Part 4 complete!</h2>
       <p>The fire on the sea goes out with a big <i>FSSSSH</i>, and the volcano glows warm and orange again. The Collector peeks out of his cave and says, very quietly, "…thank you."</p>
       <p>Now Shade has SIX friends: Thistle, Fen, Cog, Flurry, Zephyr, Flash and Rivet. Seven! Flash counts on his star points. Seven friends.</p>
       <p>Then Flash looks UP. "Um. Guys? The stars. They're… falling. And they're BLACK." Up in the sky, dark stars are tumbling down, and everything they touch turns to shadow. Up there, the constellations are moving… and they look angry.</p>
       <p><i>"Last stop, little sprout,"</i> whispers Umbra. <i>"The stars, and then the very bottom. My tree is almost grown."</i></p>
-      <p className={styles.small}>Part 5, the FINALE, is coming: the Twisted Stars, Umbra, the dark tree… and the GNARL KING!</p>
+      <p className={styles.small}>Part 5, the FINALE, is here! A beam of starlight has come down in the lagoon. Step into it…</p>
       <button className={styles.bigBtn} onClick={() => setModal(null)}>Keep exploring</button>
     </div></div>}
     {modal === 'part3' && <div className={styles.modalWrap}><div className={styles.modal}><Part3Story /><button className={styles.bigBtn} onClick={() => setModal(null)}>Keep exploring</button></div></div>}

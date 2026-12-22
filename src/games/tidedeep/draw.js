@@ -218,7 +218,7 @@ function drawStranger(g, it, t) {
   g.restore()
   if (!it.met) label(g, '???', it.x, it.y - 46)
 }
-function drawSeahorse(g, x, y, face, t, sc = 1) {
+export function drawSeahorse(g, x, y, face, t, sc = 1) {
   g.save(); g.translate(x, y + Math.sin(t * 0.08) * 2); g.scale(face * sc, sc)
   g.strokeStyle = '#ffb040'; g.lineWidth = 6; g.lineCap = 'round'; g.beginPath(); g.moveTo(0, -18); g.quadraticCurveTo(-8, -4, 0, 6); g.quadraticCurveTo(6, 12, 0, 16); g.quadraticCurveTo(-6, 14, -4, 10); g.stroke()
   g.fillStyle = '#ffc060'; g.beginPath(); g.ellipse(0, -8, 8, 12, 0.15, 0, 7); g.fill(); circle(g, 2, -22, 7); g.beginPath(); g.ellipse(9, -20, 6, 3, 0.1, 0, 7); g.fill()
