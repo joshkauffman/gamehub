@@ -332,7 +332,7 @@ export function createMountain(save, emit, opts = {}) {
     if (onThorns && p.armor <= 0) { sfx('ouch'); if (p.inv <= 0) hurt(1); if (!S.over) { backToSafe(); tip('thorns', 'OUCH! Frozen thorns! If only you had a coat of thorns of your own…') } }
     // falling into the sky
     if (p.y < -110) {
-      if (save.part3) { save.room = 'rim'; save.spawn = null; write(); S.over = true; emit({ type: 'exit3d' }); return }
+      if (save.part3 || save.bosses.szephyr) { if (!save.part3) { save.part3 = true; save.buddies.zephyr = true } save.room = 'rim'; save.spawn = null; write(); S.over = true; emit({ type: 'exit3d' }); return }
       backToSafe(); sfx('whoosh'); tip('wind', 'Whoosh! The wind caught you and carried you back up.')
     }
     // checkpoints light up when you get close
@@ -387,7 +387,7 @@ export function createMountain(save, emit, opts = {}) {
     S.items.push({ kind: 'cocoon', who: b.B.frees, x: b.B.cx, y: b.B.floor, z: b.B.cz })
     S.shots = S.shots.filter(s => s.mine); S.spikes = []; S.wind = null; S.boss = null
     save.acorns = (save.acorns || 0) + 6; sfx('bossDown'); emit({ type: 'bossDown', kind: b.kind })
-    say(b.kind === 'sflurry' ? 'Shadow Flurry melts into a puddle of black slush… and there\'s a cocoon of frozen thorns, wriggling! And the gate is open.' : 'Shadow Zephyr blows apart like smoke in the wind. A thorn cocoon drops onto the island, flapping!')
+    say(b.kind === 'sflurry' ? 'Shadow Flurry melts into a puddle of black slush… and there\'s a cocoon of frozen thorns, wriggling! And the gate is open.' : 'Shadow Zephyr blows apart like smoke in the wind! A thorn cocoon drops into the middle of the island: go free ZEPHYR! Then jump off the island and fall down to the volcano for Part 4.')
     write()
   }
   function touchBoss(b) {

@@ -106,7 +106,7 @@ function TravelMenu({ save, here, onBuddy, onTravel }) {
   const places = [
     ...SEEDLING_ROOMS.filter(id => save.lit?.[id] && ROOM_PART[id] < 3).map(id => ({ kind: '2d', id, name: ROOMS[id].name, icon: PART_ICON[ROOM_PART[id]] })),
     ...MOUNTAIN_CHECKPOINTS.filter(c => save.lit?.['mtn-' + c.id]).map(c => ({ kind: '3d', id: c.id, name: c.name, icon: '⛰️' })),
-    ...SEEDLING_ROOMS.filter(id => save.lit?.[id] && ROOM_PART[id] >= 3).map(id => ({ kind: '2d', id, name: ROOMS[id].name, icon: PART_ICON[ROOM_PART[id]] })),
+    ...SEEDLING_ROOMS.filter(id => (save.lit?.[id] || (id === 'rim' && save.part3)) && ROOM_PART[id] >= 3).map(id => ({ kind: '2d', id, name: ROOMS[id].name, icon: PART_ICON[ROOM_PART[id]] })),
   ]
   return <>
     {buddies.length > 0 && <><p className={styles.small}>Your buddy (press <b>T</b> to tag them in):</p>
@@ -325,6 +325,7 @@ function MountainPlay({ save, onQuit, onExit }) {
       </div>
       <div className={styles.small}>Team: 🌿 Shade{sv.buddy ? ` + ${HEROES[sv.buddy].icon} ${HEROES[sv.buddy].name}` : ''}</div>
     </div>}
+    {p && !b && <div className={styles.goal}>{mountainGoal(sv)}</div>}
     {b && <div className={styles.bossBar}><b>{b.name}</b><div><i style={{ width: `${Math.max(0, b.hp / b.max) * 100}%`, background: b.dizzy > 0 ? '#ffe066' : '#c86aff' }} /></div></div>}
     {!paused && <div className={styles.cross}>+</div>}
     <div key={hurtT} className={styles.hurt3d} />
@@ -374,6 +375,14 @@ function MountainPlay({ save, onQuit, onExit }) {
     </div></div>}
     {modal === 'part3' && <div className={styles.modalWrap}><div className={styles.modal}><Part3Story /><button className={styles.bigBtn} onClick={close}>Keep exploring</button></div></div>}
   </div>
+}
+// what to do next in the mountain
+function mountainGoal(sv) {
+  if (!sv.powers?.armor) return '⭐ Goal: find the Frozen Thorn Shrine. Go NORTH, up the hill past the village.'
+  if (!sv.bosses?.sflurry) return '⭐ Goal: go through the frozen-thorn canyon behind the shrine (Q for Thorn Armor!) and beat Shadow Flurry.'
+  if (!sv.bosses?.szephyr) return '⭐ Goal: go past Shadow Flurry\'s gate to the edge of the world, jump off, and find Shadow Zephyr in the sky.'
+  if (!sv.part3) return '⭐ Goal: free Zephyr from the thorn cocoon in the middle of the big island!'
+  return '⭐ Part 3 done! JUMP OFF any island and fall all the way down to the VOLCANO for Part 4. (Or press M and travel there.)'
 }
 function Controls3d() {
   return <div className={styles.controls}>
