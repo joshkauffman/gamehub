@@ -2,6 +2,7 @@
 // Walk around in first person, bump into monsters (that starts a card battle,
 // run by the screen with battle.js), pick things up, solve puzzles.
 import { SAVE_KEY, DIFFICULTY, MONSTERS, CAPTAINS, CARD_MASTER, STARTER_DECK, PLAYER_CARDS, SKILLS, WANDS, VEHICLES, BLOOP_LINES, CARDS, PRESET_DECKS } from './data.js'
+import { pixelPetPower } from '../../hub/pixelPet.js'
 import { buildWorld, groundH, biomeAt, beamPath, WATER_Y, LAVA_Y, VOLCANO } from './world.js'
 
 export function newSave(name, diff, preset) {
@@ -312,8 +313,8 @@ export function createGame(save, emit, opts = {}) {
   }
   // what a battle needs: your deck, health and bonuses
   function playerSpec() {
-    const wand = WANDS[save.wand]?.bonus, pet = save.pet
-    return { name: save.name, hp: save.hp, maxHp: maxHp(), deck: save.deck.length ? save.deck : STARTER_DECK, mods: { mana: (save.skills.mana1 ? 1 : 0) + (save.skills.mana2 ? 1 : 0), hand: save.skills.hand1 ? 6 : 5, star: wand === 'star', fireBonus: wand === 'fire', iceDiscount: wand === 'ice', fishHeal: wand === 'fish', pet, blockBonus: save.skills.block1 ? 2 : 0, healBonus: save.skills.heal1 ? 3 : 0, startBlock: save.skills.start1 ? 4 : 0 } }
+    const wand = WANDS[save.wand]?.bonus, pet = save.pet, pp = pixelPetPower('glow-bug-galaxy') || {} // the GameHub pixel pet helps too!
+    return { name: save.name, hp: save.hp, maxHp: maxHp(), deck: save.deck.length ? save.deck : STARTER_DECK, mods: { mana: (save.skills.mana1 ? 1 : 0) + (save.skills.mana2 ? 1 : 0) + (pp.mana || 0), hand: (save.skills.hand1 ? 6 : 5) + (pp.hand || 0), star: wand === 'star' || !!pp.star, fireBonus: wand === 'fire' || !!pp.fireBonus, iceDiscount: wand === 'ice' || !!pp.iceDiscount, fishHeal: wand === 'fish' || !!pp.fishHeal, pet, blockBonus: (save.skills.block1 ? 2 : 0) + (pp.blockBonus || 0), healBonus: (save.skills.heal1 ? 3 : 0) + (pp.healBonus || 0), startBlock: (save.skills.start1 ? 4 : 0) + (pp.startBlock || 0) } }
   }
   function foeSpec(foe) {
     const D = DIFFICULTY[save.diff], M = foe.kind === 'monster' ? MONSTERS[foe.id] : foe.kind === 'captain' ? CAPTAINS[foe.id] : CARD_MASTER

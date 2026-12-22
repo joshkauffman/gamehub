@@ -155,3 +155,23 @@ export const SHOWS = [bouncyBall, glowBugNight, walkingCat, rocket, rainyFrog, f
 // saving frames as short text (one character per pixel)
 export const pack = (f) => Array.from(f, v => v.toString(36)).join('')
 export const unpack = (s) => Uint8Array.from(s, ch => parseInt(ch, 36) || 0)
+
+// a secret cartoon: only shows up when Ribbit the pixel-pet frog is your buddy
+function frogParty() {
+  const frames = [], cols = [C.pink, C.yellow, C.cyan, C.lime]
+  for (let i = 0; i < 8; i++) {
+    const f = blank(); fill(f, C.plum)
+    for (let k = 0; k < 4; k++) rect(f, k * 8, 26, 8, 6, cols[(k + i) % 4])
+    for (let k = 0; k < 6; k++) px(f, (k * 11 + i * 3) % 32, (k * 5) % 12 + 2, cols[(k + i) % 4])
+    const hop = [0, 2, 4, 5, 4, 2, 0, 0][i], x = 16
+    circ(f, x, 21 - hop, 5, C.green, 0.7); circ(f, x - 3, 16 - hop, 2, C.green); circ(f, x + 3, 16 - hop, 2, C.green)
+    px(f, x - 3, 16 - hop, C.ink); px(f, x + 3, 16 - hop, C.ink); rect(f, x - 2, 21 - hop, 5, 1, C.teal)
+    const arm = i % 2 ? -3 : 0
+    rect(f, x - 8, 18 - hop + arm, 3, 2, C.green); rect(f, x + 6, 18 - hop - arm - 3, 3, 2, C.green)
+    rect(f, x - 4, 16 - hop - 5, 9, 1, C.ink); rect(f, x - 2, 16 - hop - 8, 5, 3, C.ink) // a party hat… well, a top hat
+    rect(f, x - 2, 16 - hop - 6, 5, 1, C.red)
+    frames.push(f)
+  }
+  return { title: 'Frog Party', icon: '🐸', fps: 8, frames, about: 'SECRET CARTOON! Ribbit throws a dance party. (Only for Ribbit\'s friends.)' }
+}
+export const FROG_PARTY = frogParty()

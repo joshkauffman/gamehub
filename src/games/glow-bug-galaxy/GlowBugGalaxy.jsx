@@ -14,6 +14,7 @@ import { dataUrl, MONSTER_ART, cardArt } from './sprites.js'
 import { audio, sfx, setMusic, stopMusic, setMuted, isMuted } from './sound.js'
 import { hostRoom, joinRoom } from './net.js'
 import { earn } from '../../hub/coins.js'
+import { PIXEL_PETS, activePixelPet, pixelPetPower } from '../../hub/pixelPet.js'
 import { devPrice, UNLOCK_ALL } from '../../shared/devUnlock.js'
 
 const loadSave = () => { try { const s = JSON.parse(localStorage.getItem(SAVE_KEY)); return s?.diff ? s : null } catch { return null } }
@@ -324,7 +325,7 @@ function Battle({ G, foe, pvp, net, duelMoves, onDone }) {
         <img key={'m' + (F.hitN || 0)} className={`${styles.meArt} ${F.hitN ? styles.wizHit : ''}`} src={dataUrl('nova', ROBES[G.save.robe]?.color)} alt="" />
         <b>{F.name}</b><span className={styles.bigHp}>❤️ {F.hp} / {F.maxHp}</span>
         <span className={styles.mana}>{Array.from({ length: Math.max(F.mana, 0) }, (_, i) => <i key={i}>✦</i>)}<small>{F.mana} glow</small></span>
-        <div className={styles.badges}>{wizTags(F).map(s => <span key={s}>{s}</span>)}</div>
+        <div className={styles.badges}>{wizTags(F).map(s => <span key={s}>{s}</span>)}{!pvp && pixelPetPower('glow-bug-galaxy') && <span title={PIXEL_PETS[activePixelPet()].power}>🐾 {PIXEL_PETS[activePixelPet()].name} helps!</span>}</div>
       </div>
       <p className={styles.tip}>{B.over ? '' : !myTurn ? (pvp ? `${st.foeName} is thinking…` : `${E.name}'s turn…`) : picked ? `Now tap a spot for ${picked.icon} ${picked.name}${full ? ' (it swaps with the monster there)' : ''}. Or tap the card again!` : 'Tap a card to call a little monster. At the end of your turn, your monsters ATTACK!'}</p>
       <div className={styles.hand}>{F.hand.map((id, i) => <Card key={i + id + B.n} id={id} cost={cardCost(F, id)} picked={pick === i} disabled={!myTurn || !canPlay(B, me, i)} onClick={() => tapCard(i)} />)}</div>

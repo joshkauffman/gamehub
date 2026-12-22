@@ -5,7 +5,8 @@
 import { useEffect, useRef, useState, useCallback } from 'react'
 import { Link } from 'react-router-dom'
 import styles from './AnimationStation.module.css'
-import { SHOWS, SIZE, PALETTE, blank, pack, unpack } from './shows.js'
+import { SHOWS, FROG_PARTY, SIZE, PALETTE, blank, pack, unpack } from './shows.js'
+import { pixelPetPower } from '../../hub/pixelPet.js'
 import { earn } from '../../hub/coins.js'
 
 const SAVE_KEY = 'animation-station-v1'
@@ -54,7 +55,7 @@ export default function AnimationStation() {
       <button className={styles.bigBtn} onClick={() => setScreen({ name: 'make', start: null })}>✏️ Make a new animation</button>
     </header>
     <h2 className={styles.shelf}>🍿 Now showing</h2>
-    <div className={styles.gallery}>{SHOWS.map(s => <button key={s.title} className={styles.ticket} onClick={() => setScreen({ name: 'watch', anim: s })}>
+    <div className={styles.gallery}>{(pixelPetPower('animation-station') ? [...SHOWS, FROG_PARTY] : SHOWS).map(s => <button key={s.title} className={styles.ticket} onClick={() => setScreen({ name: 'watch', anim: s })}>
       <Player anim={s} cell={4} className={styles.thumbPlay} /><b>{s.icon} {s.title}</b><small>{s.frames.length} frames</small></button>)}</div>
     <h2 className={styles.shelf}>⭐ My animations</h2>
     {mine.length === 0 ? <p className={styles.empty}>Nothing here yet! Press <b>Make a new animation</b>, or open a cartoon above and press <b>Remix it</b> to change it however you want.</p>

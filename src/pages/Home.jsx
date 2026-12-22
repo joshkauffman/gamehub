@@ -534,6 +534,20 @@ export const CATEGORIES = [
     name: 'Tools & Hangouts',
     games: [
       {
+        id: 'pixel-pets',
+        title: 'Pixel Pets',
+        description: "Adopt a little pixel buddy that follows your mouse around GameHub and inside every game! Biscuit the pup brings you coins every day, Mochi the cat sniffs out shiny coins to click, Bolt the robot tells you about games you haven't tried, and some pets give you powers in games: Sparky, Ember, Bloop Jr. and Hoot help in Glow Bug Galaxy battles, and Ribbit the frog unlocks a secret cartoon in Animation Station.",
+        emoji: '🐾',
+        path: '/pixel-pets',
+      },
+      {
+        id: 'idea-board',
+        title: 'Idea Board',
+        description: "Sixteen ideas for games and tools we could make next, pinned up like sticky notes: a Music Maker, a Monster Builder, a Level Maker, a Pet Hatchery, Dino Dig, a Robot Coding Puzzle, a Glow Bug Galaxy card designer and more. Star your favourites and they float to the top!",
+        emoji: '💡',
+        path: '/idea-board',
+      },
+      {
         id: 'animation-station',
         title: 'Animation Station',
         description: "A pixel movie theater! Watch little cartoons (a bouncy ball, a glow bug under the stars, a walking cat, a rocket launch, a rainy frog, a robot that can DANCE), then make your OWN animations in the flipbook maker: draw a picture, copy the frame, change it a tiny bit, and press play. It has a pencil, eraser, paint bucket, 17 colours, see-through frames, sliding, flipping, undo, a speed slider, and a shelf for everything you make. You can even remix the cartoons!",

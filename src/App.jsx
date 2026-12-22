@@ -83,6 +83,9 @@ import Tidedeep from './games/tidedeep/Tidedeep.jsx'
 import IntoTheDeep from './games/into-the-deep/IntoTheDeep.jsx'
 import GlowBugGalaxy from './games/glow-bug-galaxy/GlowBugGalaxy.jsx'
 import AnimationStation from './games/animation-station/AnimationStation.jsx'
+import IdeaBoard from './games/idea-board/IdeaBoard.jsx'
+import PixelPets from './games/pixel-pets/PixelPets.jsx'
+import PixelPetLayer from './hub/PixelPetLayer.jsx'
 import GlimmerClicker from './games/glimmer-clicker/GlimmerClicker.jsx'
 import RootdeepClicker from './games/rootdeep-clicker/RootdeepClicker.jsx'
 
@@ -172,6 +175,8 @@ export default function App() {
         <Route path="/into-the-deep" element={<IntoTheDeep />} />
         <Route path="/glow-bug-galaxy" element={<GlowBugGalaxy />} />
         <Route path="/animation-station" element={<AnimationStation />} />
+        <Route path="/idea-board" element={<IdeaBoard />} />
+        <Route path="/pixel-pets" element={<PixelPets />} />
         <Route path="/glimmerdeep-clicker" element={<GlimmerClicker />} />
         <Route path="/rootdeep-clicker" element={<RootdeepClicker />} />
         {CharacterLab && <Route path="/dev/characters" element={<Suspense fallback={null}><CharacterLab /></Suspense>} />}
@@ -180,6 +185,7 @@ export default function App() {
         <Route path="/guugle" element={<Guugle />} />
       </Routes>
       <GameOverlay />
+      <PixelPetLayer />
     </HorrorModeProvider>
   )
 }
