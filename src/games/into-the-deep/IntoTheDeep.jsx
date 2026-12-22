@@ -27,6 +27,8 @@ const SFX = {
   door: () => chime([392, 330, 262], 0.12, 'triangle'), boom: () => { beep(60, 0.6, 'sawtooth', 0.09, -30); beep(200, 0.3, 'square', 0.05, -150) }, whoosh: () => beep(300, 0.4, 'sawtooth', 0.03, 400), rumble: () => beep(60, 0.6, 'sawtooth', 0.06, -10),
   bossDown: () => chime([523, 659, 784, 1047, 1319, 1568], 0.11),
   step: () => { beep(500, 0.25, 'sine', 0.05, -380); beep(160, 0.3, 'triangle', 0.03, -60) }, pick: () => beep(700, 0.08, 'square', 0.03, -400), dig: () => { beep(120, 0.15, 'sawtooth', 0.05, -50); beep(300, 0.08, 'square', 0.02, -150, 0.05) },
+  armor: () => { beep(300, 0.2, 'sawtooth', 0.04, 500); chime([660, 990], 0.05, 'square') }, poke: () => beep(1300, 0.08, 'square', 0.04, -700), shard: () => beep(1800, 0.08, 'triangle', 0.03, -900),
+  flap: () => beep(260, 0.12, 'sine', 0.04, 200), gust: () => beep(500, 0.25, 'sawtooth', 0.025, -380), wind: () => beep(180, 1.2, 'sawtooth', 0.025, 140), freeze: () => chime([1568, 1319, 1760, 2093], 0.04, 'sine'),
   crack: () => { beep(1500, 0.06, 'square', 0.04, -900); beep(400, 0.1, 'sawtooth', 0.03, -200, 0.04) }, bomb: () => { beep(90, 0.4, 'sawtooth', 0.07, -50); beep(500, 0.15, 'square', 0.03, -400) }, gear: () => beep(240, 0.3, 'square', 0.03, -120), charge: () => beep(200, 0.5, 'sine', 0.04, 500),
 }
 
@@ -42,14 +44,14 @@ export default function IntoTheDeep() {
     {save && <button className={styles.bigBtn} onClick={() => setScreen('play')}>Continue <small>({ROOMS[save.room].name} · 🌱 {seedCount(save)}/{SEED_IDS.length} · 🌰 {save.acorns})</small></button>}
     <button className={save ? styles.btn : styles.bigBtn} onClick={() => { if (save && !window.confirm('Start a new game? Your old one will be gone.')) return; const s = newSave(); localStorage.setItem(SAVE_KEY, JSON.stringify(s)); setSave(s); setScreen('play') }}>{save ? 'New game' : 'Begin'}</button>
     <Controls />
-    <p className={styles.small}>Parts 1 and 2 of 5 are here: the Twisted Garden and Crystal Caves (Shadow Thistle, Umbra, Shadow Fen), then the Twisted Gear City (Shadow Step, Shadow Cog, the Twisted Engine). Parts 3 to 5 (Mountain and Sky, Volcano and Sea, the Twisted Stars, and the very bottom of everything) are coming!</p>
+    <p className={styles.small}>Parts 1 to 3 of 5 are here: the Twisted Garden and Crystal Caves (Shadow Thistle, Umbra, Shadow Fen), the Twisted Gear City (Shadow Step, Shadow Cog, the Twisted Engine), and the Twisted Mountain and Sky (Thorn Armor, Shadow Flurry, Shadow Zephyr). Parts 4 and 5 (Volcano and Sea, the Twisted Stars, and the very bottom of everything) are coming!</p>
     <Link className={styles.back} to="/deep-trilogy">← Back to The Deep</Link>
   </div></div>
 }
 function Controls() {
   return <div className={styles.controls}>
     <span><b>← →</b> move · <b>Space / Z</b> jump · <b>in the water</b>: swim any way with the arrows · <b>↓ + jump</b> drop through a ledge</span>
-    <span><b>X</b> attack (Shade's root whip grabs HOOKS) · <b>C</b> grow plants (Shade) · <b>V</b> shadow step (Shade) · <b>T</b> tag in your buddy</span>
+    <span><b>X</b> attack (Shade's root whip grabs HOOKS) · <b>C</b> grow plants (Shade) · <b>V</b> shadow step (Shade) · <b>Q</b> thorn armor (Shade) · <b>T</b> tag in your buddy</span>
     <span><b>↑</b> talk / seedling / shop · <b>M</b> map · <b>Esc</b> pause</span>
   </div>
 }
@@ -79,6 +81,7 @@ function Play({ save, onQuit }) {
       else if (e.type === 'boss') show({ big: e.name, boss: true }, 3000)
       else if (e.type === 'bossDown') earn('intothedeep-' + e.kind, 20)
       else if (e.type === 'part1') { earn('intothedeep-part1', 30); pending.current = 'part1' }
+      else if (e.type === 'part3') { earn('intothedeep-part3', 30); pending.current = 'part3' }
       else if (e.type === 'part2') { earn('intothedeep-part2', 30); setTimeout(() => setModal('part2'), 1800) }
     }, { dev: UNLOCK_ALL, price: devPrice })
     gameRef.current = game; if (import.meta.env.DEV) window.__intothedeep = game
@@ -92,7 +95,7 @@ function Play({ save, onQuit }) {
     const stop = fixedLoop(() => {
       const k = keys.current, pk = prev.current, has = (...c) => c.some(x => k.has(x)), tp = tapped.current, pressed = (...c) => c.some(x => tp.has(x) || (k.has(x) && !pk.has(x)))
       const I = { left: has('ArrowLeft', 'KeyA'), right: has('ArrowRight', 'KeyD'), up: has('ArrowUp', 'KeyW'), down: has('ArrowDown', 'KeyS'), jump: has('Space', 'KeyZ', 'KeyK'),
-        jumpPressed: pressed('Space', 'KeyZ', 'KeyK'), attack: has('KeyX', 'KeyJ'), attackPressed: pressed('KeyX', 'KeyJ'), growPressed: pressed('KeyC', 'KeyL'), stepPressed: pressed('KeyV', 'KeyE'), tagPressed: pressed('KeyT', 'Tab', 'ShiftLeft', 'ShiftRight'),
+        jumpPressed: pressed('Space', 'KeyZ', 'KeyK'), attack: has('KeyX', 'KeyJ'), attackPressed: pressed('KeyX', 'KeyJ'), growPressed: pressed('KeyC', 'KeyL'), stepPressed: pressed('KeyV', 'KeyE'), armorPressed: pressed('KeyQ', 'KeyR'), tagPressed: pressed('KeyT', 'Tab', 'ShiftLeft', 'ShiftRight'),
         upPressed: pressed('ArrowUp', 'KeyW'), downPressed: pressed('ArrowDown', 'KeyS') }
       prev.current = new Set(k); tapped.current = new Set()
       game.S.paused = !!modalRef.current
@@ -126,6 +129,7 @@ function Play({ save, onQuit }) {
     {modal?.power && <div className={styles.modalWrap}><div className={styles.modal}>
       <div className={styles.mole}>{POWERS[modal.power].icon}</div><h2>{POWERS[modal.power].name}!</h2>
       {modal.power === 'grow' && <p>A seed glowing on an old stone shrine. When Shade touches it, it whispers: <i>"You came from a seed too, little one. Make things GROW."</i></p>}
+      {modal.power === 'armor' && <p>The seed on this shrine is frozen inside a ball of ice, all covered in frost-thorns. When Shade touches it, the ice cracks… and sharp green thorns sprout all over Shade's bark! <i>"Gnarlroot was all thorns and anger,"</i> it whispers. <i>"Your thorns are for keeping your friends safe."</i></p>}
       {modal.power === 'step' && <p>This seed on the shrine is BLACK, and it glows dark purple. When Shade touches it, Shade's whole body goes cold… and melts into a shadow on the floor. Then pops back up. <i>"Umbra isn't the only one who knows how to be a shadow,"</i> it whispers.</p>}
       <p>{POWERS[modal.power].desc}</p>
       <button className={styles.bigBtn} onClick={close}>Got it!</button>
@@ -133,6 +137,8 @@ function Play({ save, onQuit }) {
     {modal?.buddy && <div className={styles.modalWrap}><div className={styles.modal}>
       <div className={styles.mole}>{HEROES[modal.buddy].icon}✨</div><h2>{HEROES[modal.buddy].name} is free!</h2>
       {modal.buddy === 'thistle' && <p>The thorn cocoon cracks open and out tumbles THISTLE, the beetle knight! "Ugh. My own SHADOW stuck me in there. It had my sword and everything!" He squints at Shade. "Wait… Little Gnarl?! You got TALL!"</p>}
+      {modal.buddy === 'flurry' && <p>Out of the frozen cocoon floats FLURRY, the ice spirit, shaking off black slush. "Ugh, that shadow made the snow DIRTY. Snow is supposed to be WHITE!" Flurry spins around Shade. "A tree! Up here! Hey, you smell like springtime. I like you. Let's go clean up my mountain."</p>}
+      {modal.buddy === 'zephyr' && <p>The cocoon pops and ZEPHYR bursts out flapping, feathers everywhere. "FINALLY! My shadow kept me wrapped up so long my wings fell asleep!" Zephyr looks at Shade, squints… and then laughs. "Little Gnarl?! I used to give you water in your flowerpot! And now you're rescuing ME!"</p>}
       {modal.buddy === 'cog' && <p>Out of the cocoon rolls COG, the mole knight, blinking. "Flicker? Is that… no. You're a TREE. A friendly tree?" Shade nods. "Little Gnarl?! Ha! My shadow locked me in my own workshop and made all the gears go BACKWARDS. Let's go fix it. I'll dig, you whip."</p>}
       {modal.buddy === 'fen' && <p>Out of the cocoon flops FEN, the frog knight. "Brrr. My shadow did a lot more swimming than me." He looks at Shade, then at Thistle. "Shade, huh? Cool name. Count me in!"</p>}
       <p className={styles.small}>{HEROES[modal.buddy].desc} Press <b>T</b> to tag {HEROES[modal.buddy].name} in and out. You can switch buddies at any glowing seedling.</p>
@@ -146,11 +152,11 @@ function Play({ save, onQuit }) {
       <button className={styles.bigBtn} onClick={close}>…Creepy.</button>
     </div></div>}
     {modal?.shop && g && <div className={styles.modalWrap}><div className={styles.modal}>
-      <h2>{modal.keeper === 'flicker' ? '🔧 Flicker\'s workbench' : '🧶 Grandma Nimbus'}</h2>
+      <h2>{{ flicker: '🔧 Flicker\'s workbench', toboggan: '🛷 Old Toboggan\'s hut' }[modal.keeper] || '🧶 Grandma Nimbus'}</h2>
       <p>{modal.shop}</p>
       <p className={styles.small}>You have <b>🌰 {sv.acorns} acorns</b></p>
       {UPGRADES.map(u => { const n = sv.upgrades[u.id] || 0, cost = devPrice(u.acorns); return <div key={u.id} className={styles.shopRow}><div><b>{u.icon} {u.name}</b> <small>({n}/{u.max})</small><br /><small>{u.desc}</small></div><button className={styles.btn} disabled={n >= u.max || sv.acorns < cost} onClick={() => { if (g.buyUpgrade(u)) { SFX.unlock(); force(x => x + 1) } }}>{n >= u.max ? 'Done ✔' : `🌰 ${cost}`}</button></div> })}
-      <button className={styles.bigBtn} onClick={() => setModal(null)}>{modal.keeper === 'flicker' ? 'Thanks, Flicker!' : 'Thanks, Grandma!'}</button>
+      <button className={styles.bigBtn} onClick={() => setModal(null)}>{{ flicker: 'Thanks, Flicker!', toboggan: 'Thanks, Toboggan!' }[modal.keeper] || 'Thanks, Grandma!'}</button>
     </div></div>}
     {modal === 'rest' && g && <div className={styles.modalWrap}><div className={styles.modal}>
       <div className={styles.mole}>🌿</div><h2>Rested</h2><p>Your hearts are full and your game is saved.</p>
@@ -172,12 +178,20 @@ function Play({ save, onQuit }) {
       <p className={styles.small}>Part 2 is here! The shadow gate on the right side of the pool is open now. Swim through it, into the Twisted Gear City.</p>
       <button className={styles.bigBtn} onClick={() => setModal(null)}>Keep exploring</button>
     </div></div>}
+    {modal === 'part3' && <div className={styles.modalWrap}><div className={styles.modal}>
+      <div className={styles.mole}>🌿❄️🪽</div><h2>Part 3 complete!</h2>
+      <p>Zephyr flaps up high, Flurry swirls around, and wherever they go the black snow turns WHITE again. Up above, the mountain gives a great big creak… and slowly turns the right way up.</p>
+      <p>Then Flurry shivers. "That's weird. I'm an ice spirit and I feel… WARM." Far below the sky, something is glowing red and blue. The volcano. And the sea next to it is… on fire?</p>
+      <p>Umbra's voice drifts up on the wind: <i>"Four heroes, Shade. Four friends. Do you know what you're going to find down here? Two more shadows… and they're HOT."</i></p>
+      <p className={styles.small}>Part 4 is coming: the Twisted Volcano and Sea, Shadow Flash and Shadow Rivet!</p>
+      <button className={styles.bigBtn} onClick={() => setModal(null)}>Keep exploring</button>
+    </div></div>}
     {modal === 'part2' && <div className={styles.modalWrap}><div className={styles.modal}>
       <div className={styles.mole}>🌿⛏️⚙️</div><h2>Part 2 complete!</h2>
       <p>The Twisted Engine coughs out one last puff of shadow smoke… and every gear in the city stops, shivers, and starts turning the RIGHT way. Flicker zooms in and gives Cog the biggest hug a moth can give.</p>
       <p>But stuck in the engine's core, there's something that wasn't there before: a long dark ROOT, cold as ice. It goes down, down, down… and at the bottom of it, far away, Shade can hear Umbra laughing.</p>
       <p><i>"Cold, isn't it? Wait till you see the MOUNTAIN. The snow is black now, Shade. And the sky is underneath."</i></p>
-      <p className={styles.small}>Part 3 is coming: the Twisted Mountain and Sky, Shadow Flurry and Shadow Zephyr!</p>
+      <p className={styles.small}>Part 3 is here! Look for a new hole in the floor of the engine room. It goes all the way down to the Twisted Mountain.</p>
       <button className={styles.bigBtn} onClick={() => setModal(null)}>Keep exploring</button>
     </div></div>}
   </div>

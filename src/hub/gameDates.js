@@ -15,7 +15,7 @@ export const GAME_DATES = {
   'easy-game': { added: '2026-11-14', updated: '2026-11-14' },
   'five-nights-at-noahs': { added: '2026-12-05', updated: '2026-12-05' },
   'flappy-goose': { added: '2026-07-11', updated: '2026-11-28' },
-  'frostdeep': { added: '2026-12-20', updated: '2026-12-21' },
+  'frostdeep': { added: '2026-12-20', updated: '2026-12-22' },
   'geardeep': { added: '2026-12-20', updated: '2026-12-22' },
   'geometry-rush': { added: '2026-08-30', updated: '2026-11-28' },
   'glimmerdeep': { added: '2026-12-19', updated: '2026-12-22' },

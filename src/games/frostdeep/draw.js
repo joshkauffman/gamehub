@@ -110,6 +110,17 @@ function roomCanvas(R) {
   return cache
 }
 
+// Old Toboggan the yeti, with his sled (Into the Deep borrows him too)
+function drawToboggan(g, x, y, t) {
+  const br = Math.sin(t * 0.05) * 1.5
+  g.fillStyle = '#8a4a2a'; g.fillRect(x + 22, y - 8, 44, 6); g.strokeStyle = '#8a4a2a'; g.lineWidth = 3; g.beginPath(); g.moveTo(x + 22, y - 2); g.lineTo(x + 66, y - 2); g.quadraticCurveTo(x + 76, y - 2, x + 72, y - 12); g.stroke()
+  g.fillStyle = '#eef2f6'; g.beginPath(); g.ellipse(x, y - 34, 26, 34 + br, 0, 0, 7); g.fill()
+  g.fillStyle = '#dfe6ee'; for (let k = 0; k < 6; k++) { g.beginPath(); g.moveTo(x - 24 + k * 9, y - 6); g.lineTo(x - 20 + k * 9, y + 1); g.lineTo(x - 16 + k * 9, y - 6); g.fill() }
+  g.fillStyle = '#8ab8d8'; g.beginPath(); g.ellipse(x + 2, y - 48 + br, 14, 12, 0, 0, 7); g.fill()
+  g.fillStyle = '#1a2a3a'; circle(g, x - 3, y - 51 + br, 2); circle(g, x + 7, y - 51 + br, 2); g.fillRect(x - 2, y - 43 + br, 8, 2)
+  g.fillStyle = '#c84a4a'; g.fillRect(x - 22, y - 34, 44, 6)
+}
+
 // ── Flurry the ice spirit ──
 function drawFlurry(g, x, y, face, t, p, sc = 1) {
   g.save(); g.translate(x, y); g.scale(face * sc, sc * (p ? (p.slide > 0 ? 0.7 : p.squash) : 1))
@@ -487,14 +498,8 @@ function drawItem(g, it, t, S) {
     if (lit && it.near) label(g, '↑ rest', it.x, it.y - 80)
   } else if (it.kind === 'shop') {
     // Old Toboggan the yeti, with his sled
-    const x = it.x, y = it.y, br = Math.sin(t * 0.05) * 1.5
-    g.fillStyle = '#8a4a2a'; g.fillRect(x + 22, y - 8, 44, 6); g.strokeStyle = '#8a4a2a'; g.lineWidth = 3; g.beginPath(); g.moveTo(x + 22, y - 2); g.lineTo(x + 66, y - 2); g.quadraticCurveTo(x + 76, y - 2, x + 72, y - 12); g.stroke()
-    g.fillStyle = '#eef2f6'; g.beginPath(); g.ellipse(x, y - 34, 26, 34 + br, 0, 0, 7); g.fill()
-    g.fillStyle = '#dfe6ee'; for (let k = 0; k < 6; k++) { g.beginPath(); g.moveTo(x - 24 + k * 9, y - 6); g.lineTo(x - 20 + k * 9, y + 1); g.lineTo(x - 16 + k * 9, y - 6); g.fill() }
-    g.fillStyle = '#8ab8d8'; g.beginPath(); g.ellipse(x + 2, y - 48 + br, 14, 12, 0, 0, 7); g.fill()
-    g.fillStyle = '#1a2a3a'; circle(g, x - 3, y - 51 + br, 2); circle(g, x + 7, y - 51 + br, 2); g.fillRect(x - 2, y - 43 + br, 8, 2)
-    g.fillStyle = '#c84a4a'; g.fillRect(x - 22, y - 34, 44, 6)
-    label(g, it.near ? '↑ shop & talk' : 'Old Toboggan', x, y - 80)
+    drawToboggan(g, it.x, it.y, t)
+    label(g, it.near ? '↑ shop & talk' : 'Old Toboggan', it.x, it.y - 80)
   } else if (it.kind === 'altar') {
     g.fillStyle = '#5a6a80'; g.fillRect(it.x - 16, it.y - 14, 32, 14); g.fillStyle = '#9ad8ff'; g.fillRect(it.x - 20, it.y - 18, 40, 5)
     const y = it.y - 44 + Math.sin(t * 0.06) * 4
@@ -655,4 +660,4 @@ function drawHud(g, R, t) {
     g.fillStyle = '#eaf6ff'; g.textAlign = 'center'; lines.forEach((l, i) => g.fillText(l, W / 2, by + 26 + i * 22)); g.textAlign = 'left'; g.globalAlpha = 1
   }
 }
-export { drawFlurry, drawCogMini }
+export { drawFlurry, drawCogMini, drawToboggan }

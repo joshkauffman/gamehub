@@ -6,6 +6,7 @@
 // upside-down. Shade goes in with a buddy, tagging in and out.
 // Part 1: the Twisted Garden & Caves, Shadow Thistle and Shadow Fen.
 // Part 2: the Twisted Gear City: Shadow Step, Shadow Cog, Cog, and the Twisted Engine.
+// Part 3: the Twisted Mountain & Sky: Thorn Armor, Shadow Flurry, Flurry, Shadow Zephyr, Zephyr.
 import { ROOMS } from './rooms.js'
 export { ROOMS }
 
@@ -15,11 +16,14 @@ export const SAVE_KEY = 'intothedeep-save-v1'
 export const POWERS = {
   grow: { name: 'Grow Plants', icon: '🌱', key: 'C', desc: 'Shade can make plants GROW! Stand next to a sprout and press C: up shoots a beanstalk you can climb. (Only Shade can do it.)' },
   step: { name: 'Shadow Step', icon: '🌑', key: 'V', desc: 'Press V: Shade melts into a shadow, zips ahead, and pops back out! Shadows slip right through iron GRATES, and nothing can hurt you while you\'re a shadow. Hold ↑ to step UP. (Only Shade can do it.)' },
+  armor: { name: 'Thorn Armor', icon: '🌵', key: 'Q', desc: 'Press Q: Shade grows a coat of sharp THORNS for a little while! Anything that touches you gets POKED (and you don\'t get hurt), and you can walk right over thorny ground. (Only Shade can do it.)' },
 }
 export const HEROES = {
   shade: { name: 'Shade', icon: '🌿', desc: 'Root WHIP (X), and the whip grabs hooks to swing across. C grows plants.' },
   thistle: { name: 'Thistle', icon: '🪲', desc: 'Sword slash (X). In the air, hold ↓ and press X to POGO off enemies and even thorns! Hold jump to glide on his leaf wings.' },
   fen: { name: 'Fen', icon: '🐸', desc: 'Super JUMP, swims FAST, and his long tongue (X) zaps enemies and grabs hooks.' },
+  flurry: { name: 'Flurry', icon: '❄️', desc: 'Shoots ICE SHARDS (X) from far away (hold ↑ to shoot up). Press C to freeze an ICE BRIDGE across a gap. Never slips on ice.' },
+  zephyr: { name: 'Zephyr', icon: '🪽', desc: 'Jump again in the air to FLAP (three times!), hold jump to glide. X is a big WIND GUST (hold ↑ to gust up): it blows enemies away, blows shots back, and blows away black storm clouds.' },
   cog: { name: 'Cog', icon: '⛏️', desc: 'His pick (X) hits HARD and DIGS through soft dirt. Hold ↓ and swing to dig DOWN. His helmet lamp lights up dark places.' },
 }
 export const UPGRADES = [
@@ -46,17 +50,23 @@ export const FLICKER_LINES = [
   'Flicker: "Acorns? Sure, I can build stuff with acorns. I can build stuff with ANYTHING."',
   'Flicker: "If you find Cog, tell him I kept his spare helmet lamp polished. He\'ll need it down in the mine."',
 ]
-export function newSave() { return { v: 1, room: 'hill', spawn: null, powers: {}, buddies: {}, buddy: null, acorns: 0, upgrades: {}, lit: {}, broken: {}, grown: {}, bosses: {}, got: {}, visited: { hill: true }, deaths: 0, talked: 0, umbra: false, intro: false, part1: false, part2: false } }
+export const TOBOGGAN_LINES = [
+  'Old Toboggan: "HRRMM. Little tree-person. You are a long way from your garden. The snow went BLACK three days ago. I don\'t like it."',
+  'Old Toboggan: "I trade warm things for acorns. Squirrels never come up this high. Acorns are very rare and very GOOD up here."',
+  'Old Toboggan: "A shadow Flurry has been throwing snowballs at my hut. Big ones. It curls up and ROLLS. Prickly things make snowballs go splat, you know."',
+  'Old Toboggan: "The mountain used to stand on the ground. Now it hangs off the top of the world, and the sky is underneath. Don\'t fall. Or do. The wind is kind."',
+]
+export function newSave() { return { v: 1, room: 'hill', spawn: null, powers: {}, buddies: {}, buddy: null, acorns: 0, upgrades: {}, lit: {}, broken: {}, grown: {}, bosses: {}, got: {}, visited: { hill: true }, deaths: 0, talked: 0, umbra: false, intro: false, part1: false, part2: false, part3: false } }
 
-const MARKERS = 'LSUo*nPZBbmfgvc'
-const ENEMY = 'bmfgc'
+const MARKERS = 'LSUo*nPZBbmfgvcye'
+const ENEMY = 'bmfgcye'
 
 export function createIntoTheDeep(save, emit, opts = {}) {
   const dev = !!opts.dev
   for (const k of ['powers', 'buddies', 'upgrades', 'lit', 'broken', 'grown', 'bosses', 'got', 'visited']) save[k] ||= {}
-  const S = { save, dev, t: 0, shake: 0, flash: 0, p: null, enemies: [], shots: [], parts: [], items: [], fx: [], waves: [], boss: null, paused: false, over: false, fade: 1, msg: null, msgT: 0, tipShown: {}, shotN: 0, umbra: null, lines: [] }
+  const S = { save, dev, t: 0, spikes: [], bridge: null, shake: 0, flash: 0, p: null, enemies: [], shots: [], parts: [], items: [], fx: [], waves: [], boss: null, paused: false, over: false, fade: 1, msg: null, msgT: 0, tipShown: {}, shotN: 0, umbra: null, lines: [] }
   // localhost: every power and buddy is already yours (bosses still need beating)
-  if (dev) { save.powers.grow = save.powers.step = true; save.buddies.thistle = save.buddies.fen = save.buddies.cog = true; save.buddy ||= 'thistle' }
+  if (dev) { save.powers.grow = save.powers.step = save.powers.armor = true; save.buddies.thistle = save.buddies.fen = save.buddies.cog = save.buddies.flurry = save.buddies.zephyr = true; save.buddy ||= 'thistle' }
   const maxHp = () => 5 + (save.upgrades.heart || 0)
   const pow = () => 1 + (save.upgrades.power || 0) * 0.35
   const say = (text, frames = 220) => { S.msg = text; S.msgT = frames }
@@ -72,22 +82,22 @@ export function createIntoTheDeep(save, emit, opts = {}) {
   const tile = (gx, gy) => (gx < 0 || gx >= COLS || gy < 0 || gy >= ROWS) ? '.' : S.grid[gy][gx]
   const tkey = (gx, gy) => `${S.roomId}-${gx}-${gy}`
   // a shadow (ghost) slips through iron grates
-  const isSolid = (c, gx, gy, ghost) => c === '#' || c === '<' || c === '>' || (c === 'h' && !ghost) || ((c === 'D' || c === 'd') && !save.broken[tkey(gx, gy)]) || (c === 'G' && !save.bosses[S.room.boss])
+  const isSolid = (c, gx, gy, ghost) => c === '#' || c === '<' || c === '>' || c === 'i' || (c === 'K' && !save.broken[tkey(gx, gy)]) || (c === 'h' && !ghost) || ((c === 'D' || c === 'd') && !save.broken[tkey(gx, gy)]) || (c === 'G' && !save.bosses[S.room.boss])
   const solidAt = (px, py, ghost) => { const gx = Math.floor(px / T), gy = Math.floor(py / T); return isSolid(tile(gx, gy), gx, gy, ghost) }
-  const ledgeAt = (px, py) => { const c = tile(Math.floor(px / T), Math.floor(py / T)); return c === '=' || c === 'k' }
+  const ledgeAt = (px, py) => { const c = tile(Math.floor(px / T), Math.floor(py / T)); return c === '=' || c === 'k' || c === 'j' }
   const thornAt = (px, py) => { const c = tile(Math.floor(px / T), Math.floor(py / T)); return c === 't' || c === 'x' }
   const waterY = () => S.room.water == null ? 99999 : S.room.water * T
   const wet = (y) => y > waterY()
 
   function newPlayer(x, y) {
     return { x, y, w: 18, h: 30, vx: 0, vy: 0, face: 1, ground: false, coyote: 0, jumpBuf: 0, hp: maxHp(), inv: 0, safe: { x, y }, anim: 0, squash: 1,
-      who: 'shade', atk: 0, atkCd: 0, swing: 0, grab: null, cling: 0, clingAt: null, gliding: false, pogo: false, tagT: 0, swim: false, ghost: 0, stepCd: 0 }
+      who: 'shade', atk: 0, atkCd: 0, swing: 0, grab: null, cling: 0, clingAt: null, gliding: false, pogo: false, tagT: 0, swim: false, ghost: 0, stepCd: 0, armor: 0, armorCd: 0, flaps: 0, bridgeCd: 0 }
   }
   function loadRoom(id, side, px, py) {
     const prevP = S.p
     S.roomId = id; S.room = ROOMS[id]; save.room = id; save.visited[id] = true
     S.grid = buildGrid(S.room)
-    S.enemies = []; S.shots = []; S.items = []; S.boss = null; S.parts = []; S.fx = []; S.waves = []; S.tipShown = {}; S.msgT = 0; S.umbra = null; S.lines = []
+    S.enemies = []; S.shots = []; S.items = []; S.boss = null; S.parts = []; S.fx = []; S.waves = []; S.tipShown = {}; S.msgT = 0; S.umbra = null; S.lines = []; S.spikes = []; S.bridge = null
     let spawn = null
     S.room.rows.forEach((row, gy) => [...row].forEach((c, gx) => {
       const x = gx * T + T / 2, y = gy * T + T, gid = `${id}-${gx}-${gy}`
@@ -113,16 +123,20 @@ export function createIntoTheDeep(save, emit, opts = {}) {
     S.fade = 1
     emit({ type: 'room', id, name: S.room.name })
   }
-  const cocoonAt = (who, x, y) => who === 'fen' ? { kind: 'cocoon', who, x: 15 * T, y: 5 * T } : { kind: 'cocoon', who, x: Math.max(120, Math.min(W - 120, x)), y }
+  const cocoonAt = (who, x, y) => who === 'fen' ? { kind: 'cocoon', who, x: 15 * T, y: 5 * T } : who === 'zephyr' ? { kind: 'cocoon', who, x: 16 * T + 16, y: 12 * T } : { kind: 'cocoon', who, x: Math.max(120, Math.min(W - 120, x)), y }
   function makeEnemy(c, x, y) {
     const base = { x, y, vx: 0, vy: 0, t: Math.random() * 99, face: Math.random() < 0.5 ? -1 : 1, inv: 0, stun: 0, hx: x, hy: y }
     if (c === 'b') return { ...base, kind: 'beetle', w: 26, h: 18, hp: 2 }
     if (c === 'm') return { ...base, kind: 'moth', y: y - 30, hy: y - 30, w: 26, h: 18, hp: 1.5 }
     if (c === 'f') return { ...base, kind: 'fish', y: y - 16, hy: y - 16, w: 26, h: 16, hp: 2 }
     if (c === 'c') return { ...base, kind: 'clock', w: 26, h: 20, hp: 3 }
+    if (c === 'y') return { ...base, kind: 'snowball', w: 22, h: 22, hp: 2 }
+    if (c === 'e') return { ...base, kind: 'wisp', y: y - 40, hy: y - 40, w: 22, h: 20, hp: 1.5 }
     return { ...base, kind: 'grabber', w: 24, h: 46, hp: 3, rise: 0, state: 'hide', st: 0 }
   }
   function makeBoss(kind, x, y) {
+    if (kind === 'sflurry') return { kind, name: 'Shadow Flurry', x, y: y - 50, floor: y, w: 30, h: 34, hp: 50, max: 50, vx: 0, vy: 0, t: 0, act: 'wait', actT: 80, awake: false, face: 1, flash: 0, stun: 0, dizzy: 0, poked: 0 }
+    if (kind === 'szephyr') return { kind, name: 'Shadow Zephyr', x, y, floor: 12 * T, w: 30, h: 40, hp: 50, max: 50, vx: 0, vy: 0, t: 0, act: 'wait', actT: 80, awake: false, face: -1, flash: 0, stun: 0, dizzy: 0, poked: 0 }
     if (kind === 'scog') return { kind, name: 'Shadow Cog', x, y, floor: y, w: 28, h: 36, hp: 48, max: 48, vx: 0, vy: 0, t: 0, act: 'wait', actT: 80, awake: false, face: -1, flash: 0, stun: 0, hidden: false, stuck: 0 }
     if (kind === 'engine') return { kind, name: 'The Twisted Engine', x, y, floor: y, w: 80, h: 110, hp: 44, max: 44, vx: 0, vy: 0, t: 0, act: 'wait', actT: 80, awake: false, face: -1, flash: 0, stun: 0, plates: 3, plateHp: 3, open: 0 }
     if (kind === 'sfen') return { kind, name: 'Shadow Fen', x, y, hy: y, w: 34, h: 30, hp: 45, max: 45, vx: 0, vy: 0, t: 0, act: 'wait', actT: 80, awake: false, face: -1, flash: 0, stun: 0, hidden: false, dizzy: 0 }
@@ -192,6 +206,7 @@ export function createIntoTheDeep(save, emit, opts = {}) {
     if (b.kind === 'sthistle') d *= b.recover > 0 ? 1.6 : 1
     if (b.kind === 'sfen') d *= b.dizzy > 0 ? 1.6 : 1
     if (b.kind === 'scog') d *= b.stuck > 0 ? 1.6 : 1
+    if (b.kind === 'sflurry' || b.kind === 'szephyr') d *= b.dizzy > 0 ? 1.6 : 1
     if (b.kind === 'engine' && b.plates > 0) {
       // iron plates over the core: only Cog's pick can crack them
       if (!o.cog) { burst(b.x - 30, b.y - 55, '#c8c8d0', 4, 2); emit({ type: 'sfx', s: 'clank' }); if (!S.tipShown.plates) { S.tipShown.plates = true; say('CLANK! Those iron plates are too tough. Only COG\'s pick can crack them! (T to tag him in.)', 140) } return }
@@ -206,11 +221,13 @@ export function createIntoTheDeep(save, emit, opts = {}) {
     const b = S.boss; save.bosses[b.kind] = true
     wisps(b.x, b.y - b.h / 2, 40); burst(b.x, b.y - b.h / 2, '#ffffff', 30, 6, 3); S.shake = 20; S.flash = 12; emit({ type: 'sfx', s: 'bossDown' })
     dropAcorns(b.x, b.y - 40, 6)
-    S.boss = null; S.shots = S.shots.filter(s => s.mine); S.waves = []; S.lines = []
+    S.boss = null; S.shots = S.shots.filter(s => s.mine); S.waves = []; S.lines = []; S.spikes = []
     emit({ type: 'bossDown', kind: b.kind })
     if (b.kind === 'sthistle') { S.items.push(cocoonAt('thistle', b.x, b.floor)); say('Shadow Thistle melts into a puddle of dark… and behind it, a cocoon of thorns starts to wriggle!', 220) }
     if (b.kind === 'sfen') { S.items.push(cocoonAt('fen')); say('Shadow Fen sinks away in a swirl of ink. Something is stuck in a thorn cocoon on the ledge! (And the gate on the right is open…)', 240) }
     if (b.kind === 'scog') { S.items.push(cocoonAt('cog', b.x, b.floor)); say('Shadow Cog crumbles into a pile of dark dirt… and there\'s a mole-sized thorn cocoon in the middle of it!', 220) }
+    if (b.kind === 'sflurry') { S.items.push(cocoonAt('flurry', b.x, b.floor)); say('Shadow Flurry melts into a puddle of black slush… and there\'s a little cocoon of frozen thorns, wriggling!', 220) }
+    if (b.kind === 'szephyr') { S.items.push(cocoonAt('zephyr')); say('Shadow Zephyr blows apart like smoke in the wind. A thorn cocoon drops onto the island, flapping!', 220) }
     if (b.kind === 'engine') { save.part2 = true; dropAcorns(b.x - 120, b.floor - 40, 10); say('The Twisted Engine shudders… sputters… and all its gears start turning the RIGHT way again!', 220); emit({ type: 'part2' }) }
     write()
   }
@@ -232,10 +249,11 @@ export function createIntoTheDeep(save, emit, opts = {}) {
   function stepPlayer(I) {
     const p = S.p
     p.anim++
-    for (const k of ['inv', 'atk', 'atkCd', 'tagT', 'stepCd']) if (p[k] > 0) p[k]--
+    for (const k of ['inv', 'atk', 'atkCd', 'tagT', 'stepCd', 'armor', 'armorCd', 'bridgeCd']) if (p[k] > 0) p[k]--
     if (p.ghost > 0) return stepGhost()
     if (I.stepPressed) { shadowStep(I); if (p.ghost > 0) return }
     if (I.tagPressed) tag()
+    if (I.armorPressed) thornArmor()
     if (I.jumpPressed) p.jumpBuf = 7; else if (p.jumpBuf > 0) p.jumpBuf--
     if (I.growPressed) grow()
     if (I.attackPressed && p.atkCd <= 0) attack(I)
@@ -249,25 +267,28 @@ export function createIntoTheDeep(save, emit, opts = {}) {
   function tag() {
     const p = S.p
     if (!save.buddy) { if (!S.tipShown.noBuddy) { S.tipShown.noBuddy = true; say('No buddy yet! Free one of your friends from the shadows first.', 100) } return }
-    p.who = p.who === 'shade' ? save.buddy : 'shade'; p.tagT = 16; p.gliding = false; p.grab = null; p.cling = 0; p.clingAt = null
+    p.who = p.who === 'shade' ? save.buddy : 'shade'; p.tagT = 16; p.gliding = false; p.grab = null; p.cling = 0; p.clingAt = null; p.armor = 0
     wisps(p.x, p.y - 15, 14, p.who === 'shade' ? 'rgba(140,255,160,0.8)' : 'rgba(255,240,160,0.8)'); emit({ type: 'sfx', s: 'tag' })
   }
   function stepWalk(I) {
-    const p = S.p, fen = p.who === 'fen', thistle = p.who === 'thistle'
-    if (p.ground) { p.coyote = 7; p.pogo = false } else if (p.coyote > 0) p.coyote--
-    p.vx += ((I.right - I.left) * (fen ? 4.2 : 4) - p.vx) * (p.ground ? 0.35 : 0.2)
+    const p = S.p, fen = p.who === 'fen', thistle = p.who === 'thistle', zephyr = p.who === 'zephyr'
+    if (p.ground) { p.coyote = 7; p.pogo = false; p.flaps = 0 } else if (p.coyote > 0) p.coyote--
+    // slippery ice (Flurry never slips)
+    const icy = p.ground && p.who !== 'flurry' && (tile(Math.floor(p.x / T), Math.floor((p.y + 2) / T)) === 'i')
+    p.vx += ((I.right - I.left) * (fen ? 4.2 : 4) - p.vx) * (icy ? 0.035 : p.ground ? 0.35 : 0.2)
     if (I.right && !I.left) p.face = 1; if (I.left && !I.right) p.face = -1
     p.vy = Math.min(11, p.vy + (p.vy < 0 && !I.jump ? 1.05 : 0.55))
     // Thistle's leaf wings: hold jump to glide
-    p.gliding = thistle && I.jump && !p.ground && p.vy > 1.6
+    p.gliding = (thistle || zephyr) && I.jump && !p.ground && p.vy > 1.6
     if (p.gliding) p.vy = 1.6
     if (p.jumpBuf > 0 && p.ground && I.down && (ledgeAt(p.x - p.w / 2 + 2, p.y + 2) || ledgeAt(p.x + p.w / 2 - 2, p.y + 2))) { p.dropT = 12; p.jumpBuf = 0; p.y += 1 }
     else if (p.jumpBuf > 0 && p.coyote > 0) { p.vy = fen ? -12.8 : -10.6; p.coyote = 0; p.jumpBuf = 0; p.squash = 1.25; emit({ type: 'sfx', s: fen ? 'croak' : 'jump' }) }
+    else if (p.jumpBuf > 0 && zephyr && p.flaps < 3) { p.vy = -8.5; p.flaps++; p.jumpBuf = 0; burst(p.x, p.y - 10, '#ffffff', 5, 1.5); emit({ type: 'sfx', s: 'flap' }) } // Zephyr's wings: flap in the air
     if (p.dropT > 0) p.dropT--
     moveBox(p, p.dropT > 0)
-    if (p.ground && !thornAt(p.x, p.y + 4) && !thornAt(p.x - 10, p.y + 4) && !thornAt(p.x + 10, p.y + 4)) p.safe = { x: p.x, y: p.y }
+    if (p.ground && !thornAt(p.x, p.y + 4) && !thornAt(p.x - 10, p.y + 4) && !thornAt(p.x + 10, p.y + 4) && !thornAt(p.x, p.y - 4) && !onBridge(p)) p.safe = { x: p.x, y: p.y }
     p.squash += (1 - p.squash) * 0.2
-    if (thornAt(p.x, p.y - 4) || thornAt(p.x, p.y - p.h / 2)) { if (thistle && p.pogo) { p.vy = -9; p.pogo = true; burst(p.x, p.y, '#c8ffb0', 6) } else { emit({ type: 'sfx', s: 'ouch' }); if (p.inv <= 0) { hurt(1); if (p.hp > 0) backToSafe() } else backToSafe() } }
+    if (p.armor <= 0 && (thornAt(p.x, p.y - 4) || thornAt(p.x, p.y - p.h / 2))) { if (thistle && p.pogo) { p.vy = -9; p.pogo = true; burst(p.x, p.y, '#c8ffb0', 6) } else { emit({ type: 'sfx', s: 'ouch' }); if (p.inv <= 0) { hurt(1); if (p.hp > 0) backToSafe() } else backToSafe() } }
   }
   function stepSwim(I) {
     const p = S.p, fen = p.who === 'fen', acc = fen ? 0.5 : 0.28
@@ -289,6 +310,22 @@ export function createIntoTheDeep(save, emit, opts = {}) {
       p.atkCd = 16; p.atk = 10
       if (!p.ground && !p.swim && I.down) { p.pogo = true; p.atkDir = 'down'; emit({ type: 'sfx', s: 'slash' }); if (hitThings({ x: p.x, y: p.y + 34, w: 34, h: 38 }, 2.4 * pow(), 'k' + p.swing) || thornAt(p.x, p.y + 20)) { p.vy = -9.5; burst(p.x, p.y + 10, '#c8ffb0', 6) } return }
       p.atkDir = 'side'; emit({ type: 'sfx', s: 'slash' }); hitThings({ x: p.x + p.face * 26, y: p.y - 2, w: 40, h: 34 }, 2.5 * pow(), 'k' + p.swing, { push: 5, dir: p.face })
+      return
+    }
+    if (p.who === 'flurry') {
+      p.atkCd = 14; p.atk = 8; emit({ type: 'sfx', s: 'shard' })
+      const up = I.up ? 1 : 0
+      S.shots.push({ mine: true, shard: true, key: 'f' + (++S.shotN), x: p.x + p.face * 10 * (1 - up), y: p.y - 16 - up * 14, vx: up ? 0 : p.face * 9, vy: up ? -9 : 0, r: 5, life: 55 })
+      return
+    }
+    if (p.who === 'zephyr') {
+      p.atkCd = 22; p.atk = 12; emit({ type: 'sfx', s: 'gust' })
+      const up = !!I.up, dx = up ? 0 : p.face, dy = up ? -1 : 0
+      S.fx.push({ kind: 'gust', x: p.x, y: p.y - 18, dx, dy, life: 16, t: 0 })
+      for (let k = 1; k <= 4; k++) { const f = k / 4, box = { x: p.x + dx * 130 * f, y: p.y - 18 + dy * 130 * f + 18, w: 40, h: 40 }
+        hitThings(box, 1.5 * pow(), 'z' + p.swing, { push: 10, dir: p.face })
+        breakClouds(box)
+        for (const s of S.shots) if (!s.mine && Math.abs(s.x - box.x) < 30 && Math.abs(s.y - (box.y - 20)) < 30) { s.life = 0; burst(s.x, s.y, '#ffffff', 4, 2) } } // blow their shots away
       return
     }
     if (p.who === 'cog') {
@@ -339,6 +376,52 @@ export function createIntoTheDeep(save, emit, opts = {}) {
     if (dug) { S.shake = 4; emit({ type: 'sfx', s: 'dig' }); write() }
     return dug
   }
+  // Zephyr's gust blows black storm clouds away
+  function breakClouds(box) {
+    let n = 0
+    for (let gy = Math.floor((box.y - box.h) / T); gy <= Math.floor((box.y - 1) / T); gy++) for (let gx = Math.floor((box.x - box.w / 2) / T); gx <= Math.floor((box.x + box.w / 2) / T); gx++) {
+      if (tile(gx, gy) !== 'K' || save.broken[tkey(gx, gy)]) continue
+      save.broken[tkey(gx, gy)] = true; n++; wisps(gx * T + 16, gy * T + 16, 8, 'rgba(60,50,80,0.8)')
+    }
+    if (n) { emit({ type: 'sfx', s: 'whoosh' }); write() }
+    return n
+  }
+  // Q: THORN ARMOR: Shade's coat of thorns. Whatever touches you gets poked
+  function thornArmor() {
+    const p = S.p
+    if (!save.powers.armor) return
+    if (p.who !== 'shade') { if (!S.tipShown.armorShade) { S.tipShown.armorShade = true; say('Only Shade can grow Thorn Armor! (Press T to tag Shade back in.)', 100) } return }
+    if (p.armorCd > 0) { if (!S.tipShown.armorWait) { S.tipShown.armorWait = true; say('Your thorns need a moment to grow back…', 80) } return }
+    p.armor = 300; p.armorCd = 420; S.shake = 4; burst(p.x, p.y - 15, '#7ae86a', 14, 3); emit({ type: 'sfx', s: 'armor' })
+  }
+  // touching a boss: OUCH, unless you're wearing your thorns
+  function touchBoss(b) {
+    const p = S.p
+    if (p.armor <= 0) return hurt(1, b.x)
+    if (b.poked > 0) return
+    b.poked = 30; burst(p.x, p.y - 15, '#7ae86a', 10, 3); emit({ type: 'sfx', s: 'poke' })
+    if (b.kind === 'sflurry' && b.act === 'snowball') { b.act = 'idle'; b.actT = 60; b.dizzy = 110; b.vx = 0; S.shake = 12; burst(b.x, b.y - 20, '#2a2238', 24, 5, 3); say('SPLAT! The snowball burst on your thorns! He\'s DIZZY: get him!', 110) }
+    hitBoss(1.5 * pow(), {})
+    if (S.boss && b.kind !== 'sflurry') { b.x += Math.sign(b.x - p.x) * 30 }
+  }
+  // C (as Flurry): freeze an ICE BRIDGE across a gap
+  function iceBridge() {
+    const p = S.p
+    if (p.bridgeCd > 0) return
+    if (S.bridge) for (const [gx, gy] of S.bridge.cells) if (S.grid[gy][gx] === 'j') S.grid[gy][gx] = '.'
+    const gy = Math.min(ROWS - 1, Math.floor((p.y + 2) / T)), cells = []
+    let gx = Math.floor(p.x / T) + p.face, skip = 0
+    while (skip < 3 && gx >= 0 && gx < COLS && tile(gx, gy) !== '.') { gx += p.face; skip++ }
+    for (let k = 0; k < 6 && gx >= 0 && gx < COLS && tile(gx, gy) === '.'; k++, gx += p.face) { S.grid[gy][gx] = 'j'; cells.push([gx, gy]) }
+    if (!cells.length) { if (!S.tipShown.noBridge) { S.tipShown.noBridge = true; say('No room for a bridge there. Stand at the edge of a gap!', 90) } return }
+    S.bridge = { cells, life: 540 }; p.bridgeCd = 30
+    for (const [x, y] of cells) burst(x * T + 16, y * T + 4, '#c8f0ff', 4, 2); emit({ type: 'sfx', s: 'freeze' })
+  }
+  const onBridge = (p) => S.bridge && tile(Math.floor(p.x / T), Math.floor((p.y + 2) / T)) === 'j'
+  function stepBridge() {
+    const br = S.bridge; if (!br) return
+    if (--br.life <= 0) { for (const [gx, gy] of br.cells) { if (S.grid[gy][gx] === 'j') S.grid[gy][gx] = '.'; burst(gx * T + 16, gy * T + 4, '#c8f0ff', 3, 1.5) } S.bridge = null; emit({ type: 'sfx', s: 'crack' }) }
+  }
   // V: SHADOW STEP: melt into a shadow, zip ahead (right through grates), pop back out
   function shadowStep(I) {
     const p = S.p
@@ -367,6 +450,7 @@ export function createIntoTheDeep(save, emit, opts = {}) {
   // C: GROW a beanstalk out of a sprout
   function grow() {
     const p = S.p
+    if (p.who === 'flurry') return iceBridge()
     if (!save.powers.grow) return
     if (p.who !== 'shade') { if (!S.tipShown.growShade) { S.tipShown.growShade = true; say('Only Shade can make plants grow! (Press T to tag Shade back in.)', 100) } return }
     const sp = S.items.find(it => it.kind === 'sprout' && Math.abs(it.x - p.x) < 70 && Math.abs(it.y - p.y) < 60)
@@ -384,7 +468,11 @@ export function createIntoTheDeep(save, emit, opts = {}) {
     if (p.y - p.h > H && ex.D) return loadRoom(ex.D, 'D', p.x, p.h + 6)
     if (!ex.L || !onScreen) p.x = Math.max(p.w / 2, p.x); if (!ex.R || !onScreen) p.x = Math.min(W - p.w / 2, p.x)
     if (!ex.U && p.y < p.h + 2) { p.y = p.h + 2; p.vy = Math.max(0, p.vy) }
-    if (p.y > H + 60) { hurt(1); if (S.p.hp > 0) backToSafe() }
+    if (p.y > H + 60) {
+      // in the sky underneath, the wind catches you and carries you back
+      if (S.room.sky) { backToSafe(); emit({ type: 'sfx', s: 'whoosh' }); if (!S.tipShown.windCatch) { S.tipShown.windCatch = true; say('Whoosh! The wind caught you and carried you back up.', 90) } return }
+      hurt(1); if (S.p.hp > 0) backToSafe()
+    }
   }
 
   // ── UMBRA copies your every move ──
@@ -415,7 +503,17 @@ export function createIntoTheDeep(save, emit, opts = {}) {
       if (e.hp <= 0) continue
       e.t++; if (e.inv > 0) e.inv--
       const dx = p.x - e.x, dist = Math.hypot(dx, (p.y - p.h / 2) - (e.y - e.h / 2))
-      if (e.kind === 'clock') {
+      if (e.kind === 'snowball') {
+        // a black snowball: it rolls after you when you're close
+        const chase = dist < 260 && Math.abs(p.y - e.y) < 80
+        e.vx += ((chase ? Math.sign(dx) * 2.6 : e.face * 0.8) - e.vx) * 0.06; e.vy = Math.min(10, e.vy + 0.5); moveBox(e)
+        if (!chase && (e.hitWall || (e.ground && !solidAt(e.x + e.face * 14, e.y + 4) && !ledgeAt(e.x + e.face * 14, e.y + 4)))) e.face *= -1
+        if (chase) e.face = Math.sign(dx) || e.face
+        e.spin = (e.spin || 0) + e.vx * 0.08
+      } else if (e.kind === 'wisp') {
+        if (dist < 260) { e.vx += Math.sign(dx) * 0.08; e.vy += Math.sign(p.y - 30 - e.y) * 0.07 } else { e.vx += Math.sign(e.hx - e.x) * 0.05; e.vy += Math.sign(e.hy - e.y) * 0.05 }
+        e.vx *= 0.95; e.vy *= 0.95; e.vy += Math.sin(e.t * 0.1) * 0.08; e.x += e.vx; e.y += e.vy; e.face = Math.sign(e.vx) || e.face
+      } else if (e.kind === 'clock') {
         // a clockwork beetle, wound up BACKWARDS: it walks the way its tail points
         e.vx += ((-e.face * 1.3) - e.vx) * 0.1; e.vy = Math.min(10, e.vy + 0.5); moveBox(e)
         const ahead = e.x - e.face * 16
@@ -436,7 +534,7 @@ export function createIntoTheDeep(save, emit, opts = {}) {
         else { e.st++; if (e.st > 70) { e.state = 'hide'; e.st = 0 } }
         continue
       }
-      if (overlap(e, p) && e.inv <= 0) hurt(1, e.x)
+      if (overlap(e, p) && e.inv <= 0) { if (p.armor > 0) { hitEnemy(e, 2 * pow(), { push: 6 }); e.inv = 20 } else hurt(1, e.x) }
     }
     S.enemies = S.enemies.filter(e => e.hp > 0)
   }
@@ -453,7 +551,75 @@ export function createIntoTheDeep(save, emit, opts = {}) {
     if (b.kind === 'sthistle') stepSThistle(b, p)
     else if (b.kind === 'scog') stepSCog(b, p)
     else if (b.kind === 'engine') stepEngine(b, p)
+    else if (b.kind === 'sflurry') stepSFlurry(b, p)
+    else if (b.kind === 'szephyr') stepSZephyr(b, p)
     else stepSFen(b, p)
+    if (b.poked > 0) b.poked--
+  }
+  // ice spikes shooting up out of the floor (with a warning glow first)
+  function stepSpikes() {
+    const p = S.p
+    for (const k of S.spikes) { k.t++; if (k.t === 30) emit({ type: 'sfx', s: 'crack' }); if (k.t > 30 && k.t < 54 && Math.abs(p.x - k.x) < 22 && p.y > k.y - 70 && p.y <= k.y + 4) hurt(1, k.x) }
+    S.spikes = S.spikes.filter(k => k.t < 64)
+  }
+  // SHADOW FLURRY: ice shard fans, ice spikes from the floor, and a giant rolling snowball
+  function stepSFlurry(b, p) {
+    const angry = b.hp < b.max / 2
+    if (b.dizzy > 0) { b.dizzy--; b.y += (b.floor - b.y) * 0.15; return }
+    if (b.act === 'idle' || b.act === 'shards' || b.act === 'pillars') {
+      b.face = Math.sign(p.x - b.x) || b.face
+      const tx = Math.max(60, Math.min(W - 60, p.x + (b.x < p.x ? -200 : 200))), ty = b.floor - 60 + Math.sin(b.t * 0.05) * 14
+      b.vx = (b.vx + Math.sign(tx - b.x) * 0.15) * 0.93; b.x += b.vx; b.y += (ty - b.y) * 0.06
+    }
+    if (b.act === 'idle') {
+      if (b.actT <= 0) { const SEQ = ['shards', 'pillars', 'snowball', 'shards']; b.act = SEQ[(b.seq = ((b.seq ?? -1) + 1) % SEQ.length)]; b.actT = { shards: 70, pillars: angry ? 130 : 110, snowball: 220 }[b.act]; b.passes = 0 }
+    } else if (b.act === 'shards') {
+      if (b.actT === 60 || b.actT === 38 || (angry && b.actT === 16)) { const a = Math.atan2((p.y - 15) - (b.y - 18), p.x - b.x); for (const k of angry ? [-2, -1, 0, 1, 2] : [-1, 0, 1]) S.shots.push({ x: b.x, y: b.y - 18, vx: Math.cos(a + k * 0.22) * 4.6, vy: Math.sin(a + k * 0.22) * 4.6, life: 200, r: 6, eshard: true }); emit({ type: 'sfx', s: 'shard' }) }
+      if (b.actT <= 0) { b.act = 'idle'; b.actT = angry ? 35 : 50 }
+    } else if (b.act === 'pillars') {
+      if (b.actT % 25 === 0 && b.actT > 15) { S.spikes.push({ x: p.x, y: b.floor, t: 0 }); if (!S.tipShown.spikes) { S.tipShown.spikes = true; say('The floor is glowing under you… MOVE! Ice spikes!', 90) } }
+      if (b.actT <= 0) { b.act = 'idle'; b.actT = 40 }
+    } else if (b.act === 'snowball') {
+      if (b.actT === 219) { emit({ type: 'sfx', s: 'whoosh' }); if (!S.tipShown.snowball) { S.tipShown.snowball = true; say(save.powers.armor ? 'He curled up into a giant SNOWBALL! Put on your THORN ARMOR (Q) and let him roll right into you!' : 'He curled up into a giant SNOWBALL! Jump over it!', 150) } }
+      if (b.actT > 195) { b.y += (b.floor - b.y) * 0.2; b.vx = 0; b.face = Math.sign(p.x - b.x) || b.face }
+      else {
+        b.y = b.floor; b.vx = b.face * (angry ? 7 : 6); b.x += b.vx; b.spin = (b.spin || 0) + b.vx * 0.05
+        if ((b.x < 50 && b.face < 0) || (b.x > W - 50 && b.face > 0)) { b.face *= -1; b.passes++; S.shake = 6; emit({ type: 'sfx', s: 'boom' }) }
+        if (b.passes >= 2 || b.actT <= 0) { b.act = 'idle'; b.actT = 50; b.dizzy = 40; b.vx = 0 }
+      }
+    }
+    b.x = Math.max(30, Math.min(W - 30, b.x))
+    if (S.boss && overlap(b, p)) touchBoss(b)
+  }
+  // SHADOW ZEPHYR: feather darts, a wind gust that pushes you toward the edge, and a dive-bomb (then he's dizzy)
+  function stepSZephyr(b, p) {
+    const angry = b.hp < b.max / 2
+    if (b.dizzy > 0) { b.dizzy--; return }
+    const fly = (tx, ty, k = 0.15) => { b.vx = (b.vx + Math.sign(tx - b.x) * k) * 0.93; b.vy = (b.vy + Math.sign(ty - b.y) * k) * 0.93; b.x += b.vx; b.y += b.vy }
+    if (b.act === 'idle' || b.act === 'feathers') {
+      fly(Math.max(80, Math.min(W - 80, p.x + Math.sin(b.t * 0.02) * 220)), 170 + Math.sin(b.t * 0.05) * 30); b.face = Math.sign(p.x - b.x) || b.face
+    }
+    if (b.act === 'idle') {
+      if (b.actT <= 0) { const SEQ = ['feathers', 'gust', 'dive', 'feathers']; b.act = SEQ[(b.seq = ((b.seq ?? -1) + 1) % SEQ.length)]; b.actT = { feathers: 60, gust: 120, dive: 120 }[b.act] }
+    } else if (b.act === 'feathers') {
+      if (b.actT === 50 || b.actT === 28 || (angry && b.actT === 8)) { const a = Math.atan2((p.y - 15) - (b.y - 20), p.x - b.x); for (let k = -2; k <= 2; k++) S.shots.push({ x: b.x, y: b.y - 20, vx: Math.cos(a + k * 0.18) * 5, vy: Math.sin(a + k * 0.18) * 5, life: 200, r: 5, feather: true }); emit({ type: 'sfx', s: 'gust' }) }
+      if (b.actT <= 0) { b.act = 'idle'; b.actT = angry ? 35 : 50 }
+    } else if (b.act === 'gust') {
+      if (b.actT === 119) { b.windDir = p.x < b.x ? -1 : 1; emit({ type: 'sfx', s: 'wind' }); if (!S.tipShown.gust) { S.tipShown.gust = true; say('WIND! It\'s pushing you toward the edge! Walk against it!', 100) } }
+      fly(b.windDir > 0 ? 80 : W - 80, 130, 0.12); b.face = b.windDir
+      if (b.actT < 105 && b.actT > 8 && p.ghost <= 0) p.vx += b.windDir * (angry ? 1 : 0.85)
+      if (b.actT <= 0) { b.act = 'idle'; b.actT = 40; b.windDir = 0 }
+    } else if (b.act === 'dive') {
+      if (b.actT > 75) { fly(p.x, 110, 0.4); b.x += (p.x - b.x) * 0.08; if (b.actT === 119 && !S.tipShown.dive) { S.tipShown.dive = true; say('He\'s right above you… he\'s going to DIVE! Get out of the way!', 100) } }
+      else if (b.actT === 75) { b.vx = 0; b.vy = 0; emit({ type: 'sfx', s: 'whoosh' }) }
+      else {
+        b.vy = 13; b.y += b.vy
+        if (solidAt(b.x, b.y + 1) || solidAt(b.x - 10, b.y + 1) || solidAt(b.x + 10, b.y + 1)) { b.y = Math.floor((b.y + 1) / T) * T; b.vy = 0; b.dizzy = angry ? 65 : 90; b.act = 'idle'; b.actT = 40; S.shake = 12; burst(b.x, b.y, '#ffffff', 16, 4); emit({ type: 'sfx', s: 'boom' }); if (!S.tipShown.zdizzy) { S.tipShown.zdizzy = true; say('CRASH! He dove right into the ground. He\'s DIZZY: get him!', 100) } }
+        else if (b.y > H + 40) { b.y = -40; b.act = 'idle'; b.actT = 30 }
+      }
+    }
+    b.x = Math.max(30, Math.min(W - 30, b.x)); if (b.act !== 'dive') b.y = Math.max(50, Math.min(H - 40, b.y))
+    if (S.boss && b.dizzy <= 0 && overlap(b, p)) touchBoss(b)
   }
   // SHADOW COG: shadow bombs, burrowing under the floor (then he's STUCK), and a dark lamp beam
   function stepSCog(b, p) {
@@ -486,7 +652,7 @@ export function createIntoTheDeep(save, emit, opts = {}) {
     }
     if (!b.hidden) moveBox(b)
     b.x = Math.max(40, Math.min(W - 70, b.x))
-    if (!b.hidden && b.stuck <= 0 && overlap(b, p)) hurt(1, b.x)
+    if (S.boss && !b.hidden && b.stuck <= 0 && overlap(b, p)) touchBoss(b)
   }
   // THE TWISTED ENGINE: a huge backwards machine. Rolling saw gears, falling bolts; Cog cracks its plates, then everybody hits the core
   function stepEngine(b, p) {
@@ -519,7 +685,7 @@ export function createIntoTheDeep(save, emit, opts = {}) {
       if (b.actT <= 0) { const SEQ = ['dash', 'leap', 'dash', 'thorns']; b.act = SEQ[(b.seq = ((b.seq ?? -1) + 1) % SEQ.length)]; b.actT = { dash: 60, leap: 80, thorns: 90 }[b.act] }
     } else if (b.act === 'dash') {
       if (b.actT > 30) { b.vx = 0; b.face = Math.sign(p.x - b.x) || b.face; if (b.actT === 59) { emit({ type: 'sfx', s: 'slash' }); if (!S.tipShown.dash) { S.tipShown.dash = true; say('His sword is glinting… he\'s going to DASH! Jump over him!', 100) } } }
-      else { b.vx = b.face * (angry ? 10 : 8.5); if (Math.abs(p.x - b.x) < 30 && Math.abs((p.y - 15) - (b.y - 20)) < 32) hurt(1, b.x) }
+      else { b.vx = b.face * (angry ? 10 : 8.5); if (Math.abs(p.x - b.x) < 30 && Math.abs((p.y - 15) - (b.y - 20)) < 32) touchBoss(b) }
       if (b.actT <= 0 || (b.actT <= 30 && b.hitWall)) { b.vx = 0; b.recover = angry ? 45 : 60; b.act = 'idle'; b.actT = 50; if (!S.tipShown.recover) { S.tipShown.recover = true; say('He\'s catching his breath! HIT him now!', 90) } }
     } else if (b.act === 'leap') {
       if (b.actT === 79) { b.vy = -13; b.vx = Math.max(-6, Math.min(6, (p.x - b.x) / 45)); emit({ type: 'sfx', s: 'jump' }) }
@@ -532,7 +698,7 @@ export function createIntoTheDeep(save, emit, opts = {}) {
     }
     moveBox(b)
     b.x = Math.max(40, Math.min(W - 70, b.x))
-    if (b.act !== 'dash' && overlap(b, p)) hurt(1, b.x)
+    if (S.boss && b.act !== 'dash' && overlap(b, p)) touchBoss(b)
   }
   // SHADOW FEN: a long tongue lash (watch the line!), bubbles, and diving under to ambush you
   function stepSFen(b, p) {
@@ -556,7 +722,7 @@ export function createIntoTheDeep(save, emit, opts = {}) {
       if (b.actT <= 25 && b.act === 'dive') { b.hidden = false; b.dizzy = angry ? 60 : 80; b.act = 'idle'; b.actT = 40; if (!S.tipShown.dizzy) { S.tipShown.dizzy = true; say('He leapt too far and he\'s DIZZY! Hit him now!', 90) } }
     }
     b.x = Math.max(40, Math.min(W - 70, b.x)); b.y = Math.max(wy + 20, Math.min(12 * T - 2, b.y))
-    if (!b.hidden && overlap(b, p) && b.act !== 'dive') hurt(1, b.x)
+    if (S.boss && !b.hidden && overlap(b, p) && b.act !== 'dive') touchBoss(b)
   }
   function distToSeg(px, py, x0, y0, x1, y1) { const dx = x1 - x0, dy = y1 - y0, L = dx * dx + dy * dy, k = Math.max(0, Math.min(1, ((px - x0) * dx + (py - y0) * dy) / L)); return Math.hypot(px - (x0 + dx * k), py - (y0 + dy * k)) }
 
@@ -565,6 +731,7 @@ export function createIntoTheDeep(save, emit, opts = {}) {
     const p = S.p
     for (const s of S.shots) {
       s.vy += s.g || 0; s.x += s.vx; s.y += s.vy; s.life--
+      if (s.mine) { if (hitThings({ x: s.x, y: s.y + s.r + 4, w: s.r * 2 + 10, h: s.r * 2 + 10 }, 1.6 * pow(), s.key) || solidAt(s.x, s.y)) { s.life = 0; burst(s.x, s.y, '#c8f0ff', 5, 2) } continue }
       if (s.bomb) {
         if (s.life <= 0 || solidAt(s.x, s.y + s.r) || Math.hypot(p.x - s.x, p.y - 15 - s.y) < 18) {
           s.life = 0; ring(s.x, s.y, 46, 'rgba(180,110,255,0.9)', 20); burst(s.x, s.y, '#3a1a4a', 12, 4, 3); S.shake = Math.max(S.shake, 6); emit({ type: 'sfx', s: 'bomb' })
@@ -593,11 +760,11 @@ export function createIntoTheDeep(save, emit, opts = {}) {
       if (it.kind === 'seed' && reach) { it.gone = true; save.got[it.id] = true; burst(it.x, it.y, '#c8ffb0', 16, 3); emit({ type: 'sfx', s: 'seed' }); emit({ type: 'seed', n: seedCount(save), total: SEED_IDS.length }); write() }
       const touch = Math.abs(p.x - it.x) < 26 + p.w / 2 && Math.abs((p.y - p.h / 2) - (it.y - 16)) < 30 + p.h / 2
       if (it.kind === 'oldseed' && touch) { it.gone = true; burst(it.x, it.y - 30, '#c8ffb0', 40, 5); S.flash = 10; unlockPower(it.id) }
-      if (it.kind === 'cocoon' && touch) { it.gone = true; save.buddies[it.who] = true; if (!save.buddy) save.buddy = it.who; burst(it.x, it.y - 20, '#c8ffb0', 30, 5); emit({ type: 'sfx', s: 'unlock' }); emit({ type: 'buddy', who: it.who }); if (it.who === 'fen') { save.part1 = true; emit({ type: 'part1' }) } write() }
+      if (it.kind === 'cocoon' && touch) { it.gone = true; save.buddies[it.who] = true; if (!save.buddy) save.buddy = it.who; burst(it.x, it.y - 20, '#c8ffb0', 30, 5); emit({ type: 'sfx', s: 'unlock' }); emit({ type: 'buddy', who: it.who }); if (it.who === 'fen') { save.part1 = true; emit({ type: 'part1' }) } if (it.who === 'zephyr') { save.part3 = true; emit({ type: 'part3' }) } write() }
       it.near = Math.abs(p.x - it.x) < 40 && Math.abs(p.y - it.y) < 44
       if (I.upPressed && it.near) {
         if (it.kind === 'seedling') { if (!save.lit[S.roomId]) lightSeedling(it); else { save.spawn = { room: S.roomId, x: it.x + 34, y: it.y }; p.hp = maxHp(); emit({ type: 'rest' }); write() } }
-        if (it.kind === 'shop') { const L = it.keeper === 'flicker' ? FLICKER_LINES : NIMBUS_LINES; emit({ type: 'shop', keeper: it.keeper, line: L[(save.talked++) % L.length] }); emit({ type: 'sfx', s: 'talk' }) }
+        if (it.kind === 'shop') { const L = { flicker: FLICKER_LINES, toboggan: TOBOGGAN_LINES }[it.keeper] || NIMBUS_LINES; emit({ type: 'shop', keeper: it.keeper, line: L[(save.talked++) % L.length] }); emit({ type: 'sfx', s: 'talk' }) }
       }
     }
     S.items = S.items.filter(i => !i.gone)
@@ -615,7 +782,7 @@ export function createIntoTheDeep(save, emit, opts = {}) {
     const room = S.roomId
     stepPlayer(I)
     if (S.roomId !== room) return
-    stepUmbra(I); stepEnemies(); stepBoss(); stepShots(); stepItems(I)
+    stepUmbra(I); stepEnemies(); stepBoss(); stepSpikes(); stepBridge(); stepShots(); stepItems(I)
   }
 
   loadRoom(save.room, null, save.spawn?.room === save.room ? save.spawn.x : undefined, save.spawn?.room === save.room ? save.spawn.y : undefined)
