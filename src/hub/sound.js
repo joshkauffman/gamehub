@@ -3,6 +3,8 @@
 // the home page and only after you've turned it on (browsers need a click
 // before any audio can start anyway).
 
+import { loadWallet } from './coins.js'
+
 const KEY = 'gamehub-sound'
 export function loadSound() {
   try { return { music: false, sfx: true, ...JSON.parse(localStorage.getItem(KEY)) } } catch { return { music: false, sfx: true } }
@@ -87,11 +89,26 @@ export function stopMusic() { music?.stop(); music = null }
 // ── UI sounds ── each checks the sfx setting itself.
 const sfxOn = () => loadSound().sfx
 let lastTick = 0
+// Silly click-sound packs from the Hub Shop
+function sillyPack() { try { return loadWallet().soundPack } catch { return null } }
+function silly(c, out, t, pack) {
+  const id = pack.split(':')[1]
+  if (id === 'duck') { note(c, out, { type: 'sawtooth', freq: 620, glide: 380, at: t, dur: 0.14, peak: 0.07 }); note(c, out, { type: 'square', freq: 310, glide: 190, at: t, dur: 0.14, peak: 0.03 }) }
+  if (id === 'boing') note(c, out, { type: 'sine', freq: 180, glide: 620, at: t, dur: 0.28, peak: 0.12 })
+  if (id === 'laser') note(c, out, { type: 'square', freq: 1800, glide: 160, at: t, dur: 0.18, peak: 0.05 })
+  if (id === 'burp') { for (let k = 0; k < 5; k++) note(c, out, { type: 'sawtooth', freq: 95 - k * 6, at: t + k * 0.05, dur: 0.07, peak: 0.09 }) }
+  if (id === 'meow') { note(c, out, { type: 'triangle', freq: 520, glide: 900, at: t, dur: 0.12, peak: 0.08 }); note(c, out, { type: 'triangle', freq: 900, glide: 480, at: t + 0.11, dur: 0.2, peak: 0.08 }) }
+  if (id === 'fart') { for (let k = 0; k < 9; k++) note(c, out, { type: 'sawtooth', freq: 70 + Math.sin(k * 1.7) * 18, at: t + k * 0.035, dur: 0.05, peak: 0.1 - k * 0.006 }) }
+}
+
+export function previewSilly(pack) { const c = getCtx(); if (c) silly(c, c.destination, c.currentTime, pack) }
+
 export function sfx(kind) {
   if (!sfxOn()) return
   const c = getCtx(); if (!c) return
   const t = c.currentTime
   const out = c.destination
+  if (kind === 'click' || kind === 'tick') { const pack = sillyPack(); if (pack) { silly(c, out, t, pack); return } }
   switch (kind) {
     case 'hover':
       if (t - lastTick < 0.06) return

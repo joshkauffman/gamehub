@@ -7,6 +7,7 @@ import { snapScreen, addPhoto } from './gallery.js'
 import { loadMap, nextPieceGame, collectPiece, PIECES } from './treasureMap.js'
 import { earn } from './coins.js'
 import { sfx } from './sound.js'
+import { FunOverlay } from './Fun.jsx'
 
 // ── Hub layer on top of every game page ──────────────────────────────────
 // A small 📸 button (saves a photo to the home page gallery) and, in the
@@ -92,6 +93,7 @@ function Overlay({ game }) {
           aria-label="A torn piece of a treasure map!"
         >🗺️</button>
       )}
+      <FunOverlay game={game} say={say} />
       {flash && <div className={styles.flash} />}
       {note && <div className={styles.overlayNote}>{note}</div>}
     </div>

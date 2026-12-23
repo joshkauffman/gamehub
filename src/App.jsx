@@ -6,6 +6,7 @@ import Home from './pages/Home.jsx'
 import { usePlayTracker } from './hub/usePlayTracker.js'
 import GameOverlay from './hub/GameOverlay.jsx'
 import Redline from './games/redline/Redline.jsx'
+import BoltBuddies from './games/bolt-buddies/BoltBuddies.jsx'
 import UltimateTicTacToe from './games/ultimate-ttt/UltimateTicTacToe.jsx'
 import DogManDash from './games/dog-man-dash/DogManDash.jsx'
 import PoetryForNeanderthals from './games/poetry-for-neanderthals/PoetryForNeanderthals.jsx'
@@ -98,6 +99,7 @@ import RaceTracks from './games/race-tracks/RaceTracks.jsx'
 import SpaceStation from './games/space-station/SpaceStation.jsx'
 import WorldMaker from './games/world-maker/WorldMaker.jsx'
 import PixelPetLayer from './hub/PixelPetLayer.jsx'
+import { CursorTrail } from './hub/Fun.jsx'
 import GlimmerClicker from './games/glimmer-clicker/GlimmerClicker.jsx'
 import RootdeepClicker from './games/rootdeep-clicker/RootdeepClicker.jsx'
 
@@ -207,8 +209,10 @@ export default function App() {
         <Route path="/hudson-school-practice" element={<HudsonSchoolPractice />} />
         <Route path="/guugle" element={<Guugle />} />
         <Route path="/redline" element={<Redline />} />
+        <Route path="/bolt-buddies" element={<BoltBuddies />} />
       </Routes>
       <GameOverlay />
+      <CursorTrail />
       <PixelPetLayer />
     </HorrorModeProvider>
   )

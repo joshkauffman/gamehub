@@ -1,0 +1,15 @@
+/* Mystery Box twists: applied to the whole page while you play that game */
+html.twisted #root { position: fixed; inset: 0; overflow: auto; transform-origin: 50% 50%; }
+html.twist-upside #root { transform: rotate(180deg); }
+html.twist-mirror #root { transform: scaleX(-1); }
+html.twist-rainbow #root { animation: twistHue 4s linear infinite; }
+html.twist-oldmovie #root { filter: grayscale(1) sepia(0.35) contrast(1.25); animation: twistFlicker 0.18s steps(2) infinite; }
+html.twist-tiny body { background: #111 !important; }
+html.twist-tiny #root { transform: scale(0.55); border: 18px solid #3a2a1a; border-radius: 30px; box-shadow: 0 0 0 4px #222, 0 30px 80px #000; }
+html.twist-wobbly #root { animation: twistWobble 2.4s ease-in-out infinite; }
+html.twist-underwater #root { filter: sepia(0.35) hue-rotate(160deg) saturate(1.6) brightness(0.95); animation: twistSway 5s ease-in-out infinite; }
+html.twist-inverted #root { filter: invert(1) hue-rotate(180deg); }
+@keyframes twistHue { to { filter: hue-rotate(360deg) saturate(1.4); } }
+@keyframes twistFlicker { 50% { filter: grayscale(1) sepia(0.35) contrast(1.25) brightness(0.88); } }
+@keyframes twistWobble { 0%, 100% { transform: skew(0deg, 0deg) scale(1); } 25% { transform: skew(3deg, 1deg) scale(1.02, 0.98); } 75% { transform: skew(-3deg, -1deg) scale(0.98, 1.02); } }
+@keyframes twistSway { 0%, 100% { transform: translateX(-6px) rotate(-0.4deg); } 50% { transform: translateX(6px) rotate(0.4deg); } }

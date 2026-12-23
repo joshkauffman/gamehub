@@ -1,0 +1,86 @@
+/* ── Hub Boss ── */
+.bossCard { position: relative; display: flex; gap: 18px; align-items: center; padding: 18px 20px 16px; margin: 0 0 18px; border-radius: 18px; background: linear-gradient(135deg, color-mix(in srgb, var(--c) 30%, #101018), #14141c); border: 2px solid var(--c); box-shadow: 0 0 24px color-mix(in srgb, var(--c) 40%, transparent); color: #fff; }
+.bossDead { filter: saturate(0.6); }
+.bossBadge { position: absolute; top: -12px; left: 18px; background: var(--c, #d82a1a); color: #fff; font-weight: 900; font-size: 11px; letter-spacing: 1px; padding: 3px 10px; border-radius: 10px; }
+.bossArt { position: relative; font-size: 84px; line-height: 1; background: none; border: none; cursor: pointer; padding: 4px 10px; animation: bossIdle 2.2s ease-in-out infinite; filter: drop-shadow(0 6px 10px rgba(0,0,0,0.5)); }
+.bossHit { animation: bossShake 0.35s, bossIdle 2.2s ease-in-out 0.35s infinite; }
+@keyframes bossIdle { 50% { transform: translateY(-6px) rotate(-3deg) scale(1.03); } }
+@keyframes bossShake { 0%, 100% { transform: translate(0); filter: none; } 25% { transform: translate(-8px, 2px) rotate(-8deg); filter: brightness(2) saturate(0); } 75% { transform: translate(8px, -2px) rotate(8deg); } }
+.dmgPop { position: absolute; font-size: 22px; font-weight: 900; color: #ff3b30; text-shadow: 0 2px 0 #000; pointer-events: none; animation: dmgUp 0.9s ease-out forwards; }
+@keyframes dmgUp { to { transform: translateY(-50px); opacity: 0; } }
+.bossBody { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.bossName { font-size: 24px; font-weight: 900; letter-spacing: 1px; }
+.bossTaunt { font-style: italic; opacity: 0.85; }
+.hpBar { position: relative; height: 22px; border-radius: 11px; background: rgba(0,0,0,0.5); overflow: hidden; border: 1px solid rgba(255,255,255,0.2); }
+.hpBar span { position: absolute; inset: 0 auto 0 0; background: linear-gradient(90deg, var(--c, #d82a1a), color-mix(in srgb, var(--c, #d82a1a) 60%, #fff)); transition: width 1s ease-out; }
+.hpBar b { position: absolute; inset: 0; text-align: center; font-size: 12px; line-height: 22px; text-shadow: 0 1px 2px #000; }
+.bossNews { color: #ffd23f; font-weight: 700; }
+.bossHow { font-size: 13px; opacity: 0.85; }
+.bossLast { font-size: 12px; opacity: 0.6; }
+
+/* ── Mystery Box ── */
+.mysteryCard { position: relative; padding: 18px 20px 14px; margin: 0 0 18px; border-radius: 18px; background: linear-gradient(135deg, #2a1a4a, #14141c); border: 2px solid #8a5cff; color: #fff; }
+.mysteryBox { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 4px; background: none; border: none; color: #fff; cursor: pointer; font-size: 20px; font-weight: 900; padding: 6px; }
+.mysteryBox small { font-size: 13px; font-weight: 500; opacity: 0.8; }
+.mysteryFace { font-size: 72px; line-height: 1; display: inline-block; animation: boxWiggle 1.6s ease-in-out infinite; }
+.mysterySpin .mysteryFace { animation: boxSpin 0.3s linear infinite; }
+@keyframes boxWiggle { 0%, 70%, 100% { transform: rotate(0); } 75% { transform: rotate(-12deg) scale(1.1); } 85% { transform: rotate(12deg) scale(1.1); } }
+@keyframes boxSpin { to { transform: rotateY(360deg); } }
+.mysteryOpen { display: flex; gap: 18px; align-items: center; }
+.mysteryOpen > div { display: flex; flex-direction: column; gap: 6px; flex: 1; }
+.mysteryOpen b { font-size: 20px; }
+.mysteryOpen .mysteryFace { animation: none; }
+.twistTag { display: inline-block; width: max-content; background: #8a5cff; padding: 2px 10px; border-radius: 10px; font-weight: 800; }
+
+/* ── Cameos ── */
+.cameoGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; }
+.cameoTile { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 2px; padding: 10px; border-radius: 12px; background: rgba(255,255,255,0.06); }
+.cameoTile span { font-size: 42px; }
+.cameoTile small { opacity: 0.65; font-size: 11px; }
+.cameoMissing { opacity: 0.45; }
+.funOverlay { position: fixed; inset: 0; pointer-events: none; z-index: 2147483000; }
+.cameo { position: fixed; pointer-events: auto; background: none; border: none; cursor: pointer; display: flex; align-items: center; gap: 6px; padding: 0; }
+.cameoFace { font-size: 64px; filter: drop-shadow(0 4px 8px rgba(0,0,0,0.6)); }
+.cameoSay { background: #fff; color: #222; font: 700 14px sans-serif; padding: 6px 10px; border-radius: 12px; max-width: 200px; box-shadow: 0 3px 10px rgba(0,0,0,0.4); }
+.cameo_left { left: 0; animation: peekL 7s ease-in-out forwards; }
+.cameo_right { right: 0; flex-direction: row-reverse; animation: peekR 7s ease-in-out forwards; }
+.cameo_bottom { bottom: 0; flex-direction: column-reverse; animation: peekB 7s ease-in-out forwards; }
+@keyframes peekL { 0% { transform: translateX(-110%); } 12%, 85% { transform: translateX(-12px) rotate(8deg); } 100% { transform: translateX(-110%); } }
+@keyframes peekR { 0% { transform: translateX(110%); } 12%, 85% { transform: translateX(12px) rotate(-8deg); } 100% { transform: translateX(110%); } }
+@keyframes peekB { 0% { transform: translateY(110%); } 12%, 85% { transform: translateY(10px); } 100% { transform: translateY(110%); } }
+.twistBadge { position: fixed; top: 10px; left: 50%; transform: translateX(-50%); pointer-events: auto; background: rgba(60,30,110,0.92); color: #fff; font: 800 13px sans-serif; padding: 6px 12px; border-radius: 16px; border: 2px solid #c8a0ff; display: flex; gap: 10px; align-items: center; }
+.twistBadge button { background: rgba(255,255,255,0.15); color: #fff; border: 1px solid rgba(255,255,255,0.4); border-radius: 10px; font-size: 11px; padding: 2px 8px; cursor: pointer; }
+
+/* ── Mini-games ── */
+.bubbleBox { background: linear-gradient(#5ab8e8, #1a5a8a) !important; overflow: hidden; }
+.bubble { position: absolute; transform: translate(-50%, -50%); border-radius: 50%; border: 2px solid rgba(255,255,255,0.8); background: radial-gradient(circle at 30% 30%, rgba(255,255,255,0.9), rgba(180,230,255,0.25) 40%, rgba(120,200,255,0.15)); cursor: pointer; font-size: 22px; padding: 0; }
+.b_gold { border-color: #ffd23f; background: radial-gradient(circle at 30% 30%, #fff, rgba(255,210,63,0.5)); }
+.b_bomb { border-color: #ff5a4f; background: radial-gradient(circle at 30% 30%, #fff, rgba(255,90,79,0.4)); }
+.moleBox { display: grid !important; grid-template-columns: repeat(3, 1fr); gap: 14px; padding: 18px; background: linear-gradient(#7bd13a, #3a7a1a) !important; }
+.hole { position: relative; border-radius: 50%; background: radial-gradient(ellipse at 50% 70%, #2a1a0a 55%, #5a3a1a 60%, transparent 62%); border: none; cursor: pointer; overflow: hidden; min-height: 90px; }
+.moleUp { position: absolute; left: 50%; bottom: 18%; font-size: 52px; transform: translateX(-50%); animation: moleUp 0.15s ease-out; }
+.moleHit { animation: moleBonk 0.25s; }
+@keyframes moleUp { from { transform: translate(-50%, 60%); } }
+@keyframes moleBonk { 50% { transform: translateX(-50%) scale(1.3, 0.6); } }
+.pizzaBox { background: linear-gradient(#ffd8a0, #e88a3a) !important; overflow: hidden; cursor: pointer; }
+.slab { position: absolute; height: 24px; border-radius: 6px; background: linear-gradient(#ffcf5a, #e8a23a); border: 2px solid #b8641a; box-shadow: inset 0 -5px 0 #d8502a; display: flex; align-items: center; justify-content: center; font-size: 15px; overflow: hidden; }
+.slabLive { box-shadow: inset 0 -5px 0 #d8502a, 0 0 12px #fff; }
+
+/* ── April Fools ── */
+.foolsLayer { position: fixed; inset: 0; pointer-events: none; z-index: 2147483000; }
+.foolsJoke { position: fixed; top: 16px; left: 50%; transform: translateX(-50%); background: #fff8c0; color: #222; font: 800 16px sans-serif; padding: 10px 18px; border-radius: 12px; border: 3px dashed #ff6ad5; box-shadow: 0 6px 20px rgba(0,0,0,0.4); animation: jokeIn 0.4s; }
+@keyframes jokeIn { from { transform: translate(-50%, -80px) rotate(-10deg); } }
+.foolsOff { position: fixed; transform: translate(-50%, -50%); pointer-events: auto; background: #ff6ad5; color: #fff; font: 900 14px sans-serif; padding: 10px 16px; border-radius: 20px; border: 3px solid #fff; cursor: pointer; transition: left 0.25s, top 0.25s; box-shadow: 0 4px 14px rgba(0,0,0,0.4); }
+.foolsPage { transform: rotate(180deg); }
+
+/* ── Cursor trails ── */
+.trailLayer { position: fixed; inset: 0; pointer-events: none; z-index: 2147483600; overflow: hidden; }
+.trail { position: fixed; font-size: 16px; transform: translate(-50%, -50%); animation: trailFade 0.9s ease-out forwards; pointer-events: none; }
+.trail_rainbow { width: 10px; height: 10px; border-radius: 50%; animation-duration: 0.6s; }
+.trail_bubbles { animation-name: trailUp; animation-duration: 1.4s; }
+.trail_snow, .trail_coins { animation-name: trailDown; animation-duration: 1.2s; }
+.trail_slime { font-size: 12px; animation-name: trailDown; animation-duration: 1.6s; }
+.trail_fire { animation-name: trailUp; animation-duration: 0.7s; }
+@keyframes trailFade { to { opacity: 0; transform: translate(calc(-50% + var(--dx)), -50%) scale(0.3); } }
+@keyframes trailUp { to { opacity: 0; transform: translate(calc(-50% + var(--dx)), -250%) scale(0.6); } }
+@keyframes trailDown { to { opacity: 0; transform: translate(calc(-50% + var(--dx)), 200%) rotate(180deg) scale(0.6); } }

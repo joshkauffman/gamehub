@@ -14,6 +14,11 @@ export const HUB_SECRETS = [
   { id: 'disco', name: 'Disco time', hint: 'Click the "🎮 games" bubble under the logo 10 times in a row.' },
   { id: 'gravity', name: 'Gravity', hint: 'Type the word for the thing that makes everything fall down. (Starts with G!)' },
   { id: 'flip', name: 'Topsy-turvy', hint: 'Type a 4-letter word that means "turn over" (like a pancake).' },
+  { id: 'bubble', name: 'Bubble Pop', hint: 'Type the name of a round, soapy thing that floats and pops.' },
+  { id: 'moles', name: 'Bonk-a-Buddy', hint: 'Type the name of the little animals that dig holes in the garden (more than one of them!).' },
+  { id: 'rocket', name: 'Rocket Dodge', hint: 'Type the thing astronauts blast off into space in.' },
+  { id: 'pizza', name: 'Pizza Tower', hint: 'Type the cheesy food that comes in slices.' },
+  { id: 'april', name: 'April Fools', hint: 'Type the month when everybody plays tricks on each other (5 letters).' },
 ]
 
 const KEY = 'gamehub-hub-secrets'
@@ -28,7 +33,7 @@ export function markFound(id, date = dayKey()) {
   return true
 }
 
-const WORDS = ['gravity', 'flip']
+const WORDS = ['gravity', 'flip', 'bubble', 'moles', 'rocket', 'pizza', 'april']
 const KONAMI = ['ArrowUp', 'ArrowUp', 'ArrowDown', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ArrowLeft', 'ArrowRight', 'b', 'a']
 
 // Calls onSecret('gravity' | 'flip' | 'konami') when one is typed (not

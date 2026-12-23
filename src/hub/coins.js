@@ -6,7 +6,7 @@ import { pkey } from './profiles.js'
 import { UNLOCK_ALL } from '../shared/devUnlock.js'
 
 const KEY = 'gamehub-wallet'
-const blank = () => ({ balance: 0, total: 0, earned: {}, owned: [], frame: null, petHat: null })
+const blank = () => ({ balance: 0, total: 0, earned: {}, owned: [], frame: null, petHat: null, trail: null, soundPack: null })
 
 export function loadWallet(pid) {
   let w
@@ -49,6 +49,8 @@ export function buy(item) {
   const next = { ...w, balance: w.balance - item.price, owned: [...w.owned, item.id] }
   if (item.kind === 'frame') next.frame = item.id
   if (item.kind === 'hat') next.petHat = item.id
+  if (item.kind === 'trail') next.trail = item.id
+  if (item.kind === 'sounds') next.soundPack = item.id
   save(next)
   return next
 }
@@ -84,6 +86,26 @@ export const SHOP = [
   { id: 'hat:🎩', kind: 'hat', name: 'Top hat', icon: '🎩', price: 25, desc: 'For your pet.' },
   { id: 'hat:🕶️', kind: 'hat', name: 'Sunglasses', icon: '🕶️', price: 30, desc: 'For your pet.' },
   { id: 'hat:👑', kind: 'hat', name: 'Pet crown', icon: '👑', price: 60, desc: 'For your pet.' },
+  { id: 'hat:🪖', kind: 'hat', name: 'Army helmet', icon: '🪖', price: 25, desc: 'For your pet.' },
+  { id: 'hat:🎓', kind: 'hat', name: 'Graduation cap', icon: '🎓', price: 30, desc: 'For a very smart pet.' },
+  { id: 'hat:🧙', kind: 'hat', name: 'Wizard hat', icon: '🧙', price: 40, desc: 'For a magic pet.' },
+  { id: 'hat:🍕', kind: 'hat', name: 'Pizza slice', icon: '🍕', price: 15, desc: 'A pizza on your pet’s head. Why not?' },
+  // ── Cursor trails: sparkles that follow your mouse everywhere on GameHub ──
+  { id: 'trail:stars', kind: 'trail', name: 'Star trail', icon: '✨', price: 30, desc: 'Sparkles follow your mouse.' },
+  { id: 'trail:hearts', kind: 'trail', name: 'Heart trail', icon: '💖', price: 30, desc: 'Little hearts everywhere you point.' },
+  { id: 'trail:fire', kind: 'trail', name: 'Fire trail', icon: '🔥', price: 45, desc: 'Your mouse is ON FIRE.' },
+  { id: 'trail:rainbow', kind: 'trail', name: 'Rainbow trail', icon: '🌈', price: 50, desc: 'A rainbow streak behind your mouse.' },
+  { id: 'trail:bubbles', kind: 'trail', name: 'Bubble trail', icon: '🫧', price: 30, desc: 'Floaty bubbles drift up.' },
+  { id: 'trail:snow', kind: 'trail', name: 'Snow trail', icon: '❄️', price: 30, desc: 'Snowflakes fall from your mouse.' },
+  { id: 'trail:coins', kind: 'trail', name: 'Money trail', icon: '🪙', price: 80, desc: 'Coins spill everywhere. So rich!' },
+  { id: 'trail:slime', kind: 'trail', name: 'Slime trail', icon: '🟢', price: 35, desc: 'Gooey green slime drips off your mouse.' },
+  // ── Silly sounds: every click on the home page makes this noise ──
+  { id: 'sounds:duck', kind: 'sounds', name: 'Duck clicks', icon: '🦆', price: 25, desc: 'Every click goes QUACK.' },
+  { id: 'sounds:boing', kind: 'sounds', name: 'Boing clicks', icon: '🤸', price: 25, desc: 'Boing! Boing! Boing!' },
+  { id: 'sounds:laser', kind: 'sounds', name: 'Laser clicks', icon: '🔫', price: 25, desc: 'Pew pew pew!' },
+  { id: 'sounds:burp', kind: 'sounds', name: 'Burp clicks', icon: '🤢', price: 30, desc: 'Every click is a big burp. Excuse you!' },
+  { id: 'sounds:meow', kind: 'sounds', name: 'Meow clicks', icon: '🐱', price: 25, desc: 'Mrrrow!' },
+  { id: 'sounds:fart', kind: 'sounds', name: 'Whoopee clicks', icon: '💨', price: 40, desc: 'Pfffrrrt. The silliest sound pack.' },
   // ── Expansion packs: new stuff inside a specific game ──
   // `flag` is what the game checks (see ownedPacks below).
   {

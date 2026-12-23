@@ -6,7 +6,7 @@ import { SHOP } from './coins.js'
 import { BADGES } from './badges.js'
 import { PRESETS, FLOATER_CHOICES, PATTERNS } from './themes.js'
 import { SPECIES, STAGE_NAMES, TREAT_PRICE, MAX_TREATS, PET_LINES } from './pet.js'
-import { sfx } from './sound.js'
+import { sfx, previewSilly } from './sound.js'
 
 // ── Shop, badges, player cards, theme studio, special days, the ghost and
 // the pet. Rendered inside Home's .page, so theme tokens apply. ──
@@ -95,6 +95,8 @@ const SHOP_TABS = [
   { id: 'theme', label: '🎨 Themes' },
   { id: 'avatar', label: '🦊 Avatars' },
   { id: 'hat', label: '🎩 Pet stuff' },
+  { id: 'trail', label: '✨ Cursor trails' },
+  { id: 'sounds', label: '🔊 Silly sounds' },
   { id: 'pack', label: '🎁 Expansions' },
 ]
 export function ShopDialog({ wallet, onBuy, onEquip, onUseTheme, onClose }) {
@@ -113,7 +115,7 @@ export function ShopDialog({ wallet, onBuy, onEquip, onUseTheme, onClose }) {
       <div className={styles.shopGrid}>
         {items.map(item => {
           const owned = wallet.owned.includes(item.id)
-          const on = (item.kind === 'frame' && wallet.frame === item.id) || (item.kind === 'hat' && wallet.petHat === item.id)
+          const on = (item.kind === 'frame' && wallet.frame === item.id) || (item.kind === 'hat' && wallet.petHat === item.id) || (item.kind === 'trail' && wallet.trail === item.id) || (item.kind === 'sounds' && wallet.soundPack === item.id)
           return (
             <div key={item.id} className={`${styles.shopItem} ${owned ? styles.owned : ''}`}>
               <span className={`${styles.shopIcon} ${item.kind === 'frame' ? styles['frameDemo_' + item.id.split(':')[1]] : ''}`}>{item.icon}</span>
@@ -129,6 +131,9 @@ export function ShopDialog({ wallet, onBuy, onEquip, onUseTheme, onClose }) {
                 : <button className={hub.primary} disabled={wallet.balance < item.price} onClick={() => { sfx('click'); setAsk(item.id) }}>🪙 {item.price}</button>)}
               {owned && item.kind === 'frame' && <button className={on ? hub.primary : hub.ghost} onClick={() => onEquip('frame', item.id)}>{on ? '✓ Using' : 'Use'}</button>}
               {owned && item.kind === 'hat' && <button className={on ? hub.primary : hub.ghost} onClick={() => onEquip('petHat', item.id)}>{on ? '✓ Wearing' : 'Wear'}</button>}
+              {item.kind === 'sounds' && <button className={hub.ghost} onClick={() => previewSilly(item.id)}>▶ Hear it</button>}
+              {owned && item.kind === 'trail' && <button className={on ? hub.primary : hub.ghost} onClick={() => onEquip('trail', item.id)}>{on ? '✓ On' : 'Use'}</button>}
+              {owned && item.kind === 'sounds' && <button className={on ? hub.primary : hub.ghost} onClick={() => onEquip('soundPack', item.id)}>{on ? '✓ On' : 'Use'}</button>}
               {owned && item.kind === 'theme' && <button className={hub.ghost} onClick={() => onUseTheme(item.id.split(':')[1])}>Use it</button>}
               {owned && item.kind === 'avatar' && <span className={styles.shopDesc}>✓ Yours! Pick it in “Edit player”.</span>}
               {owned && item.kind === 'pack' && <a className={hub.primary} href={item.path} onClick={() => sfx('click')}>✓ Installed! Play →</a>}

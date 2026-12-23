@@ -23,6 +23,9 @@ import { JOKES, ghostClicks, addGhostClick } from '../hub/ghost.js'
 import { loadGallery, deletePhoto } from '../hub/gallery.js'
 import { loadMap, saveMap, FIRST_CLUE, PIECES, currentClue } from '../hub/treasureMap.js'
 import { loadIdeas, saveIdea, deleteIdea, toggleLike, loadMiniGames, saveMiniGame, deleteMiniGame, recordMiniBest } from '../hub/creations.js'
+import { BossCard, MysteryCard, CameoAlbum, MiniGameModal, FoolsLayer, MINI_GAMES } from '../hub/Fun.jsx'
+import { foolsOn, setFools, loadCameos, CAMEOS } from '../hub/fun.js'
+import funStyles from '../hub/Fun.module.css'
 import { Floaters, SeasonBanner, Ghost, CoinChip, ShopDialog, BadgeBook, PlayerCard, ThemeStudio, PetWidget, PetDialog } from '../hub/Extras.jsx'
 import { PhotoStrip, PhotoViewer, MapDialog, IdeaBox, IdeaCard, MakerDialog, MiniGameCard, NEW_MINI } from '../hub/Creations.jsx'
 import { UNLOCK_ALL } from '../shared/devUnlock.js'
@@ -475,6 +478,13 @@ export const CATEGORIES = [
     name: 'Exploration',
     games: [
       {
+        id: 'bolt-buddies',
+        title: 'Bolt Buddies',
+        description: "You're an animal kid on a brand-new random island every time you play. Chop, mine and dig for stuff, build your own town, snap together ROBOT BUDDIES that follow you and fight, scan animals and mix their parts into MONSTERS, and build a go-kart, a boat and a helicopter. Find the 5 rocket pieces hidden in a cave, on an island, in a vault with 3 secret red buttons, in the bad robots' fortress and with the Junk King, then blast off to the next island! Golden robot parts, secret animals, buried treasure, mystery buttons and portals everywhere. 1 player, 2 players on one computer, or online, as a team or a race.",
+        emoji: '🤖',
+        path: '/bolt-buddies',
+      },
+      {
         id: 'world3d',
         title: 'Skylight',
         description: 'A dusky first-person world. Gather light to fuel flight, then free the spirits you find to unlock new maps to explore.',
@@ -734,6 +744,7 @@ function HomeForPlayer({ profiles, refreshProfiles }) {
   const [toast, setToast] = useState(null)
   const [confetti, setConfetti] = useState(0)
   const [fx, setFx] = useState({ disco: false, gravity: false, flip: false })
+  const [fools, setFoolsState] = useState(foolsOn)
   const [wallet, setWallet] = useState(() => loadWallet())
   const [coinBump, setCoinBump] = useState(0)
   const [badges, setBadges] = useState(() => loadBadges())
@@ -826,6 +837,8 @@ function HomeForPlayer({ profiles, refreshProfiles }) {
       fallTimer.current = setTimeout(() => setFx(f => ({ ...f, flip: false })), 6000)
       foundSecret('flip')
     }
+    if (MINI_GAMES[id]) { setModal({ kind: 'mini', id }); foundSecret(id) }
+    if (id === 'april') { setFoolsState(f => { setFools(!f); return !f }); sfx('secret'); foundSecret('april') }
   }, [foundSecret]))
   useEffect(() => () => clearTimeout(fallTimer.current), [])
 
@@ -1069,7 +1082,7 @@ function HomeForPlayer({ profiles, refreshProfiles }) {
     frame: wallet.frame ? extras['frame_' + wallet.frame.split(':')[1]] : '',
   })
 
-  const pageClass = [styles.page, fx.disco && styles.disco, fx.gravity && styles.gravity, fx.flip && styles.flip].filter(Boolean).join(' ')
+  const pageClass = [styles.page, fx.disco && styles.disco, fx.gravity && styles.gravity, fx.flip && styles.flip, fools && funStyles.foolsPage].filter(Boolean).join(' ')
 
   return (
     <div className={pageClass} data-theme={themeCfg ? 'custom' : themeId} data-pattern={themeCfg?.pattern} style={themeCfg ? themeVars(themeCfg) : undefined}>
@@ -1110,6 +1123,7 @@ function HomeForPlayer({ profiles, refreshProfiles }) {
         <div className={styles.actions} style={{ marginTop: '0.6rem' }}>
           <button className={styles.iconBtn + ' ' + styles.iconOn} onClick={() => { sfx('click'); setModal({ kind: 'badges' }) }}>🏅<span className={styles.iconLabel}>Badges {Object.keys(badges).length}/{BADGES.length}</span></button>
           <button className={styles.iconBtn + ' ' + styles.iconOn} onClick={() => { sfx('click'); setModal({ kind: 'shop' }) }}>🛍️<span className={styles.iconLabel}>Shop</span></button>
+          <button className={styles.iconBtn + ' ' + styles.iconOn} onClick={() => { sfx('click'); setModal({ kind: 'cameos' }) }}>📸<span className={styles.iconLabel}>Cameos {Object.keys(loadCameos()).length}/{CAMEOS.length}</span></button>
           {map.started && <button className={styles.iconBtn + ' ' + styles.iconOn} onClick={() => { sfx('click'); setModal({ kind: 'map' }) }}>🗺️<span className={styles.iconLabel}>Map {map.solved ? '✓' : `${map.found}/${PIECES.length}`}</span></button>}
           <button className={`${styles.iconBtn} ${sound.music ? styles.iconOn : ''}`} onClick={() => changeSound({ ...sound, music: !sound.music })} aria-pressed={sound.music} title={sound.music ? 'Turn music off' : 'Turn music on'}>
             🎵<span className={styles.iconLabel}>{sound.music ? 'Music on' : 'Music off'}</span>
@@ -1192,6 +1206,8 @@ function HomeForPlayer({ profiles, refreshProfiles }) {
             {filter === 'All' && (
               <DailyCard today={daily.today} progress={progress} streak={dailyStreak} hint={hint} gameLink={dailyGame} celebrate={dailyPop} />
             )}
+            {filter === 'All' && <BossCard onReward={list => { grant(list); setConfetti(n => n + 1) }} />}
+            {filter === 'All' && <MysteryCard games={pool} catalog={catalog} onPlay={played} />}
 
             {filter === 'All' && gotw.game && (
               <div className={styles.gotw} style={{ '--h': hueFor(gotw.game, gotw.game.category) }} data-fall>
@@ -1394,6 +1410,9 @@ function HomeForPlayer({ profiles, refreshProfiles }) {
       {modal?.kind === 'vote' && (
         <VoteDialog games={pool} votesNext={votes[week + 1]} profile={profile} profilesById={profilesById} onVote={vote} onClose={() => setModal(null)} />
       )}
+      {modal?.kind === 'mini' && <MiniGameModal id={modal.id} onClose={() => setModal(null)} onReward={list => grant(list)} />}
+      {modal?.kind === 'cameos' && <CameoAlbum catalog={catalog} onClose={() => setModal(null)} />}
+      {fools && <FoolsLayer onOff={() => { setFools(false); setFoolsState(false); showToast('😅 April-Fools Mode off. Type it again any time!', 'info') }} />}
       {modal?.kind === 'catcher' && (
         <CatcherModal emojis={pool.map(g => g.emoji)} onClose={() => setModal(null)} />
       )}
