@@ -40,11 +40,11 @@ export const MODES = {
   derby: { name: 'Demolition derby', sub: 'Smash everyone. Last car running wins', ai: true, timer: 180 },
   police: { name: 'Police chase', sub: 'Escape the cops… or BE the cops', ai: true },
   stunt: { name: 'Stunt show', sub: 'Flips, spins and loops for points (2 minutes)', timer: 120 },
-  free: { name: 'Free roam', sub: 'Just drive. No rules, no timer', ai: true },
+  free: { name: 'Free roam', sub: 'A whole open world: city, beach, under the sea, mountains, volcano, airport. Quests, stars & more! (2 players: cruise a track)', ai: true },
 }
 const WEAPONS = { missile: '🚀', mine: '💣', oil: '🛢️', shield: '🛡️', boost: '⚡' }
 
-const FX = {
+export const FX = {
   uniforms: {
     tDiffuse: { value: null }, aspect: { value: 1 }, time: { value: 0 }, sunUV: { value: new THREE.Vector2() }, sunOn: { value: 0 },
     sunCol: { value: new THREE.Color(1, 0.9, 0.75) }, blur: { value: 0 }, hit: { value: 0 }, vignette: { value: 0.35 }, flash: { value: 0 }, boost: { value: 0 }, glitch: { value: 0 }, tint: { value: new THREE.Color(1, 1, 1) },

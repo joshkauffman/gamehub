@@ -27,7 +27,7 @@ export function startCrash(obj, { x, y, z, heading, pitch = 0, roll = 0 }, vel, 
 }
 
 // Advance a tumble; returns true when the car has come to rest (or time ran out).
-export function stepCrash(cr, dt) {
+export function stepCrash(cr, dt, W = null) {
   cr.t += dt
   const steps = 4, h = dt / steps
   const m = 1, Iinv = 1 / 1.6
@@ -37,9 +37,9 @@ export function stepCrash(cr, dt) {
     // integrate orientation
     const wq = new THREE.Quaternion(cr.w.x * h * 0.5, cr.w.y * h * 0.5, cr.w.z * h * 0.5, 0).multiply(cr.q)
     cr.q.x += wq.x; cr.q.y += wq.y; cr.q.z += wq.z; cr.q.w += wq.w; cr.q.normalize()
-    const p = project(cr.pos.x, cr.pos.z, cr.idx)
-    cr.idx = p.i
-    const ground = roadY(p.i, p.d, p.along)
+    let p = null, ground
+    if (W) ground = W.ground(cr.pos.x, cr.pos.z, cr.pos.y + 1).h
+    else { p = project(cr.pos.x, cr.pos.z, cr.idx); cr.idx = p.i; ground = roadY(p.i, p.d, p.along) }
     // corners against the ground
     let touching = false
     for (const c of cr.pts) {
@@ -71,8 +71,12 @@ export function stepCrash(cr, dt) {
     }
     if (touching) { const k = 1 - h * 1.8; cr.vel.x *= k; cr.vel.z *= k; cr.w.multiplyScalar(1 - h * 0.9) }
     // walls
-    const lim = T.WD - 1
-    if (Math.abs(p.d) > lim) {
+    if (W) {
+      const b = W.block(cr.pos.x, cr.pos.z, cr.pos.y, 1.1, 1.2)
+      if (b) { cr.pos.x -= b.nx * (b.pen > 0 ? Math.min(b.pen, 1) : 0.05); cr.pos.z -= b.nz * (b.pen > 0 ? Math.min(b.pen, 1) : 0.05); const vn = cr.vel.x * b.nx + cr.vel.z * b.nz; if (vn > 0) { cr.vel.x -= b.nx * vn * 1.4; cr.vel.z -= b.nz * vn * 1.4 } }
+    }
+    const lim = W ? 1e9 : T.WD - 1
+    if (!W && Math.abs(p.d) > lim) {
       const side = Math.sign(p.d), nx = T.LX[p.i] * side, nz = T.LZ[p.i] * side
       cr.pos.x -= nx * (Math.abs(p.d) - lim); cr.pos.z -= nz * (Math.abs(p.d) - lim)
       const vn = cr.vel.x * nx + cr.vel.z * nz

@@ -178,7 +178,7 @@ export const CATEGORIES = [
       {
         id: 'redline',
         title: 'Redline',
-        description: "Realistic-looking arcade racing for one player, two players on one screen, or online with a room code. 13 tracks, including a volcano, a space station, a glass tube under the sea, Sugar Rush candy land and the impossible 0 Dimension with loops and warp portals. 17 cars (police, rocket, hover car, tank, shopping cart, hot dog, couch, shark, glitch car…), 7 bosses including IGNIS the dragon, MEGA-BOLT the robot and the Phantom Bus, and 9 modes: race, boss battle, time trial, drift, battle with missiles and mines, demolition derby, police chase, stunt show and free roam.",
+        description: "Realistic-looking arcade racing for one player, two players on one screen, or online with a room code. 13 tracks, including a volcano, a space station, a glass tube under the sea, Sugar Rush candy land and the impossible 0 Dimension with loops and warp portals. 17 cars (police, rocket, hover car, tank, shopping cart, hot dog, couch, shark, glitch car…), 7 bosses including IGNIS the dragon, MEGA-BOLT the robot and the Phantom Bus, and 9 modes: race, boss battle, time trial, drift, battle with missiles and mines, demolition derby, police chase and stunt show. Plus FREE ROAM: one giant open world with a city, a parking garage and mall you can drive into, a beach, a glass tunnel under the sea, mountains with a ski jump, a volcano, an airport and a stunt park. Get out and walk or swim, borrow any parked car, find 51 hidden stars, and do quests, races and jumps.",
         emoji: '🏎️',
         path: '/redline',
       },

@@ -8,6 +8,8 @@ import { BOSSES } from './bosses.js'
 import { earn } from '../../hub/coins.js'
 import Garage from './Garage.jsx'
 import { hostRoom, joinRoom } from './net.js'
+import { startRoam } from './roam/roam.js'
+import RoamHud from './roam/RoamHud.jsx'
 import styles from './Redline.module.css'
 
 const KEY = 'redline-v2'
@@ -37,6 +39,9 @@ export default function Redline() {
   const holder = useRef(null)
   const game = useRef(null)
   const mini = useRef(null)
+  const bigMap = useRef(null)
+  const [toast, setToast] = useState(null)
+  const toastT = useRef(0)
   const bests = saved.current.bests || {}
 
   const set = (k, v) => setSettings(s => { const n = { ...s, [k]: v }; saved.current.settings = n; save(saved.current); return n })
@@ -60,6 +65,14 @@ export default function Redline() {
         ...base, time: og ? og.settings.time : time, weather: og ? og.settings.weather : weather, players,
         bestLap: bests[bestKey] || null, ghost: base.mode === 'trial' && players.length === 1 ? loadGhost(base.track) : null,
         online: og ? { net: og.net, me: og.me, roster: og.roster, slot: og.slot } : null,
+      }
+      if (!og && base.mode === 'free' && settings.players !== 2) {
+        game.current = startRoam(holder.current, run, {
+          onTick: h => setHud(h), minimap: () => mini.current, bigmap: () => bigMap.current, onPause: p => setPaused(p),
+          onReward: (key, coins, label) => { if (earn(key, coins) && label) { setToast(`+${coins} 🪙 ${label}`); clearTimeout(toastT.current); toastT.current = setTimeout(() => setToast(null), 3500) } },
+        })
+        setScreen('play')
+        return
       }
       game.current = startGame(holder.current, run, {
         onTick: h => setHud(h),
@@ -106,13 +119,14 @@ export default function Redline() {
           <div className={styles.loadBar}><span /></div>
         </div>
       )}
-      {screen === 'play' && hud && hud.showHud && hud.humans.map(h => (
+      {screen === 'play' && hud?.roam && <RoamHud hud={hud} mini={mini} bigMap={bigMap} toast={toast} onCloseMap={() => game.current?.closeMap?.()} />}
+      {screen === 'play' && hud && !hud.roam && hud.showHud && hud.humans.map(h => (
         <div key={h.k} className={hud.split ? (h.k ? styles.halfBottom : styles.halfTop) : styles.full}>
           <Hud hud={h} g={hud} mini={h.k === 0 ? mini : null} compact={hud.split} />
         </div>
       ))}
-      {screen === 'play' && hud && (!hud.showHud) && <canvas ref={mini} width={190} height={190} style={{ display: 'none' }} />}
-      {screen === 'play' && hud && hud.lights >= 0 && <div className={styles.lights}>{[0, 1, 2, 3, 4].map(k => <span key={k} className={k < hud.lights ? styles.lightOn : ''} />)}</div>}
+      {screen === 'play' && hud && !hud.roam && (!hud.showHud) && <canvas ref={mini} width={190} height={190} style={{ display: 'none' }} />}
+      {screen === 'play' && hud && !hud.roam && hud.lights >= 0 && <div className={styles.lights}>{[0, 1, 2, 3, 4].map(k => <span key={k} className={k < hud.lights ? styles.lightOn : ''} />)}</div>}
       {screen === 'play' && hud?.timeLeft != null && <div className={styles.timer}>{Math.floor(hud.timeLeft / 60)}:{String(hud.timeLeft % 60).padStart(2, '0')}</div>}
       {paused && screen === 'play' && (
         <div className={styles.overlay}>
@@ -121,7 +135,7 @@ export default function Redline() {
             <button className={styles.primary} onClick={() => game.current?.pause(false)}>Resume</button>
             <button onClick={() => begin(onlineGame)}>Restart</button>
             <button onClick={toMenu}>Main menu</button>
-            <Controls two={settings.players === 2} />
+            {hud?.roam ? <RoamControls /> : <Controls two={settings.players === 2} />}
           </div>
         </div>
       )}
@@ -231,6 +245,9 @@ function Menu({ settings, set, bests, bestKey, onStart, time, weather, onGarage,
           </>
         )}
 
+        {settings.mode === 'free' && !two ? (
+          <div className={styles.roamNote}>🗺️ <b>Open world!</b> Downtown with a parking garage and a mall you can drive into · Sunny Beach and a glass tunnel under the sea · Pine Forest, Mirror Lake and the Frost Peaks ski jump · the Red Desert canyon and Mount Ember volcano · Skyport airport and the Stunt Park. Get out and walk, swim, borrow any parked car, find 50 stars, do 8 quests and loads of challenges.</div>
+        ) : <>
         <div className={styles.optLabel}>Track {settings.mode === 'battle' || settings.mode === 'derby' ? <small>(Smash Bowl is made for this mode!)</small> : settings.mode === 'stunt' ? <small>(try Stunt Park!)</small> : null}</div>
         <div className={styles.cards}>
           {TRACKS.map(t => (
@@ -239,6 +256,7 @@ function Menu({ settings, set, bests, bestKey, onStart, time, weather, onGarage,
             </button>
           ))}
         </div>
+        </>}
 
         <div className={styles.optLabel}>{two ? 'Player 1 car' : 'Car'} {settings.mode === 'police' && settings.police === 'cop' && <small>(cops drive the Interceptor)</small>}</div>
         <CarCards value={settings.car} onPick={id => set('car', id)} />
@@ -343,6 +361,18 @@ function Lobby({ settings, set, customFor, onStart, onBack }) {
         </>}
         <button className={styles.back} onClick={() => { netRef.current?.close(); onBack() }}>← Back</button>
       </div>
+    </div>
+  )
+}
+
+function RoamControls() {
+  return (
+    <div className={styles.controls}>
+      <span>🚗 Driving: <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> · <kbd>Shift</kbd> nitro · <kbd>Space</kbd> handbrake · <kbd>H</kbd> horn · <kbd>R</kbd> flip your car</span>
+      <span>🚶 On foot: <kbd>W</kbd><kbd>S</kbd> walk · <kbd>A</kbd><kbd>D</kbd> turn · <kbd>Shift</kbd> run · <kbd>Space</kbd> jump / swim up</span>
+      <span><kbd>F</kbd> get out of the car / get into any parked car · <kbd>G</kbd> talk to people and start challenges · <kbd>X</kbd> give up a challenge</span>
+      <span><kbd>M</kbd> big map · <kbd>J</kbd> quest log · <kbd>C</kbd> camera · <kbd>Esc</kbd> pause</span>
+      <span>⭐ 51 hidden stars · ❗ 8 quests · 🏁 races · 📸 speed cameras · 🛫 jumps · 📦 deliveries · 🚨 smash too much and the police come!</span>
     </div>
   )
 }

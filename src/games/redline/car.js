@@ -24,7 +24,7 @@ export function createCar(pose, carId = 'gt') {
   const spec = specFor(carId)
   return {
     spec, carId,
-    x: pose.x, z: pose.z, y: roadY(pose.i, pose.d), heading: pose.heading,
+    x: pose.x, z: pose.z, y: pose.y ?? roadY(pose.i, pose.d), heading: pose.heading,
     vx: 0, vy: 0, r: 0, ax: 0, ay: 0, vy3: 0, air: false, airT: 0, roadPrev: null,
     steer: 0, gear: 1, rpm: spec.idle, shiftT: 0, limiterT: 0,
     idx: pose.i, d: pose.d, s: pose.s, surface: 'asphalt', surfL: 'asphalt', surfR: 'asphalt',
@@ -37,8 +37,8 @@ export function createCar(pose, carId = 'gt') {
 // input: { throttle, brake, steer (-1..1, left +), handbrake, shiftUp, shiftDown, nitro }
 // opts: { auto, tc, abs, assist: 'grip'|'drift'|'off', gripMul }
 export function stepCar(c, input, opts, dt) {
-  const S = c.spec, L = S.a + S.b
-  if (c.loop) return stepLoop(c, input, dt)
+  const S = c.spec, L = S.a + S.b, W = opts.world
+  if (c.loop) return c.loop.W ? stepLoopW(c, input, dt) : stepLoop(c, input, dt)
   const speed = Math.hypot(c.vx, c.vy)
 
   // ── Gearbox ──
@@ -87,10 +87,17 @@ export function stepCar(c, input, opts, dt) {
   if (c.boosting) { nitroF = S.mass * S.nitro; c.nitro = Math.max(0, c.nitro - dt / (S.nitroTime || 3.5)) }
 
   // ── Surface ──
-  const p = project(c.x, c.z, c.idx)
-  c.idx = p.i; c.d = p.d; c.s = p.s
-  const latL = p.d + S.track / 2 * 0.9, latR = p.d - S.track / 2 * 0.9
-  const sL = surfaceAt(p.i, latL), sR = surfaceAt(p.i, latR)
+  let p = null, sL, sR
+  if (W) {
+    const lx = Math.cos(c.heading) * S.track * 0.45, lz = -Math.sin(c.heading) * S.track * 0.45
+    const a = W.ground(c.x + lx, c.z + lz, c.y, opts.hover); sL = { mu: a.mu, drag: a.drag, bump: a.bump, type: a.type }
+    const b = W.ground(c.x - lx, c.z - lz, c.y, opts.hover); sR = { mu: b.mu, drag: b.drag, bump: b.bump, type: b.type }
+  } else {
+    p = project(c.x, c.z, c.idx)
+    c.idx = p.i; c.d = p.d; c.s = p.s
+    const latL = p.d + S.track / 2 * 0.9, latR = p.d - S.track / 2 * 0.9
+    sL = surfaceAt(p.i, latL); sR = surfaceAt(p.i, latR)
+  }
   const off = S.offroad
   const smu = x => x + (1 - x) * off * 0.75
   let mu = (smu(sL.mu) + smu(sR.mu)) / 2
@@ -98,7 +105,7 @@ export function stepCar(c, input, opts, dt) {
   c.surfL = sL.type; c.surfR = sR.type
   c.surface = Math.min(sL.mu, sR.mu) < 0.8 ? (sL.mu < sR.mu ? sL.type : sR.type) : (sL.type === 'curb' || sR.type === 'curb' ? 'curb' : 'asphalt')
   c.bump = Math.max(sL.bump, sR.bump) * (1 - off * 0.6)
-  mu *= T.mu * (opts.gripMul ?? 1) * c.fxGrip
+  mu *= (W ? 1 : T.mu) * (opts.gripMul ?? 1) * c.fxGrip
 
   // ── Loads ──
   const v2 = c.vx * c.vx
@@ -169,7 +176,7 @@ export function stepCar(c, input, opts, dt) {
   // ── Resistances ──
   const drag = 0.5 * 1.225 * S.cda * c.vx * Math.abs(c.vx)
   const roll = c.air ? 0 : (12 + sdrag * 16) * c.vx * (1 + sdrag * 3) + sdrag * S.mass * G * 0.35 * Math.sign(c.vx) * Math.min(1, Math.abs(c.vx)) + c.fxDrag * c.vx * S.mass
-  const gradeF = c.air ? 0 : S.mass * G * (T.grade[p.i] * Math.cos(c.heading - T.head[p.i]))
+  const gradeF = c.air ? 0 : W ? S.mass * G * (c.gradeW || 0) : S.mass * G * (T.grade[p.i] * Math.cos(c.heading - T.head[p.i]))
 
   const cs = Math.cos(c.steer), sn = Math.sin(c.steer)
   const Fx = FxR + FxF * cs - FyF * sn - drag - roll - gradeF + nitroF
@@ -211,10 +218,11 @@ export function stepCar(c, input, opts, dt) {
   c.brakeLight = brake > 0.05 ? 1 : 0
 
   // ── Barriers ──
-  const p2 = project(c.x, c.z, c.idx)
   c.hit = Math.max(0, c.hit - dt * 3)
-  const lim = T.WD - S.halfW
-  if (Math.abs(p2.d) > lim) {
+  if (W) worldWalls(c, W, opts, dt, sh, ch)
+  const p2 = W ? null : project(c.x, c.z, c.idx)
+  const lim = W ? 0 : T.WD - S.halfW
+  if (!W && Math.abs(p2.d) > lim) {
     const side = Math.sign(p2.d), i = p2.i
     const push = Math.abs(p2.d) - lim
     c.x -= T.LX[i] * side * push; c.z -= T.LZ[i] * side * push
@@ -236,17 +244,18 @@ export function stepCar(c, input, opts, dt) {
   }
 
   // ── Ride height, jumps, pitch & roll ──
-  const p3 = project(c.x, c.z, c.idx)
-  c.idx = p3.i
+  const grav = W ? (c.underwater ? 3.2 : G) : T.gravity
+  if (!W) c.idx = project(c.x, c.z, c.idx).i
   const fx = sh, fz = ch, lx = ch, lz = -sh
-  const hAt = (ox, oz) => { const q = project(c.x + ox, c.z + oz, c.idx); return roadY(q.i, q.d, q.along) }
+  const hAt = W ? (ox, oz) => W.ground(c.x + ox, c.z + oz, c.y + 0.2, opts.hover).h : (ox, oz) => { const q = project(c.x + ox, c.z + oz, c.idx); return roadY(q.i, q.d, q.along) }
   const hf = hAt(fx * 1.3, fz * 1.3), hb = hAt(-fx * 1.3, -fz * 1.3)
   const hl = hAt(lx * 0.8, lz * 0.8), hr = hAt(-lx * 0.8, -lz * 0.8)
   const road = (hf + hb + hl + hr) / 4
   const roadPitch = Math.atan2(hf - hb, 2.6), roadRoll = Math.atan2(hl - hr, 1.6)
   if (c.roadPrev == null) c.roadPrev = road
+  if (W) c.gradeW = clamp((hf - hb) / 2.6, -0.8, 0.8)
   if (c.air) {
-    c.vy3 -= T.gravity * dt; c.y += c.vy3 * dt; c.airT += dt
+    c.vy3 -= grav * dt; c.y += c.vy3 * dt; c.airT += dt
     if (opts.airControl) {
       // stunt mode: spin with steering, flip with gas/brake
       c.r += input.steer * 3.2 * dt; c.airSpin = (c.airSpin || 0) + c.r * dt
@@ -265,12 +274,12 @@ export function stepCar(c, input, opts, dt) {
     }
   } else {
     const vyRoad = (road - c.roadPrev) / dt
-    if (vyRoad < c.vy3 - T.gravity * dt * 1.6 && speed > 10 && T.jump[c.idx] + T.jump[T.wrap(c.idx - 3)] > 0) {
+    if (W ? (vyRoad < c.vy3 - 2.5 && speed > 6) || road < c.y - 0.8 : vyRoad < c.vy3 - T.gravity * dt * 1.6 && speed > 10 && T.jump[c.idx] + T.jump[T.wrap(c.idx - 3)] > 0) {
       c.air = true; c.airT = 0
-      c.vy3 = Math.max(c.vy3, 0.5)
+      c.vy3 = W ? Math.min(c.vy3, speed * 0.9) : Math.max(c.vy3, 0.5)
       c.y += c.vy3 * dt
     } else {
-      c.vy3 = clamp(vyRoad, -30, 30); c.y = road
+      c.vy3 = W ? c.vy3 + (clamp(vyRoad, -30, 30) - c.vy3) * Math.min(1, dt * 25) : clamp(vyRoad, -30, 30); c.y = road
       c.pitch = roadPitch + clamp(c.ax, -12, 12) * 0.0045
       c.roll = roadRoll + clamp(c.ay, -15, 15) * 0.004
     }
@@ -278,7 +287,12 @@ export function stepCar(c, input, opts, dt) {
   c.roadPrev = road
   c.speed = Math.hypot(c.vx, c.vy)
   // loop-the-loops: hit one fast enough and you go all the way round
-  if (!c.air) for (const Lp of T.loops) {
+  if (W && !c.air) for (const Lp of W.loops) {
+    const dx = c.x - Lp.x, dz = c.z - Lp.z
+    if (dx * dx + dz * dz < 16 && c.vx > 14 && Math.cos(c.heading - Lp.heading) > 0.8 && c.loopCool !== Lp) { c.loop = { W: true, L: Lp, th: 0, v: c.vx }; c.loopCool = Lp; c.events.push({ type: 'loopStart' }); break }
+    if (c.loopCool === Lp && dx * dx + dz * dz > 900) c.loopCool = null
+  }
+  if (!W && !c.air) for (const Lp of T.loops) {
     const di = c.idx - Lp.i0
     if (di >= -1 && di <= 1 && c.vx > 15 && Math.abs(c.d) < T.RH - 1 && Math.cos(c.heading - T.head[Lp.i0]) > 0.7 && c.loopCool !== Lp) {
       c.loop = { L: Lp, th: 0, v: c.vx, d0: c.d }; c.loopCool = Lp; c.events.push({ type: 'loopStart' }); break
@@ -300,6 +314,46 @@ function stepLoop(c, input, dt) {
   c.x = p.x; c.y = p.y; c.z = p.z; c.heading = p.heading; c.pitch = done ? 0 : Math.min(Lp.th, Math.PI * 2); c.roll = 0
   c.vy = 0; c.r = 0; c.vx = Lp.v; c.wheelRot += v / S.wheelR * dt; c.speed = v; c.air = false
   if (done) { c.loop = null; c.roadPrev = null; c.vy3 = 0; const q = project(c.x, c.z, c.idx); c.idx = q.i; c.d = q.d; c.s = q.s; c.y = roadY(q.i, q.d); c.events.push({ type: 'loop' }) }
+  return c
+}
+
+// walls, buildings, trees and cliffs in the open world
+function worldWalls(c, W, opts, dt, sh, ch) {
+  const S = c.spec, r = S.halfW + 0.1, len = (S.a + S.b) / 2 + 0.5
+  for (const k of [1, -1, 0]) {
+    const b = W.block(c.x + sh * len * k, c.z + ch * len * k, c.y, r, 1.3)
+    if (!b) continue
+    const nx = b.nx, nz = b.nz
+    const wvx = c.vx * sh + c.vy * ch, wvz = c.vx * ch - c.vy * sh
+    const vn = wvx * nx + wvz * nz
+    const push = b.pen > 0 ? Math.min(b.pen, 1.5) : Math.max(0, vn * dt) + 0.03
+    c.x -= nx * push; c.z -= nz * push
+    if (vn > 0) {
+      const tvx = wvx - vn * nx, tvz = wvz - vn * nz
+      const scrape = Math.max(0.6, 1 - vn * 0.04)
+      const nwx = tvx * scrape - vn * nx * 0.25, nwz = tvz * scrape - vn * nz * 0.25
+      c.vx = nwx * sh + nwz * ch; c.vy = nwx * ch - nwz * sh
+      c.r *= 0.4
+      c.hit = Math.min(1, Math.max(c.hit, vn / 15))
+      if (vn > S.crashV * (opts.crashMul || 1)) c.events.push({ type: 'crash', cause: 'wall', strength: vn, nx, nz, solid: b.solid })
+      else if (vn > 4) c.events.push({ type: 'scrape', strength: vn, solid: b.solid })
+    }
+  }
+}
+
+function stepLoopW(c, input, dt) {
+  const Lp = c.loop, L = Lp.L, S = c.spec
+  const h = L.r * (1 - Math.cos(Lp.th))
+  const v = Math.max(9, Math.sqrt(Math.max(0, Lp.v * Lp.v - 2 * 9.81 * h * 0.35))) + (input.nitro && c.nitro > 0 ? 6 : 0)
+  if (input.nitro && c.nitro > 0) c.nitro = Math.max(0, c.nitro - dt / (S.nitroTime || 3.5))
+  Lp.th += v / L.r * dt
+  const th = Math.min(Lp.th, Math.PI * 2), done = Lp.th >= Math.PI * 2
+  const fx = Math.sin(L.heading), fz = Math.cos(L.heading), lx = Math.cos(L.heading), lz = -Math.sin(L.heading)
+  const f = L.r * Math.sin(th), side = L.shift * th / (Math.PI * 2)
+  c.x = L.x + fx * f + lx * side; c.z = L.z + fz * f + lz * side; c.y = L.y + L.r * (1 - Math.cos(th))
+  c.heading = L.heading; c.pitch = done ? 0 : th; c.roll = 0
+  c.vy = 0; c.r = 0; c.vx = Lp.v; c.wheelRot += v / S.wheelR * dt; c.speed = v; c.air = false
+  if (done) { c.loop = null; c.roadPrev = null; c.vy3 = 0; c.y = L.y; c.events.push({ type: 'loop' }) }
   return c
 }
 

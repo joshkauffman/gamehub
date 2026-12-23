@@ -173,7 +173,7 @@ export function addNeon(car, c) {
     for (const sx of [1, -1]) { const t = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, len * 0.62, 8), m); t.rotation.x = Math.PI / 2; t.position.set(sx * info.w * 0.4, 0.2 + lift, mid); car.add(t) }
     for (const z of [u.zFront - 0.35, u.zRear + 0.35]) { const t = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, info.w * 0.7, 8), m); t.rotation.z = Math.PI / 2; t.position.set(0, 0.2 + lift, z); car.add(t) }
   }
-  if (c.rimGlow) {
+  if (c.rimGlow && u.wheelR) {
     const m = mk()
     for (const w of u.wheels) { const r = new THREE.Mesh(new THREE.TorusGeometry(u.wheelR * 0.7, 0.012, 8, 40), m); r.rotation.y = Math.PI / 2; r.position.x = 0.12; w.userData.spin.add(r) }
   }
