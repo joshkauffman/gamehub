@@ -3,6 +3,7 @@
 // middle of the wheelbase.
 import * as THREE from 'three'
 import { carbonTexture, leatherTexture } from './textures.js'
+import { withDefaults, paintMaterial, glassMaterial, applyLivery, addNeon, rimColorHex, HEADS } from './custom.js'
 
 export const LAYER = { WORLD: 0, BODY: 1, GLASS: 2, COCKPIT: 3 }
 export const EYE = new THREE.Vector3(0.37, 1.075, -0.36)
@@ -99,7 +100,7 @@ function mats() {
   return sharedMats
 }
 
-function makeWheel(R, width, M, chunky) {
+function makeWheel(R, width, M, chunky, style = 'sport', rimMat = null) {
   const w = new THREE.Group()
   const spin = new THREE.Group(); w.add(spin)
   const rimR = chunky ? R * 0.55 : R * 0.73, half = width / 2
@@ -120,15 +121,21 @@ function makeWheel(R, width, M, chunky) {
   }
   const barrel = new THREE.Mesh(new THREE.CylinderGeometry(rimR, rimR, half * 1.8, 32, 1, true), M.rimInner)
   barrel.rotation.z = Math.PI / 2; spin.add(barrel)
-  const lip = new THREE.Mesh(new THREE.TorusGeometry(rimR - 0.01, 0.012, 8, 40), M.rim)
+  const RM = rimMat || (chunky ? M.rimDark : M.rim)
+  const lip = new THREE.Mesh(new THREE.TorusGeometry(rimR - 0.01, 0.012, 8, 40), rimMat || M.rim)
   lip.rotation.y = Math.PI / 2; lip.position.x = half * 0.85; spin.add(lip)
-  for (let k = 0; k < 5; k++) {
-    const sp = new THREE.Mesh(new THREE.BoxGeometry(0.035, rimR * 0.95, rimR * 0.22), chunky ? M.rimDark : M.rim)
-    sp.geometry.translate(0, rimR * 0.47, 0)
-    sp.position.x = half * 0.75; sp.rotation.x = (k / 5) * Math.PI * 2
-    spin.add(sp)
+  const spokes = (n, w, twist = 0, len = 0.95) => {
+    const geo = new THREE.BoxGeometry(0.03, rimR * len, w); geo.translate(0, rimR * len / 2, 0)
+    for (let k = 0; k < n; k++) { const sp = new THREE.Mesh(geo, RM); sp.position.x = half * 0.75; sp.rotation.x = (k / n) * Math.PI * 2; sp.rotation.y = twist; spin.add(sp) }
   }
-  const hub = new THREE.Mesh(new THREE.CylinderGeometry(rimR * 0.25, rimR * 0.28, 0.06, 16), M.rim)
+  if (style === 'multi') spokes(10, rimR * 0.1)
+  else if (style === 'mesh') { spokes(16, rimR * 0.06); const ring = new THREE.Mesh(new THREE.TorusGeometry(rimR * 0.55, 0.01, 6, 32), RM); ring.rotation.y = Math.PI / 2; ring.position.x = half * 0.78; spin.add(ring) }
+  else if (style === 'turbine') spokes(12, rimR * 0.32, 0.7, 0.92)
+  else if (style === 'dish') {
+    const d = new THREE.Mesh(new THREE.CylinderGeometry(rimR * 0.96, rimR * 0.96, 0.02, 32), RM); d.rotation.z = Math.PI / 2; d.position.x = half * 0.72; spin.add(d)
+    for (let k = 0; k < 6; k++) { const h = new THREE.Mesh(new THREE.CircleGeometry(rimR * 0.13, 14), M.rimInner); const a = k / 6 * Math.PI * 2; h.position.set(half * 0.74, Math.cos(a) * rimR * 0.6, Math.sin(a) * rimR * 0.6); h.rotation.y = Math.PI / 2; spin.add(h) }
+  } else spokes(5, rimR * 0.22)
+  const hub = new THREE.Mesh(new THREE.CylinderGeometry(rimR * 0.25, rimR * 0.28, 0.06, 16), RM)
   hub.rotation.z = Math.PI / 2; hub.position.x = half * 0.8; spin.add(hub)
   if (!chunky) {
     const disc = new THREE.Mesh(new THREE.CylinderGeometry(rimR * 0.78, rimR * 0.78, 0.03, 32), M.disc)
@@ -140,22 +147,24 @@ function makeWheel(R, width, M, chunky) {
   return w
 }
 
-export function buildCar(color, { player = false, model = 'gt', glow = null } = {}) {
+export function buildCar(color, { player = false, model = 'gt', glow = null, custom = null } = {}) {
+  const C = custom ? withDefaults(custom) : null
   const info = modelInfo(model)
   const M = mats()
   const car = new THREE.Group()
   const body = new THREE.Group() // everything above the wheels (raised on the truck)
   body.position.y = (info.lift || 0) + (info.ride || 0)
   car.add(body)
-  const paint = new THREE.MeshPhysicalMaterial({ color, metalness: 0.55, roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.04, envMapIntensity: 1.1 })
-  if (glow) { paint.emissive = new THREE.Color(glow); paint.emissiveIntensity = 0.35 }
+  const paint = C ? paintMaterial(C, glow) : new THREE.MeshPhysicalMaterial({ color, metalness: 0.55, roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.04, envMapIntensity: 1.1 })
+  if (!C && glow) { paint.emissive = new THREE.Color(glow); paint.emissiveIntensity = 0.35 }
+  const belts = [], mirrorCaps = [], wingMeshes = []
   const [wf, wr, wR, wX] = info.wheels
   const arches = info.noArches ? null : [{ z: wr, r: wR + 0.065, y: wR }, { z: wf, r: wR + 0.065, y: wR }]
 
   const lowerMesh = new THREE.Mesh(extrudeSide(shapeFrom(info.lower, arches), info.w, 0.14, true), paint)
   lowerMesh.castShadow = true; lowerMesh.receiveShadow = true
   body.add(lowerMesh)
-  const cabin = new THREE.Mesh(extrudeSide(shapeFrom(info.gh), info.cabinW, 0.16, true), M.glass)
+  const cabin = new THREE.Mesh(extrudeSide(shapeFrom(info.gh), info.cabinW, 0.16, true), C ? glassMaterial(C) : M.glass)
   cabin.castShadow = true
   body.add(cabin)
   // painted roof panel + A-pillar strips so the greenhouse doesn't read as one black blob
@@ -168,7 +177,7 @@ export function buildCar(color, { player = false, model = 'gt', glow = null } = 
   for (const sx of [1, -1]) {
     const beltZ0 = ghPts[0][0] + 0.1, beltZ1 = ghPts[3][4] - 0.1
     const belt = new THREE.Mesh(new THREE.BoxGeometry(0.015, 0.018, beltZ1 - beltZ0), M.chrome)
-    belt.position.set(sx * info.cabinW / 2 * 0.98, ghPts[0][1] + 0.02, (beltZ0 + beltZ1) / 2); body.add(belt)
+    belt.position.set(sx * info.cabinW / 2 * 0.98, ghPts[0][1] + 0.02, (beltZ0 + beltZ1) / 2); body.add(belt); belts.push(belt)
     // door seam
     const seam = new THREE.Mesh(new THREE.BoxGeometry(0.008, 0.5, 0.012), M.trim)
     seam.position.set(sx * info.w / 2 * 0.93, ghPts[0][1] - 0.32, ghPts[3][4] - 0.05); body.add(seam)
@@ -187,18 +196,18 @@ export function buildCar(color, { player = false, model = 'gt', glow = null } = 
     exhausts.push(ex)
   }
   // wings & extras
-  const wing = info.wing
+  const wing = C && C.wing !== 'stock' ? C.wing : info.wing
   if (wing === 'gt' || wing === 'big') {
     const span = wing === 'big' ? 1.85 : 1.7, hgt = wing === 'big' ? 1.25 : 1.18
-    const wm = new THREE.Mesh(new THREE.BoxGeometry(span, 0.03, wing === 'big' ? 0.38 : 0.3), M.carbon); wm.position.set(0, hgt, zRear + 0.25); wm.rotation.x = 0.12; body.add(wm)
+    const wm = new THREE.Mesh(new THREE.BoxGeometry(span, 0.03, wing === 'big' ? 0.38 : 0.3), M.carbon); wm.position.set(0, hgt, zRear + 0.25); wm.rotation.x = 0.12; body.add(wm); wingMeshes.push(wm)
     for (const sx of [1, -1]) {
       const st = new THREE.Mesh(new THREE.BoxGeometry(0.03, hgt - 0.92, 0.14), M.carbon); st.position.set(sx * 0.55, (hgt + 0.92) / 2, zRear + 0.27); body.add(st)
       const ep = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.2, 0.42), M.carbon); ep.position.set(sx * span / 2, hgt + 0.01, zRear + 0.25); body.add(ep)
     }
   } else if (wing === 'rally') {
-    const wm = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.04, 0.32), paint); wm.position.set(0, info.roof - 0.02, zRear + 0.2); wm.rotation.x = 0.25; body.add(wm)
+    const wm = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.04, 0.32), paint); wm.position.set(0, info.roof - 0.02, ghPts[0][0] + 0.05); wm.rotation.x = 0.25; body.add(wm); wingMeshes.push(wm)
   } else if (wing === 'duck' || wing === 'lip') {
-    const wm = new THREE.Mesh(new THREE.BoxGeometry(info.w * 0.85, 0.05, 0.14), paint); wm.position.set(0, (wing === 'lip' ? info.roof : 1.0) + 0.02, wing === 'lip' ? ghPts[0][0] + 0.1 : zRear + 0.15); wm.rotation.x = 0.4; body.add(wm)
+    const wm = new THREE.Mesh(new THREE.BoxGeometry(info.w * 0.85, 0.05, 0.14), paint); wm.position.set(0, (wing === 'lip' ? info.roof : 1.0) + 0.02, wing === 'lip' ? ghPts[0][0] + 0.1 : zRear + 0.15); wm.rotation.x = 0.4; body.add(wm); wingMeshes.push(wm)
   }
   const ex = info.extras || []
   if (ex.includes('scoop')) { const s = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.1, 0.4), M.trim); s.position.set(0, info.roof + 0.05, -0.5); body.add(s) }
@@ -228,7 +237,7 @@ export function buildCar(color, { player = false, model = 'gt', glow = null } = 
   if (ex.includes('bed')) { const bd = new THREE.Mesh(new THREE.BoxGeometry(info.w * 0.86, 0.06, 1.3), M.trim); bd.position.set(0, 0.97, -1.7); body.add(bd) }
 
   const grille = new THREE.Mesh(new THREE.BoxGeometry(info.w * 0.55, 0.14, 0.05), M.trim); grille.position.set(0, 0.42, zFront - 0.01); body.add(grille)
-  const headMat = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfff3dd, emissiveIntensity: 0.6, roughness: 0.1 })
+  const headMat = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: C ? (HEADS.find(h => h[0] === C.head)?.[2] ?? 0xfff3dd) : 0xfff3dd, emissiveIntensity: C ? 1.2 : 0.6, roughness: 0.1 })
   const tailMat = new THREE.MeshStandardMaterial({ color: 0x400000, emissive: 0xff1010, emissiveIntensity: 0.5, roughness: 0.2 })
   for (const sx of [1, -1]) {
     const hl = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.07, 0.14), headMat); hl.position.set(sx * info.w * 0.3, 0.64, zFront - 0.14); hl.rotation.x = -0.5; body.add(hl)
@@ -237,7 +246,7 @@ export function buildCar(color, { player = false, model = 'gt', glow = null } = 
   const tl = new THREE.Mesh(new THREE.BoxGeometry(info.w * 0.8, 0.05, 0.04), tailMat); tl.position.set(0, 0.8, zRear + 0.02); body.add(tl)
   for (const sx of [1, -1]) {
     const arm = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.025, 0.05), paint); arm.position.set(sx * (info.w / 2 - 0.08), ghPts[0][1] + 0.05, ghPts[3][4] - 0.32); body.add(arm)
-    const m = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 10), paint); m.scale.set(0.05, 0.065, 0.11); m.position.set(sx * (info.w / 2), ghPts[0][1] + 0.08, ghPts[3][4] - 0.34); body.add(m)
+    const m = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 10), paint); m.scale.set(0.05, 0.065, 0.11); m.position.set(sx * (info.w / 2), ghPts[0][1] + 0.08, ghPts[3][4] - 0.34); body.add(m); mirrorCaps.push(m)
   }
   const under = new THREE.Mesh(new THREE.BoxGeometry(info.w * 0.85, 0.3, (zFront - zRear) * 0.92), M.trim); under.position.set(0, 0.35, (zFront + zRear) / 2); body.add(under)
 
@@ -252,8 +261,9 @@ export function buildCar(color, { player = false, model = 'gt', glow = null } = 
     for (const z of [wf, wr]) { const ax = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, wX * 2, 10), axleM); ax.rotation.z = Math.PI / 2; ax.position.set(0, wR, z); car.add(ax) }
   }
 
+  const rimMat = C ? (C.rimColor === 'neon' ? new THREE.MeshStandardMaterial({ color: C.neonColor, emissive: C.neonColor, emissiveIntensity: 1.5, metalness: 0.6, roughness: 0.3 }) : new THREE.MeshStandardMaterial({ color: rimColorHex(C), metalness: C.rimColor === 'white' ? 0.3 : 0.95, roughness: C.rimColor === 'black' ? 0.4 : 0.22 })) : null
   const wheels = [[wX, wf, true], [-wX, wf, true], [wX + 0.01, wr, false], [-wX - 0.01, wr, false]].map(([x, z, front]) => {
-    const w = makeWheel(wR, info.lift ? 0.7 : 0.27, M, !!info.lift)
+    const w = makeWheel(wR, info.lift ? 0.7 : 0.27, M, !!info.lift, C ? C.rims : 'sport', rimMat)
     w.position.set(x, wR + (info.ride || 0), z)
     if (x < 0) w.rotation.y = Math.PI
     w.userData.front = front; w.userData.side = Math.sign(x)
@@ -266,7 +276,10 @@ export function buildCar(color, { player = false, model = 'gt', glow = null } = 
   cs.rotation.x = -Math.PI / 2; cs.position.y = 0.03; cs.renderOrder = 1
   car.add(cs)
 
+  car.userData = { wheels, tailMat, headMat, paint, cabin, body, lower: lowerMesh, roof, belts, mirrorCaps, wingMeshes, exhausts, info, zRear, zFront, wheelR: wR, decals: [], custom: C }
+  if (C) { applyLivery(car, C); addNeon(car, C) }
   car.traverse(o => { if (o.isMesh && o !== cabin) o.layers.set(player ? LAYER.BODY : LAYER.WORLD) })
+  if (car.userData.neon?.ground) car.userData.neon.ground.layers.set(LAYER.WORLD)
   cabin.layers.set(player ? LAYER.GLASS : LAYER.WORLD)
   if (player) {
     // the cockpit view swaps the full body for just the bonnet, wings and mirrors
@@ -289,7 +302,6 @@ export function buildCar(color, { player = false, model = 'gt', glow = null } = 
     shell.traverse(o => { if (o.isMesh) { o.layers.set(LAYER.COCKPIT); o.receiveShadow = true } })
     car.add(shell)
   }
-  car.userData = { ...car.userData, wheels, tailMat, headMat, paint, cabin, body, lower: lowerMesh, exhausts, info, zRear, zFront, wingParts: [] }
   // eye height for this body
   car.userData.eyeLift = (info.lift || 0) + (info.ride || 0) + (info.roof - 1.27)
   return car

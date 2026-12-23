@@ -20,6 +20,7 @@ import { startCrash, stepCrash } from './crash.js'
 import { createWeather, buildNightSky } from './weather.js'
 import { clamp } from './noise.js'
 import { carById as carInfo } from './cars.js'
+import { withDefaults, randomCustom, animateNeon, flameHex, smokeHex } from './custom.js'
 
 export const TIMES = {
   morning: { label: 'Morning', elev: 13, azim: 115, turbidity: 5, rayleigh: 1.4, mie: 0.004, sun: 0xffe4c4, sunI: 2.6, hemi: 0.35, fog: 0xbfc9d3, fogD: 0.00011, exposure: 0.62, cloud: 0xfff2e6 },
@@ -159,7 +160,7 @@ export function startGame(container, settings, cb) {
   if (weather !== 'clear') world.clouds.material.opacity = 1
   if (weather === 'rain') { world.roadMat.roughness = 0.42; world.roadMat.color.setScalar(0.62); world.roadMat.envMapIntensity = 1.6 }
   if (weather === 'snow') { world.roadMat.color.setRGB(1.1, 1.12, 1.18) }
-  for (const g of world.glows) g.material.opacity = night ? 1 : 0
+  for (const g of world.glows) g.material.opacity = night ? 0.55 : 0
   const fx = new THREE.Group(); scene.add(fx)
   const wx = createWeather(scene, weather)
 
@@ -170,7 +171,8 @@ export function startGame(container, settings, cb) {
   const player = createCar(gridSlot(playerSlot), carId)
   if (mode === 'trial' || mode === 'drift') { const g = gridSlot(0); player.x = g.x - T.LX[g.i] * g.d; player.z = g.z - T.LZ[g.i] * g.d; player.d = 0 }
   player.shield = 0; player.ghostT = 0; player.webT = 0; player.fxGripT = 0; player.fxCapT = 0
-  const playerMesh = buildCar(settings.color, { player: true, model: carById(carId) })
+  const custom = withDefaults({ paint: settings.color, ...(settings.custom || {}) })
+  const playerMesh = buildCar(custom.paint, { player: true, model: carById(carId), custom })
   scene.add(playerMesh)
   const cockpit = buildCockpit()
   const eyeLift = playerMesh.userData.eyeLift
@@ -179,7 +181,13 @@ export function startGame(container, settings, cb) {
   const ais = []
   if (mode === 'race') for (let k = 0; k < 5; k++) ais.push(createAI(k, settings.difficulty))
   if (mode === 'boss') { ais.push(createBoss(settings.boss || 'truck', 0, settings.difficulty)); for (let k = 1; k < 3; k++) ais.push(createAI(k, settings.difficulty)) }
-  const meshFor = a => a.boss ? buildBoss(a.boss) : a.minion ? buildMinion() : buildCar(a.color, { model: a.model })
+  const meshFor = a => {
+    if (a.boss) return buildBoss(a.boss)
+    if (a.minion) return buildMinion()
+    // rivals get their own random paint jobs (neon always on at night)
+    const rc = randomCustom({ paint: a.color }); rc.paint = a.color; if (night) rc.neon = true
+    return buildCar(a.color, { model: a.model, custom: rc })
+  }
   const aiMesh = new Map()
   for (const a of ais) { const m = meshFor(a); scene.add(m); aiMesh.set(a, m) }
   const boss = ais.find(a => a.boss)
@@ -192,7 +200,7 @@ export function startGame(container, settings, cb) {
   const headlights = []
   if (night || T.tunnel.some(Boolean)) {
     for (const sx of [0.55, -0.55]) {
-      const sl = new THREE.SpotLight(0xfff2dc, night ? 2600 : 900, 170, 0.5, 0.55, 2)
+      const sl = new THREE.SpotLight(0xfff2dc, night ? 420 : 160, 150, 0.4, 0.6, 1.6)
       sl.position.set(sx, 0.7 + eyeLift * 0.6, 2.1); sl.target.position.set(sx * 2, 0, 40)
       if (sx > 0 && quality === 'high') { sl.castShadow = true; sl.shadow.mapSize.set(1024, 1024); sl.shadow.bias = -0.0005 }
       playerMesh.add(sl, sl.target); headlights.push(sl)
@@ -504,7 +512,7 @@ export function startGame(container, settings, cb) {
     // dent where it hit (local frame: +x left, +z forward)
     const lx = nx * ch - nz * sh, lz = nx * sh + nz * ch
     crumple(playerMesh, new THREE.Vector3(clamp(lx * 1.2, -1, 1), 0.7, clamp(lz * 2.5, -2.2, 2.2) || 2.0), strength)
-    spawnDebris(new THREE.Vector3(player.x, player.y + 0.6, player.z), settings.color)
+    spawnDebris(new THREE.Vector3(player.x, player.y + 0.6, player.z), custom.paint)
     audio?.crash(1)
     camState.shake = 0.35; camState.crashAng = Math.atan2(camera.position.z - player.z, camera.position.x - player.x); camState.pos.copy(camera.position)
     race.slowmo = 1.4
@@ -740,6 +748,8 @@ export function startGame(container, settings, cb) {
       m.visible = !(a.ghostT > 0 && Math.floor(race.t * 10) % 2)
       if (a.boss === 'rival' && !a.crash && frame % 2 === 0) fire(a.x, a.y + 0.6, a.z, 1.4, 0x40e8ff)
     }
+    animateNeon(playerMesh, race.t)
+    for (const m of aiMesh.values()) animateNeon(m, race.t)
     cockpit.wheel.rotation.z = -player.steer * 9
     if (view === 0 && frame % 2 === 0) poseArms(cockpit)
     for (const w of cockpit.wipers) { w.visible = weather === 'rain'; w.rotation.z = (Math.sin(race.t * 2.6) * 0.5 + 0.5) * 1.6 }
@@ -892,13 +902,13 @@ export function startGame(container, settings, cb) {
           skidGeo.attributes.position.needsUpdate = true
           skidGeo.setDrawRange(0, Math.min(skidN, SKID) * 6)
         } else if (!prev) skidLast[k] = cur
-        if (rear && Math.random() < strong * dt * 40) puff(wheelWorld.x, y + 0.3, wheelWorld.z, 0xdddddd, 1.2, 1.6)
+        if (rear && Math.random() < strong * dt * 40) puff(wheelWorld.x, y + 0.3, wheelWorld.z, smokeHex(custom, race.t), 1.2, 1.6)
       } else skidLast[k] = null
       if ((offroad || weather === 'snow' || T.def.theme === 'desert') && sp > 4 && rear && Math.random() < dt * sp * (offroad ? 0.8 : 0.25)) puff(wheelWorld.x, y + 0.4, wheelWorld.z, dust, 1.0, 1.2)
       if (weather === 'rain' && sp > 10 && rear && Math.random() < dt * sp * 0.6) puff(wheelWorld.x, y + 0.3, wheelWorld.z, 0xb8c0c8, 1.4, 0.7)
     })
     // nitro flames from the exhausts
-    if (player.boosting && !player.crash) for (const ex of playerMesh.userData.exhausts) { ex.getWorldPosition(wheelWorld); fire(wheelWorld.x, wheelWorld.y, wheelWorld.z, 1.1, 0x66aaff) }
+    if (player.boosting && !player.crash) for (const ex of playerMesh.userData.exhausts) { ex.getWorldPosition(wheelWorld); fire(wheelWorld.x, wheelWorld.y, wheelWorld.z, 1.1, flameHex(custom, race.t)) }
     const step = (p, grav) => {
       if (!p.s.visible) return
       p.life += dt

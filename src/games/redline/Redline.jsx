@@ -7,6 +7,7 @@ import { CARS } from './cars.js'
 import { BOSSES } from './bosses.js'
 import { LAPS } from './track.js'
 import { earn } from '../../hub/coins.js'
+import Garage from './Garage.jsx'
 import styles from './Redline.module.css'
 
 const KEY = 'redline-v2'
@@ -15,12 +16,6 @@ const save = (v) => { try { localStorage.setItem(KEY, JSON.stringify(v)) } catch
 const ghostKey = t => `redline-ghost-${t}`
 const loadGhost = t => { try { return JSON.parse(localStorage.getItem(ghostKey(t))) } catch { return null } }
 
-const COLORS = [
-  { id: 'rosso', label: 'Race red', hex: 0xb3110e }, { id: 'silver', label: 'Silver', hex: 0xa9adb1 },
-  { id: 'blue', label: 'Deep blue', hex: 0x173a7a }, { id: 'orange', label: 'Papaya', hex: 0xe8661a },
-  { id: 'green', label: 'Racing green', hex: 0x123d26 }, { id: 'white', label: 'White', hex: 0xe8e8e4 },
-  { id: 'purple', label: 'Purple', hex: 0x5a1f9a }, { id: 'yellow', label: 'Yellow', hex: 0xf2c230 },
-]
 const MODES = [['race', 'Race', `${LAPS} laps vs 5 rivals`], ['boss', 'Boss battle', 'Beat a boss car + 2 rivals'], ['trial', 'Time trial', 'Race your ghost'], ['drift', 'Drift attack', '2 laps, score points']]
 const DEFAULTS = { track: 'park', car: 'gt', mode: 'race', boss: 'truck', time: 'auto', weather: 'auto', difficulty: 'medium', transmission: 'auto', tc: true, abs: true, assist: 'drift', quality: 'high', color: 'rosso', view: 0 }
 
@@ -43,12 +38,16 @@ export default function Redline() {
   const time = settings.time === 'auto' ? trackDef.time : settings.time
   const weather = settings.weather === 'auto' ? trackDef.weather : settings.weather
   const bestKey = `${settings.track}-${settings.car}`
+  const [customs, setCustoms] = useState(saved.current.custom || {})
+  const carDef = CARS.find(c => c.id === settings.car) || CARS[0]
+  const customFor = id => customs[id] || { paint: (CARS.find(c => c.id === id) || CARS[0]).color }
+  const setCustom = (id, v) => setCustoms(cs => { const n = { ...cs, [id]: v }; saved.current.custom = n; save(saved.current); return n })
 
   useEffect(() => {
     if (screen !== 'loading') return
     const t = setTimeout(() => {
-      const color = COLORS.find(c => c.id === settings.color)?.hex ?? 0xb3110e
-      game.current = startGame(holder.current, { ...settings, time, weather, color, bestLap: bests[bestKey] || null, ghost: settings.mode === 'trial' ? loadGhost(settings.track) : null }, {
+      const cust = customFor(settings.car)
+      game.current = startGame(holder.current, { ...settings, time, weather, color: cust.paint ?? carDef.color, custom: cust, bestLap: bests[bestKey] || null, ghost: settings.mode === 'trial' ? loadGhost(settings.track) : null }, {
         onTick: h => setHud({ ...h }),
         minimap: () => mini.current,
         onPause: p => setPaused(p),
@@ -81,7 +80,8 @@ export default function Redline() {
   return (
     <div className={styles.root} onPointerDown={() => game.current?.resumeAudio()}>
       <div ref={holder} className={styles.canvasHolder} style={{ display: playing ? 'block' : 'none' }} />
-      {screen === 'menu' && <Menu settings={settings} set={set} bests={bests} bestKey={bestKey} onStart={begin} time={time} weather={weather} />}
+      {screen === 'menu' && <Menu settings={settings} set={set} bests={bests} bestKey={bestKey} onStart={begin} time={time} weather={weather} onGarage={() => setScreen('garage')} />}
+      {screen === 'garage' && <Garage carId={settings.car} setCar={id => set('car', id)} value={customFor(settings.car)} onChange={v => setCustom(settings.car, v)} onDone={() => setScreen('menu')} />}
       {screen === 'loading' && (
         <div className={styles.loading}>
           <div className={styles.loadTitle}>REDLINE</div>
@@ -152,7 +152,7 @@ const TRACK_ICON = { park: '🏁', city: '🌃', mountain: '🏔️', desert: '�
 const CAR_ICON = { gt: '🏎️', super: '🚀', rally: '🚙', muscle: '💪', truck: '🛻', hyper: '⚡', hatch: '🐝' }
 const BOSS_ICON = { truck: '🛻', tank: '💣', rival: '👻', spider: '🕷️' }
 
-function Menu({ settings, set, bests, bestKey, onStart, time, weather }) {
+function Menu({ settings, set, bests, bestKey, onStart, time, weather, onGarage }) {
   const best = bests[bestKey]
   const car = CARS.find(c => c.id === settings.car) || CARS[0]
   return (
@@ -185,6 +185,8 @@ function Menu({ settings, set, bests, bestKey, onStart, time, weather }) {
           ))}
         </div>
 
+        <button className={styles.garageBtn} onClick={onGarage}>🎨 Customize the {car.name} in the Garage: neon, paint, flames, rims, spoilers…</button>
+
         <div className={styles.optLabel}>Mode</div>
         <div className={styles.cards}>
           {MODES.map(([id, name, sub]) => (
@@ -213,12 +215,6 @@ function Menu({ settings, set, bests, bestKey, onStart, time, weather }) {
             <Opt label="Weather" value={settings.weather} onChange={v => set('weather', v)} options={[['auto', 'Track default'], ...Object.entries(WEATHERS)]} />
             {(settings.mode === 'race' || settings.mode === 'boss') && <Opt label="Opponents" value={settings.difficulty} onChange={v => set('difficulty', v)} options={[['easy', 'Easy'], ['medium', 'Medium'], ['hard', 'Hard']]} />}
             <Opt label="Camera" value={settings.view} onChange={v => set('view', v)} options={[[0, 'Cockpit'], [1, 'Bonnet'], [2, 'Chase']]} />
-            <div className={styles.opt}>
-              <div className={styles.optLabel}>Paint</div>
-              <div className={styles.swatches}>
-                {COLORS.map(c => <button key={c.id} title={c.label} className={settings.color === c.id ? styles.swOn : ''} style={{ background: '#' + c.hex.toString(16).padStart(6, '0') }} onClick={() => set('color', c.id)} />)}
-              </div>
-            </div>
           </div>
           <div>
             <Opt label="Driving help" value={settings.assist} onChange={v => set('assist', v)} options={[['drift', 'Drift assist'], ['grip', 'Grip assist'], ['off', 'Off (sim)']]} />

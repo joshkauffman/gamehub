@@ -324,7 +324,7 @@ function buildWalls(group, style, night) {
     // reflector posts on the outer edge
     return
   }
-  const colors = { concrete: 0xffffff, city: 0xd8d8d0, rock: 0xb07450, snowbank: 0xf4f8ff, stone: 0xc8b48a }
+  const colors = { concrete: 0xffffff, city: 0x8c8c88, rock: 0xb07450, snowbank: 0xf4f8ff, stone: 0xc8b48a }
   const wallTex = TX.concreteTexture()
   const wallMat = new THREE.MeshStandardMaterial({ map: style === 'snowbank' ? null : wallTex, color: colors[style] ?? 0xffffff, roughness: style === 'snowbank' ? 0.6 : 0.9, side: THREE.DoubleSide })
   const h = style === 'rock' ? 1.6 : style === 'snowbank' ? 1.3 : style === 'city' ? 1.1 : 1.0
@@ -530,6 +530,14 @@ function dressCity(group, R, night, out) {
     const p = at(i, d)
     const pr = project(p.x, p.z)
     if (pr.dist < T.WD + 3 + dpt / 2 - 1) continue
+    // every corner (and edge midpoint) must stay well clear of the road
+    const fx = Math.sin(T.head[i]), fz = Math.cos(T.head[i]), lx = T.LX[i], lz = T.LZ[i]
+    let clear = true
+    for (const [a, b] of [[1, 1], [1, -1], [-1, 1], [-1, -1], [0, 1], [0, -1], [1, 0], [-1, 0]]) {
+      const cx = p.x + fx * w / 2 * a + lx * dpt / 2 * b, cz = p.z + fz * w / 2 * a + lz * dpt / 2 * b
+      if (project(cx, cz).dist < T.WD + 2.5) { clear = false; break }
+    }
+    if (!clear) continue
     if (placed.some(([x, z, r]) => (x - p.x) ** 2 + (z - p.z) ** 2 < (r + Math.max(w, dpt) / 2) ** 2 * 0.8)) continue
     placed.push([p.x, p.z, Math.max(w, dpt) / 2])
     const mat = mats[Math.floor(R() * mats.length)]
@@ -627,7 +635,7 @@ function buildLamps(group, out, theme, night) {
     m.makeTranslation(p.x, p.y, p.z); posts.setMatrixAt(n++, m)
     const headY = torch ? 3.3 : 9
     const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: 0xffffff, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: night ? 1 : 0.0, fog: false }))
-    sp.scale.setScalar(torch ? 3 : 4.5)
+    sp.scale.setScalar(torch ? 3 : 3.2)
     const hp = at(i, d - side * (torch ? 0 : 1.6), headY); sp.position.copy(hp)
     group.add(sp); out.glows.push(sp)
     if (torch) out.flicker.push(sp)

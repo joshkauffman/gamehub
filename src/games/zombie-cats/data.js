@@ -146,3 +146,70 @@ export function newSave(diff, name = 'Mr. Chubbs') {
     traps: {}, built: {}, hasSkate: false, secret: {}, coinPicked: {}, th: { stage: 1, deco: {}, wall: 0, roof: 0 }, cured: [], kinds: {}, quests: {}, picked: {}, seen: {}, placed: [], tutorial: true, coins: 0,
   }
 }
+
+// ══════════════════════ PART 2 ══════════════════════
+// Mix-a-pet: every cured cat gives you one part. Mix a tail + ears + claws into a helper monster.
+export const PARTS = {
+  // tails: a special power
+  curly: { slot: 'tail', name: 'Curly Tail', emoji: '🌀', desc: 'Wiggles like a toy. Every few seconds, zombie cats near your pet chase IT instead of you.' },
+  zoom: { slot: 'tail', name: 'Zoom Tail', emoji: '💨', desc: 'A rocket of a tail. Your pet runs twice as fast and attacks more often.' },
+  fluffy: { slot: 'tail', name: 'Feather-duster Tail', emoji: '🪶', desc: 'Tickle tickle! When your pet attacks, every zombie cat around it gets dizzy too.' },
+  lantern: { slot: 'tail', name: 'Lantern Tail', emoji: '🏮', desc: 'Glows at night like a lamp. Zombie cats in its light slow right down.' },
+  spring: { slot: 'tail', name: 'Spring Tail', emoji: '🪀', desc: 'BOING! Bats hairballs out of the air before they hit you. (Rare!)' },
+  // ears: how it finds things
+  bat: { slot: 'ears', name: 'Bat Ears', emoji: '🦇', desc: 'Hears zombie cats sneaking up behind you, and warns you. Spots them from farther away.' },
+  floppy: { slot: 'ears', name: 'Floppy Ears', emoji: '🐰', desc: 'SO cute that zombie cats stop and stare at your pet for a moment.' },
+  antenna: { slot: 'ears', name: 'Junk Antenna', emoji: '📡', desc: 'Beep beep! Finds a piece of junk for you every so often.' },
+  horns: { slot: 'ears', name: 'Bull Horns', emoji: '🐂', desc: 'Charges at zombie cats super fast and bowls over others on the way.' },
+  // claws: how it fights (every attack makes a zombie cat curable!)
+  sticky: { slot: 'claws', name: 'Sticky Paws', emoji: '🟢', desc: 'Grabs a zombie cat and glues it to the ground for 7 seconds.' },
+  boxing: { slot: 'claws', name: 'Boxing Gloves', emoji: '🥊', desc: 'POW! Bonks a zombie cat silly (dizzy for 5 seconds). Fast!' },
+  giant: { slot: 'claws', name: 'Giant Claws', emoji: '🦀', desc: 'Pins a zombie cat down. Also digs up junk while it waits.' },
+  frosty: { slot: 'claws', name: 'Frosty Paws', emoji: '🧊', desc: 'Freezes a zombie cat in an ice cube for 9 seconds. Brrr!' },
+}
+export const PART_SLOTS = { tail: ['curly', 'zoom', 'fluffy', 'lantern', 'spring'], ears: ['bat', 'floppy', 'antenna', 'horns'], claws: ['sticky', 'boxing', 'giant', 'frosty'] }
+// which parts each kind of zombie cat can give you when you cure it
+export const KIND_PARTS = {
+  shambler: ['curly', 'floppy', 'boxing'], skitter: ['zoom', 'bat', 'sticky'],
+  hairballer: ['fluffy', 'antenna', 'frosty'], bigtom: ['lantern', 'horns', 'giant'],
+}
+export const PET_COLORS = [0x8ad86a, 0x6ab8f0, 0xf08ad8, 0xf0c84a, 0xb88af0, 0xf0904a, 0x6af0d0, 0xf06a6a]
+export const PET_NAMES = ['Gloop', 'Fuzzbert', 'Mr. Wobbles', 'Snorkel', 'Pip', 'Bonkers', 'Squiggle', 'Mumbles', 'Toast', 'Zorp', 'Gizmo Jr.', 'Captain Fluff']
+export const MOUNT_COST = { catnip: 4, fish: 3, battery: 2 }
+
+// base upgrades, built at the workbench (Base tab)
+export const UPGRADES = {
+  lab: { name: 'Mix-a-pet Lab', emoji: '🧪', cost: { scrap: 4, battery: 2, catnip: 2 }, desc: 'A bubbling cauldron next to the tree. Mix the parts from cured cats into your own helper monster!' },
+  lookout: { name: 'Lookout Tower', emoji: '🗼', cost: { scrap: 5, battery: 3 }, desc: 'A tall tower with a searchlight. At night it sweeps the yard and scares zombie cats away from home.' },
+  elevator: { name: 'Cat-Flap Elevator', emoji: '🛗', cost: { scrap: 3, battery: 2 }, desc: 'No more climbing! Press E at the bottom of the rope ladder to zip up to the deck.' },
+  catapult: { name: 'Catapult', emoji: '🏹', cost: { scrap: 5, yarn: 3 }, desc: 'Fling yourself across town! Face where you want to go and press E. (Land on your feet. You\'re a cat.)' },
+  rack: { name: 'Trap Rack', emoji: '🗄️', cost: { cardboard: 4, scrap: 2, yarn: 1 }, desc: 'Every morning it builds you 2 box traps and a yarn tangle, for free.' },
+  smoker: { name: 'Fish Smokehouse', emoji: '🏭', cost: { scrap: 3, cardboard: 3 }, desc: 'Every morning: 2 fresh fish. Smells AMAZING. (To you. And to zombies.)' },
+  garden: { name: 'Catnip Garden', emoji: '🌱', cost: { cardboard: 2, yarn: 1, fish: 1 }, desc: 'Grows 2 catnip every morning.' },
+}
+export const UPGRADE_ORDER = ['lab', 'lookout', 'elevator', 'catapult', 'rack', 'smoker', 'garden']
+
+export const QUESTS2 = [
+  { id: 'lab', text: 'Build the Mix-a-pet Lab (Workbench → Base)' },
+  { id: 'pet', text: 'Mix your first helper monster at the lab' },
+  { id: 'hearse', text: 'Fix the Ghost Hearse parked by the old church' },
+  { id: 'base3', text: 'Build 3 base upgrades' },
+  { id: 'school', text: 'Sneak into the school at NIGHT (the doors open at night now)' },
+  { id: 'principal', text: 'Defeat the Headless Principal in the gym' },
+  { id: 'mount', text: 'Grow your pet into a giant Monster Mount and ride it' },
+  { id: 'cure25', text: 'Cure 25 zombie cats' },
+]
+export const HEARSE_COST = { scrap: 8, battery: 3, cardboard: 2 }
+export const BOSS = { principalHp: 3 }
+
+export const JOKES2 = {
+  part2: ['Ding… dong… The school bell is ringing all by itself. At NIGHT. Who rings a school bell at night? A GHOST. Or a zombie. Or a ghost zombie. Let\'s find out!'],
+  lab: ['A real mad-scientist lab! Mwa-ha-ha! …Sorry. I always wanted to do that.'],
+  pet: ['IT\'S ALIVE! IT\'S ALIIIIVE! And it\'s adorable!', 'A new friend! It\'s like a cat… and a monster… and a hug.'],
+  hearse: ['A GHOST HEARSE! It drives itself… a little. And it glows! And it goes VROOM!'],
+  mount: ['Your pet got HUGE! Ride it! Giddy-up! Giddy-MEOW!'],
+  school: ['The school at night… I\'ve got a bad feeling about this. Also detention. I\'ve ALWAYS got a bad feeling about detention.'],
+  principal: ['That\'s the PRINCIPAL! And he\'s lost his HEAD! Shh… he can\'t see us. But he can HEAR us. Walk. Don\'t run.'],
+  bossHint: ['Trap his body, then BONK his head with me while he\'s stuck!', 'Traps! Use traps! Then throw me at that floating head!'],
+  won: ['We put his head back on! He\'s a cat again! A very serious cat. With a tie.'],
+}

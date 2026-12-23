@@ -126,3 +126,22 @@
 .swatchBtn { width: 30px; height: 30px; border-radius: 50%; border: 3px solid #1a0a2a; cursor: pointer }
 .swatchOn { outline: 3px solid #ffd060; outline-offset: 2px }
 .bannerSecret b { color: #d8a8ff; text-shadow: 0 4px 0 #4a1a7a, 0 0 24px rgba(184, 106, 255, 0.7) }
+
+/* ── Part 2 ── */
+.bossBar { position: absolute; top: 70px; left: 50%; transform: translateX(-50%); background: rgba(20, 30, 10, 0.85); border: 2px solid #7aff5a; border-radius: 10px; padding: 8px 18px; text-align: center; color: #e8ffe0; min-width: 320px; }
+.bossBar b { letter-spacing: 3px; color: #b8ff9a; }
+.bossBar small { display: block; margin-top: 4px; color: #e8ffd8; }
+.bossHp { display: flex; gap: 6px; justify-content: center; margin-top: 6px; }
+.bossHp span { width: 48px; height: 10px; border-radius: 5px; background: #2a3a20; }
+.bossHp .bossOn { background: linear-gradient(90deg, #7aff5a, #d8ff3a); box-shadow: 0 0 8px #7aff5a; }
+.partRow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 10px 0; }
+.partSlot { width: 64px; }
+.parts { display: flex; flex-wrap: wrap; gap: 6px; flex: 1; }
+.part { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 92px; padding: 6px 8px; border-radius: 10px; border: 2px solid rgba(255,255,255,0.15); background: rgba(255,255,255,0.06); color: inherit; cursor: pointer; font-family: inherit; }
+.part span { font-size: 24px; }
+.part b { font-size: 12px; }
+.part small { opacity: 0.7; }
+.part:disabled { opacity: 0.3; cursor: default; }
+.partOn { border-color: #7aff5a; background: rgba(122, 255, 90, 0.18); }
+.partDesc { flex-basis: 100%; margin-left: 72px; opacity: 0.8; }
+.nameInput { padding: 8px 10px; border-radius: 8px; border: 2px solid rgba(255,255,255,0.2); background: rgba(0,0,0,0.3); color: inherit; font-size: 16px; font-family: inherit; }

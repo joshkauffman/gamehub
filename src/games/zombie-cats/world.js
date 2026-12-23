@@ -16,6 +16,7 @@ export function areaAt(x, z, y = 0) {
   if (Math.abs(x) < 15 && Math.abs(z) < 15) return 'square'
   if (x < -48 && z < -48) return 'graveyard'
   if (x < -58 && z > -36 && z < -8) return 'church'
+  if (x > 150) return 'school'
   if (x > 50 && z < -70) return 'school'
   if (x > 50 && z < -44) return 'playground'
   if (z > 52) return 'docks'
