@@ -5,6 +5,7 @@ import { HorrorModeProvider } from './HorrorMode.jsx'
 import Home from './pages/Home.jsx'
 import { usePlayTracker } from './hub/usePlayTracker.js'
 import GameOverlay from './hub/GameOverlay.jsx'
+import Redline from './games/redline/Redline.jsx'
 import UltimateTicTacToe from './games/ultimate-ttt/UltimateTicTacToe.jsx'
 import DogManDash from './games/dog-man-dash/DogManDash.jsx'
 import PoetryForNeanderthals from './games/poetry-for-neanderthals/PoetryForNeanderthals.jsx'
@@ -205,6 +206,7 @@ export default function App() {
         <Route path="/school-prep/print" element={<PrintWorksheet />} />
         <Route path="/hudson-school-practice" element={<HudsonSchoolPractice />} />
         <Route path="/guugle" element={<Guugle />} />
+        <Route path="/redline" element={<Redline />} />
       </Routes>
       <GameOverlay />
       <PixelPetLayer />

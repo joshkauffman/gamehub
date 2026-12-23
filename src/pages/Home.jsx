@@ -176,6 +176,13 @@ export const CATEGORIES = [
     name: 'Action & Arcade',
     games: [
       {
+        id: 'redline',
+        title: 'Redline',
+        description: "Realistic-looking arcade racing in first person. 6 tracks (Ridgeback Park, Neon City at night, Cliffside Pass with a tunnel, Red Canyon jumps, icy Frostwood, and the Temple of the Sun God, who summons boulders, lava, lightning and stone cars), 7 cars from a pocket hatchback to a monster truck, and 4 boss cars: Crusher the monster truck, Ironclad the tank-car, Phantom the glowing rival and Arachnex the spider crawler. Nitro, drifting with combos, big jumps, huge crashes in slow motion, rain, snow and night races, and a ghost car in time trial.",
+        emoji: '🏎️',
+        path: '/redline',
+      },
+      {
         id: 'capeville',
         title: 'Capeville',
         description: 'Design your own superhero — name, catchphrase, suit colors, emblem, cape, mask, and one real power — then take them out on patrol around an original city to try it for real.',
