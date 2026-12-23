@@ -4,6 +4,7 @@ export const GAME_DATES = {
   'animation-station': { added: '2026-12-22', updated: '2026-12-22' },
   'avatar': { added: '2026-08-27', updated: '2026-11-28' },
   'bob-vs-health-food': { added: '2026-12-06', updated: '2026-12-12' },
+  'bolt-buddies': { added: '2026-12-23', updated: '2026-12-23' },
   'capeville': { added: '2026-10-17', updated: '2026-10-17' },
   'card-designer': { added: '2026-12-22', updated: '2026-12-22' },
   'chat-lounge': { added: '2026-08-26', updated: '2026-08-26' },
