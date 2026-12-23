@@ -1,6 +1,6 @@
 // ── Car physics: bicycle model with Pacejka-style tyres, jumps and nitro ──
 // Pure math (no THREE/DOM). Local frame: x forward, y left, yaw rate r > 0 = turning left.
-import { project, roadY, surfaceAt, T } from './track.js'
+import { project, roadY, surfaceAt, T, loopPose } from './track.js'
 import { clamp } from './noise.js'
 import { specFor } from './cars.js'
 
@@ -38,6 +38,7 @@ export function createCar(pose, carId = 'gt') {
 // opts: { auto, tc, abs, assist: 'grip'|'drift'|'off', gripMul }
 export function stepCar(c, input, opts, dt) {
   const S = c.spec, L = S.a + S.b
+  if (c.loop) return stepLoop(c, input, dt)
   const speed = Math.hypot(c.vx, c.vy)
 
   // ── Gearbox ──
@@ -83,7 +84,7 @@ export function stepCar(c, input, opts, dt) {
   // nitro: a rocket shove on top of the engine
   c.boosting = !!(input.nitro && c.nitro > 0.01 && c.gear > 0 && !c.air)
   let nitroF = 0
-  if (c.boosting) { nitroF = S.mass * S.nitro; c.nitro = Math.max(0, c.nitro - dt / 3.5) }
+  if (c.boosting) { nitroF = S.mass * S.nitro; c.nitro = Math.max(0, c.nitro - dt / (S.nitroTime || 3.5)) }
 
   // ── Surface ──
   const p = project(c.x, c.z, c.idx)
@@ -228,7 +229,8 @@ export function stepCar(c, input, opts, dt) {
       c.r *= 0.4
       c.r += -side * vn * 0.06 * Math.sign(c.vx)
       c.hit = Math.min(1, Math.max(c.hit, vn / 15))
-      if (vn > S.crashV) c.events.push({ type: 'crash', cause: 'wall', strength: vn, nx, nz })
+      if (vn > S.crashV && !T.def.softWalls) c.events.push({ type: 'crash', cause: 'wall', strength: vn, nx, nz })
+      else if (T.def.softWalls && vn > 6) { c.vx += (-vn * nx * 0.5) * sh + (-vn * nz * 0.5) * ch; c.events.push({ type: 'boing', strength: vn }) }
       else if (vn > 4) c.events.push({ type: 'scrape', strength: vn })
     }
   }
@@ -244,19 +246,26 @@ export function stepCar(c, input, opts, dt) {
   const roadPitch = Math.atan2(hf - hb, 2.6), roadRoll = Math.atan2(hl - hr, 1.6)
   if (c.roadPrev == null) c.roadPrev = road
   if (c.air) {
-    c.vy3 -= G * dt; c.y += c.vy3 * dt; c.airT += dt
-    c.pitch += (Math.atan2(c.vy3, Math.max(8, Math.abs(c.vx))) * 0.6 - c.pitch) * Math.min(1, dt * 1.5)
+    c.vy3 -= T.gravity * dt; c.y += c.vy3 * dt; c.airT += dt
+    if (opts.airControl) {
+      // stunt mode: spin with steering, flip with gas/brake
+      c.r += input.steer * 3.2 * dt; c.airSpin = (c.airSpin || 0) + c.r * dt
+      c.airFlip = (c.airFlip || 0) + (input.brake - input.throttle) * 4.2 * dt
+    }
+    c.pitch += (Math.atan2(c.vy3, Math.max(8, Math.abs(c.vx))) * 0.6 + (c.airFlip || 0) - c.pitch) * Math.min(1, dt * (opts.airControl ? 8 : 1.5))
     c.roll *= 1 - Math.min(1, dt * 2)
     if (c.y <= road) {
-      const v = -c.vy3, bad = Math.abs(c.pitch - roadPitch)
-      c.events.push({ type: 'land', strength: v, airT: c.airT })
-      if (v > 15 + (S.crashV - 17) * 0.5 || (bad > 0.9 && v > 6)) c.events.push({ type: 'crash', cause: 'landing', strength: v, nx: 0, nz: 0 })
+      const v = -c.vy3, flip = c.airFlip || 0, rem = ((flip % (Math.PI * 2)) + Math.PI * 3) % (Math.PI * 2) - Math.PI
+      const bad = opts.airControl ? Math.abs(rem) : Math.abs(c.pitch - roadPitch)
+      c.events.push({ type: 'land', strength: v, airT: c.airT, flips: Math.round(Math.abs(flip) / (Math.PI * 2)), spins: Math.round(Math.abs(c.airSpin || 0) / (Math.PI * 2)), clean: bad < 0.9 })
+      if (v > 18 + (S.crashV - 21) * 0.5 || (bad > 0.9 && v > 6)) c.events.push({ type: 'crash', cause: 'landing', strength: Math.max(v, 18), nx: 0, nz: 0 })
+      c.airFlip = 0; c.airSpin = 0
       c.y = road; c.air = false; c.vy3 = 0; c.airT = 0
       c.hit = Math.min(1, Math.max(c.hit, v / 14))
     }
   } else {
     const vyRoad = (road - c.roadPrev) / dt
-    if (vyRoad < c.vy3 - G * dt * 1.6 && speed > 10 && T.jump[c.idx] + T.jump[T.wrap(c.idx - 3)] > 0) {
+    if (vyRoad < c.vy3 - T.gravity * dt * 1.6 && speed > 10 && T.jump[c.idx] + T.jump[T.wrap(c.idx - 3)] > 0) {
       c.air = true; c.airT = 0
       c.vy3 = Math.max(c.vy3, 0.5)
       c.y += c.vy3 * dt
@@ -268,6 +277,29 @@ export function stepCar(c, input, opts, dt) {
   }
   c.roadPrev = road
   c.speed = Math.hypot(c.vx, c.vy)
+  // loop-the-loops: hit one fast enough and you go all the way round
+  if (!c.air) for (const Lp of T.loops) {
+    const di = c.idx - Lp.i0
+    if (di >= -1 && di <= 1 && c.vx > 15 && Math.abs(c.d) < T.RH - 1 && Math.cos(c.heading - T.head[Lp.i0]) > 0.7 && c.loopCool !== Lp) {
+      c.loop = { L: Lp, th: 0, v: c.vx, d0: c.d }; c.loopCool = Lp; c.events.push({ type: 'loopStart' }); break
+    }
+    if (c.loopCool === Lp && Math.abs(di) > 30) c.loopCool = null
+  }
+  return c
+}
+
+function stepLoop(c, input, dt) {
+  const Lp = c.loop, S = c.spec
+  // a bit slower at the top, faster at the bottom; nitro still works
+  const h = Lp.L.r * (1 - Math.cos(Lp.th))
+  const v = Math.max(9, Math.sqrt(Math.max(0, Lp.v * Lp.v - 2 * 9.81 * h * 0.35))) + (input.nitro && c.nitro > 0 ? 6 : 0)
+  if (input.nitro && c.nitro > 0) c.nitro = Math.max(0, c.nitro - dt / (S.nitroTime || 3.5))
+  Lp.th += v / Lp.L.r * dt
+  const done = Lp.th >= Math.PI * 2
+  const p = loopPose(Lp.L, Lp.d0, Math.min(Lp.th, Math.PI * 2))
+  c.x = p.x; c.y = p.y; c.z = p.z; c.heading = p.heading; c.pitch = done ? 0 : Math.min(Lp.th, Math.PI * 2); c.roll = 0
+  c.vy = 0; c.r = 0; c.vx = Lp.v; c.wheelRot += v / S.wheelR * dt; c.speed = v; c.air = false
+  if (done) { c.loop = null; c.roadPrev = null; c.vy3 = 0; const q = project(c.x, c.z, c.idx); c.idx = q.i; c.d = q.d; c.s = q.s; c.y = roadY(q.i, q.d); c.events.push({ type: 'loop' }) }
   return c
 }
 

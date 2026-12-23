@@ -1,7 +1,7 @@
 // ── AI drivers: follow the racing line at a skill-scaled speed profile ──
 // Kinematic along the track (s, d) so they are smooth, but they brake, line
 // up overtakes, dodge hazards, fly off jumps and can be wrecked.
-import { T, roadY, gridSlot } from './track.js'
+import { T, roadY, gridSlot, loopPose, LOOP_ADVANCE, LOOP_SHIFT } from './track.js'
 import { clamp } from './noise.js'
 
 export const DRIVERS = [
@@ -11,7 +11,7 @@ export const DRIVERS = [
   { name: 'R. Tanaka', color: 0xe0a314, skill: 0.955, model: 'hatch' },
   { name: 'J. Moreau', color: 0x111111, skill: 0.945, model: 'muscle' },
 ]
-const DIFF = { easy: 0.84, medium: 0.92, hard: 0.985 }
+const DIFF = { easy: 0.8, medium: 0.885, hard: 0.96 }
 
 export function createAI(k, difficulty, extra = {}) {
   const g = gridSlot(k)
@@ -33,6 +33,7 @@ export const gapS = (a, b) => { let g = b - a; if (g > T.length / 2) g -= T.leng
 export function stepAI(a, world, dt, goT) {
   a.ghostT = Math.max(0, a.ghostT - dt)
   if (a.crash) return
+  if (a.loop) { stepAILoop(a, dt); return }
   if (goT < a.launchDelay) { a.brakeLight = 1; poseAI(a, dt, 0); return }
   const i = sIdx(a.s)
   a.idx = i
@@ -80,9 +81,21 @@ export function stepAI(a, world, dt, goT) {
   const dRate = 2.2 + a.v * 0.03
   const prevD = a.d
   a.d += clamp(a.targetD - a.d, -dRate * dt, dRate * dt)
+  const sBefore = a.s
   a.s = (a.s + a.v * dt) % T.length
   if (a.s < 0) a.s += T.length
+  // warp portals (0 Dimension)
+  for (const pt of T.portals) { const ps = pt.i0 * T.ds; if (sBefore < ps && a.s >= ps) { a.s = pt.i1 * T.ds; a.roadPrev = null; a.warped = true } }
   poseAI(a, dt, (a.d - prevD) / Math.max(1e-3, a.v * dt))
+  if (!a.air && a.v > 15) for (const Lp of T.loops) if (a.idx === Lp.i0 && a.loopCool !== Lp) { a.loop = { L: Lp, th: 0, d0: a.d }; a.loopCool = Lp }
+  if (a.loopCool && T.loops.every(Lp => Math.abs(a.idx - Lp.i0) > 30)) a.loopCool = null
+}
+function stepAILoop(a, dt) {
+  const Lp = a.loop
+  Lp.th += Math.max(10, a.v) / Lp.L.r * dt
+  const th = Math.min(Lp.th, Math.PI * 2), p = loopPose(Lp.L, Lp.d0, th)
+  a.x = p.x; a.y = p.y; a.z = p.z; a.heading = p.heading; a.pitch = th; a.roll = 0; a.wheelRot += a.v / 0.335 * dt
+  if (Lp.th >= Math.PI * 2) { a.loop = null; a.s = (Lp.L.i0 * T.ds + LOOP_ADVANCE) % T.length; a.d = Lp.d0 + LOOP_SHIFT / 2; a.roadPrev = null; a.pitch = 0 }
 }
 
 export function poseAI(a, dt, slope) {
@@ -94,11 +107,11 @@ export function poseAI(a, dt, slope) {
   if (a.roadPrev == null) a.roadPrev = road
   // jumps: leave the road when it falls away faster than gravity
   if (a.air) {
-    a.vy3 -= 9.81 * dt; a.y += a.vy3 * dt
+    a.vy3 -= T.gravity * dt; a.y += a.vy3 * dt
     if (a.y <= road) { a.y = road; a.air = false; a.vy3 = 0 }
   } else {
     const vyRoad = (road - a.roadPrev) / Math.max(dt, 1e-4)
-    if (dt > 0 && vyRoad < a.vy3 - 9.81 * dt * 1.6 && a.v > 10 && T.jump[i] + T.jump[T.wrap(i - 3)] > 0) { a.air = true; a.vy3 = Math.max(0.5, a.vy3); a.y += a.vy3 * dt }
+    if (dt > 0 && vyRoad < a.vy3 - T.gravity * dt * 1.6 && a.v > 10 && T.jump[i] + T.jump[T.wrap(i - 3)] > 0) { a.air = true; a.vy3 = Math.max(0.5, a.vy3); a.y += a.vy3 * dt }
     else { a.vy3 = dt > 0 ? clamp(vyRoad, -30, 30) : 0; a.y = road }
   }
   a.roadPrev = road
@@ -111,20 +124,27 @@ export function poseAI(a, dt, slope) {
   a.wheelRot += a.v / 0.335 * dt
 }
 
-// Car-to-car contact with masses. Returns contact info for the player.
-export function collide(player, ais) {
-  let hit = 0, crashFrom = null
-  const pts = (c) => { const sx = Math.sin(c.heading), cz = Math.cos(c.heading), L = c.ai ? (c.len || 1.25) : (c.spec?.halfW > 1.2 ? 1.6 : 1.25); return [[c.x + sx * L, c.z + cz * L], [c.x - sx * L, c.z - cz * L]] }
-  const rad = c => (c.ai ? (c.halfW || 1) : (c.spec?.halfW || 1)) * 1.05
-  const mass = c => (c.ai ? c.mass : (c.spec?.smash || 1))
-  const all = [player, ...ais].filter(c => !c.crash && !(c.ghostT > 0))
+// Car-to-car contact with masses, for any mix of humans (dynamic) and AI /
+// online cars (kinematic). Results land on the cars themselves:
+//   human.hitRel (biggest bump this frame), human.crashFrom (got wrecked by something heavy),
+//   ai.crashReq (a heavy human wrecked it), boss.bossHit, and car.dmg (for demolition derby).
+export function collide(cars) {
+  const kin = c => c.ai || c.kin
+  const pts = (c) => { const sx = Math.sin(c.heading), cz = Math.cos(c.heading), L = kin(c) ? (c.len || 1.25) : (c.spec?.halfW > 1.2 ? 1.6 : 1.25); return [[c.x + sx * L, c.z + cz * L], [c.x - sx * L, c.z - cz * L]] }
+  const rad = c => (kin(c) ? (c.halfW || 1) : (c.spec?.halfW || 1)) * 1.05
+  const mass = c => (kin(c) ? (c.mass || 1) : (c.spec?.smash || 1))
+  const all = cars.filter(c => !c.crash && !(c.ghostT > 0) && !c.out && !c.loop)
+  for (const c of all) { c.hitRel = 0 }
   for (let m = 0; m < all.length; m++) for (let n = m + 1; n < all.length; n++) {
     const A = all[m], B = all[n]
     if (Math.abs((A.y || 0) - (B.y || 0)) > 2.2) continue
     if ((A.x - B.x) ** 2 + (A.z - B.z) ** 2 > 64) continue
+    let touched = false
     for (const pa of pts(A)) for (const pb of pts(B)) {
+      if (touched) break
       const dx = pb[0] - pa[0], dz = pb[1] - pa[1], d = Math.hypot(dx, dz), R = rad(A) + rad(B)
       if (d >= R || d < 1e-4) continue
+      touched = true
       const nx = dx / d, nz = dz / d, pen = R - d
       const mA = mass(A), mB = mass(B), wA = mB / (mA + mB), wB = mA / (mA + mB)
       push(A, -nx * pen * wA, -nz * pen * wA)
@@ -132,32 +152,33 @@ export function collide(player, ais) {
       const va = vel(A), vb = vel(B)
       const vn = (vb[0] - va[0]) * nx + (vb[1] - va[1]) * nz
       if (vn < 0) {
-        const j = -vn * 1.2
+        const j = -vn * 1.2, rel = -vn
         kick(A, -nx * j * wA, -nz * j * wA); kick(B, nx * j * wB, nz * j * wB)
-        const rel = -vn
-        if (A === player || B === player) {
-          const other = A === player ? B : A
-          hit = Math.max(hit, rel)
-          // heavy things wreck light things
-          if (mass(other) >= mass(player) * 1.8 && rel > 7) crashFrom = { other, rel, nx: A === player ? nx : -nx, nz: A === player ? nz : -nz }
-          if (mass(player) >= mass(other) * 1.8 && rel > 6) other.crashReq = { rel, nx: A === player ? nx : -nx, nz: A === player ? nz : -nz }
-          if (other.boss && rel > 9 && (player.boosting || mass(player) > 2)) other.bossHit = (other.bossHit || 0) + 1
+        A.dmg = (A.dmg || 0) + rel * wA * 2.2; B.dmg = (B.dmg || 0) + rel * wB * 2.2
+        A.lastHitBy = B; B.lastHitBy = A
+        for (const [me, other, sx, sz] of [[A, B, nx, nz], [B, A, -nx, -nz]]) {
+          if (kin(me)) {
+            if (!kin(other) && mass(other) >= mass(me) * 1.8 && rel > 6) me.crashReq = { rel, nx: -sx, nz: -sz, by: other }
+            if (me.boss && !kin(other) && rel > 9 && (other.boosting || mass(other) > 2)) me.bossHit = (me.bossHit || 0) + 1
+          } else {
+            me.hitRel = Math.max(me.hitRel || 0, rel)
+            if (mass(other) >= mass(me) * 1.8 && rel > 8) me.crashFrom = { other, rel, nx: sx, nz: sz }
+          }
         }
       }
     }
   }
-  return { hit, crashFrom }
 }
 function vel(c) {
-  if (c.ai) return [Math.sin(c.heading) * c.v, Math.cos(c.heading) * c.v]
+  if (c.ai || c.kin) return [Math.sin(c.heading) * c.v, Math.cos(c.heading) * c.v]
   const sh = Math.sin(c.heading), ch = Math.cos(c.heading)
   return [c.vx * sh + c.vy * ch, c.vx * ch - c.vy * sh]
 }
 function push(c, dx, dz) {
-  if (c.ai) { const i = c.idx; c.d = clamp(c.d + dx * T.LX[i] + dz * T.LZ[i], -T.WD + 1, T.WD - 1); const ds = dx * Math.sin(T.head[i]) + dz * Math.cos(T.head[i]); c.s = (c.s + ds + T.length) % T.length; c.x += dx; c.z += dz }
+  if (c.ai || c.kin) { const i = c.idx; c.d = clamp(c.d + dx * T.LX[i] + dz * T.LZ[i], -T.WD + 1, T.WD - 1); const ds = dx * Math.sin(T.head[i]) + dz * Math.cos(T.head[i]); c.s = (c.s + ds + T.length) % T.length; c.x += dx; c.z += dz }
   else { c.x += dx; c.z += dz }
 }
 function kick(c, dvx, dvz) {
-  if (c.ai) { const i = c.idx; c.v = Math.max(0, c.v + dvx * Math.sin(T.head[i]) + dvz * Math.cos(T.head[i])); c.d += (dvx * T.LX[i] + dvz * T.LZ[i]) * 0.15 }
+  if (c.ai || c.kin) { const i = c.idx; c.v = Math.max(0, c.v + dvx * Math.sin(T.head[i]) + dvz * Math.cos(T.head[i])); c.d += (dvx * T.LX[i] + dvz * T.LZ[i]) * 0.15 }
   else { const sh = Math.sin(c.heading), ch = Math.cos(c.heading); c.vx += dvx * sh + dvz * ch; c.vy += dvx * ch - dvz * sh; c.r += (Math.random() - 0.5) * 0.3 }
 }

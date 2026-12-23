@@ -178,7 +178,7 @@ export const CATEGORIES = [
       {
         id: 'redline',
         title: 'Redline',
-        description: "Realistic-looking arcade racing in first person. 6 tracks (Ridgeback Park, Neon City at night, Cliffside Pass with a tunnel, Red Canyon jumps, icy Frostwood, and the Temple of the Sun God, who summons boulders, lava, lightning and stone cars), 7 cars from a pocket hatchback to a monster truck, and 4 boss cars: Crusher the monster truck, Ironclad the tank-car, Phantom the glowing rival and Arachnex the spider crawler. Nitro, drifting with combos, big jumps, huge crashes in slow motion, rain, snow and night races, and a ghost car in time trial.",
+        description: "Realistic-looking arcade racing for one player, two players on one screen, or online with a room code. 13 tracks, including a volcano, a space station, a glass tube under the sea, Sugar Rush candy land and the impossible 0 Dimension with loops and warp portals. 17 cars (police, rocket, hover car, tank, shopping cart, hot dog, couch, shark, glitch car…), 7 bosses including IGNIS the dragon, MEGA-BOLT the robot and the Phantom Bus, and 9 modes: race, boss battle, time trial, drift, battle with missiles and mines, demolition derby, police chase, stunt show and free roam.",
         emoji: '🏎️',
         path: '/redline',
       },

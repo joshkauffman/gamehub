@@ -4,6 +4,7 @@
 import * as THREE from 'three'
 import { carbonTexture, leatherTexture } from './textures.js'
 import { withDefaults, paintMaterial, glassMaterial, applyLivery, addNeon, rimColorHex, HEADS } from './custom.js'
+import { buildSpecial, addEdges, buildDragon, buildRobot, buildGhostBus } from './models4.js'
 
 export const LAYER = { WORLD: 0, BODY: 1, GLASS: 2, COCKPIT: 3 }
 export const EYE = new THREE.Vector3(0.37, 1.075, -0.36)
@@ -147,7 +148,61 @@ function makeWheel(R, width, M, chunky, style = 'sport', rimMat = null) {
   return w
 }
 
-export function buildCar(color, { player = false, model = 'gt', glow = null, custom = null } = {}) {
+const CUSTOM_BUILT = ['cart', 'hotdog', 'couch', 'shark', 'tank']
+const BASED_ON = { police: 'gt', rocket: 'hyper', hover: 'hyper', glitch: 'super', void: 'hyper' }
+export function buildCar(color, opts = {}) {
+  const { player = false, model = 'gt' } = opts
+  const LY = opts.layers || LAYER
+  if (CUSTOM_BUILT.includes(model)) {
+    const car = buildSpecial(model, opts.custom?.paint ?? color)
+    car.traverse(o => { if (o.isMesh || o.isLineSegments) { o.layers.set(player ? LY.BODY : LAYER.WORLD); if (player) o.layers.enable(LY.COCKPIT) } })
+    if (opts.custom) { const C = withDefaults(opts.custom); car.userData.custom = C; car.userData.info = { w: 2, gh: [[0, 1], [0, 0, 0, 0, 0, 1], [0], [0, 0, 0, 0, 0, 1]], roof: 1.3 }; if (C.neon || C.rimGlow) { try { addNeon(car, { ...C, neonTrim: false }) } catch { /* simple cars skip parts of the neon */ } } }
+    car.userData.special = model
+    return car
+  }
+  if (BASED_ON[model]) {
+    const base = BASED_ON[model]
+    const custom = model === 'police' ? { ...(opts.custom || {}), paint: 0x111418, livery: 'twotone', color2: 0xf2f2f2, finish: 'gloss' } : opts.custom
+    const car = buildCarCore(model === 'void' ? 0x050508 : color, { ...opts, model: base, custom: model === 'void' && custom ? { ...custom, paint: 0x050508 } : custom })
+    const U = car.userData, lay = player ? LY.BODY : LAYER.WORLD
+    const add = (m, parent = U.body) => { m.traverse(o => { if (o.isMesh || o.isLineSegments) o.layers.set(lay) }); parent.add(m); return m }
+    if (model === 'police') {
+      const red = new THREE.MeshBasicMaterial({ color: 0xff1a1a, toneMapped: false }), blue = new THREE.MeshBasicMaterial({ color: 0x1a4dff, toneMapped: false })
+      const bar = new THREE.Group(); bar.position.set(0, U.info.roof + 0.08, (U.info.gh[1][4] + U.info.gh[2][0]) / 2)
+      bar.add(new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.08, 0.25), new THREE.MeshStandardMaterial({ color: 0x222222 })))
+      const l1 = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.12, 0.22), red); l1.position.x = 0.28; bar.add(l1)
+      const l2 = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.12, 0.22), blue); l2.position.x = -0.28; bar.add(l2)
+      add(bar); U.siren = [red, blue]
+    }
+    if (model === 'rocket') {
+      const rk = new THREE.Group(); rk.position.set(0, U.info.roof + 0.35, -0.6)
+      rk.add(new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 2.6, 18), new THREE.MeshStandardMaterial({ color: 0xe8e8e8, metalness: 0.6, roughness: 0.3 }))); rk.children[0].rotation.x = Math.PI / 2
+      const nose = new THREE.Mesh(new THREE.ConeGeometry(0.32, 0.7, 18), new THREE.MeshStandardMaterial({ color: 0xd81e1e })); nose.rotation.x = Math.PI / 2; nose.position.z = 1.65; rk.add(nose)
+      for (let k = 0; k < 3; k++) { const f = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.5, 0.5), new THREE.MeshStandardMaterial({ color: 0xd81e1e })); f.position.set(Math.cos(k * 2.1) * 0.35, Math.sin(k * 2.1) * 0.35, -1.1); f.rotation.z = k * 2.1; rk.add(f) }
+      const nozzle = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.3, 0.3, 14, 1, true), new THREE.MeshStandardMaterial({ color: 0x333333, metalness: 0.8 })); nozzle.rotation.x = Math.PI / 2; nozzle.position.z = -1.45; rk.add(nozzle)
+      add(rk); U.exhausts.push(nozzle)
+    }
+    if (model === 'hover') {
+      for (const w of U.wheels) w.visible = false
+      U.body.position.y += 0.25
+      const padM = new THREE.MeshBasicMaterial({ color: 0x29c4ff, toneMapped: false, transparent: true, opacity: 0.9 })
+      for (const w of U.wheels) { const p = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.45, 0.1, 18), padM); p.position.set(w.position.x * 0.9, 0.28, w.position.z); add(p, car) }
+      U.hover = true; U.padMat = padM
+    }
+    if (model === 'glitch' || model === 'void') {
+      const col = model === 'glitch' ? 0x00ffd0 : 0xd040ff
+      if (model === 'glitch') { const wire = new THREE.MeshBasicMaterial({ color: 0x00ffd0, wireframe: true, toneMapped: false, transparent: true, opacity: 0.35 }); U.lower.material = new THREE.MeshStandardMaterial({ color: 0x061210, roughness: 0.2, metalness: 0.6 }); const w2 = U.lower.clone(); w2.material = wire; w2.scale.setScalar(1.005); add(w2, U.body) }
+      U.edges = addEdges(U.body, col)
+      for (const e of U.edges) e.layers.set(lay)
+    }
+    U.special = model
+    return car
+  }
+  return buildCarCore(color, opts)
+}
+
+function buildCarCore(color, { player = false, model = 'gt', glow = null, custom = null, layers = null } = {}) {
+  const LY = layers || LAYER
   const C = custom ? withDefaults(custom) : null
   const info = modelInfo(model)
   const M = mats()
@@ -278,9 +333,9 @@ export function buildCar(color, { player = false, model = 'gt', glow = null, cus
 
   car.userData = { wheels, tailMat, headMat, paint, cabin, body, lower: lowerMesh, roof, belts, mirrorCaps, wingMeshes, exhausts, info, zRear, zFront, wheelR: wR, decals: [], custom: C }
   if (C) { applyLivery(car, C); addNeon(car, C) }
-  car.traverse(o => { if (o.isMesh && o !== cabin) o.layers.set(player ? LAYER.BODY : LAYER.WORLD) })
+  car.traverse(o => { if ((o.isMesh || o.isLineSegments) && o !== cabin) o.layers.set(player ? LY.BODY : LAYER.WORLD) })
   if (car.userData.neon?.ground) car.userData.neon.ground.layers.set(LAYER.WORLD)
-  cabin.layers.set(player ? LAYER.GLASS : LAYER.WORLD)
+  cabin.layers.set(player ? LY.GLASS : LAYER.WORLD)
   if (player) {
     // the cockpit view swaps the full body for just the bonnet, wings and mirrors
     const fr = info.gh[3][4]
@@ -299,7 +354,7 @@ export function buildCar(color, { player = false, model = 'gt', glow = null, cus
       const m = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 10), paint); m.scale.set(0.05, 0.065, 0.11); m.position.set(sx * (info.w / 2), y, z); shell.add(m)
       const gl = new THREE.Mesh(new THREE.CircleGeometry(1, 20), mirrorGlass); gl.scale.set(0.085, 0.052, 1); gl.position.set(sx * (info.w / 2), y, z - 0.115); gl.rotation.y = Math.PI + sx * 0.3; shell.add(gl)
     }
-    shell.traverse(o => { if (o.isMesh) { o.layers.set(LAYER.COCKPIT); o.receiveShadow = true } })
+    shell.traverse(o => { if (o.isMesh) { o.layers.set(LY.COCKPIT); o.receiveShadow = true } })
     car.add(shell)
   }
   // eye height for this body
@@ -317,6 +372,7 @@ export function poseWheels(car, steer, rot) {
 
 // Dent the body near a local point (big crashes)
 export function crumple(car, local, strength) {
+  if (!car.userData.lower?.geometry?.attributes) return
   const g = car.userData.lower.geometry, p = g.attributes.position
   const k = Math.min(0.35, strength * 0.012)
   for (let i = 0; i < p.count; i++) {
@@ -332,7 +388,7 @@ export function crumple(car, local, strength) {
 }
 
 // ── Cockpit: GT3-style wheel with the dash display built into it ──
-export function buildCockpit() {
+export function buildCockpit(layers = LAYER) {
   const g = new THREE.Group()
   const leather = new THREE.MeshStandardMaterial({ map: leatherTexture(), roughness: 0.75 })
   const softDash = new THREE.MeshStandardMaterial({ color: 0x17181a, roughness: 0.8 })
@@ -448,7 +504,7 @@ export function buildCockpit() {
     piv.visible = false; g.add(piv); wipers.push(piv)
   }
 
-  g.traverse(o => { if (o.isMesh) o.layers.set(LAYER.COCKPIT) })
+  g.traverse(o => { if (o.isMesh) o.layers.set(layers.COCKPIT) })
   return { group: g, wheel, column, hands, arms, gaugeCanvas, gaugeTex, mirrorMat, wipers }
 }
 
@@ -495,6 +551,9 @@ export function drawGauges(cp, { rpm, redline, limiter, gear, kph, lap, pos, nit
 
 // ── Bosses ──
 export function buildBoss(type) {
+  if (type === 'dragon') return buildDragon()
+  if (type === 'robot') { const r = buildRobot(); r.scale.setScalar(1.15); return r }
+  if (type === 'ghostbus') return buildGhostBus()
   if (type === 'truck') {
     const car = buildCar(0x5a0d0d, { model: 'truck' })
     car.scale.setScalar(1.35)

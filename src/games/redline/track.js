@@ -54,6 +54,8 @@ function buildTrack(def) {
     const top = wrap(Math.round(j.at * N)), L = Math.max(4, Math.round(j.len / ds))
     for (let q = 0; q <= L; q++) { const i = wrap(top - L + q); Y[i] += j.h * Math.pow(q / L, 1.4); jump[i] = 1 }
   }
+  const loopI = (def.loops || []).map(l => ({ i0: wrap(Math.round(l.at * N)), r: l.r }))
+  const portals = (def.portals || []).map(p => ({ i0: wrap(Math.round(p.from * N)), i1: wrap(Math.round(p.to * N)) }))
   const tunnel = new Uint8Array(N)
   for (const t of def.tunnels || []) for (let i = Math.round(t.from * N); i <= Math.round(t.to * N); i++) tunnel[wrap(i)] = 1
 
@@ -67,7 +69,7 @@ function buildTrack(def) {
   for (let i = 0; i < N; i++) curvRaw[i] = angDiff(head[wrap(i - 2)], head[wrap(i + 2)]) / (4 * ds)
   const curv = smoothArr(curvRaw, 8, wrap)
   const bank = new Float64Array(N)
-  for (let i = 0; i < N; i++) bank[i] = jump[i] ? 0 : clamp(-curv[i] * 30, -0.035, 0.035)
+  for (let i = 0; i < N; i++) bank[i] = jump[i] || loopI.some(l => Math.abs(i - l.i0) < 20) ? 0 : clamp(-curv[i] * 30, -0.035, 0.035)
   const grade = new Float64Array(N)
   for (let i = 0; i < N; i++) grade[i] = (Y[wrap(i + 1)] - Y[wrap(i - 1)]) / (2 * ds)
 
@@ -120,7 +122,7 @@ function buildTrack(def) {
   for (let i = 0; i < N; i++) { minX = Math.min(minX, X[i]); maxX = Math.max(maxX, X[i]); minZ = Math.min(minZ, Z[i]); maxZ = Math.max(maxZ, Z[i]); minY = Math.min(minY, Y[i]); maxY = Math.max(maxY, Y[i]) }
 
   return { def, id: def.id, N, ds, length, X, Y, Z, head, LX, LZ, curv, bank, grade, curbL, curbR, gravelL, gravelR, off, vmax, grid, CELL, wrap,
-    jump, tunnel, RH, WD, mu: def.mu,
+    jump, tunnel, RH, WD, mu: def.mu, loops: loopI, portals, gravity: def.gravity || 9.81,
     bounds: { minX, maxX, minZ, maxZ, minY, maxY, cx: (minX + maxX) / 2, cz: (minZ + maxZ) / 2 } }
 }
 
@@ -184,7 +186,7 @@ export function roadY(i, d, along = 0) {
   return h
 }
 
-const THEME_OFF = { park: 'grass', city: 'pavement', mountain: 'grass', desert: 'sand', snow: 'snow', temple: 'grass' }
+const THEME_OFF = { park: 'grass', city: 'pavement', mountain: 'grass', desert: 'sand', snow: 'snow', temple: 'grass', volcano: 'sand', space: 'pavement', underwater: 'sand', candy: 'grass', zero: 'pavement', arena: 'pavement', stunt: 'pavement' }
 export function surfaceAt(i, d) {
   const ad = Math.abs(d), left = d > 0
   if (ad <= T.RH) return { type: 'asphalt', mu: 1, drag: 0, bump: 0 }
@@ -205,6 +207,7 @@ export function terrainY(x, z) {
   const WD = T.WD, tr = T.def.terrain
   const nearY = T.Y[p.i] + clamp(p.d, -WD - 1, WD + 1) * T.bank[p.i] - 0.45
   if (tr.flat) return nearY
+  if (tr.none) return nearY - 400
   const b = T.bounds
   if (tr.mountain) {
     // a hillside: up on one side of the road, a drop on the other
@@ -231,4 +234,17 @@ export function gridSlot(k) {
   const i = Math.floor(s / T.ds) % T.N
   const d = (k % 2 ? -1 : 1) * Math.min(3.2, T.RH - 2.2)
   return { i, s, d, x: T.X[i] + T.LX[i] * d, z: T.Z[i] + T.LZ[i] * d, heading: T.head[i] }
+}
+
+// A loop-the-loop: where the car is at angle th (0..2π) going round it.
+// The loop drifts a little sideways and forward so the road can carry on underneath.
+export const LOOP_ADVANCE = 8, LOOP_SHIFT = 3
+export function loopPose(L, d0, th) {
+  const i = L.i0, f = th / (Math.PI * 2)
+  const tx = Math.sin(T.head[i]), tz = Math.cos(T.head[i])
+  const fwd = L.r * Math.sin(th) + f * LOOP_ADVANCE, side = d0 + (f - 0.5) * LOOP_SHIFT
+  return {
+    x: T.X[i] + tx * fwd + T.LX[i] * side, z: T.Z[i] + tz * fwd + T.LZ[i] * side,
+    y: T.Y[i] + L.r * (1 - Math.cos(th)), heading: T.head[i], pitch: th,
+  }
 }
