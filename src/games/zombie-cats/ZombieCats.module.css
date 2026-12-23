@@ -145,3 +145,22 @@
 .partOn { border-color: #7aff5a; background: rgba(122, 255, 90, 0.18); }
 .partDesc { flex-basis: 100%; margin-left: 72px; opacity: 0.8; }
 .nameInput { padding: 8px 10px; border-radius: 8px; border: 2px solid rgba(255,255,255,0.2); background: rgba(0,0,0,0.3); color: inherit; font-size: 16px; font-family: inherit; }
+
+/* ── Part 3: the truth ── */
+.upsideBtn { background: linear-gradient(90deg, #6a3a8a, #2aa88a) !important; color: #fff !important; }
+.glitchWrap { background: rgba(5, 0, 15, 0.82); animation: glitchBg 2.5s infinite steps(1); }
+@keyframes glitchBg { 0%, 100% { filter: none; } 92% { filter: hue-rotate(90deg) contrast(1.4); } 94% { filter: invert(1); } 96% { filter: none; } }
+.glitchHard .twistBox { animation: shake 0.25s infinite; }
+@keyframes shake { 0% { transform: translate(0, 0); } 25% { transform: translate(-3px, 2px); } 50% { transform: translate(3px, -2px); } 75% { transform: translate(-2px, -1px); } }
+.twistBox { max-width: 640px; text-align: center; cursor: pointer; }
+.who { display: block; letter-spacing: 3px; color: #c8a0ff; margin: 8px 0; }
+.twistLine { font-size: 22px; line-height: 1.4; }
+.narrate { font-size: 20px; font-style: italic; color: #b8f0ff; line-height: 1.4; }
+.codeRain { position: absolute; inset: 0; overflow: hidden; color: #4aff7a; font-family: monospace; font-size: 15px; line-height: 2; opacity: 0.35; word-break: break-all; padding: 10px; pointer-events: none; animation: rain 6s linear infinite; }
+@keyframes rain { from { transform: translateY(-10%); } to { transform: translateY(10%); } }
+.endCard { text-align: center; max-width: 620px; }
+.glitchTitle { font-size: 64px; font-weight: 900; letter-spacing: 4px; color: #fff; text-shadow: 3px 0 #ff2a6a, -3px 0 #2affea; animation: shake 0.4s infinite; }
+.stats { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin: 12px 0; }
+.stats span { background: rgba(255,255,255,0.08); padding: 6px 10px; border-radius: 8px; }
+.credits { font-size: 13px; letter-spacing: 2px; opacity: 0.75; line-height: 1.7; }
+.upsideUnlock { margin: 14px 0; padding: 12px; border-radius: 12px; background: linear-gradient(90deg, #6a3a8a, #2aa88a); display: flex; flex-direction: column; gap: 4px; }

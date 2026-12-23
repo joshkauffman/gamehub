@@ -324,7 +324,7 @@ export function createPart2(G) {
     save.boss.principal = true
     for (const k of ['scrap', 'battery', 'yarn', 'catnip', 'fish', 'cardboard']) save.junk[k] = (save.junk[k] || 0) + 3
     save.parts.spring = (save.parts.spring || 0) + 1
-    G.quest('principal')
+    G.quest('principal'); G.quest('key')
     G.emit({ type: 'principal' })
     say2('won'); G.setMusic('day'); G.writeSave()
     W.things.push({ kind: 'principal', x: b.x, y: 0, z: b.z + 1.2, label: 'Talk to Principal Pawsley' })

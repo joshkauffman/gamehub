@@ -213,3 +213,30 @@ export const JOKES2 = {
   bossHint: ['Trap his body, then BONK his head with me while he\'s stuck!', 'Traps! Use traps! Then throw me at that floating head!'],
   won: ['We put his head back on! He\'s a cat again! A very serious cat. With a tie.'],
 }
+
+// ══════════════════════ PART 3 ══════════════════════
+export const QUESTS3 = [
+  { id: 'key', text: 'Get the mansion key (Principal Pawsley has it)' },
+  { id: 'mansion', text: 'Open the mansion gate on the hill (E at the gate)' },
+  { id: 'heads', text: 'Trap all THREE of Cerberus\'s heads while they\'re tired' },
+  { id: 'lullaby', text: 'Ring the three golden bells to lull Cerberus to sleep' },
+  { id: 'chase', text: 'Lead Cerberus through town into the GIANT box' },
+  { id: 'cured', text: 'Cure Cerberus' },
+  { id: 'truth', text: 'Find out the truth about Hollowbrook…' },
+]
+export const JOKES3 = {
+  cerberus: ['THREE heads?! That\'s three times the barking, three times the drool, and three times the bad breath. Literally. Fire, ice and LIGHTNING breath.', 'Why does it have three heads? Because two heads are better than one, and three heads are… TERRIFYING.'],
+  bells: ['A lullaby! Rock-a-bye doggy… on the tree top… when the wind blows… PLEASE don\'t eat us…'],
+  upside: ['Welcome to UPSIDE-DOWN TOWN! The sky is purple, the town is on the ceiling, and gravity is… optional. Also, the zombie cats glitch now. Fun!'],
+}
+export const TWIST = [
+  { who: 'hat', text: 'We did it! We cured EVERY— wait. Why did the sky just… flicker?' },
+  { who: 'narrator', text: 'Every cat in Hollowbrook stops. All at once. They turn around… and look straight at YOU.' },
+  { who: 'pawsley', text: 'Ahem. Has anyone else noticed that we all have the exact same five meows? And that the junk comes back EVERY morning? In the EXACT same spots?' },
+  { who: 'pup', text: 'WOOF. WOOF. WOOF. (All three heads are pointing up.) …Why are there numbers floating in the sky?' },
+  { who: 'narrator', text: 'Up in the clouds, tiny glowing letters scroll past: zombieCats.update(dt)… mrChubbs.hat.jokes[14]… DAY_LEN = 300…' },
+  { who: 'hat', text: 'Mr. Chubbs… I think… I think we\'re in a COMPUTER GAME. Somebody is PLAYING us! Hi! Hello! Are you the player? Nice clicking! You\'re very good at traps!' },
+  { who: 'chubbs', text: '…Meow?' },
+  { who: 'hat', text: 'And if it\'s a game, you know what that means? We can play it AGAIN. But this time… let\'s turn the whole town UPSIDE DOWN.' },
+]
+export const UPSIDE_KEY = 'zombie-cats-upside'

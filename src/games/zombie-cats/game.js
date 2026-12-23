@@ -2,8 +2,9 @@
 // You're Mr. Chubbs, a cat in a (talking) top hat. First person. Climb
 // anything, build traps, cure zombie cats, and survive the night.
 import * as THREE from 'three'
-import { DIFFICULTY, TRAPS, TRAP_ORDER, BUILDS, CATS, CAT_NAMES, FUR, HAT_ITEMS, QUESTS, QUESTS2, JOKES, JOKES2, SAVE_KEY, TH_STAGES, DECOR, WALL_COLORS, ROOF_COLORS } from './data.js'
+import { DIFFICULTY, TRAPS, TRAP_ORDER, BUILDS, CATS, CAT_NAMES, FUR, HAT_ITEMS, QUESTS, QUESTS2, QUESTS3, JOKES, JOKES2, JOKES3, SAVE_KEY, TH_STAGES, DECOR, WALL_COLORS, ROOF_COLORS } from './data.js'
 import { createPart2 } from './part2.js'
+import { createPart3 } from './part3.js'
 import { buildWorld, floorAt, collide, areaAt, TREE, WATER_Z, setupTreehouse } from './world.js'
 import { makeCat, makeHat, makePaws, makeSkateboard, makeBikeView, makeTrap, makeThrown, makeJunk, makeSparkle, winMat, mat } from './models.js'
 import { sfx, setMusic, far } from './sound.js'
@@ -22,6 +23,8 @@ const STUNNED = ['trapped', 'tangled', 'dizzy', 'knocked', 'launched', 'frozen']
 
 export function createGame(mount, save, onEvent) {
   let p2 = null // part 2 (pets, hearse, base upgrades, the Headless Principal)
+  let p3 = null // part 3 (Cerberus, the chase, the truth)
+  const grav = save.upside ? 13 : GRAV // Upside-down Town: floaty low gravity
   const D = DIFFICULTY[save.diff] || DIFFICULTY.normal
   const maxHearts = () => D.hearts
   const trapCap = () => (save.built.pockets ? 12 : 6)
@@ -42,7 +45,14 @@ export function createGame(mount, save, onEvent) {
   const stars = (() => { const g = new THREE.BufferGeometry(), p = new Float32Array(1200 * 3); for (let i = 0; i < 1200; i++) { const u = Math.random() * 0.9 + 0.1, a = Math.random() * 6.28, r = Math.sqrt(1 - u * u); p.set([Math.cos(a) * r * 300, u * 300, Math.sin(a) * r * 300], i * 3) } g.setAttribute('position', new THREE.BufferAttribute(p, 3)); const m = new THREE.PointsMaterial({ color: 0xe8e8ff, size: 1.6, sizeAttenuation: false, fog: false, transparent: true }); const s = new THREE.Points(g, m); scene.add(s); return s })()
   const moon = new THREE.Mesh(new THREE.SphereGeometry(14, 20, 14), new THREE.MeshBasicMaterial({ color: 0xfff8d8, fog: false, transparent: true })); moon.position.set(-120, 150, -220); scene.add(moon)
   const sunDisc = new THREE.Mesh(new THREE.SphereGeometry(12, 16, 12), new THREE.MeshBasicMaterial({ color: 0xffe0a0, fog: false, transparent: true })); scene.add(sunDisc)
+  const before = new Set(scene.children)
   const W = buildWorld(scene)
+  if (save.upside) {
+    // UPSIDE-DOWN TOWN: a whole copy of Hollowbrook hangs upside down in the sky
+    const ceil = new THREE.Group()
+    for (const o of scene.children) if (!before.has(o) && !o.isLight && o !== W.water) ceil.add(o.clone())
+    ceil.scale.y = -1; ceil.position.y = 150; scene.add(ceil)
+  }
   // saves from before coins existed
   save.secret ||= {}; save.coinPicked ||= {}; save.coins ||= 0; save.th ||= { stage: 1, deco: {}, wall: 0, roof: 0 }; save.th.deco ||= {}
   const secretCount = () => Object.keys(save.secret).length
@@ -164,7 +174,7 @@ export function createGame(mount, save, onEvent) {
     if (P.onGround) { P.vy = P.ride === 'skate' ? 7 : 8.4; P.onGround = false; P.ride === 'skate' ? sfx.ollie() : sfx.jump() }
   }
   function cycleRide() {
-    const opts = p2?.inSchool() ? [null] : [null, save.hasSkate ? 'skate' : undefined, save.built.bike ? 'bike' : undefined, ...(p2 ? p2.rides() : [])].filter(o => o !== undefined)
+    const opts = p2?.inSchool() || p3?.inArena() ? [null] : [null, save.hasSkate ? 'skate' : undefined, save.built.bike ? 'bike' : undefined, ...(p2 ? p2.rides() : [])].filter(o => o !== undefined)
     if (opts.length === 1) return msg(p2?.inSchool() ? 'No riding in the school halls!' : save.hasSkate ? '' : 'You don\'t have anything to ride yet. There\'s a skateboard somewhere at the school playground…', 'ride', 4)
     if (P.climbing) return
     const i = opts.indexOf(P.ride); P.ride = opts[(i + 1) % opts.length]
@@ -187,7 +197,8 @@ export function createGame(mount, save, onEvent) {
     const il = Math.hypot(ix, iz) || 1; ix /= il; iz /= il
     const sn = Math.sin(P.yaw), cs = Math.cos(P.yaw)
     const wx = ix * cs + iz * sn, wz = -ix * sn + iz * cs
-    const speed = P.ride === 'hearse' ? 17 : P.ride === 'mount' ? 11 : P.ride === 'bike' ? 13 : P.ride === 'skate' ? 10 : K.shift ? 7.5 : 5
+    const slowK = P.slowT > 0 ? 0.5 : 1
+    const speed = slowK * (P.ride === 'hearse' ? 17 : P.ride === 'mount' ? 11 : P.ride === 'bike' ? 13 : P.ride === 'skate' ? 10 : K.shift ? 7.5 : 5)
     const acc = P.ride ? (P.onGround ? 4 : 1) : (P.onGround ? 14 : 5)
     if (P.climbing) {
       // climbing: up while you push into the wall, off if you stop or reach the top
@@ -202,7 +213,7 @@ export function createGame(mount, save, onEvent) {
       P.vx = lerp(P.vx, wx * speed, Math.min(1, acc * dt)); P.vz = lerp(P.vz, wz * speed, Math.min(1, acc * dt))
       if (P.ride && P.onGround && !ix && !iz) { P.vx *= 1 - dt * 1.2; P.vz *= 1 - dt * 1.2 }
     }
-    if (!P.climbing) P.vy -= GRAV * dt
+    if (!P.climbing) P.vy -= grav * dt
     const ox = P.x, oz = P.z, want = { x: P.x + P.vx * dt, z: P.z + P.vz * dt }
     let ny = P.y + P.vy * dt
     const [cx, cz, hit] = collide(W, want.x, want.z, P.y, BODY_R, BODY_H)
@@ -269,6 +280,7 @@ export function createGame(mount, save, onEvent) {
     if (save.hearts <= 0) faint(); else if (Math.random() < 0.4) joke('hurt')
   }
   function faint() {
+    p3?.onFaint()
     fainted = true; sfx.faint(); if (document.pointerLockElement) document.exitPointerLock?.()
     // you lose a third of your junk
     const lost = {}; for (const k in save.junk) { const n = Math.floor(save.junk[k] / 3); if (n) { lost[k] = n; save.junk[k] -= n } }
@@ -313,7 +325,7 @@ export function createGame(mount, save, onEvent) {
       if (c.st > 0) c.st -= dt
       // gravity (for skitters hopping and launched cats)
       const fl = floorAt(W, c.x, c.z, c.y + 0.1)
-      if (c.y > fl || c.vy) { c.vy -= GRAV * dt; c.y += c.vy * dt; if (c.y <= fl) { c.y = fl; if (c.state === 'launched') { stun(c, 'dizzy', 7); sfx.bonk() } c.vy = 0 } }
+      if (c.y > fl || c.vy) { c.vy -= grav * dt; c.y += c.vy * dt; if (c.y <= fl) { c.y = fl; if (c.state === 'launched') { stun(c, 'dizzy', 7); sfx.bonk() } c.vy = 0 } }
       const spd = c.def.speed * D.speed * (P.flashOn && n > 0.3 && dist < 14 && inCone(c, 0.35) ? 0.5 : 1)
       let anim = 0
       switch (c.state) {
@@ -598,6 +610,7 @@ export function createGame(mount, save, onEvent) {
     if (kind === 'telescope') { P.zoomT = 9; sfx.click(); say(isNight(save.time) ? 'Look at the mansion on the hill… in the window… are those THREE pairs of eyes? Okay, I\'ve seen enough.' : 'Ooh, you can see the whole town from up here! And the mansion… and the graveyard… and is that a coin on that chimney?', true); return }
     if (kind === 'slide') { P.slide = { t: 0, x0: o.x, x1: o.x - 7.3, z: o.z }; P.ride = null; skateView.visible = bikeView.visible = false; sfx.boing(); say('WHEEEEEEEE!', true); return }
     if (kind === 'upstairs' || kind === 'downstairs') { const other = W.things.find(t => t.kind === (kind === 'upstairs' ? 'downstairs' : 'upstairs')); if (other) { P.x = other.x; P.z = other.z + 0.6; P.y = other.y; P.vx = P.vy = P.vz = 0; sfx.climb() } return }
+    if (p3?.interact(kind, o)) return
     if (p2?.interact(kind, o)) return
     if (kind === 'school') return msg('🔒 The school doors are chained shut. Inside you hear footsteps… and something bumping into the lockers, like it can\'t see where it\'s going. (Coming in Part 2!)', 'school', 4)
     if (kind === 'crypt') { say('The crypt? Nope. Nope nope nope. I\'m a HAT, not a hero.', true); return msg('🔒 The crypt door is sealed with a big rusty lock.', 'crypt', 4) }
@@ -621,12 +634,12 @@ export function createGame(mount, save, onEvent) {
   }
 
   // ── day and night ──
-  const DAY_SKY = new THREE.Color(0x9ab8d8), DUSK_SKY = new THREE.Color(0xd8806a), NIGHT_SKY = new THREE.Color(0x0c0e26), tmpC = new THREE.Color()
+  const DAY_SKY = new THREE.Color(save.upside ? 0x6a3a8a : 0x9ab8d8), DUSK_SKY = new THREE.Color(save.upside ? 0x2aa88a : 0xd8806a), NIGHT_SKY = new THREE.Color(save.upside ? 0x1a0a2a : 0x0c0e26), tmpC = new THREE.Color()
   let wasNight = isNight(save.time), spawnT = 2, barkT = 8, music = null, lampT = 0
   function updateSky(dt) {
     const t = save.time, n = nightAmount(t), dusk = Math.max(0, 1 - Math.abs(t - 0.58) / 0.05) + Math.max(0, 1 - Math.abs(t - 0.965) / 0.03)
     tmpC.copy(DAY_SKY).lerp(NIGHT_SKY, n).lerp(DUSK_SKY, Math.min(0.7, dusk) * (1 - n * 0.5))
-    scene.background.copy(tmpC); scene.fog.color.copy(tmpC); scene.fog.density = lerp(0.007, 0.022, n)
+    scene.background.copy(tmpC); scene.fog.color.copy(tmpC); scene.fog.density = save.upside ? lerp(0.0032, 0.009, n) : lerp(0.007, 0.022, n)
     hemi.intensity = lerp(1.15, 0.55, n); hemi.color.setHex(n > 0.5 ? 0x7a8ad8 : 0xc8d8ff)
     sun.intensity = lerp(1.2, 0.35, n); sun.color.setHex(n > 0.5 ? 0x8a9ae8 : 0xffe8c8)
     const sa = t / 0.6 * Math.PI; sunDisc.position.set(Math.cos(sa) * 200, Math.sin(sa) * 160 - 10, -120); sunDisc.material.opacity = 1 - n
@@ -679,7 +692,7 @@ export function createGame(mount, save, onEvent) {
       hearts: save.hearts, maxHearts: maxHearts(), day: save.day, nights: save.night, night, dusk: !night && t > 0.5, clock: `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`, time: t,
       junk: { ...save.junk }, traps: { ...save.traps }, sel: save.sel || 'box', hand: P.hand, hatOut: hat.out, ride: P.ride, flash: P.flashOn,
       prompt: n ? n.label : null, area: P.area, cured: save.cured.length, chasing: cats.filter(c => c.state === 'chase').length, climbing: !!P.climbing,
-      quest: (QUESTS2.find(q => !save.quests[q.id]) || QUESTS.find(q => !save.quests[q.id]))?.text || null, ...(p2 ? p2.hud() : {}), tutorial: save.tutorial, cap: trapCap(), coins: save.coins, secret: secretCount(), secretTotal: W.secretCount, stage: save.th.stage,
+      quest: ((save.boss?.principal ? QUESTS3.find(q => !save.quests[q.id]) : null) || QUESTS2.find(q => !save.quests[q.id]) || QUESTS.find(q => !save.quests[q.id]))?.text || null, ...(p2 ? p2.hud() : {}), ...(p3?.hud().boss ? p3.hud() : {}), upside: !!save.upside, tutorial: save.tutorial, cap: trapCap(), coins: save.coins, secret: secretCount(), secretTotal: W.secretCount, stage: save.th.stage,
     }
   }
 
@@ -691,10 +704,10 @@ export function createGame(mount, save, onEvent) {
       updatePlayer(dt); updateTime(dt)
       const chasing = updateCats(dt, now)
       updateTraps(dt, now); updateHat(dt, now); updateThrown(dt, now); updateSpits(dt); updateFriends(dt, now)
-      p2?.update(dt, now)
+      p2?.update(dt, now); p3?.update(dt, now)
       if (P.pullT > 0) P.pullT -= dt
       // music
-      const want = chasing.length || p2?.hud().boss ? 'chase' : isNight(save.time) || p2?.inSchool() ? 'night' : 'day'
+      const want = chasing.length || p2?.hud().boss || p3?.hud().boss ? 'chase' : isNight(save.time) || p2?.inSchool() ? 'night' : 'day'
       if (want !== music) { music = want; setMusic(want) }
       // the hat tells jokes when it's bored
       idleJokeT -= dt; if (idleJokeT <= 0) { idleJokeT = rand(55, 90); joke('idle') }
@@ -722,6 +735,13 @@ export function createGame(mount, save, onEvent) {
     scene, W, P, save, cats, traps, lures, spits, sfx, K, view, emit, msg: (t) => msg(t, t.slice(0, 12), 6), say, quest, writeSave, addJunk, collide, floorAt, puff, stun, scare, hurt, spawnCat, removeCat, removeTrap,
     float: (text) => emit({ type: 'float', text }), nightAmount: () => nightAmount(save.time), isNight: () => isNight(save.time), setMusic: (m) => { music = m; setMusic(m) }, fwd, syncRide,
   })
+  p3 = createPart3({
+    scene, W, P, save, cats, sfx, emit, msg: (t) => msg(t, t.slice(0, 12), 5), say, quest, writeSave, collide, floorAt, puff, stun, hurt, spawnCat,
+    float: (text) => emit({ type: 'float', text }), isNight: () => isNight(save.time), setMusic: (m) => { music = m; setMusic(m) }, syncRide,
+    lullaby: () => [523, 659, 784, 659, 523, 392].forEach((f, i) => setTimeout(() => sfx.bell(), i * 0)),
+  })
+  if (save.upside && !save.seen.upside) { save.seen.upside = true; setTimeout(() => say(pick(JOKES3.upside), true), 1200) }
+  if (save.boss?.principal && !save.seen.part3 && !save.tutorial) { save.seen.part3 = true; setTimeout(() => emit({ type: 'banner', big: 'PART 3', small: 'Principal Pawsley gave you the MANSION KEY. Something with three heads is waiting up on the hill…', gold: true, ms: 7000 }), 9000) }
   if (!save.seen.part2 && !save.tutorial) { save.seen.part2 = true; setTimeout(() => { emit({ type: 'banner', big: 'PART 2', small: 'The school doors open at night now… and every cured cat gives you a part for MIX-A-PET. Check the to-do list!', gold: true, ms: 7000 }); say(pick(JOKES2.part2), true) }, 1500) }
   updateSky(0); setMusic(isNight(save.time) ? 'night' : 'day'); music = isNight(save.time) ? 'night' : 'day'
   raf = requestAnimationFrame(frame)
@@ -744,7 +764,7 @@ export function createGame(mount, save, onEvent) {
       say(`WOW! Look at our ${next.name.toUpperCase()}! I\'m a hat with a VERY fancy house now.`, true); emit({ type: 'upgraded', stage: save.th.stage, name: next.name }); writeSave(); return true
     },
     destroy() { cancelAnimationFrame(raf); writeSave(); window.removeEventListener('keydown', kd); window.removeEventListener('keyup', ku); document.removeEventListener('pointerlockchange', onLock); window.removeEventListener('resize', resize); renderer.dispose(); renderer.forceContextLoss?.(); cv.remove() },
-    debug: { get p2() { return p2?.debug }, collectCoin, rebuildTreehouse, P, W, cats, traps, friends, spawnCat, cure, addTrap, interact, nearestThing, throwHat, pullFromHat, useHand, hurt, get hat() { return hat }, lures, quest, setTime(t) { save.time = t }, get paused() { return paused }, get fainted() { return fainted } },
+    debug: { get p2() { return p2?.debug }, get p3() { return p3?.debug }, collectCoin, rebuildTreehouse, P, W, cats, traps, friends, spawnCat, cure, addTrap, interact, nearestThing, throwHat, pullFromHat, useHand, hurt, get hat() { return hat }, lures, quest, setTime(t) { save.time = t }, get paused() { return paused }, get fainted() { return fainted } },
   }
   if (typeof window !== 'undefined') window.__zcats = api
   return api
