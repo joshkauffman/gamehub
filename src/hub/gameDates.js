@@ -62,7 +62,7 @@ export const GAME_DATES = {
   'poetry-for-neanderthals': { added: '2026-06-19', updated: '2026-06-20' },
   'rabbit-hole': { added: '2026-12-13', updated: '2026-12-13' },
   'race-tracks': { added: '2026-12-22', updated: '2026-12-22' },
-  'redline': { added: '2026-12-22', updated: '2026-12-22' },
+  'redline': { added: '2026-12-22', updated: '2026-12-23' },
   'retro-arcade': { added: '2026-08-27', updated: '2026-08-27' },
   'robot-coding': { added: '2026-12-22', updated: '2026-12-22' },
   'rootdeep': { added: '2026-12-19', updated: '2026-12-22' },
@@ -93,5 +93,5 @@ export const GAME_DATES = {
   'world-maker': { added: '2026-12-22', updated: '2026-12-22' },
   'world3d': { added: '2026-08-16', updated: '2026-11-28' },
   'x-marks-the-spot': { added: '2026-09-06', updated: '2026-09-06' },
-  'zombie-cats': { added: '2026-12-19', updated: '2026-12-19' },
+  'zombie-cats': { added: '2026-12-19', updated: '2026-12-23' },
 }
