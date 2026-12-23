@@ -9,6 +9,7 @@ import { W, H, T, MAT, KINDS, POWERS, BUILDINGS, AGES, GIFTS, createWorld, step,
 import { C, drawCell, tileIcon, drawBuilding } from './tiles.js'
 import { earn } from '../../hub/coins.js'
 import styles from './WorldMaker.module.css'
+import { UNLOCK_ALL } from '../../shared/devUnlock.js'
 
 const KEY = 'world-maker-v3'
 const CATS = [['ground', '🌱', 'Ground'], ['liquid', '💧', 'Liquids'], ['plants', '🌳', 'Plants'], ['build', '🧱', 'Blocks'], ['buildings', '🏰', 'Buildings'], ['special', '🔥', 'Special'], ['creatures', '🐾', 'Creatures'], ['powers', '⚡', 'Powers'], ['civ', '🏛️', 'Civilization'], ['world', '🌦️', 'World']]
@@ -147,7 +148,7 @@ function Civ({ w, gift }) {
     <h3>🎁 Give your people gifts</h3>
     {AGES.map((a, ai) => <div key={ai} className={styles.giftAge}>
       <small>{a.icon} {a.name}</small>
-      {Object.entries(GIFTS).filter(([, G]) => G.age === ai).map(([id, G]) => { const got = civ.gifts[id], open = ai <= civ.age
+      {Object.entries(GIFTS).filter(([, G]) => G.age === ai).map(([id, G]) => { const got = civ.gifts[id], open = ai <= civ.age || UNLOCK_ALL
         return <button key={id} className={`${styles.gift} ${got ? styles.got : open ? styles.ready : styles.locked}`} disabled={got || !open} onClick={() => gift(id)}>
           <span>{open || got ? G.icon : '🔒'}</span><b>{G.name}</b><small>{got ? '✓ Given!' : open ? G.desc : `Unlocks in the ${a.name}`}</small></button> })}
     </div>)}

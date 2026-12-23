@@ -1,4 +1,5 @@
 // ── Bolt Buddies: everything you can be, build, find and fight ──
+import { UNLOCK_ALL } from '../../shared/devUnlock.js'
 export const TILE = 32
 export const MAIN = 128 // the island part of the map is MAIN x MAIN tiles; hidden rooms live off to the east
 
@@ -21,8 +22,9 @@ export const RES = {
   wood: { icon: '🪵', name: 'Wood' }, stone: { icon: '🪨', name: 'Stone' }, scrap: { icon: '⚙️', name: 'Scrap' },
   battery: { icon: '🔋', name: 'Batteries' }, berry: { icon: '🍓', name: 'Berries' },
 }
-export const canPay = (inv, cost) => Object.entries(cost).every(([k, n]) => (inv[k] || 0) >= n)
-export const pay = (inv, cost) => { for (const [k, n] of Object.entries(cost)) inv[k] -= n }
+// localhost: everything is free
+export const canPay = (inv, cost) => UNLOCK_ALL || Object.entries(cost).every(([k, n]) => (inv[k] || 0) >= n)
+export const pay = (inv, cost) => { if (UNLOCK_ALL) return; for (const [k, n] of Object.entries(cost)) inv[k] -= n }
 export const costText = (cost) => Object.entries(cost).map(([k, n]) => `${n} ${RES[k]?.icon || k}`).join(' ')
 
 // things you can build at your base (size in tiles)

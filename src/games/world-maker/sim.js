@@ -3,6 +3,7 @@
 // spreads and leaves ash, lava flows and cools into dark rock, acid eats
 // things, water freezes in the snow, seeds grow into trees. On top of that
 // live villagers (who build, farm, chop and make roads) and lots of creatures.
+import { UNLOCK_ALL } from '../../shared/devUnlock.js'
 export const W = 160, H = 100
 const M = [
   // key, name, icon, group, flags
@@ -166,7 +167,7 @@ export const GIFTS = {
 }
 const has = (w, g) => !!w.civ.gifts[g]
 export function giveGift(w, id) {
-  const G = GIFTS[id]; if (!G || has(w, id) || G.age > w.civ.age) return false
+  const G = GIFTS[id]; if (!G || has(w, id) || (G.age > w.civ.age && !UNLOCK_ALL)) return false
   w.civ.gifts[id] = true; w.civ.progress += 40; say(w, `${G.icon} You gave your people ${G.name.toUpperCase()}! ${G.desc}`)
   for (const f of w.folk) if (f.kind === 'person') { f.happy = Math.max(f.happy, 200); feel(f, G.icon, 120) }
   if (id === 'aliens') { for (let k = 0; k < 2; k++) { const s2 = findSpot(w, 'ufo'); if (s2) spawn(w, 'ufo', s2[0], s2[1]) } }

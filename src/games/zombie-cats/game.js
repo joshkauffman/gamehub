@@ -8,6 +8,7 @@ import { createPart3 } from './part3.js'
 import { buildWorld, floorAt, collide, areaAt, TREE, WATER_Z, setupTreehouse } from './world.js'
 import { makeCat, makeHat, makePaws, makeSkateboard, makeBikeView, makeTrap, makeThrown, makeJunk, makeSparkle, winMat, mat } from './models.js'
 import { sfx, setMusic, far } from './sound.js'
+import { UNLOCK_ALL, devPrice } from '../../shared/devUnlock.js'
 
 const EYE = 0.62, BODY_R = 0.3, BODY_H = 0.7, GRAV = 24
 const DAY_LEN = 300 // one whole day + night, in seconds
@@ -618,8 +619,8 @@ export function createGame(mount, save, onEvent) {
   }
 
   // ── the workbench ──
-  const afford = (cost) => Object.entries(cost).every(([k, n]) => (save.junk[k] || 0) >= n)
-  const pay = (cost) => { for (const [k, n] of Object.entries(cost)) save.junk[k] -= n }
+  const afford = (cost) => UNLOCK_ALL || Object.entries(cost).every(([k, n]) => (save.junk[k] || 0) >= n) // localhost: free
+  const pay = (cost) => { if (UNLOCK_ALL) return; for (const [k, n] of Object.entries(cost)) save.junk[k] -= n }
   function craftTrap(kind) {
     const T = TRAPS[kind]; if (!afford(T.cost)) return false
     if ((save.traps[kind] || 0) >= trapCap()) return false
@@ -754,10 +755,10 @@ export function createGame(mount, save, onEvent) {
     wakeUp, craftTrap, build, afford, get p2() { return p2?.api },
     secretCount,
     secretList: () => W.coins.filter(c => c.secret).map(c => ({ id: c.id, name: c.name, hint: c.hint, found: !!save.secret[c.id] })),
-    buyDecor(id) { const D = DECOR[id]; if (!D || save.th.deco[id] || save.coins < D.cost) return false; save.coins -= D.cost; save.th.deco[id] = true; sfx.craft(); sfx.fanfare(); rebuildTreehouse(); writeSave(); return true },
+    buyDecor(id) { const D = DECOR[id]; if (!D || save.th.deco[id] || save.coins < devPrice(D.cost)) return false; save.coins -= devPrice(D.cost); save.th.deco[id] = true; sfx.craft(); sfx.fanfare(); rebuildTreehouse(); writeSave(); return true },
     paint(wall, roof) { if (!save.th.deco.paint) return false; if (wall != null) save.th.wall = wall; if (roof != null) save.th.roof = roof; sfx.click(); rebuildTreehouse(); writeSave(); return true },
     upgrade() {
-      const next = TH_STAGES[save.th.stage + 1]; if (!next || secretCount() < next.secret) return false
+      const next = TH_STAGES[save.th.stage + 1]; if (!next || (secretCount() < next.secret && !UNLOCK_ALL)) return false
       save.th.stage++; rebuildTreehouse(); sfx.fanfare(); sfx.cure(); puff(TREE.x, TREE.deck + 2, TREE.z, 0xffe080, 40)
       // if you were up in the treehouse, put you safely on the new deck
       if (P.y > TREE.deck - 1 && Math.hypot(P.x - TREE.x, P.z - TREE.z) < 10) { P.x = TREE.x; P.z = TREE.z + W.thDeck - 1; P.y = TREE.deck; P.vx = P.vy = P.vz = 0 }

@@ -8,6 +8,7 @@ import { SAVE_KEY, DIFFICULTY, TRAPS, TRAP_ORDER, BUILDS, JUNK, CATS, HAT_ITEMS,
 import { createGame } from './game.js'
 import { audio, sfx, setMuted, isMuted, stopMusic } from './sound.js'
 import { earn } from '../../hub/coins.js'
+import { UNLOCK_ALL, devPrice } from '../../shared/devUnlock.js'
 
 const loadSave = () => { try { const s = JSON.parse(localStorage.getItem(SAVE_KEY)); return s?.diff ? s : null } catch { return null } }
 
@@ -17,7 +18,7 @@ export default function ZombieCats() {
   const [muted, setMute] = useState(isMuted())
   const [sure, setSure] = useState(false)
   useEffect(() => () => stopMusic(), [])
-  const upsideOpen = (() => { try { return localStorage.getItem(UPSIDE_KEY) === '1' } catch { return false } })()
+  const upsideOpen = UNLOCK_ALL || (() => { try { return localStorage.getItem(UPSIDE_KEY) === '1' } catch { return false } })()
   if (screen === 'setup' || screen === 'setupUpside') return <Setup upside={screen === 'setupUpside'} onDone={(s) => { localStorage.setItem(SAVE_KEY, JSON.stringify(s)); setSave(s); setScreen('play') }} onBack={() => setScreen('title')} />
   if (screen === 'play' && save) return <Play save={save} onQuit={() => { stopMusic(); setSave(loadSave()); setScreen('title') }} />
   return (
@@ -184,11 +185,11 @@ function TreehouseTab({ g, onChange }) {
     {next ? <div className={styles.upgrade}>
       <span>Next: <b>{next.name}</b>: {next.desc}</span>
       <span className={styles.secretCount}>⭐ {Math.min(have, next.secret)}/{next.secret} secret coins</span>
-      <button className={styles.bigBtn} disabled={have < next.secret} onClick={() => { if (g.upgrade()) onChange() }}>{have < next.secret ? `Find ${next.secret - have} more secret coin${next.secret - have > 1 ? 's' : ''}` : `⬆ Upgrade to the ${next.name}!`}</button>
+      <button className={styles.bigBtn} disabled={have < next.secret && !UNLOCK_ALL} onClick={() => { if (g.upgrade()) onChange() }}>{have < next.secret && !UNLOCK_ALL ? `Find ${next.secret - have} more secret coin${next.secret - have > 1 ? 's' : ''}` : `⬆ Upgrade to the ${next.name}!`}</button>
     </div> : <p className={styles.ok}>👑 You found EVERY secret coin. It's a castle!</p>}
     <h3>Decorate it <span className={styles.coins}>🪙 {s.coins} coins</span></h3>
     <div className={styles.grid}>{DECOR_ORDER.map(k => { const D = DECOR[k], own = !!th.deco[k]
-      return <div key={k} className={`${styles.card} ${own ? styles.cardDone : ''}`}><div className={styles.cardEmoji}>{D.emoji}</div><b>{D.name}</b><small>{D.desc}</small>{own ? <span className={styles.ok}>✔ Yours!</span> : <button className={styles.btn} disabled={s.coins < D.cost} onClick={() => { if (g.buyDecor(k)) onChange() }}>🪙 {D.cost}</button>}</div> })}</div>
+      return <div key={k} className={`${styles.card} ${own ? styles.cardDone : ''}`}><div className={styles.cardEmoji}>{D.emoji}</div><b>{D.name}</b><small>{D.desc}</small>{own ? <span className={styles.ok}>✔ Yours!</span> : <button className={styles.btn} disabled={s.coins < devPrice(D.cost)} onClick={() => { if (g.buyDecor(k)) onChange() }}>{devPrice(D.cost) ? `🪙 ${D.cost}` : 'FREE'}</button>}</div> })}</div>
     {th.deco.paint && <div className={styles.paint}>
       <div><b>Walls:</b> {WALL_COLORS.map((c, i) => <button key={i} className={`${styles.swatchBtn} ${th.wall === i ? styles.swatchOn : ''}`} style={{ background: hex(c) }} onClick={() => { g.paint(i, null); onChange() }} />)}</div>
       <div><b>Roof &amp; towers:</b> {ROOF_COLORS.map((c, i) => <button key={i} className={`${styles.swatchBtn} ${th.roof === i ? styles.swatchOn : ''}`} style={{ background: hex(c) }} onClick={() => { g.paint(null, i); onChange() }} />)}</div>

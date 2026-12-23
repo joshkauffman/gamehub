@@ -3,6 +3,7 @@
 // own kid and send commands, and get everything else back in snapshots.
 import { T, MAIN, BUILDINGS, BUILD_ORDER, PARTS, robotStats, robotCost, canPay, pay, animal, monsterStats, MONSTER_COST, VEHICLES, ENEMIES, BOSS, PIECES, MYSTERY, RES, ANIMALS, monsterName } from './data.js'
 import { generate, SOLID_OBJ, HARVEST } from './world.js'
+import { UNLOCK_ALL } from '../../shared/devUnlock.js'
 
 const rnd = Math.random
 const clamp = (x, a, b) => (x < a ? a : x > b ? b : x)
@@ -13,7 +14,7 @@ export function createGame({ seed, worldNo = 1, mode = 'coop', players, carry = 
   const teamCount = mode === 'versus' ? players.length : 1
   const teams = Array.from({ length: teamCount }, (_, k) => ({
     k, inv: { wood: 6, stone: 4, scrap: 4, battery: 0, berry: 2, ...(carry?.teams?.[k]?.inv || {}) },
-    pieces: [], golden: [...(carry?.teams?.[k]?.golden || [])], scanned: [...(carry?.teams?.[k]?.scanned || [])], launched: false,
+    pieces: [], golden: UNLOCK_ALL ? ['head', 'body', 'legs', 'arm'] : [...(carry?.teams?.[k]?.golden || [])], scanned: UNLOCK_ALL ? ANIMALS.map(a => a.id) : [...(carry?.teams?.[k]?.scanned || [])], launched: false,
   }))
   const G = {
     world, seed, worldNo, mode, t: 0, nextId: 1, teams,

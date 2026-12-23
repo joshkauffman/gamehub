@@ -10,6 +10,7 @@ import { Link } from 'react-router-dom'
 import styles from './RabbitHole.module.css'
 import { SAVE_KEY, TEMPLATES, makeGame, pickProduct, AD_STYLES, AD_TEXT, BOTTOM_DEPTH, makeStore, START_BUCKS, VISIT_BONUS } from './stuff.js'
 import { earn } from '../../hub/coins.js'
+import { devPrice } from '../../shared/devUnlock.js'
 
 const START_THINGS = [
   { name: 'Balloons', emoji: '🎈', color: '#ff6a8a' }, { name: 'Apples', emoji: '🍎', color: '#ff5a4a' }, { name: 'Stars', emoji: '⭐', color: '#ffe14a' },
@@ -137,7 +138,7 @@ export default function RabbitHole() {
     </div></div>
   )
   const blocked = ads.length >= 6
-  const buy = (items) => { const cost = items.reduce((a, i) => a + i.price, 0); if (cost > save.bucks) return false; setSave(sv => { const n = { ...sv, bucks: sv.bucks - cost, stuff: [...sv.stuff, ...items.map(i => ({ name: i.name, emoji: i.emoji, badge: i.badge || null }))] }; writeSave(n); return n }); SFX.cash(); return true }
+  const buy = (items) => { const cost = devPrice(items.reduce((a, i) => a + i.price, 0)); if (cost > save.bucks) return false; setSave(sv => { const n = { ...sv, bucks: sv.bucks - cost, stuff: [...sv.stuff, ...items.map(i => ({ name: i.name, emoji: i.emoji, badge: i.badge || null }))] }; writeSave(n); return n }); SFX.cash(); return true }
   if (screen === 'store') return (
     <div className={styles.page} style={{ filter: depth >= 8 ? `hue-rotate(${(depth - 7) * 25}deg)` : undefined }}>
       <div className={styles.hud}>

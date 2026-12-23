@@ -6,6 +6,7 @@ import { PARTS, PART_SLOTS, KIND_PARTS, PET_NAMES, MOUNT_COST, UPGRADES, UPGRADE
 import { TREE } from './world.js'
 import { makeCat, mat, box, cyl, at } from './models.js'
 import { makePet, makeHearse, makeHearseView, makeUpgrade, makeLocker, makeHoop, makePrincipal, makePrincipalHead, makeChalk } from './models2.js'
+import { UNLOCK_ALL, devPrice } from '../../shared/devUnlock.js'
 
 const rand = (a, b) => a + Math.random() * (b - a)
 const pick = (a) => a[Math.floor(Math.random() * a.length)]
@@ -24,8 +25,8 @@ export function createPart2(G) {
   if (!save.hearse) save.hearse = 'broken'
   if (!save.parts) { save.parts = {}; for (const c of save.cured) { const p = pick(KIND_PARTS[c.kind] || KIND_PARTS.shambler); save.parts[p] = (save.parts[p] || 0) + 1 } }
   const say2 = (k, force = true) => G.say(pick(JOKES2[k]), force)
-  const afford = (cost) => Object.entries(cost).every(([k, n]) => (save.junk[k] || 0) >= n)
-  const pay = (cost) => { for (const [k, n] of Object.entries(cost)) save.junk[k] -= n }
+  const afford = (cost) => UNLOCK_ALL || Object.entries(cost).every(([k, n]) => (save.junk[k] || 0) >= n) // localhost: free
+  const pay = (cost) => { if (UNLOCK_ALL) return; for (const [k, n] of Object.entries(cost)) save.junk[k] -= n }
   const D = () => W.thDeck || 4.5
 
   // ══ the Ghost Hearse, parked (broken) by the old church ══

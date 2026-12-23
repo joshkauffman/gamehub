@@ -76,6 +76,13 @@ export const CATEGORIES = [
     name: 'Knock Offs',
     games: [
       {
+        id: 'hollowish-night',
+        title: 'Hollow-ish Night',
+        description: "A tiny ant in a pointy CRACKED MASK explores a dark underground bug kingdom eaten by the shadow plague. Strike with your stinger (and bounce off things below you), dash, wall-climb, double jump, swing on silk hooks, throw Shadow Bolts and Down Blasts, and when your meter is full, TAKE OFF THE MASK and turn into a horrifying SHADOW SWARM. Glowing mushroom caves, spider webs in the dark, a drowned rainy city and the crystal mines, with the Sporeking, the Spider Queen, the City Guard, the Crystal Golem and the Shadow Plague itself. Badges, collectible masks, shopkeepers, secret walls, and your ghost waiting where you fell with your shells. Hard but fair.",
+        emoji: '🐜',
+        path: '/hollowish-night',
+      },
+      {
         id: 'obvious-mario-knockoff',
         title: 'The Obvious Mario Knockoff',
         description: "A mustachioed plumber-guy runs, jumps on grumpy mushroom guys, and grabs a flagpole. It's a knockoff. It knows it's a knockoff. That's the whole bit.",
