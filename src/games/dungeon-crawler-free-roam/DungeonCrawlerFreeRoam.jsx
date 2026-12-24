@@ -3,21 +3,26 @@ import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import * as THREE from 'three'
 import styles from './DungeonCrawlerFreeRoam.module.css'
-import { setupRenderer, setupLights, followLights, themeLighting, makeSky, makeMotes, makeGround, makeScenery, buildMiniDungeon3D, buildVillage3D, buildStaircase3D, buildChest3D, animateChest, animateFlames } from './scenery.js'
+import * as FX from './features.js'
+import { createFeatureLayer, makeMimicMover, hatPreview, mountPreview } from './features3d.js'
+import { runAction, makeSnapshot, makeMirror, applySnapshot, smoothMirror, packInput, applyInput } from './netsync.js'
+import { hostRoom, joinRoom } from './net.js'
+import { earn } from '../../hub/coins.js'
+import { setupRenderer, setupLights, followLights, themeLighting, makeSky, makeMotes, makeGround, makeScenery, buildMiniDungeon3D, buildVillage3D, buildStaircase3D, buildChest3D, animateChest, animateFlames, glowMaterial } from './scenery.js'
 import { loadSharedCoins, syncSharedCoins } from '../../shared/sharedCoins.js'
 import {
   mkInitialState, update, markContestant, equipWeapon, equipArmor, equipSpell,
   chooseClassRace, CLASSES, RACES, SPELLS, players,
-  hasSavedGame, loadSavedGame, saveGame,
+  hasSavedGame, loadSavedGame, saveGame, applySavedPlayer,
   PET_DEFS, activePetInfo, setActivePet,
   shopBuyPotion, shopBuyWeapon, shopBuyArmor, shopBuyRangedWeapon, shopLearnOrLevelSpell, shopTrainPet,
-  acceptQuest, WEAPONS, ARMORS, RANGED_WEAPONS, lootTierFor, CHEST_TIERS, CHEST_THEMES,
+  acceptQuest, WEAPONS, ARMORS, RANGED_WEAPONS, lootTierFor, CHEST_TIERS, CHEST_THEMES, BOSS_DEFS,
   SHOP_POTION_COST, SHOP_PET_TRAIN_COST,
 } from './gameEngine.js'
 import {
   WORLD_HALF, MOUSE_SENSITIVITY, CAMERA_DIST, SPELL_RADIUS,
   TOTAL_FLOORS, CLASS_RACE_FLOOR, FLOOR_FLASH_TIME, SAFE_ZONE_HOME_RADIUS,
-  VILLAGE_START_FLOOR, MAX_SPELL_LEVEL,
+  VILLAGE_START_FLOOR, MAX_SPELL_LEVEL, TURN_SPEED, PITCH_LIMIT,
 } from './constants.js'
 
 // ── Dungeon Crawler Max: Free Roam ──────────────────────────────────────
@@ -874,6 +879,17 @@ export default function DungeonCrawlerFreeRoam() {
   const [mapSnapshot, setMapSnapshot] = useState(null)
   const [villageTab, setVillageTab] = useState('store')
   const [villageSnapshot, setVillageSnapshot] = useState(null)
+  // online: null, or { role: 'host'|'guest', room, mode: 'coop'|'versus', sent: Set }
+  const onlineRef = useRef(null)
+  const [lobby, setLobby] = useState(null) // the online menu: { step, code, msg, mode }
+  const [campTab, setCampTab] = useState('forge')
+  const [campSnapshot, setCampSnapshot] = useState(null)
+  const [campMsg, setCampMsg] = useState('')
+  const [versusResult, setVersusResult] = useState(null)
+  const [houseSlot, setHouseSlot] = useState(0)
+  const [joinCode, setJoinCode] = useState('')
+  useEffect(() => () => { onlineRef.current?.room?.close() }, [])
+  const specialFillRef = useRef(null), specialFillRef2 = useRef(null), matsRef = useRef(null), showChipRef = useRef(null), versusRef = useRef(null), mountHintRef = useRef(null)
   const emptyPick = () => ({ classId: null, raceId: null })
   const [classPick, setClassPick] = useState({ p1: emptyPick(), p2: emptyPick() })
 
@@ -955,25 +971,35 @@ export default function DungeonCrawlerFreeRoam() {
       if (next === 'classPick') setClassPick({ p1: emptyPick(), p2: emptyPick() })
       if (next === 'map') refreshMapSnapshot()
       if (next === 'village') { setVillageTab('store'); refreshVillageSnapshot() }
+      if (next === 'camp') { setCampMsg(''); refreshCampSnapshot() }
       try { document.exitPointerLock?.() } catch { /* not locked */ }
     }
   }
-  function handleEquipWeapon(item) {
-    equipWeapon(stateRef.current, activeGearPlayer(), item)
-    refreshGearSnapshot()
+  // Every menu button goes through act(): on an online guest it's sent to
+  // the host (who runs it on Player 2); otherwise it runs right here.
+  const isGuest = () => onlineRef.current?.role === 'guest'
+  function act(player, name, ...args) {
+    if (isGuest()) { onlineRef.current.room.send({ t: 'act', name, args }); onlineRef.current.refresh = true; return null }
+    return runAction(stateRef.current, player, name, args)
   }
-  function handleEquipArmor(item) {
-    equipArmor(stateRef.current, activeGearPlayer(), item)
-    refreshGearSnapshot()
+  function refreshOpenModal() {
+    const m = modalRef.current
+    if (m === 'gear') refreshGearSnapshot(); if (m === 'village') refreshVillageSnapshot(); if (m === 'camp') refreshCampSnapshot()
   }
-  function handleEquipSpell(id) {
-    equipSpell(stateRef.current, activeGearPlayer(), id)
-    refreshGearSnapshot()
+  function handleEquipWeapon(item) { act(activeGearPlayer(), 'equipWeapon', item.name); refreshGearSnapshot() }
+  function handleEquipArmor(item) { act(activeGearPlayer(), 'equipArmor', item.name); refreshGearSnapshot() }
+  function handleEquipSpell(id) { act(activeGearPlayer(), 'equipSpell', id); refreshGearSnapshot() }
+  function handleSetActivePet(petId) { act(activeGearPlayer(), 'setActivePet', petId); refreshGearSnapshot() }
+  // ── the camp: forge, wardrobe, house, stable ──
+  function campPlayer() { return stateRef.current.player }
+  function refreshCampSnapshot() {
+    const s = stateRef.current; if (!s) return
+    const p = campPlayer()
+    setCampSnapshot({ gold: p.gold, mats: { ...p.mats }, weapons: [...p.weapons, ...p.rangedWeapons], armors: [...p.armors], weaponName: p.weaponName, armorName: p.armorName, upgrades: { ...p.upgrades }, gems: { ...p.gems },
+      hats: [...p.hats], hat: p.hat, auras: [...p.auras], aura: p.aura, decor: [...p.decor], trophies: [...p.trophies], slots: [...p.house.slots], mounts: [...p.mounts], mountPick: p.mountPick, riding: p.riding,
+      floorIndex: s.floor.index || 1, atHome: Math.hypot(p.x, p.z) < 30 && !s.floor.arena })
   }
-  function handleSetActivePet(petId) {
-    setActivePet(stateRef.current, activeGearPlayer(), petId)
-    refreshGearSnapshot()
-  }
+  function campDo(name, ...args) { const err = act(campPlayer(), name, ...args); setCampMsg(err || ''); refreshCampSnapshot() }
 
   // ── Village: General Store / Blacksmith / Enchanter / Pet Trainer /
   // Quests all live in one tabbed modal — see the 'village' modal below.
@@ -990,19 +1016,20 @@ export default function DungeonCrawlerFreeRoam() {
       quest: p.quest ? { ...p.quest } : null, questsCompleted: p.questsCompleted,
     })
   }
-  function handleBuyPotion() { shopBuyPotion(stateRef.current, stateRef.current.player); refreshVillageSnapshot() }
-  function handleBuyWeapon(i) { shopBuyWeapon(stateRef.current, stateRef.current.player, stateRef.current.floor, i); refreshVillageSnapshot() }
-  function handleBuyArmor(i) { shopBuyArmor(stateRef.current, stateRef.current.player, stateRef.current.floor, i); refreshVillageSnapshot() }
-  function handleBuyRangedWeapon(i) { shopBuyRangedWeapon(stateRef.current, stateRef.current.player, stateRef.current.floor, i); refreshVillageSnapshot() }
-  function handleLearnSpell(id) { shopLearnOrLevelSpell(stateRef.current, stateRef.current.player, id); refreshVillageSnapshot() }
-  function handleTrainPet() { shopTrainPet(stateRef.current, stateRef.current.player); refreshVillageSnapshot() }
-  function handleAcceptQuest() { acceptQuest(stateRef.current, stateRef.current.player); refreshVillageSnapshot() }
+  const me = () => stateRef.current.player
+  function handleBuyPotion() { act(me(), 'buyPotion'); refreshVillageSnapshot() }
+  function handleBuyWeapon(i) { act(me(), 'buyWeapon', i); refreshVillageSnapshot() }
+  function handleBuyArmor(i) { act(me(), 'buyArmor', i); refreshVillageSnapshot() }
+  function handleBuyRangedWeapon(i) { act(me(), 'buyRanged', i); refreshVillageSnapshot() }
+  function handleLearnSpell(id) { act(me(), 'learnSpell', id); refreshVillageSnapshot() }
+  function handleTrainPet() { act(me(), 'trainPet'); refreshVillageSnapshot() }
+  function handleAcceptQuest() { act(me(), 'acceptQuest'); refreshVillageSnapshot() }
   function confirmClassRace() {
     const { p1, p2 } = classPick
-    const solo = !stateRef.current.twoPlayer
+    const solo = !stateRef.current.twoPlayer || !!onlineRef.current
     if (!p1.classId || !p1.raceId || (!solo && (!p2.classId || !p2.raceId))) return
-    chooseClassRace(stateRef.current, stateRef.current.player, p1.classId, p1.raceId)
-    if (!solo) chooseClassRace(stateRef.current, stateRef.current.player2, p2.classId, p2.raceId)
+    act(stateRef.current.player, 'chooseClassRace', p1.classId, p1.raceId)
+    if (!solo) act(stateRef.current.player2, 'chooseClassRace', p2.classId, p2.raceId)
     setModal(null)
   }
 
@@ -1034,6 +1061,9 @@ export default function DungeonCrawlerFreeRoam() {
     // rebuilt fresh on every floor change (see buildFloorScene below).
     const worldGroup = new THREE.Group()
     scene.add(worldGroup)
+    const makeCreatureSprite = (def, size) => { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: getCreatureTexture(def), transparent: true, depthWrite: false })); sp.scale.set(size, size, 1); return sp }
+    const feat = createFeatureLayer(scene, { makeLabel: makeLabelSprite, makeCreatureSprite })
+    let lastDisco = false
     let floorStaticChildren = [] // ground/decor/safezone/staircase — not chests/monsters, which sync their own lifecycle
 
     const moverMap = new Map()
@@ -1208,6 +1238,10 @@ export default function DungeonCrawlerFreeRoam() {
         ...(floor.village ? [{ x: floor.village.x, z: floor.village.z, r: 26 }] : []),
         ...(floor.staircase ? [{ x: floor.staircase.x, z: floor.staircase.z - 5, r: 12 }] : [{ x: floor.bossGuardPoint.x, z: floor.bossGuardPoint.z, r: 12 }]),
         ...state.safeZones.map(z => ({ x: z.x, z: z.z, r: z.r + 3 })),
+        ...(floor.vaults || []).map(v => ({ x: v.x, z: v.z, r: 8 })),
+        ...(floor.traps || []).map(t => ({ x: t.x, z: t.z, r: 3.5 })),
+        ...(floor.ore || []).map(o => ({ x: o.x, z: o.z, r: 2 })),
+        ...(floor.arena ? [{ x: 0, z: 0, r: 40 }] : []),
       ]
       const scenery = makeScenery(theme, avoid)
       floorFlames.push(...scenery.flames)
@@ -1270,6 +1304,8 @@ export default function DungeonCrawlerFreeRoam() {
       }
 
       applyFloorAtmosphere(theme)
+      feat.buildFloor(state)
+      lastDisco = false
     }
 
     function syncMovers(state) {
@@ -1279,12 +1315,14 @@ export default function DungeonCrawlerFreeRoam() {
         seen.add(m.id)
         let grp = moverMap.get(m.id)
         if (!grp) {
-          const worldScale = m.isBoss ? 3.0 : (m.isCrawler ? 1.7 : 1.3)
-          grp = makeCreatureMover(m, worldScale)
+          const worldScale = (m.isBoss ? 3.0 : (m.isCrawler ? 1.7 : 1.3)) * (m.scale || 1)
+          grp = m.type === 'mimic' ? makeMimicMover() : makeCreatureMover(m, worldScale)
           let statsY = worldScale + 0.6
-          if (m.isBoss || m.isCrawler) {
-            const label = makeLabelSprite(m.name, m.isCrawler ? '#ffcc99' : '#ffffff')
-            label.position.y = m.isBoss ? 3.6 : 2.3
+          const aura = FX.eliteColor(m)
+          if (aura) { const gl = new THREE.Sprite(glowMaterial(aura, 0.55)); gl.scale.set(worldScale * 1.9, worldScale * 1.9, 1); gl.position.y = worldScale * 0.5; grp.add(gl) }
+          if (m.isBoss || m.isCrawler || m.mini || m.elite || m.type === 'mimic') {
+            const label = makeLabelSprite(m.name, m.isCrawler ? '#ffcc99' : aura || '#ffffff')
+            label.position.y = m.isBoss ? 3.6 : m.mini ? worldScale + 0.9 : m.isCrawler ? 2.3 : worldScale + 0.5
             grp.add(label)
             statsY = label.position.y + 0.5
           }
@@ -1297,13 +1335,19 @@ export default function DungeonCrawlerFreeRoam() {
         }
         grp.position.set(m.x, 0, m.z)
         grp.visible = !m.dead
+        grp.scale.setScalar(m.giant ? 1.6 : m.slamming ? 1.12 : 1)
+        if (m.type === 'mimic') grp.userData.lid.rotation.x = -0.3 - Math.abs(Math.sin(performance.now() / 120)) * 0.6
+        grp.userData.sprite.material.opacity = m.type === 'mimic' ? 0 : m.ghost ? 0.22 : 1
+        grp.userData.sprite.material.transparent = true
         // idle "breathing": a slight squash and stretch, staying planted on the ground
         const sp = grp.userData.sprite
         sp.userData.base ??= sp.scale.x
         const breathe = Math.sin(performance.now() / 1000 * 4 + m.x * 0.9 + m.z * 0.6) * 0.035
         sp.scale.set(sp.userData.base * (1 - breathe), sp.userData.base * (1 + breathe), 1)
         sp.position.y = sp.scale.y / 2 + 0.05
-        if (m.hp < m.maxHp && !m.isBoss) {
+        if (m.fuse != null && Math.floor(performance.now() / 90) % 2) {
+          grp.userData.sprite.material.color.setRGB(1, 0.3, 0.3)
+        } else if (m.hp < m.maxHp && !m.isBoss) {
           grp.userData.sprite.material.color.setRGB(1, 0.7, 0.7)
         } else {
           grp.userData.sprite.material.color.setRGB(1, 1, 1)
@@ -1361,10 +1405,13 @@ export default function DungeonCrawlerFreeRoam() {
           if (grp) { grp.parent?.remove(grp); activePetMoverMap.delete(key) }
           continue
         }
-        if (!grp || grp.userData.defId !== info.def.id) {
+        const stage = info.pet.stage || 0
+        if (!grp || grp.userData.defId !== info.def.id || grp.userData.stage !== stage) {
           if (grp) grp.parent?.remove(grp)
-          grp = makeCreatureMover(info.def, 1.0)
+          grp = makeCreatureMover(stage ? { ...info.def, crown: stage === 2 } : info.def, 1.0 + stage * 0.45)
           grp.userData.defId = info.def.id
+          grp.userData.stage = stage
+          if (stage) { const gl = new THREE.Sprite(glowMaterial(stage === 2 ? '#ffd34d' : '#b6ff6b', 0.5)); gl.scale.set(2.4 + stage, 2.4 + stage, 1); gl.position.y = 0.7; grp.add(gl) }
           const statsLabel = createStatsLabel()
           statsLabel.position.y = 1.6
           grp.add(statsLabel)
@@ -1440,8 +1487,19 @@ export default function DungeonCrawlerFreeRoam() {
         showStatsRef.current = !showStatsRef.current
         return
       }
+      if (e.code === 'KeyC' && phaseRef.current === 'playing' && !stateRef.current?.versus) {
+        setModal(modalRef.current === 'camp' ? null : 'camp')
+        return
+      }
       if (phaseRef.current !== 'playing' || modalRef.current !== null) return
-      if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'Slash', 'Period', 'Comma'].includes(e.code)) e.preventDefault()
+      if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'Slash', 'Period', 'Comma', 'Enter', 'Quote', 'Tab'].includes(e.code)) e.preventDefault()
+      if (e.code === 'KeyQ') input1.dodgePressed = true
+      if (e.code === 'KeyG') input1.specialPressed = true
+      if (e.code === 'KeyT') input1.mountPressed = true
+      if (onlineRef.current) { if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Slash', 'Period', 'Comma', 'Enter', 'ShiftRight', 'Quote'].includes(e.code)) return } // online: Player 2 is the other computer
+      if (e.code === 'ShiftRight') input2.dodgePressed = true
+      if (e.code === 'Enter') input2.specialPressed = true
+      if (e.code === 'Quote') input2.mountPressed = true
       if (e.code === 'KeyW') input1.forward = true
       if (e.code === 'KeyS') input1.back = true
       if (e.code === 'KeyA') input1.left = true
@@ -1475,6 +1533,13 @@ export default function DungeonCrawlerFreeRoam() {
     }
     function onClick() {
       if (phaseRef.current === 'playing' && modalRef.current === null) renderer.domElement.requestPointerLock?.()
+    }
+    mount._netMessage = (m) => {
+      const s = stateRef.current
+      if (!s) return
+      if (m.t === 'in') applyInput(input2, m)
+      if (m.t === 'act') runAction(s, s.player2, m.name, m.args)
+      if (m.t === 'gone') { FX.popText(s, s.player2.x, s.player2.z, 'Player 2 left the game', '#ffffff') }
     }
     window.addEventListener('keydown', onKeyDown)
     window.addEventListener('keyup', onKeyUp)
@@ -1543,7 +1608,7 @@ export default function DungeonCrawlerFreeRoam() {
       // on and its theme, always visible.
       if (floorBadgeRef.current) {
         const floor = state.floor
-        floorBadgeRef.current.textContent = floor.isFinal
+        floorBadgeRef.current.textContent = floor.arena ? (onlineRef.current ? '⚔️ The Grand Arena — Online Versus' : '⚔️ The Grand Arena — Versus') : floor.isFinal
           ? `🏁 Floor ${floor.index} — ${floor.theme.name} (Final Floor!)`
           : `🪜 Floor ${floor.index} — ${floor.theme.name}`
       }
@@ -1574,6 +1639,21 @@ export default function DungeonCrawlerFreeRoam() {
       }
       petText(state.player, petBadgeRef)
       if (state.twoPlayer) petText(state.player2, petBadgeRef2)
+      // round-2 HUD: special meter, materials, show events, versus score, mount hint
+      const spec = (pl, ref) => { if (!ref.current) return; ref.current.style.width = `${pl.special}%`; ref.current.parentElement.classList.toggle(styles.specialReady, pl.special >= 100) }
+      spec(state.player, specialFillRef); if (state.twoPlayer) spec(state.player2, specialFillRef2)
+      if (matsRef.current) { const m = state.player.mats; matsRef.current.textContent = `🦴 ${m.bits}  ⛏️ ${m.ore}  🔥${m.fire} ❄️${m.ice} ⚡${m.shock}` }
+      if (showChipRef.current) { const txt = FX.showHud(state); showChipRef.current.textContent = txt; showChipRef.current.style.visibility = txt ? 'visible' : 'hidden' }
+      if (versusRef.current) {
+        const v = state.versus
+        versusRef.current.style.visibility = v ? 'visible' : 'hidden'
+        if (v) versusRef.current.textContent = `⚔️ ROUND ${v.round}   P1 ${'🏆'.repeat(v.wins[0])}${'▫️'.repeat(2 - v.wins[0])}  vs  ${'🏆'.repeat(v.wins[1])}${'▫️'.repeat(2 - v.wins[1])} P2${v.phase === 'countdown' ? `   — ${Math.ceil(v.t)}…` : ''}`
+      }
+      if (mountHintRef.current) {
+        const p = state.player, wild = (state.floor.mountSpots || []).find(ms => !ms.claimed && Math.hypot(ms.x - p.x, ms.z - p.z) < 3.4)
+        const txt = wild ? `Press T to tame the ${FX.MOUNTS[wild.kind].name}!` : p.riding ? `Riding: ${FX.MOUNTS[p.riding].emoji} ${FX.MOUNTS[p.riding].name} (T to hop off)` : ''
+        mountHintRef.current.textContent = txt; mountHintRef.current.style.visibility = txt ? 'visible' : 'hidden'
+      }
     }
 
     let lastTime = performance.now()
@@ -1583,11 +1663,33 @@ export default function DungeonCrawlerFreeRoam() {
       lastTime = now
       const state = stateRef.current
 
-      if (phaseRef.current === 'playing' && modalRef.current === null && state) {
-        update(state, input1, input2, dt, { setPhase, setWinStats })
-        syncSharedCoins(state.player, lastSyncedGoldRef)
+      const online = onlineRef.current
+      if (phaseRef.current === 'playing' && state && online?.role === 'guest') {
+        // an online guest: steer your own camera, send your keys, draw the host's world
+        if (modalRef.current === null) { if (input1.left) state.yaw += TURN_SPEED * dt; if (input1.right) state.yaw -= TURN_SPEED * dt }
+        state.yaw += input1.yawDelta; state.pitch = Math.max(-PITCH_LIMIT, Math.min(PITCH_LIMIT, state.pitch + input1.pitchDelta)); input1.yawDelta = 0; input1.pitchDelta = 0
+        smoothMirror(state, dt)
+        online.sendT = (online.sendT || 0) - dt
+        if (online.sendT <= 0) { online.sendT = 0.05; const inp = modalRef.current === null ? input1 : { ...input1, forward: false, back: false }; online.room.send(packInput(inp, state.yaw)) }
+        if (state.floorChanged) { state.floorChanged = false; buildFloorScene(state) }
+        if (!state.player.classId && (state.floor.index >= CLASS_RACE_FLOOR || state.versus) && !online.askedClass && state.myFull) { online.askedClass = true; setModal('classPick') }
+        if (state.won && phaseRef.current !== 'win') { setWinStats({ level: state.player.level, gold: state.player.gold, floor: state.floor.index, achievements: [], totalAchievements: 0 }); setPhase('win') }
+      } else if (phaseRef.current === 'playing' && (modalRef.current === null || online?.role === 'host') && state) {
+        update(state, modalRef.current === null ? input1 : { ...input1, forward: false, back: false, left: false, right: false }, input2, dt * FX.timeScale(state), { setPhase, setWinStats })
+        if (!state.versus) syncSharedCoins(state.player, lastSyncedGoldRef)
         if (state.floorChanged) buildFloorScene(state)
         if (state.pendingClassPick) { state.pendingClassPick = false; setModal('classPick') }
+        if (online?.role === 'host') {
+          online.snapT = (online.snapT || 0) - dt
+          if (online.snapT <= 0) { online.snapT = 1 / 12; online.n = (online.n || 0) + 1; online.room.send(makeSnapshot(state, online.sent, online.n % 12 === 1)) }
+        }
+        if (state.versus?.phase === 'done' && phaseRef.current !== 'versusDone') {
+          setVersusResult({ winner: state.versus.winner, wins: [...state.versus.wins] })
+          earn('dcfr-versus-win', 20)
+          setPhase('versusDone')
+        }
+      }
+      if (phaseRef.current === 'playing' && state) {
 
         if (playerGroup) {
           playerGroup.position.set(state.player.x, 0, state.player.z)
@@ -1629,7 +1731,15 @@ export default function DungeonCrawlerFreeRoam() {
           animateFlames(floorFlames, t)
           for (const grp of chestMap.values()) if (grp.visible) animateChest(grp, t)
           // a zone's sign fades away when you're standing right under it
-          for (const lb of zoneLabels) lb.material.opacity = Math.max(0, Math.min(1, (Math.hypot(lb.position.x - px, lb.position.z - pz) - 10) / 12)) }
+          for (const lb of zoneLabels) lb.material.opacity = Math.max(0, Math.min(1, (Math.hypot(lb.position.x - px, lb.position.z - pz) - 10) / 12))
+          feat.sync(state, t, [[playerGroup, state.player], [player2Group, state.player2]])
+          // audience twists you can SEE: disco lights and mirror mode
+          const disco = state.show?.twist?.id === 'disco'
+          if (disco) { const hue = (t * 0.4) % 1; lights.hemi.color.setHSL(hue, 0.9, 0.6); sun.color.setHSL((hue + 0.5) % 1, 0.9, 0.6) }
+          else if (lastDisco) themeLighting(state.floor.theme, scene, ambient, sun, lights)
+          lastDisco = disco
+          const flip = state.show?.twist?.id === 'mirror' ? 'scaleX(-1)' : ''
+          if (renderer.domElement.style.transform !== flip) renderer.domElement.style.transform = flip }
         writeHud(state)
       }
 
@@ -1669,13 +1779,16 @@ export default function DungeonCrawlerFreeRoam() {
     }
   }, [])
 
-  function beginPlaying(state) {
+  function beginPlaying(state, opts = {}) {
     // Coins found in Dungeon Crawler Max or Hogwarts: Spellbound carry
     // over here too — see ../../shared/sharedCoins.js. Player 2's gold
     // stays part of this game's own save (unlike Max/Hogwarts, Free Roam
     // already persists player2's whole progress, not just a per-run stat).
-    state.player.gold = loadSharedCoins()
-    lastSyncedGoldRef.current = state.player.gold
+    if (!opts.noCoins) {
+      state.player.gold = loadSharedCoins()
+      lastSyncedGoldRef.current = state.player.gold
+    }
+    setVersusResult(null)
     stateRef.current = state
     markContestant(state)
     const mount = mountRef.current
@@ -1687,11 +1800,75 @@ export default function DungeonCrawlerFreeRoam() {
     // it, so the initial floor's ground/lighting/staircase would
     // otherwise never get built (an all-black scene with nothing in it).
     mount._buildFloorScene?.(state)
+    state.floorChanged = false
     setModal(null)
     setPhase('playing')
   }
-  function startGame() { beginPlaying(mkInitialState(twoPlayer)) }
+  function leaveOnline() { try { onlineRef.current?.room?.close() } catch { /* already closed */ } onlineRef.current = null }
+  function startGame() { leaveOnline(); beginPlaying(mkInitialState(twoPlayer)) }
+  function startVersusLocal() { leaveOnline(); setTwoPlayer(true); beginPlaying(FX.mkVersusState(false), { noCoins: true }) }
+  // ── online: host a room, or join one with its code ──
+  function hostOnline(mode) {
+    leaveOnline()
+    setLobby({ step: 'opening', mode })
+    const room = hostRoom({
+      onReady: (code) => setLobby({ step: 'hosting', code, mode }),
+      onError: (e) => setLobby({ step: 'menu', msg: `Couldn't open a room (${e?.type || 'error'}). Try again!` }),
+      onMessage: (m) => hostMessage(m),
+      onLeave: () => {},
+    })
+    onlineRef.current = { role: 'host', room, mode, sent: new Set(), started: false }
+  }
+  function hostMessage(m) {
+    const on = onlineRef.current
+    if (!on || on.role !== 'host') return
+    if (m.t === 'hello' && !on.started) {
+      on.started = true
+      let st
+      if (on.mode === 'versus') st = FX.mkVersusState(true)
+      else {
+        st = mkInitialState(true, loadSavedGame())
+        st.twoPlayer = true
+        if (m.player) applySavedPlayer(st.player2, m.player)
+        st.player2.x = 1.2; st.player2.z = 0
+      }
+      setTwoPlayer(true); setLobby(null)
+      beginPlaying(st, { noCoins: on.mode === 'versus' })
+      on.room.send({ t: 'start', mode: on.mode })
+      return
+    }
+    mountRef.current?._netMessage?.(m)
+  }
+  function joinOnline(code) {
+    const c = String(code || '').trim().toUpperCase()
+    if (c.length < 4) { setLobby({ step: 'menu', msg: 'Type the 4-letter room code first!' }); return }
+    leaveOnline()
+    setLobby({ step: 'joining', code: c })
+    let guestPlayer = null
+    try { guestPlayer = JSON.parse(localStorage.getItem('dcfr-guest-player')) } catch { guestPlayer = null }
+    const room = joinRoom(c, {
+      onOpen: () => room.send({ t: 'hello', player: guestPlayer }),
+      onMessage: (m) => guestMessage(m),
+      onClose: () => { onlineRef.current = null; setLobby({ step: 'menu', msg: 'The host left the game.' }); setPhase('intro') },
+      onError: () => setLobby({ step: 'menu', msg: 'Could not find that room. Check the code and try again!' }),
+    })
+    onlineRef.current = { role: 'guest', room, code: c }
+  }
+  function guestMessage(m) {
+    const on = onlineRef.current
+    if (!on || on.role !== 'guest') return
+    if (m.t === 'start') { on.mode = m.mode; setTwoPlayer(true) }
+    if (m.t === 'snap') {
+      if (!stateRef.current?.mirror) { const st = makeMirror(m); applySnapshot(st, m); setTwoPlayer(true); setLobby(null); beginPlaying(st, { noCoins: true }) }
+      else applySnapshot(stateRef.current, m)
+      if (m.pf) {
+        if (on.mode !== 'versus' && !m.arena) { try { localStorage.setItem('dcfr-guest-player', JSON.stringify(m.pf[1])) } catch { /* storage unavailable */ } }
+        if (on.refresh) { on.refresh = false; refreshOpenModal() }
+      }
+    }
+  }
   function continueGame() {
+    leaveOnline()
     const saved = loadSavedGame()
     // mkInitialState always honors saved.twoPlayer over whatever's passed
     // in here — keep the UI toggle in lockstep so the HUD (which reads the
@@ -1710,6 +1887,7 @@ export default function DungeonCrawlerFreeRoam() {
         <>
           <button className={styles.gearButton} onClick={() => setModal('gear')}>🎒 Gear (I)</button>
           <button className={styles.mapButton} onClick={() => setModal('map')}>🗺️ Map (M)</button>
+          {!stateRef.current?.versus && <button className={styles.campButton} onClick={() => setModal('camp')}>🏕️ Camp (C)</button>}
           <button ref={villagePromptRef} className={styles.villageButton} style={{ visibility: 'hidden' }} onClick={() => setModal('village')}>
             🏘️ Enter Village (R)
           </button>
@@ -1728,10 +1906,12 @@ export default function DungeonCrawlerFreeRoam() {
             <div className={styles.manaBar}><div ref={manaFillRef} className={styles.manaFill} /></div>
             <div ref={manaTextRef} className={styles.manaText}>🔮 40/40</div>
             <div ref={levelTextRef} className={styles.levelText}>Lv.1</div>
+            <div className={styles.specialBar} title="Special move (G)"><div ref={specialFillRef} className={styles.specialFill} /><span>SPECIAL (G)</span></div>
             <div className={styles.row}>
               <span ref={goldTextRef}>🪙 0</span>
               <span ref={potionTextRef}>🧃 x1</span>
             </div>
+            <div ref={matsRef} className={styles.matsText} />
             <div ref={petBadgeRef} className={styles.petBadge} style={{ visibility: 'hidden' }}>🐾</div>
           </div>
 
@@ -1744,6 +1924,7 @@ export default function DungeonCrawlerFreeRoam() {
               <div className={styles.manaBar}><div ref={manaFillRef2} className={styles.manaFill} /></div>
               <div ref={manaTextRef2} className={styles.manaText}>🔮 40/40</div>
               <div ref={levelTextRef2} className={styles.levelText}>Lv.1</div>
+              <div className={styles.specialBar}><div ref={specialFillRef2} className={styles.specialFill} /><span>SPECIAL{onlineRef.current ? '' : ' (Enter)'}</span></div>
               <div className={styles.row}>
                 <span ref={goldTextRef2}>🪙 0</span>
                 <span ref={potionTextRef2}>🧃 x1</span>
@@ -1753,6 +1934,9 @@ export default function DungeonCrawlerFreeRoam() {
           )}
 
           <div ref={floorBadgeRef} className={styles.floorBadge}>Floor 1</div>
+          <div ref={showChipRef} className={styles.showChip} style={{ visibility: 'hidden' }} />
+          <div ref={versusRef} className={styles.versusBar} style={{ visibility: 'hidden' }} />
+          <div ref={mountHintRef} className={styles.mountHint} style={{ visibility: 'hidden' }} />
 
           <div ref={safeZoneBadgeRef} className={styles.safeZoneBadge}>🛡️ Safe Zone — no monsters can reach you here</div>
 
@@ -1764,9 +1948,9 @@ export default function DungeonCrawlerFreeRoam() {
           <div ref={bannerRef} className={styles.banner} />
           <div ref={announcerRef} className={styles.announcer} />
           <div ref={controlsHintRef} className={styles.controlsHint}>
-            {twoPlayer
-              ? 'P1: W/S move · A/D turn · click to mouse-look · Space attack · F magic · E potion — P2: Arrows move · / attack · . magic · , potion — I gear · M map · R village · Y stats'
-              : 'W/S move · A/D turn · click to mouse-look · Space attack · F magic · E potion — I gear · M map · R village · Y stats'}
+            {twoPlayer && !onlineRef.current
+              ? 'P1: W/S move · A/D turn · Space attack · F magic · E potion · Q dodge · G special · T mount — P2: Arrows · / attack · . magic · , potion · R-Shift dodge · Enter special · \' mount — I gear · M map · C camp · R village'
+              : 'W/S move · A/D turn · click to mouse-look · Space attack · F magic · E potion · Q dodge-roll · G special · T ride — I gear · M map · C camp · R village · Y stats'}
           </div>
         </div>
       )}
@@ -1779,7 +1963,7 @@ export default function DungeonCrawlerFreeRoam() {
               <h1 className={styles.title}>🎒 Gear</h1>
               <p className={styles.tagline}>Pick your own weapon, armor, and spell — press I or click outside to close.</p>
 
-              {twoPlayer && (
+              {twoPlayer && !onlineRef.current && (
                 <div className={styles.gearTabs}>
                   <button className={`${styles.gearTabBtn} ${gearTab === 'p1' ? styles.gearTabActive : ''}`} onClick={() => setGearTab('p1')}>Player 1</button>
                   <button className={`${styles.gearTabBtn} ${gearTab === 'p2' ? styles.gearTabActive : ''}`} onClick={() => setGearTab('p2')}>Player 2</button>
@@ -2099,12 +2283,14 @@ export default function DungeonCrawlerFreeRoam() {
           <div className={styles.card}>
             <h1 className={styles.title}>✨ Choose Your Path</h1>
             <p className={styles.tagline}>
-              {twoPlayer
+              {stateRef.current?.versus
+                ? 'Pick your fighter for the GRAND ARENA!'
+                : twoPlayer && !onlineRef.current
                 ? `You've reached Floor ${CLASS_RACE_FLOOR} — time for both players to specialize. Pick one of each, permanently.`
                 : `You've reached Floor ${CLASS_RACE_FLOOR} — time to specialize. Pick one of each, permanently.`}
             </p>
 
-            {(twoPlayer ? [['p1', 'Player 1'], ['p2', 'Player 2']] : [['p1', null]]).map(([key, label]) => (
+            {(twoPlayer && !onlineRef.current ? [['p1', 'Player 1'], ['p2', 'Player 2']] : [['p1', null]]).map(([key, label]) => (
               <div key={key} className={styles.pickPlayerBlock}>
                 {label && <h2 className={styles.pickPlayerHeading}>{label}</h2>}
                 <p className={styles.pickLabel}>Class</p>
@@ -2140,7 +2326,7 @@ export default function DungeonCrawlerFreeRoam() {
 
             <button
               className={styles.startButton}
-              disabled={!classPick.p1.classId || !classPick.p1.raceId || (twoPlayer && (!classPick.p2.classId || !classPick.p2.raceId))}
+              disabled={!classPick.p1.classId || !classPick.p1.raceId || (twoPlayer && !onlineRef.current && (!classPick.p2.classId || !classPick.p2.raceId))}
               onClick={confirmClassRace}
             >
               Confirm →
@@ -2225,10 +2411,160 @@ export default function DungeonCrawlerFreeRoam() {
             ) : (
               <button className={styles.startButton} onClick={startGame}>Step Into The World →</button>
             )}
+            <p className={styles.pickLabel}>More ways to play</p>
+            <div className={styles.pickRow}>
+              <button className={styles.pickCard} onClick={startVersusLocal}>
+                <span className={styles.pickCardEmoji}>⚔️</span>
+                <span className={styles.pickCardName}>Versus Arena</span>
+                <span className={styles.pickCardDesc}>Player 1 vs Player 2 on one keyboard. First to win 2 rounds!</span>
+              </button>
+              <button className={styles.pickCard} onClick={() => setLobby({ step: 'menu' })}>
+                <span className={styles.pickCardEmoji}>🌐</span>
+                <span className={styles.pickCardName}>Play Online</span>
+                <span className={styles.pickCardDesc}>Team up or battle with a friend on another computer, using a room code.</span>
+              </button>
+            </div>
           </div>
         </div>
         )
       })()}
+
+      {lobby && phase !== 'playing' && (
+        <div className={styles.overlay}>
+          <div className={styles.card}>
+            <h1 className={styles.title}>🌐 Play Online</h1>
+            {lobby.msg && <p className={styles.campMsg}>{lobby.msg}</p>}
+            {lobby.step === 'menu' && <>
+              <p className={styles.tagline}>One person HOSTS and gets a 4-letter code. The other person types the code to JOIN.</p>
+              <div className={styles.pickRow}>
+                <button className={styles.pickCard} onClick={() => hostOnline('coop')}><span className={styles.pickCardEmoji}>🤝</span><span className={styles.pickCardName}>Host: Team Up</span><span className={styles.pickCardDesc}>Explore the floors together. Uses your saved game; your friend brings their own hero.</span></button>
+                <button className={styles.pickCard} onClick={() => hostOnline('versus')}><span className={styles.pickCardEmoji}>⚔️</span><span className={styles.pickCardName}>Host: Versus</span><span className={styles.pickCardDesc}>Battle each other in the Grand Arena. First to 2 wins!</span></button>
+              </div>
+              <p className={styles.pickLabel}>Join a friend</p>
+              <div className={styles.joinRow}>
+                <input className={styles.codeInput} value={joinCode} maxLength={4} placeholder="CODE" onChange={(e) => setJoinCode(e.target.value.toUpperCase())} onKeyDown={(e) => { if (e.key === 'Enter') joinOnline(joinCode) }} />
+                <button className={styles.startButton} onClick={() => joinOnline(joinCode)}>Join →</button>
+              </div>
+            </>}
+            {lobby.step === 'opening' && <p className={styles.tagline}>Opening a room…</p>}
+            {lobby.step === 'hosting' && <>
+              <p className={styles.tagline}>Tell your friend this code:</p>
+              <div className={styles.bigCode}>{lobby.code}</div>
+              <p className={styles.tagline}>Waiting for them to join… ({lobby.mode === 'versus' ? 'Versus Arena' : 'Team Up'})</p>
+            </>}
+            {lobby.step === 'joining' && <p className={styles.tagline}>Joining room {lobby.code}…</p>}
+            <button className={styles.startButton} onClick={() => { leaveOnline(); setLobby(null) }}>← Back</button>
+          </div>
+        </div>
+      )}
+
+      {modal === 'camp' && campSnapshot && (() => {
+        const c = campSnapshot
+        const upCost = (name) => FX.upgradeCost(c.upgrades[name] || 0, c.floorIndex)
+        const craft = FX.craftCost(c.floorIndex)
+        const ownedDecor = [...c.decor.map(id => ({ id, name: FX.DECOR.find(d => d.id === id)?.name, emoji: FX.DECOR.find(d => d.id === id)?.emoji })), ...c.trophies.map(b => ({ id: 'trophy:' + b, name: `Trophy: ${BOSS_DEFS[b]?.name || b}`, emoji: '🏆' }))]
+        return (
+          <div className={styles.overlay} onClick={() => setModal(null)}>
+            <div className={styles.card} onClick={e => e.stopPropagation()}>
+              <h1 className={styles.title}>🏕️ Your Camp</h1>
+              <p className={styles.tagline}>🪙 {c.gold} gold · 🦴 {c.mats.bits} monster bits · ⛏️ {c.mats.ore} ore · 🔥 {c.mats.fire} · ❄️ {c.mats.ice} · ⚡ {c.mats.shock}</p>
+              <div className={styles.gearTabs}>
+                {[['forge', '🔨 Forge'], ['wardrobe', '🎩 Wardrobe'], ['house', '🏠 My House'], ['stable', '🐴 Stable']].map(([k, l]) => <button key={k} className={`${styles.gearTabBtn} ${campTab === k ? styles.gearTabActive : ''}`} onClick={() => { setCampTab(k); setCampMsg('') }}>{l}</button>)}
+              </div>
+              {campMsg && <p className={styles.campMsg}>{campMsg}</p>}
+              {campTab === 'forge' && <>
+                <div className={styles.gearSection}>
+                  <h2 className={styles.gearHeading}>Upgrade your gear (+1 to +{FX.MAX_UPGRADE})</h2>
+                  <p className={styles.tagline}>Beat monsters for 🦴 bits, and hit glowing rocks for ⛏️ ore.</p>
+                  <div className={styles.gearList}>
+                    {[...c.weapons, ...c.armors].map(it => { const lvl = c.upgrades[it.name] || 0, k = upCost(it.name), on = it.name === c.weaponName || it.name === c.armorName
+                      return <button key={it.name} className={`${styles.gearItem} ${on ? styles.gearItemActive : ''}`} disabled={lvl >= FX.MAX_UPGRADE} onClick={() => campDo('upgradeItem', it.name)}>
+                        <span className={styles.gearItemEmoji}>{it.emoji}</span><span className={styles.gearItemName}>{it.name}{lvl ? ` +${lvl}` : ''}{c.gems[it.name] ? ` ${FX.GEMS[c.gems[it.name]].emoji}` : ''}</span>
+                        <span className={styles.gearItemStat}>{lvl >= FX.MAX_UPGRADE ? 'MAX!' : `→ +${lvl + 1}: 🪙${k.gold} 🦴${k.bits} ⛏️${k.ore}`}</span></button> })}
+                  </div>
+                </div>
+                <div className={styles.gearSection}>
+                  <h2 className={styles.gearHeading}>Set a gem into {c.weaponName || 'your weapon'}</h2>
+                  <div className={styles.gearList}>
+                    {Object.entries(FX.GEMS).map(([id, g]) => <button key={id} className={`${styles.gearItem} ${c.gems[c.weaponName] === id ? styles.gearItemActive : ''}`} disabled={!c.weaponName} onClick={() => campDo('socketGem', id)}>
+                      <span className={styles.gearItemEmoji}>{g.emoji}</span><span className={styles.gearItemName}>{g.name} (you have {c.mats[id]})</span><span className={styles.gearItemStat}>{g.desc}</span></button>)}
+                  </div>
+                </div>
+                <div className={styles.gearSection}>
+                  <h2 className={styles.gearHeading}>Forge something new — 🪙{craft.gold} 🦴{craft.bits} ⛏️{craft.ore}</h2>
+                  <div className={styles.gearList}>
+                    {[['weapon', '⚔️', 'Forge a weapon'], ['ranged', '🏹', 'Forge a ranged weapon'], ['armor', '🛡️', 'Forge armor']].map(([k, e, l]) => <button key={k} className={styles.gearItem} onClick={() => campDo('craftItem', k)}><span className={styles.gearItemEmoji}>{e}</span><span className={styles.gearItemName}>{l}</span><span className={styles.gearItemStat}>better than the shops sell here</span></button>)}
+                  </div>
+                </div>
+              </>}
+              {campTab === 'wardrobe' && <>
+                <div className={styles.gearSection}>
+                  <h2 className={styles.gearHeading}>Hats</h2>
+                  <div className={styles.hatGrid}>
+                    {FX.HATS.map(h => { const own = c.hats.includes(h.id), on = c.hat === h.id
+                      return <button key={h.id} className={`${styles.hatCard} ${on ? styles.gearItemActive : ''}`} onClick={() => own ? campDo('wear', 'hat', h.id) : campDo('buyCosmetic', 'hat', h.id)}>
+                        <img src={hatPreview(h.id)} alt="" /><b>{h.name}</b><small>{on ? 'Wearing! (tap to take off)' : own ? 'Wear it' : `🪙 ${h.price}`}</small></button> })}
+                  </div>
+                </div>
+                <div className={styles.gearSection}>
+                  <h2 className={styles.gearHeading}>Auras</h2>
+                  <div className={styles.hatGrid}>
+                    {FX.AURAS.map(a => { const own = c.auras.includes(a.id), on = c.aura === a.id
+                      return <button key={a.id} className={`${styles.hatCard} ${on ? styles.gearItemActive : ''}`} onClick={() => own ? campDo('wear', 'aura', a.id) : campDo('buyCosmetic', 'aura', a.id)}>
+                        <span className={styles.auraDot} style={{ background: a.color, boxShadow: `0 0 14px ${a.color}` }} /><b>{a.name}</b><small>{on ? 'On! (tap to turn off)' : own ? 'Turn on' : `🪙 ${a.price}`}</small></button> })}
+                  </div>
+                </div>
+                <p className={styles.tagline}>Win challenge rounds and open sponsor crates for free hats!</p>
+              </>}
+              {campTab === 'house' && <>
+                <p className={styles.tagline}>Your house is at Home Base on every floor. Pick a spot in the yard, then pick what goes there.</p>
+                <div className={styles.slotRow}>
+                  {c.slots.map((id, i) => { const d = id && (id.startsWith('trophy:') ? { emoji: '🏆' } : FX.DECOR.find(x => x.id === id))
+                    return <button key={i} className={`${styles.slotBtn} ${houseSlot === i ? styles.gearItemActive : ''}`} onClick={() => setHouseSlot(i)}>{d ? d.emoji : '＋'}<small>Spot {i + 1}</small></button> })}
+                </div>
+                <div className={styles.gearSection}>
+                  <h2 className={styles.gearHeading}>Put in spot {houseSlot + 1}</h2>
+                  <div className={styles.gearList}>
+                    <button className={styles.gearItem} onClick={() => campDo('placeDecor', houseSlot, null)}><span className={styles.gearItemEmoji}>🧹</span><span className={styles.gearItemName}>Empty spot</span></button>
+                    {ownedDecor.map(d => <button key={d.id} className={`${styles.gearItem} ${c.slots[houseSlot] === d.id ? styles.gearItemActive : ''}`} onClick={() => campDo('placeDecor', houseSlot, d.id)}><span className={styles.gearItemEmoji}>{d.emoji}</span><span className={styles.gearItemName}>{d.name}</span></button>)}
+                  </div>
+                </div>
+                <div className={styles.gearSection}>
+                  <h2 className={styles.gearHeading}>Decoration shop</h2>
+                  <div className={styles.gearList}>
+                    {FX.DECOR.filter(d => !c.decor.includes(d.id)).map(d => <button key={d.id} className={styles.gearItem} onClick={() => campDo('buyCosmetic', 'decor', d.id)}><span className={styles.gearItemEmoji}>{d.emoji}</span><span className={styles.gearItemName}>{d.name}</span><span className={styles.gearItemStat}>🪙 {d.price}</span></button>)}
+                    {FX.DECOR.every(d => c.decor.includes(d.id)) && <p className={styles.tagline}>You own every decoration!</p>}
+                  </div>
+                  <p className={styles.tagline}>Beat a floor boss to win its trophy for your yard.</p>
+                </div>
+                <button className={styles.startButton} disabled={!c.atHome} onClick={() => campDo('nap')}>😴 Take a nap at home {c.atHome ? '(full heal)' : '(go to Home Base first)'}</button>
+              </>}
+              {campTab === 'stable' && <>
+                <p className={styles.tagline}>Find wild mounts out on the floors and walk up to them, then press T. Press T any time to hop on or off.</p>
+                <div className={styles.hatGrid}>
+                  {Object.entries(FX.MOUNTS).map(([k, m]) => { const own = c.mounts.includes(k), on = c.mountPick === k
+                    return <button key={k} className={`${styles.hatCard} ${on ? styles.gearItemActive : ''}`} disabled={!own} onClick={() => campDo('pickMount', k)}>
+                      <img src={mountPreview(k)} alt="" style={{ opacity: own ? 1 : 0.25 }} /><b>{m.emoji} {m.name}</b><small>{!own ? (k === 'dragon' ? 'Found from Floor 5' : k === 'spider' ? 'Found from Floor 3' : 'Found on every floor') : on ? 'Your ride!' : 'Ride this one'}{m.fly ? ' · FLIES over walls & traps' : ''}</small></button> })}
+                </div>
+              </>}
+              <button className={styles.startButton} onClick={() => setModal(null)}>Back To The Fight →</button>
+            </div>
+          </div>
+        )
+      })()}
+
+      {phase === 'versusDone' && versusResult && (
+        <div className={styles.overlay}>
+          <div className={styles.card}>
+            <h1 className={styles.title}>🏆 Player {versusResult.winner + 1} Wins The Arena!</h1>
+            <p className={styles.story}>MC Marv: "What a battle! {versusResult.wins[0]} to {versusResult.wins[1]}! The crowd is going WILD!"</p>
+            <div className={styles.pickRow}>
+              {!onlineRef.current && <button className={styles.startButton} onClick={startVersusLocal}>⚔️ Rematch</button>}
+              <button className={styles.startButton} onClick={() => { leaveOnline(); setPhase('intro') }}>← Back To The Menu</button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {phase === 'win' && winStats && (
         <div className={styles.overlay}>

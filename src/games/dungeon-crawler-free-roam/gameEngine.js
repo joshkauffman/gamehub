@@ -12,6 +12,7 @@
 // way out, and beating it wins the show.
 
 import { devPrice } from '../../shared/devUnlock.js'
+import * as FX from './features.js'
 import {
   WORLD_HALF, PLAYER_RADIUS, MOVE_SPEED, TURN_SPEED, PITCH_LIMIT,
   ATTACK_REACH, ATTACK_ARC_R, ATTACK_DURATION, ATTACK_COOLDOWN,
@@ -383,7 +384,7 @@ function pickR(rng, arr) { return arr[Math.floor(rng() * arr.length)] }
 export function pointInBoundsXZ(x, z, b) { return x >= b.x0 && x <= b.x1 && z >= b.z0 && z <= b.z1 }
 export function boundsCenterXZ(b) { return { x: (b.x0 + b.x1) / 2, z: (b.z0 + b.z1) / 2 } }
 
-function createMonster(type, x, z, tierMult, id) {
+export function createMonster(type, x, z, tierMult, id) {
   const def = MONSTER_DEFS[type]
   return {
     id, type, name: def.name, kind: def.kind, variant: def.variant || null,
@@ -455,7 +456,7 @@ export const CHEST_TIERS = [
 ]
 // Weighted pick, optionally restricted to tiers at or above `minIdx` (used
 // by the mini dungeon's guaranteed chest so it's always at least Gold).
-function rollChestTier(rng, minIdx = 0) {
+export function rollChestTier(rng, minIdx = 0) {
   const pool = CHEST_TIERS.slice(minIdx)
   const total = pool.reduce((sum, t) => sum + t.weight, 0)
   let roll = rng() * total
@@ -478,7 +479,7 @@ export const CHEST_THEMES = [
   { id: 'boss', name: 'Boss Box', emoji: '👑' },
 ]
 const ROLLABLE_THEME_IDS = ['weapon', 'armor', 'magic', 'ranged', 'treasure']
-function rollChestTheme(rng, ids = ROLLABLE_THEME_IDS) {
+export function rollChestTheme(rng, ids = ROLLABLE_THEME_IDS) {
   return ids[Math.floor(rng() * ids.length)]
 }
 
@@ -521,7 +522,7 @@ function buildMiniDungeonWalls(cx, cz) {
   ]
 }
 
-function generateFloor(floorIndex) {
+export function generateFloor(floorIndex) {
   const rng = mulberry32(floorIndex * 104729 + 17)
   const theme = DUNGEON_THEMES[(floorIndex - 1) % DUNGEON_THEMES.length]
   const tierMult = difficultyMultFor(floorIndex)
@@ -653,14 +654,16 @@ function generateFloor(floorIndex) {
     chests.push({ x, z, opened: false, tierIdx: rollChestTier(rng), guaranteed: false, theme: rollChestTheme(rng) })
   }
 
-  return {
+  const floor = {
     index: floorIndex, theme, tierMult, isFinal,
     monsters, chests, staircase, bossGuardPoint, miniDungeons, wallRects, village, wildPets,
     bossSpawned: false, bossActive: false, cleared: false, discovered: false,
   }
+  FX.addFloorExtras(floor, floorIndex, mulberry32(floorIndex * 7919 + 11))
+  return floor
 }
 
-function buildSafeZones(floor) {
+export function buildSafeZones(floor) {
   const zones = [{ x: 0, z: 0, r: SAFE_ZONE_HOME_RADIUS, name: 'Home Base' }]
   if (floor.village) zones.push({ x: floor.village.x, z: floor.village.z, r: VILLAGE_SAFE_RADIUS, name: floor.village.name })
   return zones
@@ -689,7 +692,7 @@ function mkPlayer() {
   const baseRangedAtk = (dex - 3) * 2
   const maxMana = MAX_MANA + (intel - 3) * 3
   const maxHp = 40 + (con - 3) * 4
-  return {
+  return FX.initPlayerExtras({
     x: 0, z: 0, r: PLAYER_RADIUS, facing: { x: 0, z: -1 },
     level: 1, xp: 0, xpNext: 30,
     str, dex, int: intel, con, cha,
@@ -706,7 +709,7 @@ function mkPlayer() {
     potionCooldown: 0, invuln: 0,
     pets: [], activePetId: null, nextPetId: 1,
     quest: null, questsCompleted: 0,
-  }
+  })
 }
 // Dexterity's speed bonus (0% at DEX 3, up to +12% at DEX 6), combined
 // multiplicatively at the movement call site alongside speedMult and
@@ -723,7 +726,7 @@ export function dexSpeedMult(player) { return 1 + (player.dex - 3) * 0.04 }
 // whatever floor you'd reached, in case you'd half-cleared it.
 const SAVE_KEY = 'dungeon-crawler-free-roam-save-v1'
 
-function serializePlayer(p) {
+export function serializePlayer(p) {
   return {
     level: p.level, xp: p.xp, xpNext: p.xpNext,
     str: p.str, dex: p.dex, int: p.int, con: p.con, cha: p.cha,
@@ -739,12 +742,13 @@ function serializePlayer(p) {
     // Only the durable fields — a pet's live x/z/atkCooldown are runtime
     // state, reset fresh (see activePetInfo's lazy-init) the moment it's
     // active again after a load.
-    pets: p.pets.map(pet => ({ id: pet.id, defId: pet.defId, level: pet.level, xp: pet.xp, xpNext: pet.xpNext })),
+    pets: p.pets.map(pet => ({ id: pet.id, defId: pet.defId, level: pet.level, xp: pet.xp, xpNext: pet.xpNext, stage: pet.stage || 0, name: pet.name })),
     activePetId: p.activePetId, nextPetId: p.nextPetId,
     quest: p.quest ? { ...p.quest } : null, questsCompleted: p.questsCompleted,
+    ...FX.serializeExtras(p),
   }
 }
-function applySavedPlayer(player, saved) {
+export function applySavedPlayer(player, saved) {
   if (!saved) return
   // Old saves (from before stats existed) have no str/dex/int/con/cha
   // keys at all, so the Object.assign below leaves whatever mkPlayer()
@@ -780,9 +784,11 @@ function applySavedPlayer(player, saved) {
   player.quest = saved.quest ? { ...saved.quest } : null
   player.questsCompleted = saved.questsCompleted || 0
   player.hitIds = new Set()
+  FX.applyExtras(player, saved)
 }
 
 export function saveGame(state) {
+  if (state.versus || state.mirror || state.noSave) return
   try {
     const data = {
       version: 1,
@@ -857,15 +863,15 @@ function nearestPlayer(state, m) {
 }
 
 // ── Event helpers ────────────────────────────────────────────────────
-function pushBanner(state, icon, text, color) { state.bannerQueue.push({ icon, text, color: color || '#fff' }) }
+export function pushBanner(state, icon, text, color) { state.bannerQueue.push({ icon, text, color: color || '#fff' }) }
 function announcerSay(state, key) { state.announcerText = pick(ANNOUNCER_LINES[key]); state.announcerTimer = 7 }
-function grantAchievement(state, id) {
+export function grantAchievement(state, id) {
   if (state.achievements.has(id)) return
   state.achievements.add(id)
   const def = ACHIEVEMENTS.find(a => a.id === id)
   if (def) pushBanner(state, '🏅', `Achievement: ${def.name}`, '#FFD34D')
 }
-function spawnBurst(state, x, z, count, colors) {
+export function spawnBurst(state, x, z, count, colors) {
   for (let i = 0; i < count; i++) {
     const a = Math.random() * Math.PI * 2
     const sp = rand(1.5, 4)
@@ -875,18 +881,19 @@ function spawnBurst(state, x, z, count, colors) {
 
 export function markContestant(state) { grantAchievement(state, 'contestant') }
 
-function rectBlocked(rects, x, z, r) {
+export function rectBlocked(rects, x, z, r) {
   for (const b of rects) {
     if (x + r > b.x - b.w / 2 && x - r < b.x + b.w / 2 && z + r > b.z - b.d / 2 && z - r < b.z + b.d / 2) return true
   }
   return false
 }
-function tryMoveEntity(walls, e, dx, dz) {
+export function tryMoveEntity(walls, e, dx, dz) {
   if (dx !== 0) { const nx = clamp(e.x + dx, -WORLD_HALF, WORLD_HALF); if (!rectBlocked(walls, nx, e.z, e.r)) e.x = nx }
   if (dz !== 0) { const nz = clamp(e.z + dz, -WORLD_HALF, WORLD_HALF); if (!rectBlocked(walls, e.x, nz, e.r)) e.z = nz }
 }
 
-function knockoutPlayer(state, player) {
+export function knockoutPlayer(state, player) {
+  if (FX.onKnockout(state, player)) return
   pushBanner(state, '💫', 'Knocked out! Free respawn, contestant!', '#FF9E6B')
   announcerSay(state, 'knockout')
   grantAchievement(state, 'oof')
@@ -928,6 +935,7 @@ function triggerWin(state, helpers) {
 }
 
 function onMonsterDeath(state, player, m, helpers) {
+  FX.onKill(state, player, m)
   spawnBurst(state, m.x, m.z, m.isBoss ? 26 : 12, ['#FFD34D', '#FF8FD3', '#8FD3FF', '#B6FF6B'])
   const p = player
   p.xp += m.xp
@@ -960,7 +968,7 @@ function onMonsterDeath(state, player, m, helpers) {
   m.removeMe = true
 }
 
-function damageMonster(state, player, m, dmg, helpers) {
+export function damageMonster(state, player, m, dmg, helpers) {
   m.hp -= dmg
   if (m.hp <= 0 && !m.dead) { m.dead = true; onMonsterDeath(state, player, m, helpers) }
 }
@@ -1044,7 +1052,7 @@ function grantTreasureLoot(state, p, floor, tier) {
   }
 }
 
-function openChest(state, player, c, floor) {
+export function openChest(state, player, c, floor) {
   c.opened = true
   const tier = CHEST_TIERS[c.tierIdx ?? 0]
   const theme = CHEST_THEMES.find(t => t.id === c.theme) || CHEST_THEMES.find(t => t.id === 'treasure')
@@ -1108,6 +1116,7 @@ export function equipWeapon(state, player, item) {
   p.weaponType = item.type || 'melee'
   p.atk = p.baseAtk + (p.weaponType === 'melee' ? p.weaponAtk : 0)
   p.rangedAtk = p.baseRangedAtk + (p.weaponType === 'ranged' ? p.weaponAtk : 0)
+  FX.refreshGear(p)
   const label = p.weaponType === 'ranged' ? 'RNG' : 'ATK'
   pushBanner(state, item.emoji, `Equipped ${item.name}! (+${item.atk} ${label})`, '#8FD3FF')
   if (p.weaponName && p.armorName) grantAchievement(state, 'geared')
@@ -1118,6 +1127,7 @@ export function equipArmor(state, player, item) {
   p.armorDef = item.def
   p.armorName = item.name
   p.def = p.baseDef + p.armorDef
+  FX.refreshGear(p)
   pushBanner(state, item.emoji, `Equipped ${item.name}! (+${item.def} DEF)`, '#8FD3FF')
   if (p.weaponName && p.armorName) grantAchievement(state, 'geared')
 }
@@ -1159,6 +1169,7 @@ export function chooseClassRace(state, player, classId, raceId) {
 // A level's worth of scaling steps, capped so a pet's numbers don't grow
 // forever — matches the spirit of MAX_SPELL_LEVEL capping spells.
 function petLevelScale(level) { return 1 + 0.12 * Math.min(level - 1, PET_MAX_LEVEL_BONUS_STEPS) }
+export function petPower(pet) { return petPower(pet) * FX.petStageMult(pet) }
 
 export function activePetInfo(player) {
   if (!player.activePetId) return null
@@ -1174,11 +1185,11 @@ export function activePetInfo(player) {
 // source of truth for its own bonus instead of two things to keep in sync.
 export function petSpeedBonus(player) {
   const info = activePetInfo(player)
-  return (info && info.def.effect === 'speed') ? info.def.baseAmount * petLevelScale(info.pet.level) : 0
+  return (info && info.def.effect === 'speed') ? info.def.baseAmount * petPower(info.pet) : 0
 }
 export function petDefenseBonus(player) {
   const info = activePetInfo(player)
-  return (info && info.def.effect === 'defense') ? info.def.baseAmount * petLevelScale(info.pet.level) : 0
+  return (info && info.def.effect === 'defense') ? info.def.baseAmount * petPower(info.pet) : 0
 }
 
 function checkPetLevelUp(state, player, pet) {
@@ -1193,6 +1204,7 @@ function checkPetLevelUp(state, player, pet) {
   if (leveled) {
     pushBanner(state, '⭐', `${pet.name || def.name} leveled up! Now level ${pet.level}.`, '#B6FF6B')
     if (pet.level >= 10) grantAchievement(state, 'petmaxed')
+    FX.petEvolve(state, player, pet)
   }
 }
 // Awards a share of a monster kill's xp to a player's active pet — called
@@ -1229,8 +1241,8 @@ function updatePetAI(state, player, dt, helpers) {
   if (pet.x == null) { pet.x = player.x; pet.z = player.z; pet.atkCooldown = 0 }
   if (pet.atkCooldown > 0) pet.atkCooldown -= dt
 
-  if (def.effect === 'regen') player.hp = Math.min(player.maxHp, player.hp + def.baseAmount * petLevelScale(pet.level) * dt)
-  if (def.effect === 'mana') player.mana = Math.min(player.maxMana, player.mana + def.baseAmount * petLevelScale(pet.level) * dt)
+  if (def.effect === 'regen') player.hp = Math.min(player.maxHp, player.hp + def.baseAmount * petPower(pet) * dt)
+  if (def.effect === 'mana') player.mana = Math.min(player.maxMana, player.mana + def.baseAmount * petPower(pet) * dt)
 
   let target = null, bd = Infinity
   if (def.role === 'fight') {
@@ -1248,7 +1260,7 @@ function updatePetAI(state, player, dt, helpers) {
     pet.z += (dz / d) * Math.min(def.speed * dt, d)
     if (d < target.r + 0.9 && pet.atkCooldown <= 0) {
       pet.atkCooldown = PET_ATTACK_COOLDOWN
-      const dmg = Math.max(1, Math.round(def.baseAtk * petLevelScale(pet.level)))
+      const dmg = Math.max(1, Math.round(def.baseAtk * petPower(pet)))
       damageMonster(state, player, target, dmg, helpers)
       pet.xp += 1
       checkPetLevelUp(state, player, pet)
@@ -1422,11 +1434,9 @@ function updateMonsterAI(state, m, dt) {
   const d = Math.hypot(dx0, dz0)
   if (d < m.aggro && d > 0.001 && !playerSafe) {
     tryMoveEntity(m.walls, m, (dx0 / d) * spd * dt, (dz0 / d) * spd * dt)
-    if (d < m.r + PLAYER_RADIUS + 0.6 && m.atkCooldown <= 0 && target.invuln <= 0) {
-      target.hp -= Math.max(1, m.atk - petDefenseBonus(target))
-      target.invuln = INVULN_TIME
+    if (d < m.r + PLAYER_RADIUS + 0.6 && m.atkCooldown <= 0 && target.invuln <= 0 && !m.slamming) {
+      FX.hurtPlayer(state, target, m.atk, m)
       m.atkCooldown = 0.9
-      if (target.hp <= 0) knockoutPlayer(state, target)
     }
   } else {
     wanderOrReturnHome(state, m, spd, dt)
@@ -1472,10 +1482,8 @@ function updateCrawlerAI(state, m, dt) {
       if (hit.isPlayer) {
         const target = hit.entity
         if (target.invuln <= 0) {
-          target.hp -= Math.max(1, m.atk - petDefenseBonus(target))
-          target.invuln = INVULN_TIME
+          FX.hurtPlayer(state, target, m.atk, m)
           m.atkCooldown = 0.9
-          if (target.hp <= 0) knockoutPlayer(state, target)
         }
       } else {
         const rival = hit.entity
@@ -1581,7 +1589,7 @@ function updatePlayerCombat(state, player, input, dt, helpers) {
       state.projectiles.push({
         x: ox, z: oz, ox, oz,
         vx: player.facing.x * RANGED_PROJECTILE_SPEED, vz: player.facing.z * RANGED_PROJECTILE_SPEED,
-        life: RANGED_PROJECTILE_LIFE, dmg: Math.max(1, player.rangedAtk + Math.floor(rand(-1, 2))),
+        life: RANGED_PROJECTILE_LIFE, dmg: Math.max(1, Math.round((player.rangedAtk + Math.floor(rand(-1, 2))) * FX.rangedMult(state, player))), gem: FX.weaponGem(player),
         splashRadius: 0, slowMult: null, slowTime: 0,
         owner: player, hitIds: new Set(), dead: false,
         visualScale: 1, tierIdx: 0, spellId: 'arrow',
@@ -1589,6 +1597,7 @@ function updatePlayerCombat(state, player, input, dt, helpers) {
     } else {
       player.attackTimer = ATTACK_DURATION
       player.hitIds = new Set()
+      FX.onSwing(state, player)
     }
   }
   input.attackPressed = false
@@ -1599,17 +1608,20 @@ function updatePlayerCombat(state, player, input, dt, helpers) {
     for (const m of state.floor.monsters) {
       if (m.dead || player.hitIds.has(m.id)) continue
       const dd = (hbx - m.x) ** 2 + (hbz - m.z) ** 2
-      if (dd < (ATTACK_ARC_R + m.r) ** 2) {
+      if (dd < (ATTACK_ARC_R * FX.arcMult(player) + m.r) ** 2) {
         player.hitIds.add(m.id)
-        const dmg = Math.max(1, player.atk + Math.floor(rand(-1, 2)))
+        const dmg = Math.max(1, Math.round((player.atk + Math.floor(rand(-1, 2))) * FX.meleeMult(state, player)))
         damageMonster(state, player, m, dmg, helpers)
-        spawnBurst(state, m.x, m.z, 5, ['#ffffff', '#ffe9b8'])
+        FX.onPlayerHit(state, player, m, dmg)
+        spawnBurst(state, m.x, m.z, player.heavy ? 12 : 5, player.heavy ? ['#ffd34d', '#ffffff', '#ff8c3a'] : ['#ffffff', '#ffe9b8'])
         const kl = Math.hypot(m.x - player.x, m.z - player.z) || 1
-        m.knockX = ((m.x - player.x) / kl) * 14
-        m.knockZ = ((m.z - player.z) / kl) * 14
+        m.knockX = ((m.x - player.x) / kl) * (player.heavy ? 26 : 14)
+        m.knockZ = ((m.z - player.z) / kl) * (player.heavy ? 26 : 14)
         m.knockTimer = 0.16
       }
     }
+    FX.swingExtras(state, player, hbx, hbz)
+    if (player.attackTimer <= 0) player.heavy = false
   }
 
   if (player.spellCooldown > 0) player.spellCooldown -= dt
@@ -1697,6 +1709,7 @@ function updatePlayerCombat(state, player, input, dt, helpers) {
 // Player 2 has no camera control and simply moves relative to wherever
 // that camera is currently facing.
 export function update(state, input1, input2, dt, helpers) {
+  FX.preUpdate(state, input1, input2)
   state.elapsed += dt
   state.floorChanged = false
   if (state.teleportFlash > 0) state.teleportFlash = Math.max(0, state.teleportFlash - dt)
@@ -1715,12 +1728,25 @@ export function update(state, input1, input2, dt, helpers) {
   if (input1.forward) mv += 1
   if (input1.back) mv -= 1
   if (mv !== 0) {
-    const spd = MOVE_SPEED * player.speedMult * (1 + petSpeedBonus(player)) * dexSpeedMult(player)
+    const spd = MOVE_SPEED * player.speedMult * (1 + petSpeedBonus(player)) * dexSpeedMult(player) * FX.moveMult(state, player)
     const dx = fx * mv * spd * dt, dz = fz * mv * spd * dt
-    tryMoveEntity(state.floor.wallRects, player, dx, dz)
+    tryMoveEntity(FX.wallsFor(state, player), player, dx, dz)
   }
 
-  if (state.twoPlayer) {
+  if (state.twoPlayer && input2.yaw != null) {
+    // an online guest steers with their own camera, exactly like Player 1 does
+    const player2 = state.player2
+    const gx = -Math.sin(input2.yaw), gz = -Math.cos(input2.yaw)
+    player2.facing = { x: gx, z: gz }
+    const mv2 = (input2.forward ? 1 : 0) - (input2.back ? 1 : 0)
+    if (mv2 !== 0) {
+      const spd2 = MOVE_SPEED * player2.speedMult * (1 + petSpeedBonus(player2)) * dexSpeedMult(player2) * FX.moveMult(state, player2)
+      tryMoveEntity(FX.wallsFor(state, player2), player2, gx * mv2 * spd2 * dt, gz * mv2 * spd2 * dt)
+    }
+    FX.playerActions(state, player2, input2, dt)
+    updatePlayerCombat(state, player2, input2, dt, helpers)
+    updatePetAI(state, player2, dt, helpers)
+  } else if (state.twoPlayer) {
     const player2 = state.player2
     const rx = Math.cos(state.yaw), rz = -Math.sin(state.yaw)
     let p2fwd = 0, p2str = 0
@@ -1733,14 +1759,16 @@ export function update(state, input1, input2, dt, helpers) {
       const len = Math.hypot(mx, mz) || 1
       mx /= len; mz /= len
       player2.facing = { x: mx, z: mz }
-      const spd2 = MOVE_SPEED * player2.speedMult * (1 + petSpeedBonus(player2)) * dexSpeedMult(player2)
+      const spd2 = MOVE_SPEED * player2.speedMult * (1 + petSpeedBonus(player2)) * dexSpeedMult(player2) * FX.moveMult(state, player2)
       const dx = mx * spd2 * dt, dz = mz * spd2 * dt
-      tryMoveEntity(state.floor.wallRects, player2, dx, dz)
+      tryMoveEntity(FX.wallsFor(state, player2), player2, dx, dz)
     }
+    FX.playerActions(state, player2, input2, dt)
     updatePlayerCombat(state, player2, input2, dt, helpers)
     updatePetAI(state, player2, dt, helpers)
   }
 
+  FX.playerActions(state, player, input1, dt)
   updatePlayerCombat(state, player, input1, dt, helpers)
   updatePetAI(state, player, dt, helpers)
 
@@ -1778,6 +1806,7 @@ export function update(state, input1, input2, dt, helpers) {
           // splash only ever *adds* extra reach, never subtracts it.
           if (dd2 > (SPELL_RADIUS + splash + m2.r) ** 2) continue
           damageMonster(state, pr.owner, m2, pr.dmg, helpers)
+          FX.onProjectileHit(state, pr, m2)
           spawnBurst(state, m2.x, m2.z, 6, elementColors(pr.spellId))
           if (pr.slowMult != null) { m2.slowMult = pr.slowMult; m2.slowTimer = pr.slowTime }
         }
@@ -1793,6 +1822,7 @@ export function update(state, input1, input2, dt, helpers) {
       }
     }
   }
+  FX.postUpdate(state, dt, helpers)
   state.projectiles = state.projectiles.filter(pr => !pr.dead)
 
   for (const pt of state.particles) {

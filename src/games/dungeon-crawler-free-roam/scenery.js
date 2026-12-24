@@ -248,7 +248,7 @@ export function makeScenery(theme, avoid) {
     if (Math.random() < 0.1 && braziers.length < 60) braziers.push({ x: cx + rand(-2, 2), z: cz + rand(-2, 2) })
   }
   // pebbles and little stones everywhere, so no patch of floor is bare
-  for (let i = 0; i < 5000; i++) { const x = rand(-1, 1) * (WORLD_HALF - 5), z = rand(-1, 1) * (WORLD_HALF - 5), s = rand(0.07, 0.28); if (Math.hypot(x, z) < 6) continue; items.rock.push({ x, y: s * 0.3, z, sx: s * rand(0.8, 1.5), sy: s * 0.6, sz: s, ry: Math.random() * 6, rx: 0, c: jitterHex(stoneHex, 0.2) }) }
+  for (let i = 0; i < 5000; i++) { const x = rand(-1, 1) * (WORLD_HALF - 5), z = rand(-1, 1) * (WORLD_HALF - 5), s = rand(0.07, 0.28); if (Math.hypot(x, z) < 6 || avoid.some(q => q.r >= 30 && Math.hypot(x - q.x, z - q.z) < q.r)) continue; items.rock.push({ x, y: s * 0.3, z, sx: s * rand(0.8, 1.5), sy: s * 0.6, sz: s, ry: Math.random() * 6, rx: 0, c: jitterHex(stoneHex, 0.2) }) }
   for (let i = 0; i < 600; i++) { const x = rand(-1, 1) * (WORLD_HALF - 5), z = rand(-1, 1) * (WORLD_HALF - 5); if (!clear(x, z)) continue; const s = rand(0.35, 0.9); items.rock.push({ x, y: s * 0.3, z, sx: s * rand(0.9, 1.5), sy: s * rand(0.5, 0.9), sz: s, ry: Math.random() * 6, rx: Math.random(), c: jitterHex(stoneHex, 0.15) }) }
   const dummy = new THREE.Object3D(), col = new THREE.Color()
   const inst = (geo, mat, list) => {

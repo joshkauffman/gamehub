@@ -522,7 +522,7 @@ export const CATEGORIES = [
       {
         id: 'dungeon-crawler-free-roam',
         title: 'Dungeon Crawler Max: Free Roam',
-        description: "The game show goes 3D open-world — now with local two-player! Each contestant rolls Strength/Dexterity/Intelligence/Constitution/Charisma at creation, wields melee or ranged weapons, and roams a wide-open field finding spell scrolls and gear to equip along the way.",
+        description: "The game show goes 3D open-world, solo, two players on one keyboard, or ONLINE with a room code. Break into secret vaults behind cracked walls, dodge spike traps, swinging axes and arrow walls, and watch out for mimic chests. Tame and ride a horse, giant spider or baby dragon. Fight elite monsters with powers and a mini-boss in every ruin, using dodge-rolls, 3-hit combos, a special move for every class, and team-up moves with a friend. Upgrade and craft gear at the forge with fire, ice and shock gems, evolve your pet, collect hats and auras, and decorate your own house. MC Marv throws in audience twists (giant monsters! tiny mode! mirror mode!), challenge rounds and sponsor crates, and there's a Versus Arena for Player 1 vs Player 2.",
         emoji: '🗺️',
         path: '/dungeon-crawler-free-roam',
       },
