@@ -16,8 +16,8 @@
 
 .homeLink {
   position: fixed;
-  top: 76px;
-  left: 10px;
+  bottom: 12px;
+  left: 12px;
   color: rgba(255, 255, 255, 0.85);
   text-decoration: none;
   font-size: 13px;
@@ -67,13 +67,15 @@
   position: absolute;
   top: 16px;
   left: 16px;
-  background: rgba(0, 0, 0, 0.5);
-  border-radius: 8px;
+  background: linear-gradient(180deg, rgba(30, 22, 16, 0.82), rgba(12, 9, 7, 0.82));
+  border: 1px solid rgba(220, 180, 110, 0.45);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 230, 180, 0.12);
+  border-radius: 10px;
   padding: 10px 14px;
-  min-width: 200px;
+  min-width: 210px;
 }
 .statsPanel2 {
-  top: 148px;
+  top: 160px;
 }
 .playerTag {
   position: absolute;
@@ -89,7 +91,7 @@
 }
 .hpBar, .xpBar {
   position: relative;
-  height: 14px;
+  height: 18px;
   border-radius: 4px;
   background: rgba(0, 0, 0, 0.4);
   overflow: hidden;
@@ -99,7 +101,7 @@
 .hpFill {
   height: 100%;
   width: 100%;
-  background: #ff5566;
+  background: linear-gradient(180deg, #ff7a86, #d8303f);
   transition: width 0.15s;
 }
 .xpFill {
@@ -131,8 +133,9 @@
 }
 .hpText {
   position: absolute;
-  top: 14px;
+  top: 10px;
   left: 20px;
+  line-height: 18px;
   font-size: 11px;
   font-weight: bold;
   color: #fff;
@@ -275,7 +278,7 @@
 .bossFill {
   height: 100%;
   width: 100%;
-  background: #ff5566;
+  background: linear-gradient(180deg, #ff7a86, #d8303f);
   transition: width 0.15s;
 }
 

@@ -5,14 +5,18 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { load, store, audio } from '../idea-kit/Kit.jsx'
-import { W, H, T, MAT, KINDS, POWERS, BUILDINGS, AGES, GIFTS, createWorld, step, paint, power, counts, pack, unpack, get, isAnimated, giveGift } from './sim.js'
-import { C, drawCell, tileIcon, drawBuilding } from './tiles.js'
+import { W, H, T, MAT, KINDS, POWERS, BUILDINGS, AGES, GIFTS, createWorld, step, paint, power, spawn, counts, pack, unpack, get, isAnimated, giveGift } from './sim.js'
+import { C, drawCell, drawEdges, cellColor, tileIcon, drawBuilding } from './tiles.js'
+import { combine, loadMixes, saveMixes, setColorSampler, thingName, RECIPES, SECRET_COUNT } from './mix.js'
 import { earn } from '../../hub/coins.js'
 import styles from './WorldMaker.module.css'
 import { UNLOCK_ALL } from '../../shared/devUnlock.js'
 
 const KEY = 'world-maker-v3'
-const CATS = [['ground', '🌱', 'Ground'], ['liquid', '💧', 'Liquids'], ['plants', '🌳', 'Plants'], ['build', '🧱', 'Blocks'], ['buildings', '🏰', 'Buildings'], ['special', '🔥', 'Special'], ['creatures', '🐾', 'Creatures'], ['powers', '⚡', 'Powers'], ['civ', '🏛️', 'Civilization'], ['world', '🌦️', 'World']]
+setColorSampler((key) => cellColor(T[key.toUpperCase()]))
+let MIXES0 = null // inventions are re-made once, before any world loads (so their ids line up)
+const startMixes = () => (MIXES0 ||= loadMixes())
+const CATS = [['mix', '🧪', 'Mix Lab'], ['ground', '🌱', 'Ground'], ['liquid', '💧', 'Liquids'], ['plants', '🌳', 'Plants'], ['build', '🧱', 'Blocks'], ['buildings', '🏰', 'Buildings'], ['special', '🔥', 'Special'], ['creatures', '🐾', 'Creatures'], ['powers', '⚡', 'Powers'], ['civ', '🏛️', 'Civilization'], ['world', '🌦️', 'World']]
 const PAINT = ['ground', 'liquid', 'plants', 'build', 'special']
 const REPEAT = { lightning: 8, bless: 15, freeze: 15, heat: 15, drought: 15, forest: 20 }
 const SOUND = { lightning: 'zap', meteor: 'boom', meteors: 'boom', tornado: 'wind', volcano: 'boom', quake: 'roar', flood: 'splash', stomp: 'boom', bless: 'magic', rainbow: 'magic', party: 'pop', aliens: 'magic', village: 'pop' }
@@ -28,8 +32,9 @@ export default function WorldMaker() {
   const canvas = useRef(null), main = useRef(null), world = useRef(null), ptr = useRef({ down: false, x: 0, y: 0, held: null, last: -99 })
   const [cat, setCat] = useState('buildings'), [tool, setTool] = useState('castle'), [size, setSize] = useState(2), [speed, setSpeed] = useState(1)
   const [, tick] = useState(0), [msg, setMsg] = useState(''), [view, setView] = useState({ w: 960, h: 600 })
+  const [mixes, setMixes] = useState(startMixes)
   if (!world.current) world.current = createWorld()
-  if (import.meta.env.DEV) window.__wm = world
+  if (import.meta.env.DEV) { window.__wm = world; window.__wmSim = { spawn, paint, KINDS } }
   const live = useRef({}); live.current = { tool, size, speed }
   // the map always fills the screen (keeping its shape)
   useEffect(() => {
@@ -42,7 +47,8 @@ export default function WorldMaker() {
     const light = document.createElement('canvas'); light.width = W * C; light.height = H * C; const lg = light.getContext('2d')
     let raf = 0, frame = 0, lights = []
     world.current.allDirty = true // draw the whole map fresh
-    const clouds = [[100, 120, 140], [500, 300, 180], [800, 80, 120]]
+    const clouds = [[100, 120, 140], [500, 300, 180], [800, 80, 120], [300, 500, 110]]
+    const patches = makePatches(), vignette = makeVignette()
     const loop = () => {
       const w = world.current, P = ptr.current, { tool: t, size: sz, speed: sp } = live.current
       frame++
@@ -55,18 +61,22 @@ export default function WorldMaker() {
       }
       if (P.held) { P.held.x = Math.max(0.5, Math.min(W - 0.5, P.x)); P.held.y = Math.max(0.5, Math.min(H - 0.5, P.y)) }
       const all = w.allDirty, anim = frame % 6 === 0
-      for (let i = 0; i < W * H; i++) { const ty = w.t[i]; if (all || w.dirty[i] || (anim && isAnimated(ty))) { const x = i % W, y = (i - x) / W; drawCell(bg, ty, w.life[i], w.v[i], x * C, y * C, frame, x, y); w.dirty[i] = 0 } }
+      // a changed cell also changes how its neighbours look (shores, cliffs, shadows), so redraw those too
+      if (!all) for (let i = 0; i < W * H; i++) if (w.dirty[i] === 1) { const x = i % W, y = (i - x) / W; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const X = x + dx, Y = y + dy; if (X >= 0 && Y >= 0 && X < W && Y < H && !w.dirty[Y * W + X]) w.dirty[Y * W + X] = 2 } }
+      for (let i = 0; i < W * H; i++) { const ty = w.t[i]; if (all || w.dirty[i] || (anim && isAnimated(ty))) { const x = i % W, y = (i - x) / W; drawCell(bg, ty, w.life[i], w.v[i], x * C, y * C, frame, x, y); drawEdges(bg, w, x, y); w.dirty[i] = 0 } }
       w.allDirty = false
       const day = Math.max(0, Math.cos((w.time - 0.5) * Math.PI * 2)), dark = Math.min(0.72, (1 - Math.sqrt(day)) * 0.8) + (w.weather === 'storm' ? 0.15 : 0)
       const lit = dark > 0.25, electric = !!w.civ.gifts.electricity
       g.save()
       if (w.shake > 0) g.translate((Math.random() - 0.5) * Math.min(10, w.shake), (Math.random() - 0.5) * Math.min(10, w.shake))
       g.drawImage(base, 0, 0)
-      for (const b of w.buildings) drawBuilding(g, b, w.civ.age, frame, lit)
+      g.drawImage(patches, 0, 0) // soft light and shade across the land
+      for (const b of w.buildings) drawAnyBuilding(g, b, w.civ.age, frame, lit)
       drawFolk(g, w, frame)
       drawFx(g, w, frame)
-      g.fillStyle = w.weather === 'storm' || w.weather === 'rain' ? 'rgba(20,20,40,0.18)' : 'rgba(20,20,40,0.07)'
-      for (const c of clouds) { c[0] += 0.15; if (c[0] > W * C + 200) c[0] = -200; g.beginPath(); g.ellipse(c[0], c[1], c[2], c[2] * 0.45, 0, 0, 7); g.fill() }
+      // soft cloud shadows drifting over the land
+      const cloudA = w.weather === 'storm' || w.weather === 'rain' ? 0.22 : 0.1
+      for (const c of clouds) { c[0] += 0.15; if (c[0] > W * C + 200) c[0] = -200; g.save(); g.translate(c[0], c[1]); g.scale(1, 0.5); const cg = g.createRadialGradient(0, 0, 0, 0, 0, c[2]); cg.addColorStop(0, `rgba(20,20,50,${cloudA})`); cg.addColorStop(0.6, `rgba(20,20,50,${cloudA * 0.6})`); cg.addColorStop(1, 'rgba(20,20,50,0)'); g.fillStyle = cg; g.beginPath(); g.arc(0, 0, c[2], 0, 7); g.fill(); g.restore() }
       drawWeather(g, w, frame)
       // night: dark, with glowing lava, fire, lamps, crystals and lit-up buildings
       if (dark > 0.05) {
@@ -81,6 +91,7 @@ export default function WorldMaker() {
         g.drawImage(light, 0, 0)
         if (dark > 0.4) for (let k = 0; k < 40; k++) { const sx = (k * 137) % (W * C), sy = (k * 89) % (H * C); if ((frame / 15 + k) % 6 < 1) { g.fillStyle = 'rgba(255,255,220,0.5)'; g.fillRect(sx, sy, 2, 2) } }
       }
+      g.drawImage(vignette, 0, 0)
       // what the brush (or building) will cover
       g.strokeStyle = 'rgba(255,255,255,0.7)'; g.lineWidth = 2
       if (BUILDINGS[t]) { const D = BUILDINGS[t]; g.strokeRect(Math.round(P.x - D.w / 2) * C, Math.round(P.y - D.h / 2) * C, D.w * C, D.h * C) }
@@ -113,7 +124,8 @@ export default function WorldMaker() {
       <div className={styles.brand}><Link to="/" className={styles.home} title="Back to GameHub">←</Link><b>🌍 World Maker</b><button className={styles.small} onClick={fullscreen} title="Full screen">⛶</button></div>
       <div className={styles.cats}>{CATS.map(([k, ic, label]) => <button key={k} className={`${styles.cat} ${cat === k ? styles.catOn : ''}`} onClick={() => setCat(k)}><span>{ic}</span><small>{label}</small></button>)}</div>
       <div className={styles.panel}>
-        {cat === 'civ' ? <Civ w={w} gift={gift} />
+        {cat === 'mix' ? <MixLab mixes={mixes} setMixes={setMixes} tool={tool} pick={pick} setMsg={setMsg} />
+          : cat === 'civ' ? <Civ w={w} gift={gift} />
           : cat === 'world' ? <World w={w} speed={speed} setSpeed={setSpeed} setMsg={setMsg} world={world} />
           : <div className={styles.tools}>
             {cat === 'creatures' ? <>{Object.entries(KINDS).map(([k, K]) => btn(k, K.icon, K.name))}{btn('grab', '✋', 'Pick up')}{btn('look', '🔍', 'Look')}</>
@@ -171,6 +183,137 @@ function World({ w, speed, setSpeed, setMsg, world }) {
   </div>
 }
 
+
+// ── soft light & shade over the whole land, and darker corners ──
+function makePatches() {
+  const c = document.createElement('canvas'); c.width = W * C; c.height = H * C; const g = c.getContext('2d')
+  let s = 7; const r = () => { s = (s * 16807) % 2147483647; return s / 2147483647 }
+  for (let k = 0; k < 70; k++) { const x = r() * c.width, y = r() * c.height, rad = 40 + r() * 130, light = r() < 0.5, gr = g.createRadialGradient(x, y, 0, x, y, rad); gr.addColorStop(0, light ? 'rgba(255,250,210,0.07)' : 'rgba(10,20,50,0.08)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(x - rad, y - rad, rad * 2, rad * 2) }
+  return c
+}
+function makeVignette() {
+  const c = document.createElement('canvas'); c.width = W * C; c.height = H * C; const g = c.getContext('2d')
+  const sun = g.createLinearGradient(0, 0, c.width, c.height); sun.addColorStop(0, 'rgba(255,240,200,0.08)'); sun.addColorStop(0.5, 'rgba(255,240,200,0)'); sun.addColorStop(1, 'rgba(20,10,40,0.08)'); g.fillStyle = sun; g.fillRect(0, 0, c.width, c.height)
+  const v = g.createRadialGradient(c.width / 2, c.height / 2, c.height * 0.45, c.width / 2, c.height / 2, c.width * 0.62); v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,20,0.28)'); g.fillStyle = v; g.fillRect(0, 0, c.width, c.height)
+  return c
+}
+
+// ── mixed creatures: the first one's body, plus the second one's best bit ──
+const HS = 32
+const PERSON_LOOK = { shirt: '#41a6f6', hair: '#4a2a1a', skin: '#f0c8a0' }
+function feature(g, kind, frame, bob) {
+  const R = (x, y, ww, hh, c) => { g.fillStyle = c; g.fillRect(Math.round(x), Math.round(y), ww, hh) }
+  const tri = (pts, c) => { g.fillStyle = c; g.beginPath(); g.moveTo(pts[0], pts[1]); for (let i = 2; i < pts.length; i += 2) g.lineTo(pts[i], pts[i + 1]); g.fill() }
+  switch (kind) {
+    case 'dragon': tri([-1, -2, -7, bob ? -11 : -8, 3, -3], '#d83a3a'); tri([-1, 2, -7, bob ? 9 : 6, 3, 2], '#b82a2a'); R(5, -1, 2, 1, '#ffcd45'); break
+    case 'bird': g.strokeStyle = '#1a1c2c'; g.lineWidth = 2; g.beginPath(); g.moveTo(-6, bob ? -7 : -3); g.lineTo(0, -3); g.lineTo(6, bob ? -7 : -3); g.stroke(); break
+    case 'butterfly': R(-6, bob ? -8 : -7, 4, 4, '#ff8fc8'); R(2, bob ? -8 : -7, 4, 4, '#73eff7'); R(-5, -7, 1, 1, '#ffffff'); break
+    case 'plane': R(-1, -8, 3, 14, '#e8eef4'); R(-2, -8, 1, 14, '#c8d0d8'); break
+    case 'ufo': R(-3, -8, 6, 3, 'rgba(160,255,220,0.85)'); R(-5, -5, 10, 1, '#94b0c2'); break
+    case 'unicorn': R(3, -9, 1, 4, '#ffcd45'); R(4, -10, 1, 1, '#fff0a0'); ['#ff5a5a', '#ffcd45', '#41a6f6'].forEach((c, k) => R(-2 + k, -6, 1, 3, c)); break
+    case 'robot': R(0, -9, 1, 3, '#566c86'); R(0, -10, 1, 1, bob ? '#ff5a5a' : '#ffcd45'); R(-2, -3, 5, 1, '#73eff7'); break
+    case 'dino': for (const k of [-4, -1, 2]) R(k, -6, 2, 2, '#a7f070'); break
+    case 'fish': R(-7, -3 + bob, 3, 5 - bob * 2, '#ffcd45'); break
+    case 'sheep': for (const k of [-3, 0, 3]) R(k, -6, 3, 2, '#ffffff'); break
+    case 'cow': R(-2, -1, 2, 2, '#1a1c2c'); R(2, 0, 2, 1, '#1a1c2c'); R(4, -5, 1, 2, '#e8e0d0'); R(1, -5, 1, 2, '#e8e0d0'); break
+    case 'chicken': R(1, -7, 3, 1, '#e83a3a'); R(2, -8, 1, 1, '#e83a3a'); break
+    case 'bunny': R(1, -10, 1, 4, '#d8d0c8'); R(3, -10, 1, 4, '#d8d0c8'); R(1, -9, 1, 2, '#ff8fc8'); break
+    case 'dog': R(1, -5, 1, 3, '#6a4220'); R(4, -5, 1, 3, '#6a4220'); R(-6, -3 + bob, 2, 1, '#a8703a'); break
+    case 'duck': R(4, -3, 3, 1, '#ffcd45'); break
+    case 'frog': R(0, -6, 2, 2, '#38b764'); R(3, -6, 2, 2, '#38b764'); R(1, -5, 1, 1, '#1a1c2c'); R(4, -5, 1, 1, '#1a1c2c'); break
+    case 'penguin': R(-1, -1, 3, 3, '#f4f4f4'); R(4, -3, 2, 1, '#ffa030'); break
+    case 'slime': R(-3, 2, 1, 2, '#9af050'); R(1, 2, 1, 3, '#9af050'); R(3, 2, 1, 1, '#9af050'); break
+    case 'knight': R(-2, -8, 5, 3, '#c8c8d8'); R(-1, -7, 3, 1, '#1a1c2c'); R(0, -10, 2, 2, '#d83a3a'); break
+    case 'person': R(-1, -8, 4, 2, '#4a2a1a'); R(-2, -9, 6, 1, '#ffcd45'); break
+    case 'car': R(-4, 3, 2, 2, '#1a1c2c'); R(2, 3, 2, 2, '#1a1c2c'); break
+    case 'boat': R(0, -10, 1, 6, '#4a2a1a'); R(1, -10, 4, 4, '#f4f4f4'); break
+    default: R(-1, -7, 2, 2, '#ffcd45')
+  }
+}
+const hybridCache = new Map()
+function hybridSprite(f, frame, age, bob) {
+  const K = KINDS[f.kind], key = `${f.kind}:${bob}:${K.parts[0] === 'person' ? f.id % 8 : 0}:${age}:${K.parts[0] === 'ufo' ? Math.floor(frame / 6) % 3 : 0}`
+  let c = hybridCache.get(key); if (c) return c
+  if (hybridCache.size > 600) hybridCache.clear()
+  c = document.createElement('canvas'); c.width = c.height = HS; const g = c.getContext('2d')
+  g.translate(HS / 2, HS / 2 + 3)
+  drawBody(g, K.parts[0], { ...PERSON_LOOK, shirt: ['#ff5a5a', '#41a6f6', '#ffcd45', '#a7f070', '#b87aff', '#ff8fc8', '#ef7d57', '#f4f4f4'][f.id % 8], ...f }, frame, age, bob)
+  if (K.parts[1]) feature(g, K.parts[1], frame, bob)
+  if (K.tint) { // a material creature: coloured like its material, with a twinkle
+    g.globalCompositeOperation = 'source-atop'; g.globalAlpha = 0.6; g.fillStyle = K.tint; g.fillRect(-HS, -HS, HS * 2, HS * 2)
+    g.globalAlpha = 1; g.fillStyle = 'rgba(255,255,255,0.8)'; g.fillRect(-2, -4, 1, 1); g.globalCompositeOperation = 'source-over'
+  }
+  hybridCache.set(key, c)
+  return c
+}
+
+// ── buildings, including ones invented in the Mix Lab ──
+const tintCache = new Map()
+function drawAnyBuilding(g, b, age, frame, lit) {
+  const D = BUILDINGS[b.kind]
+  if (!D?.base) return drawBuilding(g, b, age, frame, lit)
+  const bb = { ...b, kind: D.base }
+  if (D.tint) { // a material building: drawn off to the side, coloured, then put in place
+    let e = tintCache.get(b.id)
+    if (!e || frame - e.f > 4 || e.lit !== lit) {
+      const cv = e?.cv || document.createElement('canvas'); cv.width = b.w * C + 8 * C; cv.height = b.h * C + 8 * C
+      const cg = cv.getContext('2d'); drawBuilding(cg, { ...bb, x: 4, y: 4 }, age, frame, lit)
+      cg.globalCompositeOperation = 'source-atop'; cg.globalAlpha = 0.5; cg.fillStyle = D.tint; cg.fillRect(0, 0, cv.width, cv.height); cg.globalAlpha = 1
+      if (D.sparkle) { cg.fillStyle = '#ffffff'; for (let k = 0; k < 4; k++) if ((frame / 8 + k * 3 + b.id) % 6 < 2) cg.fillRect(4 * C + ((b.id * 7 + k * 13) % (b.w * C)), 4 * C + ((b.id * 3 + k * 11) % (b.h * C)), 2, 2) }
+      cg.globalCompositeOperation = 'source-over'
+      e = { cv, f: frame, lit }; tintCache.set(b.id, e)
+    }
+    g.drawImage(e.cv, (b.x - 4) * C, (b.y - 4) * C)
+  } else drawBuilding(g, bb, age, frame, lit)
+  if (D.top) { const B2 = BUILDINGS[D.top]; g.save(); g.translate((b.x + b.w / 2) * C, (b.y + b.h / 2) * C); g.scale(0.55, 0.55); drawBuilding(g, { ...b, kind: D.top, x: -B2.w / 2, y: -B2.h / 2, w: B2.w, h: B2.h }, age, frame, lit); g.restore() }
+  if (D.spawns) { g.save(); g.translate((b.x + b.w / 2) * C, b.y * C + 1); const K = KINDS[D.spawns]; if (K.mixed) g.drawImage(hybridSprite({ kind: D.spawns, id: b.id }, frame, age, 0), -HS / 2, -HS / 2 - 3); else drawBody(g, D.spawns, { ...PERSON_LOOK, id: b.id }, frame, age, Math.floor(frame / 12) % 2); g.restore() }
+}
+// little pictures of inventions for the Mix Lab
+const thumbCache = new Map()
+function thumbOf(r) {
+  if (r.type === 'material') return tileIcon(T[r.key.toUpperCase()])
+  if (thumbCache.has(r.key)) return thumbCache.get(r.key)
+  const c = document.createElement('canvas')
+  if (r.type === 'creature') { c.width = c.height = HS * 2; const g = c.getContext('2d'); g.imageSmoothingEnabled = false; const K = KINDS[r.key]; const sp = K.mixed ? hybridSprite({ kind: r.key, id: 3 }, 0, 2, 0) : null; if (sp) g.drawImage(sp, HS / 4, HS / 4 - 2, HS / 2, HS / 2, 0, 0, HS * 2, HS * 2) } // zoomed in on the creature
+  else { const D = BUILDINGS[r.key], n = Math.max(D.w, D.h) + 2; c.width = c.height = n * C; const g = c.getContext('2d'); drawAnyBuilding(g, { id: 99999 + thumbCache.size, kind: r.key, x: (n - D.w) / 2, y: (n - D.h) / 2, w: D.w, h: D.h, hp: 1, fire: 0, t: 100, roof: 0 }, 2, 0, false) }
+  const url = c.toDataURL(); thumbCache.set(r.key, url); return url
+}
+
+// ── the Mix Lab panel ──
+const MIX_TABS = [['m', '🧱', 'Materials'], ['c', '🐾', 'Creatures'], ['b', '🏰', 'Buildings']]
+function MixLab({ mixes, setMixes, tool, pick, setMsg }) {
+  const [slots, setSlots] = useState([null, null]), [tab, setTab] = useState('m'), [result, setResult] = useState(null), [hint, setHint] = useState('')
+  const found = new Set(mixes.map(m => m.key))
+  const mats = MAT.filter(m => m.key !== 'house' && (m.group !== 'mix' || found.has(m.key)))
+  const items = tab === 'm' ? mats.map(m => ({ id: 'm:' + m.key, name: m.name, img: tileIcon(T[m.key.toUpperCase()]) }))
+    : tab === 'c' ? Object.entries(KINDS).filter(([, K]) => !K.mixed).map(([k, K]) => ({ id: 'c:' + k, name: K.name, icon: K.icon }))
+    : Object.entries(BUILDINGS).filter(([, D]) => !D.mixed).map(([k, D]) => ({ id: 'b:' + k, name: D.name, icon: D.icon }))
+  const look = (id) => { if (!id) return null; const [t, k] = id.split(':'); return t === 'm' ? { img: tileIcon(T[k.toUpperCase()]) } : { icon: t === 'c' ? KINDS[k]?.icon : BUILDINGS[k]?.icon } }
+  const add = (id) => { setResult(null); setSlots(s => (s[0] == null ? [id, s[1]] : s[1] == null ? [s[0], id] : [id, null])) }
+  const mix = () => {
+    const r = combine(slots[0], slots[1])
+    if (r.error) { setResult({ error: r.error }); return }
+    const isNew = !found.has(r.key)
+    if (isNew) { const next = [...mixes, { ...r, a: slots[0], b: slots[1] }]; setMixes(next); saveMixes(next); earn('world-maker-first-mix', 10); if (r.secret) earn('world-maker-secret-' + r.key, 5) }
+    setResult({ ...r, isNew }); setSlots([null, null]); pick(r.key); beep(r.secret ? 'gift' : 'magic'); setMsg('')
+  }
+  const secrets = new Set(mixes.filter(m => m.secret).map(m => m.key)).size
+  const giveHint = () => { const left = RECIPES.filter(([, , r]) => !found.has(r)); if (!left.length) { setHint('You found every secret recipe! 🏆'); return } const [a, b] = left[Math.floor(Math.random() * left.length)]; setHint(`💡 Try mixing ${thingName('m:' + a)} and ${thingName('m:' + b)}…`) }
+  const Slot = ({ i }) => { const L = look(slots[i]); return <button className={`${styles.mixSlot} ${slots[i] ? styles.mixFull : ''}`} onClick={() => setSlots(s => s.map((v, k) => (k === i ? null : v)))} title="Tap to empty">{L ? (L.img ? <img src={L.img} alt="" /> : <span>{L.icon}</span>) : <span className={styles.mixQ}>?</span>}<small>{slots[i] ? thingName(slots[i]) : 'Pick one'}</small></button> }
+  return <div className={styles.civ}>
+    <h3>🧪 Mix two things to invent something new!</h3>
+    <div className={styles.mixRow}><Slot i={0} /><b>+</b><Slot i={1} /><button className={styles.mixGo} disabled={!slots[0] || !slots[1]} onClick={mix}>Mix!</button></div>
+    {result && (result.error ? <p className={styles.tip}>{result.error}</p>
+      : <div className={styles.mixResult}><img src={thumbOf(result)} alt="" /><div><b>{result.isNew ? '✨ NEW! ' : ''}{result.name}</b><small>{result.desc}</small><small className={styles.mixHow}>Click the map to put it in your world!</small></div></div>)}
+    <div className={styles.mixTabs}>{MIX_TABS.map(([k, ic, l]) => <button key={k} className={`${styles.cat} ${tab === k ? styles.catOn : ''}`} onClick={() => setTab(k)}><span>{ic}</span><small>{l}</small></button>)}</div>
+    <div className={styles.mixGrid}>{items.map(it => <button key={it.id} className={`${styles.mixItem} ${slots.includes(it.id) ? styles.on : ''}`} onClick={() => add(it.id)} title={it.name}>{it.img ? <img src={it.img} alt="" /> : <span>{it.icon}</span>}<small>{it.name}</small></button>)}</div>
+    <h3>🏆 My inventions ({mixes.length})</h3>
+    {mixes.length ? <div className={styles.mixGrid}>{mixes.map(m => <button key={m.key} className={`${styles.mixItem} ${tool === m.key ? styles.on : ''}`} onClick={() => { pick(m.key); setResult({ ...m, isNew: false }) }} title={m.name}><img src={thumbOf(m)} alt="" /><small>{m.name}</small></button>)}</div> : <p className={styles.tip}>Nothing yet. Try Sand + Fire, or Dog + Dragon!</p>}
+    <p className={styles.tip}>🔍 Secret recipes found: <b>{secrets}/{SECRET_COUNT}</b> <button className={styles.small} onClick={giveHint}>Hint</button></p>
+    {hint && <p className={styles.tip}>{hint}</p>}
+  </div>
+}
+
 // ── drawing the creatures (seen from above) ──
 function drawFolk(g, w, frame) {
   const R = (x, y, ww, hh, c) => { g.fillStyle = c; g.fillRect(Math.round(x), Math.round(y), ww, hh) }
@@ -178,35 +321,43 @@ function drawFolk(g, w, frame) {
   for (const f of w.folk) {
     const K = KINDS[f.kind], x = f.x * C, y = f.y * C, flip = Math.cos(f.a) < 0 ? -1 : 1, bob = Math.floor(frame / 8 + f.id) % 2, fly = K.move === 'fly'
     if (fly) { g.fillStyle = 'rgba(0,0,0,0.25)'; g.beginPath(); g.ellipse(x + 4, y + 8, ['dragon', 'ufo', 'plane'].includes(f.kind) ? 7 : 3, 2, 0, 0, 7); g.fill() }
+    else if (K.move !== 'swim') { g.fillStyle = 'rgba(0,0,0,0.22)'; g.beginPath(); g.ellipse(x, y + 3, 4.5, 1.6, 0, 0, 7); g.fill() }
     g.save(); g.translate(Math.round(x), Math.round(y - (fly ? (f.kind === 'plane' ? 12 : 6 + bob) : 0) - (f.held ? 8 : 0)))
     if (f.kind === 'car' || f.kind === 'boat' || f.kind === 'plane') g.rotate(f.kind === 'plane' ? 0 : Math.round(f.a / (Math.PI / 2)) * Math.PI / 2); else g.scale(flip, 1)
-    switch (f.kind) {
-      case 'person': R(-3, -2, 6, 5, f.shirt); R(-2, -5, 4, 4, f.skin); R(-2, -6, 4, 2, f.hair); R(1, -4, 1, 1, '#1a1c2c'); R(-3, 3, 2, 1 + bob, age >= 3 ? '#1a1c2c' : '#29366f'); R(1, 3, 2, 2 - bob, age >= 3 ? '#1a1c2c' : '#29366f'); if (age === 5) R(-3, -7, 6, 1, '#73eff7'); break
-      case 'knight': R(-3, -2, 6, 5, '#c8c8d8'); R(-2, -5, 4, 4, '#a8a8b8'); R(-1, -4, 3, 1, '#1a1c2c'); R(-1, -7, 2, 2, '#d83a3a'); R(3, -4, 1, 8, '#e8e8f8'); R(-5, -1, 2, 4, '#3b5dc9'); break
-      case 'sheep': R(-4, -3, 8, 6, '#f4f4f4'); R(-3, -4, 6, 1, '#ffffff'); R(3, -2, 3, 3, '#3a3a4a'); R(5, -1, 1, 1, '#ffffff'); break
-      case 'cow': R(-5, -3, 10, 6, '#f4f4f4'); R(-3, -2, 3, 2, '#1a1c2c'); R(1, 0, 2, 2, '#1a1c2c'); R(4, -2, 3, 4, '#f4f4f4'); R(6, -1, 1, 2, '#ff8fc8'); break
-      case 'chicken': R(-2, -2, 4, 4, '#f4f4f4'); R(0, -4, 2, 2, '#f4f4f4'); R(0, -5, 2, 1, '#e83a3a'); R(2, -3, 1, 1, '#ffcd45'); break
-      case 'bunny': R(-3, -2, 5, 4, '#d8d0c8'); R(1, -4, 3, 3, '#d8d0c8'); R(1, -7, 1, 3, '#d8d0c8'); R(3, -7, 1, 3, '#d8d0c8'); R(-4, -1, 1, 1, '#ffffff'); break
-      case 'dog': R(-4, -2, 7, 4, '#a8703a'); R(2, -4, 4, 4, '#a8703a'); R(3, -5, 1, 2, '#6a4220'); R(5, -3, 1, 1, '#1a1c2c'); R(-6, -3 + bob, 2, 1, '#a8703a'); break
-      case 'fish': R(-3, -1, 5, 3, '#ef7d57'); R(-5, -2 + bob, 2, 5 - bob * 2, '#ffcd45'); R(1, -1, 1, 1, '#1a1c2c'); break
-      case 'duck': R(-3, -2, 6, 4, '#a8703a'); R(1, -4, 3, 3, '#38773a'); R(4, -3, 2, 1, '#ffcd45'); break
-      case 'frog': R(-3, -2, 6, 4, '#38b764'); R(-2, -3, 1, 1, '#f4f4f4'); R(1, -3, 1, 1, '#f4f4f4'); R(-4, 1, 2, 1, '#38b764'); R(2, 1, 2, 1, '#38b764'); break
-      case 'penguin': R(-2, -4, 5, 7, '#1a1c2c'); R(-1, -2, 3, 4, '#f4f4f4'); R(2, -3, 2, 1, '#ffa030'); break
-      case 'bird': g.strokeStyle = '#1a1c2c'; g.lineWidth = 2; g.beginPath(); g.moveTo(-5, bob ? -3 : 1); g.lineTo(0, 0); g.lineTo(5, bob ? -3 : 1); g.stroke(); break
-      case 'butterfly': { const c = ['#ff8fc8', '#ffcd45', '#73eff7'][f.id % 3]; R(bob ? -3 : -4, -3, bob ? 3 : 4, 3, c); R(1, -3, bob ? 3 : 4, 3, c); R(0, -3, 1, 4, '#1a1c2c'); break }
-      case 'dino': R(-7, -3, 12, 7, '#38773a'); R(4, -5, 6, 6, '#38773a'); R(8, -4, 1, 1, '#ffcd45'); R(9, -1, 2, 1, '#f4f4f4'); for (const k of [-6, -3, 0]) R(k, -5, 2, 2, '#a7f070'); R(-10, 0, 4, 2, '#38773a'); break
-      case 'dragon': R(-6, -3, 11, 6, '#d83a3a'); R(4, -5, 5, 5, '#d83a3a'); R(7, -4, 1, 1, '#ffcd45'); R(-9, -1, 4, 2, '#d83a3a'); g.fillStyle = '#ff7a5a'; g.beginPath(); g.moveTo(-2, -2); g.lineTo(-8, bob ? -11 : -8); g.lineTo(2, -3); g.fill(); g.beginPath(); g.moveTo(-2, 2); g.lineTo(-8, bob ? 10 : 7); g.lineTo(2, 2); g.fill(); break
-      case 'unicorn': R(-5, -3, 9, 5, '#f4f4f4'); R(3, -5, 4, 4, '#f4f4f4'); R(6, -8, 1, 3, '#ffcd45'); ['#ff5a5a', '#ffcd45', '#41a6f6'].forEach((c, k) => R(1 + k, -5, 1, 3, c)); R(-7, -2, 2, 3, '#b87aff'); break
-      case 'robot': R(-3, -3, 6, 6, '#94b0c2'); R(-2, -2, 4, 2, '#29366f'); R(-1, -2, 1, 1, '#73eff7'); R(1, -2, 1, 1, '#73eff7'); R(0, -5, 1, 2, '#566c86'); R(0, -6, 1, 1, bob ? '#ff5a5a' : '#ffcd45'); break
-      case 'ufo': R(-7, -1, 14, 3, '#94b0c2'); R(-4, -4, 8, 3, 'rgba(160,255,220,0.85)'); R(-1, -4, 1, 1, '#1a1c2c'); R(2, -4, 1, 1, '#1a1c2c'); for (let k = -6; k <= 5; k += 3) R(k, 0, 1, 1, (frame / 6 + k) % 3 < 1 ? '#ffcd45' : '#ff5a5a'); break
-      case 'slime': R(-3, -2, 7, 4, '#9af050'); R(-2, -3, 5, 1, '#9af050'); R(-1, -2, 1, 1, '#1a1c2c'); R(2, -2, 1, 1, '#1a1c2c'); break
-      case 'car': { const col = ['#d83a3a', '#3b5dc9', '#ffcd45', '#f4f4f4', '#38b764'][f.id % 5]; R(-4, -2, 8, 4, col); R(0, -2, 2, 4, '#bfefff'); R(4, -2, 1, 1, '#ffe680'); R(4, 1, 1, 1, '#ffe680'); break }
-      case 'boat': R(-5, -2, 10, 4, '#a8703a'); R(-4, -1, 8, 2, '#c8904a'); R(0, -6, 1, 5, '#4a2a1a'); R(1, -6, 4, 4, '#f4f4f4'); break
-      case 'plane': R(-6, -1, 12, 2, '#e8eef4'); R(-1, -6, 3, 12, '#c8d0d8'); R(-6, -3, 2, 6, '#c8d0d8'); R(5, -1, 2, 2, '#41a6f6'); break
-    }
+    if (KINDS[f.kind].mixed) g.drawImage(hybridSprite(f, frame, age, bob), -HS / 2, -HS / 2 - 3)
+    else drawBody(g, f.kind, f, frame, age, bob)
     g.restore()
     if (f.mood) { g.font = '11px serif'; g.fillText(f.mood, x - 6, y - (fly ? 14 : 9)) }
     if (f.held && f.name) { g.font = '11px monospace'; g.fillStyle = '#fff'; g.fillText(f.name, x - 10, y + 10) }
+  }
+}
+
+// one creature's body, drawn facing right around (0, 0)
+function drawBody(g, kind, f, frame, age, bob) {
+  const R = (x, y, ww, hh, c) => { g.fillStyle = c; g.fillRect(Math.round(x), Math.round(y), ww, hh) }
+  switch (kind) {
+    case 'person': R(-3, -2, 6, 5, f.shirt); R(-2, -5, 4, 4, f.skin); R(-2, -6, 4, 2, f.hair); R(1, -4, 1, 1, '#1a1c2c'); R(-3, 3, 2, 1 + bob, age >= 3 ? '#1a1c2c' : '#29366f'); R(1, 3, 2, 2 - bob, age >= 3 ? '#1a1c2c' : '#29366f'); if (age === 5) R(-3, -7, 6, 1, '#73eff7'); break
+    case 'knight': R(-3, -2, 6, 5, '#c8c8d8'); R(-2, -5, 4, 4, '#a8a8b8'); R(-1, -4, 3, 1, '#1a1c2c'); R(-1, -7, 2, 2, '#d83a3a'); R(3, -4, 1, 8, '#e8e8f8'); R(-5, -1, 2, 4, '#3b5dc9'); break
+    case 'sheep': R(-4, -3, 8, 6, '#f4f4f4'); R(-3, -4, 6, 1, '#ffffff'); R(3, -2, 3, 3, '#3a3a4a'); R(5, -1, 1, 1, '#ffffff'); break
+    case 'cow': R(-5, -3, 10, 6, '#f4f4f4'); R(-3, -2, 3, 2, '#1a1c2c'); R(1, 0, 2, 2, '#1a1c2c'); R(4, -2, 3, 4, '#f4f4f4'); R(6, -1, 1, 2, '#ff8fc8'); break
+    case 'chicken': R(-2, -2, 4, 4, '#f4f4f4'); R(0, -4, 2, 2, '#f4f4f4'); R(0, -5, 2, 1, '#e83a3a'); R(2, -3, 1, 1, '#ffcd45'); break
+    case 'bunny': R(-3, -2, 5, 4, '#d8d0c8'); R(1, -4, 3, 3, '#d8d0c8'); R(1, -7, 1, 3, '#d8d0c8'); R(3, -7, 1, 3, '#d8d0c8'); R(-4, -1, 1, 1, '#ffffff'); break
+    case 'dog': R(-4, -2, 7, 4, '#a8703a'); R(2, -4, 4, 4, '#a8703a'); R(3, -5, 1, 2, '#6a4220'); R(5, -3, 1, 1, '#1a1c2c'); R(-6, -3 + bob, 2, 1, '#a8703a'); break
+    case 'fish': R(-3, -1, 5, 3, '#ef7d57'); R(-5, -2 + bob, 2, 5 - bob * 2, '#ffcd45'); R(1, -1, 1, 1, '#1a1c2c'); break
+    case 'duck': R(-3, -2, 6, 4, '#a8703a'); R(1, -4, 3, 3, '#38773a'); R(4, -3, 2, 1, '#ffcd45'); break
+    case 'frog': R(-3, -2, 6, 4, '#38b764'); R(-2, -3, 1, 1, '#f4f4f4'); R(1, -3, 1, 1, '#f4f4f4'); R(-4, 1, 2, 1, '#38b764'); R(2, 1, 2, 1, '#38b764'); break
+    case 'penguin': R(-2, -4, 5, 7, '#1a1c2c'); R(-1, -2, 3, 4, '#f4f4f4'); R(2, -3, 2, 1, '#ffa030'); break
+    case 'bird': g.strokeStyle = '#1a1c2c'; g.lineWidth = 2; g.beginPath(); g.moveTo(-5, bob ? -3 : 1); g.lineTo(0, 0); g.lineTo(5, bob ? -3 : 1); g.stroke(); break
+    case 'butterfly': { const c = ['#ff8fc8', '#ffcd45', '#73eff7'][f.id % 3]; R(bob ? -3 : -4, -3, bob ? 3 : 4, 3, c); R(1, -3, bob ? 3 : 4, 3, c); R(0, -3, 1, 4, '#1a1c2c'); break }
+    case 'dino': R(-7, -3, 12, 7, '#38773a'); R(4, -5, 6, 6, '#38773a'); R(8, -4, 1, 1, '#ffcd45'); R(9, -1, 2, 1, '#f4f4f4'); for (const k of [-6, -3, 0]) R(k, -5, 2, 2, '#a7f070'); R(-10, 0, 4, 2, '#38773a'); break
+    case 'dragon': R(-6, -3, 11, 6, '#d83a3a'); R(4, -5, 5, 5, '#d83a3a'); R(7, -4, 1, 1, '#ffcd45'); R(-9, -1, 4, 2, '#d83a3a'); g.fillStyle = '#ff7a5a'; g.beginPath(); g.moveTo(-2, -2); g.lineTo(-8, bob ? -11 : -8); g.lineTo(2, -3); g.fill(); g.beginPath(); g.moveTo(-2, 2); g.lineTo(-8, bob ? 10 : 7); g.lineTo(2, 2); g.fill(); break
+    case 'unicorn': R(-5, -3, 9, 5, '#f4f4f4'); R(3, -5, 4, 4, '#f4f4f4'); R(6, -8, 1, 3, '#ffcd45'); ['#ff5a5a', '#ffcd45', '#41a6f6'].forEach((c, k) => R(1 + k, -5, 1, 3, c)); R(-7, -2, 2, 3, '#b87aff'); break
+    case 'robot': R(-3, -3, 6, 6, '#94b0c2'); R(-2, -2, 4, 2, '#29366f'); R(-1, -2, 1, 1, '#73eff7'); R(1, -2, 1, 1, '#73eff7'); R(0, -5, 1, 2, '#566c86'); R(0, -6, 1, 1, bob ? '#ff5a5a' : '#ffcd45'); break
+    case 'ufo': R(-7, -1, 14, 3, '#94b0c2'); R(-4, -4, 8, 3, 'rgba(160,255,220,0.85)'); R(-1, -4, 1, 1, '#1a1c2c'); R(2, -4, 1, 1, '#1a1c2c'); for (let k = -6; k <= 5; k += 3) R(k, 0, 1, 1, (frame / 6 + k) % 3 < 1 ? '#ffcd45' : '#ff5a5a'); break
+    case 'slime': R(-3, -2, 7, 4, '#9af050'); R(-2, -3, 5, 1, '#9af050'); R(-1, -2, 1, 1, '#1a1c2c'); R(2, -2, 1, 1, '#1a1c2c'); break
+    case 'car': { const col = ['#d83a3a', '#3b5dc9', '#ffcd45', '#f4f4f4', '#38b764'][f.id % 5]; R(-4, -2, 8, 4, col); R(0, -2, 2, 4, '#bfefff'); R(4, -2, 1, 1, '#ffe680'); R(4, 1, 1, 1, '#ffe680'); break }
+    case 'boat': R(-5, -2, 10, 4, '#a8703a'); R(-4, -1, 8, 2, '#c8904a'); R(0, -6, 1, 5, '#4a2a1a'); R(1, -6, 4, 4, '#f4f4f4'); break
+    case 'plane': R(-6, -1, 12, 2, '#e8eef4'); R(-1, -6, 3, 12, '#c8d0d8'); R(-6, -3, 2, 6, '#c8d0d8'); R(5, -1, 2, 2, '#41a6f6'); break
   }
 }
 function drawFx(g, w, frame) {

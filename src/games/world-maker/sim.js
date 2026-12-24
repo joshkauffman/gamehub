@@ -18,15 +18,33 @@ const M = [
   ['fence', 'Fence', '🪵', 'build', 'burn'], ['plank', 'Bridge / floor', '🟨', 'build', 'walk burn'], ['road', 'Brick road', '🟥', 'ground', 'walk'], ['house', 'Building', '🏠', 'none', 'burn'],
   ['tnt', 'TNT', '🧨', 'build', ''], ['rainbow', 'Rainbow road', '🌈', 'ground', 'walk'], ['lamp', 'Lamp post', '🏮', 'build', 'glow'], ['basalt', 'Lava rock', '🪨', 'ground', 'walk'],
   ['sapling', 'Tree seeds', '🌱', 'plants', 'walk burn'], ['castle', 'Castle wall', '🏯', 'build', ''], ['chasm', 'Crack', '⬛', 'special', ''], ['portal', 'Portal', '🌀', 'build', 'walk glow'],
+  // ── secret materials you can only get by MIXING two things in the Mix Lab (see mix.js) ──
+  ['glass', 'Glass', '🪟', 'mix', ''], ['swamp', 'Swamp', '🐊', 'mix', 'walk slow'], ['icecream', 'Ice cream', '🍨', 'mix', 'walk'], ['jelly', 'Jelly', '🍮', 'mix', 'walk slow'],
+  ['glowshroom', 'Glow-shrooms', '🍄', 'mix', 'walk burn glow'], ['goldtree', 'Golden tree', '✨', 'mix', 'burn glow'], ['cherry', 'Cherry blossom tree', '🌸', 'mix', 'burn'], ['rainbowlake', 'Rainbow lake', '🌈', 'mix', 'swim'],
+  ['hotspring', 'Hot spring', '♨️', 'mix', 'swim'], ['cottoncandy', 'Cotton candy', '🍬', 'mix', 'walk'], ['lavalamp', 'Lava lamp', '🪔', 'mix', 'glow'], ['sandcastle', 'Sand castle', '🏰', 'mix', ''],
+  ['snowman', 'Snowman', '⛄', 'mix', ''], ['rosebush', 'Rose bush', '🌹', 'mix', 'burn'], ['treehouse', 'Treehouse', '🛖', 'mix', 'burn'], ['obsidian', 'Obsidian', '🖤', 'mix', 'glow'],
+  ['crystaltree', 'Crystal tree', '💠', 'mix', 'glow'],
 ]
 export const T = {}; export const MAT = []
-M.forEach(([key, name, icon, group, flags], id) => { T[key.toUpperCase()] = id; MAT[id] = { key, name, icon, group, walk: flags.includes('walk'), swim: flags.includes('swim'), burn: flags.includes('burn'), deadly: flags.includes('deadly'), hot: flags.includes('hot'), slow: flags.includes('slow'), glow: flags.includes('glow') } })
-const FUEL = { [T.TALLGRASS]: 25, [T.CROP]: 30, [T.OIL]: 60, [T.HONEY]: 50, [T.TREE]: 90, [T.PINE]: 90, [T.PALM]: 80, [T.CACTUS]: 40, [T.BUSH]: 50, [T.FLOWER]: 15, [T.MUSHROOM]: 20, [T.PUMPKIN]: 40, [T.CANDY]: 60, [T.FENCE]: 60, [T.PLANK]: 70, [T.HOUSE]: 140, [T.SAPLING]: 15, [T.GRASS]: 10 }
+M.forEach(([key, name, icon, group, flags], id) => { T[key.toUpperCase()] = id; MAT[id] = { key, name, icon, group, walk: flags.includes('walk'), swim: flags.includes('swim') || key === 'water', burn: flags.includes('burn'), deadly: flags.includes('deadly'), hot: flags.includes('hot'), slow: flags.includes('slow'), glow: flags.includes('glow') } })
+export const BASE_MATS = MAT.length
+// a brand-new material invented in the Mix Lab (gets the next free id)
+export function registerMat(def) {
+  if (T[def.key.toUpperCase()] != null) return T[def.key.toUpperCase()]
+  if (MAT.length >= 250) return null
+  const id = MAT.length
+  T[def.key.toUpperCase()] = id
+  MAT[id] = { key: def.key, name: def.name, icon: def.icon, group: 'mix', walk: !!def.walk, swim: !!def.swim, burn: !!def.burn, deadly: !!def.deadly, hot: !!def.hot, slow: !!def.slow, glow: !!def.glow, mix: def.colors }
+  if (def.burn) { FUEL[id] = 40; CATCH[id] = 0.08 }
+  if (def.walk && !def.slow && !def.deadly) LAND.add(id)
+  return id
+}
+const FUEL = { [T.GLOWSHROOM]: 20, [T.GOLDTREE]: 90, [T.CHERRY]: 80, [T.ROSEBUSH]: 50, [T.TREEHOUSE]: 140, [T.TALLGRASS]: 25, [T.CROP]: 30, [T.OIL]: 60, [T.HONEY]: 50, [T.TREE]: 90, [T.PINE]: 90, [T.PALM]: 80, [T.CACTUS]: 40, [T.BUSH]: 50, [T.FLOWER]: 15, [T.MUSHROOM]: 20, [T.PUMPKIN]: 40, [T.CANDY]: 60, [T.FENCE]: 60, [T.PLANK]: 70, [T.HOUSE]: 140, [T.SAPLING]: 15, [T.GRASS]: 10 }
 const CATCH = { [T.TALLGRASS]: 0.15, [T.OIL]: 0.6, [T.GRASS]: 0.015, [T.FLOWER]: 0.12, [T.CROP]: 0.12, [T.BUSH]: 0.1, [T.HONEY]: 0.05 }
-const ANIMATED = new Set([T.WATER, T.LAVA, T.ACID, T.FIRE, T.OIL, T.RAINBOW, T.SLIME, T.CHOCO, T.PORTAL, T.CRYSTAL])
+const ANIMATED = new Set([T.WATER, T.LAVA, T.ACID, T.FIRE, T.OIL, T.RAINBOW, T.SLIME, T.CHOCO, T.PORTAL, T.CRYSTAL, T.JELLY, T.RAINBOWLAKE, T.HOTSPRING, T.LAVALAMP, T.GOLDTREE, T.CRYSTALTREE, T.GLOWSHROOM])
 export const isAnimated = (t) => ANIMATED.has(t)
 const PLANTABLE = new Set([T.GRASS, T.DIRT, T.TALLGRASS, T.ASH, T.MUD])
-const LAND = new Set([T.GRASS, T.TALLGRASS, T.DIRT, T.SAND, T.SNOW, T.MUD, T.ASH, T.GRAVEL, T.BASALT, T.FLOWER])
+const LAND = new Set([T.GRASS, T.TALLGRASS, T.DIRT, T.SAND, T.SNOW, T.MUD, T.ASH, T.GRAVEL, T.BASALT, T.FLOWER, T.ICECREAM, T.COTTONCANDY])
 
 export function createWorld(seed = Math.random(), empty = false) {
   const w = { t: new Uint8Array(W * H), life: new Uint8Array(W * H), v: new Uint8Array(W * H), stamp: new Uint8Array(W * H), dirty: new Uint8Array(W * H), allDirty: true,
@@ -258,6 +276,7 @@ export function step(w) {
   }
   if (w.weather === 'storm' && Math.random() < 0.006) power(w, 'lightning', rnd(W), rnd(H))
   stepPowers(w); stepFolk(w)
+  if (w.frame % 60 === 0) for (const b of w.buildings) { const D = BUILDINGS[b.kind]; if (D?.spawns && KINDS[D.spawns] && Math.random() < 0.12 && w.folk.filter(f => f.kind === D.spawns).length < 8) { const f = spawn(w, D.spawns, b.x + b.w / 2, b.y + b.h + 0.6); if (f) feel(f, '👋', 60) } }
   if (w.shake > 0) w.shake--
   w.time = (w.time + 1 / (60 * 300)) % 1 // a day lasts 5 minutes
   for (const fx of w.fx) fx.t--
@@ -318,9 +337,9 @@ export const KINDS = {
 function canBe(w, K, t) {
   if (K.move === 'fly') return true
   if (MAT[t].deadly) return false
-  if (K.move === 'swim') return t === T.WATER
+  if (K.move === 'swim') return MAT[t].swim
   if (K.move === 'road') return t === T.ROAD || t === T.RAINBOW
-  if (K.move === 'both') return MAT[t].walk || t === T.WATER
+  if (K.move === 'both') return MAT[t].walk || MAT[t].swim
   return MAT[t].walk
 }
 const NAMES = ['Pip', 'Mo', 'Tilly', 'Bo', 'Zed', 'Lulu', 'Kit', 'Ned', 'Rosie', 'Gus', 'Ivy', 'Otto', 'Bea', 'Finn', 'Dot', 'Hank', 'Nell', 'Rex', 'Juno', 'Milo', 'Ada', 'Ziggy', 'Pearl', 'Taz']
@@ -343,7 +362,7 @@ function stepFolk(w) {
     const K = KINDS[f.kind]; f.t++
     if (f.moodT > 0 && --f.moodT === 0) f.mood = null
     const cx = Math.floor(f.x), cy = Math.floor(f.y), here = get(w, cx, cy)
-    if (K.move !== 'fly' && MAT[here].deadly) { poof(w, f, here === T.LAVA ? 'fell in the lava' : here === T.ACID ? 'fell in the acid' : 'got too close to the fire'); continue }
+    if (K.move !== 'fly' && MAT[here].deadly && K.immune !== here && !(K.hotproof && MAT[here].hot)) { poof(w, f, here === T.LAVA ? 'fell in the lava' : here === T.ACID ? 'fell in the acid' : 'got too close to the fire'); continue }
     if (K.move !== 'fly' && here === T.CHASM) { poof(w, f, 'fell down a crack'); continue }
     // scared? run away from fire, lava and monsters
     if (f.t % 20 === 0 && K.move !== 'fly' && !K.scary) {
@@ -369,6 +388,7 @@ function stepFolk(w) {
     }
     const mx = Math.floor(f.x), my = Math.floor(f.y), under = get(w, mx, my)
     if (K.eats && K.eats.includes(under) && Math.random() < 0.01) { set(w, mx, my, K.left); feel(f, '😋', 40) }
+    if (K.trail != null && under !== K.trail && under !== T.HOUSE && (MAT[under].walk || MAT[under].swim) && Math.random() < 0.05) set(w, mx, my, K.trail, K.trail === T.FIRE ? 20 : K.trail === T.LAVA || K.trail === T.ACID ? 1 : 0)
     if (K.rainbow && MAT[under].walk && under !== T.RAINBOW && Math.random() < 0.15) set(w, mx, my, T.RAINBOW)
     if (K.builds && LAND.has(under) && Math.random() < 0.012 && N4.some(([dx, dy]) => get(w, mx + dx, my + dy) === T.ROAD || get(w, mx + dx, my + dy) === T.HOUSE || Math.random() < 0.02)) { set(w, mx, my, T.ROAD); if (f.t % 200 === 0) feel(f, '🔧', 40) }
     if (K.stomps && f.t % 10 === 0) for (const [dx, dy] of [[0, 0], ...N4]) { const t2 = get(w, mx + dx, my + dy); if ([T.TREE, T.PINE, T.BUSH, T.TALLGRASS, T.FENCE].includes(t2)) set(w, mx + dx, my + dy, T.DIRT) }
@@ -499,9 +519,9 @@ export function pack(w) { return { v: 3, t: Array.from(w.t, hex2).join(''), life
 export function unpack(d) {
   if (d?.v !== 3 || d.t?.length !== W * H * 2) return createWorld()
   const w = createWorld(0, true)
-  for (let i = 0; i < W * H; i++) { w.t[i] = parseInt(d.t.substr(i * 2, 2), 16) || 0; w.life[i] = parseInt(d.life.substr(i * 2, 2), 16) || 0 }
-  w.buildings = d.buildings || []; w.civ = d.civ || { age: 0, progress: 0, gifts: {} }
+  for (let i = 0; i < W * H; i++) { const t = parseInt(d.t.substr(i * 2, 2), 16) || 0; w.t[i] = MAT[t] ? t : T.GRASS; w.life[i] = parseInt(d.life.substr(i * 2, 2), 16) || 0 }
+  w.buildings = (d.buildings || []).filter(b => BUILDINGS[b.kind]); w.civ = d.civ || { age: 0, progress: 0, gifts: {} }
   for (const b of w.buildings) for (let y = 0; y < b.h; y++) for (let x = 0; x < b.w; x++) if (inside(b.x + x, b.y + y)) w.bid[idx(b.x + x, b.y + y)] = b.id
-  Object.assign(w, { folk: d.folk || [], time: d.time ?? 0.3, weather: d.weather || 'clear', nextId: d.nextId || 500, food: d.food ?? 5, wood: d.wood ?? 10, houses: d.houses || 0, born: d.born || 0, allDirty: true })
+  Object.assign(w, { folk: (d.folk || []).filter(f => KINDS[f.kind]), time: d.time ?? 0.3, weather: d.weather || 'clear', nextId: d.nextId || 500, food: d.food ?? 5, wood: d.wood ?? 10, houses: d.houses || 0, born: d.born || 0, allDirty: true })
   return w
 }

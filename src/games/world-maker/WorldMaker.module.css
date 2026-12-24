@@ -44,3 +44,22 @@
 @keyframes glow { 50% { box-shadow: 0 0 12px #ffcd45 } }
 .got { opacity: 0.55; border-color: #38b764; cursor: default }
 .locked { opacity: 0.35; cursor: default }
+/* the Mix Lab */
+.mixRow { display: flex; align-items: center; gap: 6px } .mixRow > b { font-family: 'Press Start 2P', monospace; font-size: 14px; color: #ffcd45 }
+.mixSlot { font: inherit; cursor: pointer; flex: 1; min-width: 0; height: 76px; background: #10182a; border: 3px dashed #3a4a6a; color: inherit; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px }
+.mixSlot img { width: 34px; height: 34px; image-rendering: pixelated; border: 2px solid #1a1c2c } .mixSlot span { font-size: 30px; line-height: 34px }
+.mixSlot small { font-size: 14px; line-height: 1; text-align: center; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.mixFull { border-style: solid; border-color: #b87aff; background: #241a3a }
+.mixQ { color: #3a4a6a; font-family: 'Press Start 2P', monospace; font-size: 18px !important }
+.mixGo { font-family: 'Press Start 2P', monospace; font-size: 10px; cursor: pointer; height: 76px; padding: 0 8px; background: linear-gradient(#c88aff, #8a4ad8); color: #fff; border: 3px solid #1a1c2c; box-shadow: 0 4px 0 #4a2a7a }
+.mixGo:disabled { opacity: 0.35; cursor: default } .mixGo:not(:disabled):active { transform: translateY(3px); box-shadow: 0 1px 0 #4a2a7a }
+.mixResult { display: flex; gap: 10px; align-items: center; background: #241a3a; border: 3px solid #b87aff; padding: 8px; animation: mixPop 0.35s ease-out }
+.mixResult img { width: 56px; height: 56px; image-rendering: pixelated; flex: none; background: #10182a; border: 2px solid #1a1c2c }
+.mixResult b { display: block; font-size: 21px; color: #ffe8ff } .mixResult small { display: block; font-size: 15px; color: #d8c8f0; line-height: 1.1 }
+.mixHow { color: #a7f070 !important; margin-top: 3px }
+@keyframes mixPop { from { transform: scale(0.6); opacity: 0 } 60% { transform: scale(1.06) } }
+.mixTabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; margin-top: 4px }
+.mixGrid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px }
+.mixItem { font: inherit; cursor: pointer; background: #24304a; border: 2px solid #3a4a6a; color: inherit; padding: 3px 1px; display: flex; flex-direction: column; align-items: center; min-height: 50px }
+.mixItem img { width: 24px; height: 24px; image-rendering: pixelated; border: 1px solid #1a1c2c } .mixItem span { font-size: 20px; height: 24px }
+.mixItem small { font-size: 12px; line-height: 1; text-align: center; max-width: 100%; overflow: hidden; text-overflow: ellipsis }

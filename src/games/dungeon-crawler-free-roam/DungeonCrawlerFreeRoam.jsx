@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import * as THREE from 'three'
 import styles from './DungeonCrawlerFreeRoam.module.css'
+import { setupRenderer, setupLights, followLights, themeLighting, makeSky, makeMotes, makeGround, makeScenery, buildMiniDungeon3D, buildVillage3D, buildStaircase3D, buildChest3D, animateChest, animateFlames } from './scenery.js'
 import { loadSharedCoins, syncSharedCoins } from '../../shared/sharedCoins.js'
 import {
   mkInitialState, update, markContestant, equipWeapon, equipArmor, equipSpell,
@@ -15,7 +16,7 @@ import {
 } from './gameEngine.js'
 import {
   WORLD_HALF, MOUSE_SENSITIVITY, CAMERA_DIST, SPELL_RADIUS,
-  TOTAL_FLOORS, CLASS_RACE_FLOOR, FLOOR_FLASH_TIME, SAFE_ZONE_HOME_RADIUS, MINI_DUNGEON_WALL_HEIGHT,
+  TOTAL_FLOORS, CLASS_RACE_FLOOR, FLOOR_FLASH_TIME, SAFE_ZONE_HOME_RADIUS,
   VILLAGE_START_FLOOR, MAX_SPELL_LEVEL,
 } from './constants.js'
 
@@ -89,12 +90,15 @@ function makeLabelSprite(text, color) {
   canvas.width = w; canvas.height = 64
   const ctx = canvas.getContext('2d')
   ctx.font = 'bold 40px sans-serif'
-  ctx.fillStyle = 'rgba(0,0,0,0.55)'
-  ctx.fillRect(0, 0, w, 64)
+  ctx.fillStyle = 'rgba(14,10,8,0.72)'
+  ctx.beginPath(); ctx.roundRect(2, 4, w - 4, 56, 28); ctx.fill()
+  ctx.strokeStyle = color || '#ffffff'; ctx.globalAlpha = 0.6; ctx.lineWidth = 3; ctx.stroke(); ctx.globalAlpha = 1
   ctx.fillStyle = color || '#ffffff'
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle'
+  ctx.shadowColor = 'rgba(0,0,0,0.8)'; ctx.shadowBlur = 6
   ctx.fillText(text, w / 2, 34)
   const tex = new THREE.CanvasTexture(canvas)
+  tex.colorSpace = THREE.SRGBColorSpace
   const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false })
   const sprite = new THREE.Sprite(mat)
   sprite.renderOrder = 10
@@ -155,18 +159,16 @@ function makeMoverFromTexture(tex, worldScale) {
   group.userData.sprite = sprite
   return group
 }
-function makeMover(emoji, worldScale) {
-  return makeMoverFromTexture(getEmojiTexture(emoji), worldScale)
-}
 // A chest's own emoji shows its theme (weapon/armor/magic/treasure/boss)
 // at a glance; the tier color tint layered on top shows its rarity —
 // two independent signals sharing one sprite instead of a generic 🎁.
+// Real 3D chests now: the wood and metal bands show the rarity, and a
+// painted emblem (sword, shield, scroll, bow, coins, crown) shows the theme.
 function makeChestMover(c) {
   const theme = CHEST_THEMES.find(t => t.id === c.theme) || CHEST_THEMES.find(t => t.id === 'treasure')
-  const grp = makeMover(theme.emoji, 1.1)
-  grp.position.set(c.x, 0, c.z)
+  const tierIdx = c.tierIdx ?? 0
+  const grp = buildChest3D(c, theme.id, CHEST_TIERS[tierIdx], tierIdx)
   grp.visible = !c.opened
-  grp.userData.sprite.material.color.copy(new THREE.Color(CHEST_TIERS[c.tierIdx ?? 0].color))
   return grp
 }
 
@@ -628,40 +630,12 @@ function makePlayerMover(classId, raceId, weaponName, armorName, worldScale) {
 // own tint instead of every floor looking like the same patch of grass,
 // which matters now that the whole game is this one texture repeated
 // over a huge empty plane instead of small maze-room floors.
-const floorTextureCache = new Map()
-function makeFloorTexture(hex) {
-  let tex = floorTextureCache.get(hex)
-  if (tex) return tex
-  const [r0, g0, b0] = hexToRgb01(hex).map(v => Math.round(v * 255))
-  const size = 256
-  const canvas = document.createElement('canvas')
-  canvas.width = size; canvas.height = size
-  const ctx = canvas.getContext('2d')
-  ctx.fillStyle = hex
-  ctx.fillRect(0, 0, size, size)
-  for (let i = 0; i < 1100; i++) {
-    const jitter = () => Math.max(0, Math.min(255, Math.round(rand(-26, 26))))
-    ctx.fillStyle = `rgba(${clampByte(r0 + jitter())},${clampByte(g0 + jitter())},${clampByte(b0 + jitter())},0.5)`
-    ctx.fillRect(Math.random() * size, Math.random() * size, 2, 2)
-  }
-  tex = new THREE.CanvasTexture(canvas)
-  tex.wrapS = tex.wrapT = THREE.RepeatWrapping
-  tex.repeat.set(WORLD_HALF / 5, WORLD_HALF / 5)
-  floorTextureCache.set(hex, tex)
-  return tex
-}
-function clampByte(v) { return Math.max(0, Math.min(255, v)) }
-function rand(a, b) { return a + Math.random() * (b - a) }
 
 function hexToRgb01(hex) {
   const r = parseInt(hex.slice(1, 3), 16) / 255
   const g = parseInt(hex.slice(3, 5), 16) / 255
   const b = parseInt(hex.slice(5, 7), 16) / 255
   return [r, g, b]
-}
-function darkenHex(hex, factor) {
-  const [r, g, b] = hexToRgb01(hex)
-  return new THREE.Color(r * factor, g * factor, b * factor)
 }
 
 // Shared glow texture for magic-bolt projectiles — one radial-gradient
@@ -802,26 +776,6 @@ function buildLightningPoints(ox, oz, x, z, segments, amplitude) {
   return pts
 }
 
-function makeDecoration() {
-  const kind = Math.random() < 0.5 ? 'rock' : 'tree'
-  const group = new THREE.Group()
-  if (kind === 'rock') {
-    const geo = new THREE.IcosahedronGeometry(0.6 + Math.random() * 0.8, 0)
-    const mat = new THREE.MeshLambertMaterial({ color: 0x777268 })
-    const mesh = new THREE.Mesh(geo, mat)
-    mesh.position.y = 0.4
-    mesh.rotation.set(Math.random() * Math.PI, Math.random() * Math.PI, 0)
-    group.add(mesh)
-  } else {
-    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.22, 2.2, 6), new THREE.MeshLambertMaterial({ color: 0x5c4430 }))
-    trunk.position.y = 1.1
-    group.add(trunk)
-    const foliage = new THREE.Mesh(new THREE.SphereGeometry(1.1, 7, 6), new THREE.MeshLambertMaterial({ color: 0x3d6b34 }))
-    foliage.position.y = 2.5
-    group.add(foliage)
-  }
-  return group
-}
 
 // A soft vertical glow column, tinted per-theme — reused for both the
 // staircase and the final altar so each is spottable from a real
@@ -853,32 +807,6 @@ function getGlowMaterial(hex) {
 // give its exact position away from across the floor), but the glow
 // column and a bright, wide-range torch make it noticeable once you're
 // exploring anywhere near it.
-function buildStaircaseMesh(pos, theme) {
-  const grp = new THREE.Group()
-  const stepMat = new THREE.MeshLambertMaterial({ color: theme.wallColor })
-  const stepCount = 8
-  for (let i = 0; i < stepCount; i++) {
-    const step = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.5, 1.7), stepMat)
-    step.position.set(0, -i * 0.45, -i * 1.5)
-    grp.add(step)
-  }
-  const pit = new THREE.Mesh(
-    new THREE.CircleGeometry(3.2, 20),
-    new THREE.MeshBasicMaterial({ color: 0x050505 }),
-  )
-  pit.rotation.x = -Math.PI / 2
-  pit.position.set(0, 0.03, -(stepCount - 1) * 1.5)
-  grp.add(pit)
-  const torch = new THREE.PointLight(theme.accent, 1.8, 40)
-  torch.position.set(0, 2.2, -2)
-  grp.add(torch)
-  const beacon = new THREE.Sprite(getGlowMaterial(theme.accent))
-  beacon.scale.set(3.5, 18, 1)
-  beacon.position.set(0, 9, -2)
-  grp.add(beacon)
-  grp.position.set(pos.x, 0, pos.z)
-  return grp
-}
 
 // The final floor has no staircase — this dark, ominous marker sits where
 // its boss lurks instead. Its glow reads as a warning, not an invitation.
@@ -904,49 +832,12 @@ function buildFinalAltarMesh(pos, theme) {
 // A mini dungeon's walls are already plain data in world coordinates
 // (`dungeon.walls`, the same rects the engine uses for collision) — this
 // just turns each rect into a matching box, plus one torch at the center.
-function buildMiniDungeonMesh(dungeon, theme) {
-  const grp = new THREE.Group()
-  const mat = new THREE.MeshLambertMaterial({ color: theme.wallColor })
-  for (const r of dungeon.walls) {
-    const wall = new THREE.Mesh(new THREE.BoxGeometry(r.w, MINI_DUNGEON_WALL_HEIGHT, r.d), mat)
-    wall.position.set(r.x, MINI_DUNGEON_WALL_HEIGHT / 2, r.z)
-    grp.add(wall)
-  }
-  const torch = new THREE.PointLight(theme.accent, 1.1, 24)
-  torch.position.set(dungeon.x, MINI_DUNGEON_WALL_HEIGHT * 0.85, dungeon.z)
-  grp.add(torch)
-  return grp
-}
 
 // A handful of small, friendly house shapes scattered around the
 // village's safe-zone center — purely decorative (the actual General
 // Store/Blacksmith/Enchanter/Pet Trainer/Quests are one shared modal, see
 // the 'village' modal below), just enough to read as a settlement rather
 // than another dungeon structure.
-function buildVillageMesh(village, theme) {
-  const grp = new THREE.Group()
-  const wallMat = new THREE.MeshLambertMaterial({ color: '#c9a876' })
-  const roofMat = new THREE.MeshLambertMaterial({ color: theme.accent })
-  const layout = [
-    { dx: -8, dz: -6, w: 4.5, d: 4.5, h: 3.2 },
-    { dx: 7, dz: -4, w: 4, d: 4, h: 2.8 },
-    { dx: -2, dz: 8, w: 5, d: 4, h: 3.4 },
-    { dx: 8, dz: 6, w: 3.6, d: 3.6, h: 2.6 },
-  ]
-  for (const h of layout) {
-    const box = new THREE.Mesh(new THREE.BoxGeometry(h.w, h.h, h.d), wallMat)
-    box.position.set(village.x + h.dx, h.h / 2, village.z + h.dz)
-    grp.add(box)
-    const roof = new THREE.Mesh(new THREE.ConeGeometry(h.w * 0.8, 1.8, 4), roofMat)
-    roof.rotation.y = Math.PI / 4
-    roof.position.set(village.x + h.dx, h.h + 0.9, village.z + h.dz)
-    grp.add(roof)
-  }
-  const lantern = new THREE.PointLight('#ffd68a', 1.2, 30)
-  lantern.position.set(village.x, 5, village.z)
-  grp.add(lantern)
-  return grp
-}
 
 export default function DungeonCrawlerFreeRoam() {
   const [phase, setPhaseState] = useState('intro')
@@ -964,6 +855,7 @@ export default function DungeonCrawlerFreeRoam() {
   })
   const mountRef = useRef(null)
   const stateRef = useRef(null)
+  if (import.meta.env.DEV && typeof window !== 'undefined') window.__dcfr = stateRef
   const rafRef = useRef(null)
   const lastSyncedGoldRef = useRef(0) // see ../../shared/sharedCoins.js
   // Toggled by Y — floats an HP/ATK/etc. readout over every player,
@@ -1119,6 +1011,7 @@ export default function DungeonCrawlerFreeRoam() {
     const renderer = new THREE.WebGLRenderer({ antialias: true })
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2))
     renderer.setSize(window.innerWidth, window.innerHeight)
+    setupRenderer(renderer)
     mount.appendChild(renderer.domElement)
 
     const scene = new THREE.Scene()
@@ -1131,6 +1024,8 @@ export default function DungeonCrawlerFreeRoam() {
     const sun = new THREE.DirectionalLight(0xffffff, 0.85)
     sun.position.set(120, 180, 90)
     scene.add(sun)
+    const lights = setupLights(scene, sun)
+    let sky = null, motes = null, floorFlames = [], zoneLabels = []
 
     // One group holds everything for the *current* floor — ground,
     // decorations, safe zone, staircase/altar, chests. No more separate
@@ -1289,12 +1184,11 @@ export default function DungeonCrawlerFreeRoam() {
     // razor-sharp-visible-forever: the far distance stays hazy so a
     // staircase hundreds of units away can't just be spotted from spawn.
     function applyFloorAtmosphere(theme) {
-      const bg = darkenHex(theme.wallColor, 0.46)
-      scene.background = bg
-      scene.fog = new THREE.Fog(bg.getHex(), 55, 300)
-      ambient.intensity = 0.68
-      sun.color.set(theme.accent)
-      sun.intensity = 0.45
+      themeLighting(theme, scene, ambient, sun, lights)
+      if (sky) scene.remove(sky)
+      sky = makeSky(theme); scene.add(sky)
+      if (motes) scene.remove(motes)
+      motes = makeMotes(theme); scene.add(motes)
     }
 
     function buildFloorScene(state) {
@@ -1303,31 +1197,29 @@ export default function DungeonCrawlerFreeRoam() {
       const floor = state.floor
       const theme = floor.theme
 
-      const ground = new THREE.Mesh(
-        new THREE.BoxGeometry(WORLD_HALF * 2, 1, WORLD_HALF * 2),
-        new THREE.MeshLambertMaterial({ map: makeFloorTexture(theme.floorColor) }),
-      )
-      ground.position.y = -0.5
+      floorFlames = []; zoneLabels = []
+      const ground = makeGround(theme)
       worldGroup.add(ground)
       floorStaticChildren.push(ground)
 
-      for (let i = 0; i < 90; i++) {
-        const x = (Math.random() * 2 - 1) * (WORLD_HALF - 15)
-        const z = (Math.random() * 2 - 1) * (WORLD_HALF - 15)
-        if (Math.hypot(x, z) < 30) continue // keep the immediate spawn area clear
-        const deco = makeDecoration()
-        deco.position.set(x, 0, z)
-        worldGroup.add(deco)
-        floorStaticChildren.push(deco)
-      }
+      // themed scenery, kept clear of every building, the stairs and safe zones
+      const avoid = [
+        ...floor.miniDungeons.map(d => ({ x: d.x, z: d.z, r: 20 })),
+        ...(floor.village ? [{ x: floor.village.x, z: floor.village.z, r: 26 }] : []),
+        ...(floor.staircase ? [{ x: floor.staircase.x, z: floor.staircase.z - 5, r: 12 }] : [{ x: floor.bossGuardPoint.x, z: floor.bossGuardPoint.z, r: 12 }]),
+        ...state.safeZones.map(z => ({ x: z.x, z: z.z, r: z.r + 3 })),
+      ]
+      const scenery = makeScenery(theme, avoid)
+      floorFlames.push(...scenery.flames)
+      worldGroup.add(scenery.group); floorStaticChildren.push(scenery.group)
 
       for (const dungeon of floor.miniDungeons) {
-        const grp = buildMiniDungeonMesh(dungeon, theme)
+        const grp = buildMiniDungeon3D(dungeon, theme, floorFlames)
         worldGroup.add(grp); floorStaticChildren.push(grp)
       }
 
       if (floor.village) {
-        const grp = buildVillageMesh(floor.village, theme)
+        const grp = buildVillage3D(floor.village, theme, floorFlames)
         worldGroup.add(grp); floorStaticChildren.push(grp)
       }
 
@@ -1347,12 +1239,13 @@ export default function DungeonCrawlerFreeRoam() {
         glow.position.set(zone.x, 0.03, zone.z)
         worldGroup.add(glow); floorStaticChildren.push(glow)
         const label = makeLabelSprite(`🛡️ ${zone.name}`, '#7CFF9E')
-        label.position.set(zone.x, 2.4, zone.z)
+        label.position.set(zone.x, 4.5, zone.z)
+        zoneLabels.push(label)
         worldGroup.add(label); floorStaticChildren.push(label)
       }
 
       if (floor.staircase) {
-        const stairs = buildStaircaseMesh(floor.staircase, theme)
+        const stairs = buildStaircase3D(floor.staircase, theme, floorFlames)
         worldGroup.add(stairs); floorStaticChildren.push(stairs)
       } else {
         const altar = buildFinalAltarMesh(floor.bossGuardPoint, theme)
@@ -1729,6 +1622,14 @@ export default function DungeonCrawlerFreeRoam() {
         syncParticles(state)
         syncProjectiles(state)
         updateCamera(state)
+        { const t = performance.now() / 1000, px = state.player.x, pz = state.player.z
+          followLights(lights, sun, px, pz, t)
+          if (sky) sky.position.copy(camera.position)
+          if (motes) motes.userData.update(px, pz, t)
+          animateFlames(floorFlames, t)
+          for (const grp of chestMap.values()) if (grp.visible) animateChest(grp, t)
+          // a zone's sign fades away when you're standing right under it
+          for (const lb of zoneLabels) lb.material.opacity = Math.max(0, Math.min(1, (Math.hypot(lb.position.x - px, lb.position.z - pz) - 10) / 12)) }
         writeHud(state)
       }
 

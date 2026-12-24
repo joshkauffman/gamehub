@@ -1,5 +1,5 @@
 // ── World Maker: how each material looks from above (C × C pixels per cell) ──
-import { T } from './sim.js'
+import { T, MAT, W, H } from './sim.js'
 export const C = 6
 const ROOFS = ['#b13e53', '#3b5dc9', '#38773a', '#8a4a20']
 const RAIN = ['#ff5a5a', '#ffa030', '#ffcd45', '#a7f070', '#41a6f6', '#b87aff']
@@ -53,7 +53,108 @@ export function drawCell(g, t, life, v, X, Y, f, x, y) {
     case T.CASTLE: base('#a8a8b8'); P(0, 0, 2, 2, '#c8c8d8'); P(4, 0, 2, 2, '#c8c8d8'); P(0, 3, C, 1, '#7a7a8a'); P(2, 4, 2, 2, '#5a5a6a'); break
     case T.CHASM: base('#0a0a12'); P(0, 0, C, 1, '#2a2a3a'); if (v & 1) P(2, 3, 2, 1, '#14141e'); break
     case T.PORTAL: { base('#3a1a5a'); const k = Math.floor(f / 4) % 4; P(1, 1, 4, 4, ['#b87aff', '#73eff7', '#ff8fc8', '#b87aff'][k]); P(2, 2, 2, 2, '#1a0a2a'); P(2 + (k & 1), 2, 1, 1, '#ffffff'); break }
-    default: grassy()
+    // ── the secret mixed materials ──
+    case T.GLASS: base('#bfe8f0'); P(0, 0, C, 1, '#e8fbff'); P(1, 1, 1, 3, '#ffffff'); P(2, 1, 1, 1, '#ffffff'); P(0, C - 1, C, 1, '#8ac0d0'); P(4, 3, 1, 2, '#a0d8e8'); break
+    case T.SWAMP: base(['#3e5a2e', '#425e30', '#3a562a', '#44602f'][v]); if (v === 1) { P(1, 1, 3, 2, '#5a9a3a'); P(2, 1, 1, 1, '#3e5a2e') } if (v === 3) P(3, 3, 2, 1, '#6a8a4a'); if ((x * 7 + y * 3) % 11 === 0) P(4, 1, 1, 1, '#ff8fc8'); break
+    case T.ICECREAM: { const c = ['#ffd8e8', '#fff4d8', '#d8f0c8', '#e8d0b8'][(Math.floor(x / 3) + Math.floor(y / 3)) % 4]; base(c); P(1, 1, 1, 1, '#ff5a8a'); P(4, 3, 1, 1, '#41a6f6'); P(2, 4, 1, 1, '#ffcd45'); P(0, C - 1, C, 1, 'rgba(0,0,0,0.06)'); break }
+    case T.JELLY: { const k = Math.sin(f / 8 + x * 0.7 + y * 0.5) > 0.3; base(k ? '#ff6a9a' : '#f05a8a'); P(1, 1, 2, 1, '#ffb8d0'); if (k) P(1, 2, 1, 1, '#ffd8e8'); break }
+    case T.GLOWSHROOM: { grassy(); const k = (f / 6 + x + y) % 8 < 4; P(1, 1, 3, 2, k ? '#73eff7' : '#41c6e6'); P(2, 1, 1, 1, '#ffffff'); P(2, 3, 1, 1, '#e8f8ff'); P(4, 3, 2, 1, '#b87aff'); P(4, 4, 1, 1, '#e8d8ff'); break }
+    case T.GOLDTREE: { grassy(); P(0, 0, C, C, '#d8a020'); P(1, 0, 4, 1, '#ffd84a'); P(0, 1, 1, 4, '#ffd84a'); P(1, 1, 2, 2, '#fff09a'); P(4, 4, 2, 2, '#a87010'); if ((f / 5 + x * 3 + y) % 12 < 2) P(2, 2, 1, 1, '#ffffff'); break }
+    case T.CHERRY: grassy(); P(0, 0, C, C, '#f0a0c8'); P(1, 0, 4, 1, '#ffd0e4'); P(0, 1, 1, 4, '#ffd0e4'); P(1, 1, 2, 2, '#fff0f6'); P(4, 4, 2, 2, '#c87098'); P(3, 2, 1, 1, '#ffffff'); break
+    case T.RAINBOWLAKE: { base(RAIN[(Math.floor((x + y) / 2) + Math.floor(f / 10)) % 6]); g.fillStyle = 'rgba(40,120,220,0.45)'; g.fillRect(X, Y, C, C); if ((f + x * 3 + y * 5) % 24 < 3) P(1, 2, 3, 1, '#ffffff'); break }
+    case T.HOTSPRING: { base(['#5ad0d8', '#52c8d0', '#62d8e0', '#58ccd4'][v]); const k = (f + x * 5 + y * 3) % 30; if (k < 6) P(1 + (k & 1), 3 - (k >> 1), 2, 2, 'rgba(255,255,255,0.75)'); break }
+    case T.COTTONCANDY: base(['#ffc8e8', '#c8e8ff', '#ffd8f0', '#d8f0ff'][v]); P(1, 1, 2, 2, '#ffffff'); P(4, 3, 1, 1, '#ffffff'); break
+    case T.LAVALAMP: { grassy(); P(2, 0, 2, C, '#3a3a4a'); P(1, 1, 4, 4, '#ff5a8a'); const k = Math.floor(f / 6 + x) % 4; P(2, 1 + k % 3, 2, 1, '#ffcd45'); P(3, 3 - k % 2, 1, 1, '#ffe8a0'); break }
+    case T.SANDCASTLE: base('#e8c878'); P(0, 0, 2, 2, '#f8e0a0'); P(4, 0, 2, 2, '#f8e0a0'); P(0, 3, C, 1, '#c8a050'); P(2, 4, 2, 2, '#8a6a30'); P(1, 0, 1, 1, '#d83a3a'); break
+    case T.SNOWMAN: grassy(); P(1, 2, 4, 4, '#ffffff'); P(2, 0, 2, 2, '#ffffff'); P(2, 0, 1, 1, '#1a1c2c'); P(4, 1, 2, 1, '#ff8a30'); P(1, 2, 4, 1, '#d83a3a'); P(2, 4, 1, 1, '#1a1c2c'); break
+    case T.ROSEBUSH: grassy(); P(1, 1, 4, 4, '#2a7a38'); P(0, 2, C, 2, '#2a7a38'); P(1, 1, 1, 1, '#ff3a5a'); P(4, 2, 1, 1, '#ff3a5a'); P(2, 4, 1, 1, '#ff3a5a'); P(3, 1, 1, 1, '#ff8fa8'); break
+    case T.TREEHOUSE: grassy(); P(0, 0, C, C, '#2a8a3a'); P(1, 1, 4, 4, '#a8703a'); P(1, 1, 4, 1, '#d83a3a'); P(2, 3, 2, 2, '#4a2a1a'); P(4, 2, 1, 1, '#ffe680'); break
+    case T.OBSIDIAN: base(['#1a1424', '#201828', '#16101e', '#1c1626'][v]); P(1, 1, 2, 1, '#6a4a9a'); P(1, 2, 1, 1, '#4a3a6a'); if (v === 2) P(4, 3, 1, 1, '#b87aff'); break
+    case T.CRYSTALTREE: { grassy(); const s2 = (f / 5 + x * 9 + y) % 14 < 2; P(0, 0, C, C, '#41c6e6'); P(1, 0, 4, 1, '#a8f4ff'); P(0, 1, 1, 4, '#a8f4ff'); P(1, 1, 2, 2, s2 ? '#ffffff' : '#d0faff'); P(4, 4, 2, 2, '#2a86b0'); P(3, 2, 1, 1, '#b87aff'); break }
+    default: {
+      const m = MAT[t]?.mix
+      if (m) { // a material invented in the Mix Lab: marbled from its two colours
+        base(m[0]); const k = (x * 2 + y * 3 + v) % 5
+        P(k % 3, 0, 2, 2, m[1]); P((k + 3) % 5, 3, 2, 2, m[1]); P(3, k % 4, 1, 1, m[1]); P(1, 4, 1, 1, 'rgba(255,255,255,0.25)')
+      } else grassy()
+    }
+  }
+}
+// the average colour of a material's tile (for blends, tints and trails)
+const colorCache = {}
+export function cellColor(t) {
+  if (colorCache[t]) return colorCache[t]
+  const c = document.createElement('canvas'); c.width = c.height = C; const g = c.getContext('2d')
+  drawCell(g, t, 100, 0, 0, 0, 3, 1, 1)
+  const d = g.getImageData(0, 0, C, C).data; let r = 0, gg = 0, b = 0
+  for (let i = 0; i < d.length; i += 4) { r += d[i]; gg += d[i + 1]; b += d[i + 2] }
+  const n = d.length / 4, hx = (v) => Math.round(v / n).toString(16).padStart(2, '0')
+  return (colorCache[t] = '#' + hx(r) + hx(gg) + hx(b))
+}
+
+// ── the second pass: shading that depends on the cells around this one ──
+// shorelines with foam and wet sand, deep water, mountains with lit tops and
+// shady cliffs (and snow on the high peaks), tree shadows, soft blending
+// between kinds of ground, and walls that look raised.
+const LIQUIDS = new Set([T.WATER, T.LAVA, T.ACID, T.OIL, T.CHOCO, T.SLIME, T.HONEY, T.RAINBOWLAKE, T.HOTSPRING, T.SWAMP])
+const ROCKY = new Set([T.STONE, T.CRYSTAL, T.GOLD])
+const RAISED = new Set([T.WALL, T.CASTLE, T.SANDCASTLE, T.GLASS, T.OBSIDIAN])
+const CANOPY = new Set([T.TREE, T.PINE, T.PALM, T.GOLDTREE, T.CHERRY, T.CRYSTALTREE, T.TREEHOUSE, T.CANDY, T.BUSH, T.ROSEBUSH, T.CACTUS])
+const BLEND = { [T.GRASS]: '#4ab84a', [T.SAND]: '#f0d890', [T.SNOW]: '#f4f8ff', [T.DIRT]: '#8b5a2b', [T.MUD]: '#6a4a2a', [T.ASH]: '#4a4a4e', [T.GRAVEL]: '#b8a890', [T.BASALT]: '#3a3440', [T.TALLGRASS]: '#3a9a3a', [T.ICECREAM]: '#ffe8e0', [T.COTTONCANDY]: '#ffd8f0' }
+const FOAM = { [T.WATER]: 'rgba(220,245,255,0.85)', [T.LAVA]: '#ffe066', [T.ACID]: '#d8ff98', [T.SLIME]: '#d8ff98', [T.CHOCO]: '#9a6a4a', [T.HONEY]: '#ffe090', [T.RAINBOWLAKE]: '#ffffff', [T.HOTSPRING]: '#e8ffff', [T.OIL]: '#5a4a7a', [T.SWAMP]: '#6a8a4a' }
+export function drawEdges(g, w, x, y) {
+  const at = (dx, dy) => { const X = x + dx, Y = y + dy; return X < 0 || Y < 0 || X >= W || Y >= H ? -1 : w.t[Y * W + X] }
+  const t = w.t[y * W + x], X = x * C, Y = y * C
+  const P = (a, b, ww, hh, c) => { g.fillStyle = c; g.fillRect(X + a, Y + b, ww, hh) }
+  const n = at(0, -1), s = at(0, 1), e = at(1, 0), wv = at(-1, 0)
+  if (LIQUIDS.has(t)) {
+    const foam = FOAM[t], shore = (k) => k !== -1 && !LIQUIDS.has(k) && k !== T.ICE
+    const wave = t === T.WATER && Math.floor((w.frame || 0) / 30 + x + y) % 2
+    if (shore(n)) P(0, 0, C, 1 + (wave ? 1 : 0), foam); if (shore(s)) P(0, C - 1, C, 1, foam)
+    if (shore(wv)) P(0, 0, 1, C, foam); if (shore(e)) P(C - 1, 0, 1, C, foam)
+    // deep water is darker
+    if (t === T.WATER && !shore(n) && !shore(s) && !shore(e) && !shore(wv)) {
+      let deep = 0; for (const [dx, dy] of [[2, 0], [-2, 0], [0, 2], [0, -2], [2, 2], [-2, -2], [2, -2], [-2, 2], [3, 0], [-3, 0], [0, 3], [0, -3]]) if (at(dx, dy) === T.WATER) deep++
+      if (deep >= 12) P(0, 0, C, C, 'rgba(10,40,120,0.28)'); else if (deep >= 8) P(0, 0, C, C, 'rgba(10,40,120,0.14)')
+    }
+    return
+  }
+  // wet sand / dark ground right next to water
+  if (BLEND[t]) {
+    if (n === T.WATER) P(0, 0, C, 1, 'rgba(0,0,0,0.16)'); if (s === T.WATER) P(0, C - 1, C, 1, 'rgba(0,0,0,0.16)')
+    if (wv === T.WATER) P(0, 0, 1, C, 'rgba(0,0,0,0.16)'); if (e === T.WATER) P(C - 1, 0, 1, C, 'rgba(0,0,0,0.16)')
+    // soft, dithered edges where two kinds of ground meet
+    const dith = (k, side) => { const c = BLEND[k]; if (!c || k === t) return; g.fillStyle = c; for (let i = (x + y) & 1; i < C; i += 2) { if (side === 0) g.fillRect(X + i, Y, 1, 1); if (side === 1) g.fillRect(X + i, Y + C - 1, 1, 1); if (side === 2) g.fillRect(X, Y + i, 1, 1); if (side === 3) g.fillRect(X + C - 1, Y + i, 1, 1) } }
+    dith(n, 0); dith(s, 1); dith(wv, 2); dith(e, 3)
+  }
+  // mountains: light on top, a shady cliff on the bottom, and snow on high peaks
+  if (ROCKY.has(t)) {
+    if (!ROCKY.has(n) && n !== -1) P(0, 0, C, 2, 'rgba(255,255,255,0.28)')
+    if (!ROCKY.has(s) && s !== -1) { P(0, C - 2, C, 2, 'rgba(20,20,40,0.45)'); P(0, C - 3, C, 1, 'rgba(20,20,40,0.18)') }
+    if (!ROCKY.has(wv) && wv !== -1) P(0, 0, 1, C, 'rgba(255,255,255,0.15)')
+    if (!ROCKY.has(e) && e !== -1) P(C - 1, 0, 1, C, 'rgba(20,20,40,0.3)')
+    if (t === T.STONE) {
+      let high = 0; for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) if (ROCKY.has(at(dx, dy))) high++
+      if (high >= 25) { P(0, 0, C, C, 'rgba(255,255,255,0.18)'); if ((x * 3 + y * 5) % 4) { P(1, 1, 3, 2, '#f4f8ff'); P(2, 3, 2, 1, '#e0e8f4') } }
+      else if (high >= 21) P(0, 0, C, C, 'rgba(255,255,255,0.08)')
+      else if (high <= 12) P(0, 0, C, C, 'rgba(0,0,0,0.1)')
+    }
+  }
+  if (RAISED.has(t)) {
+    if (!RAISED.has(n)) P(0, 0, C, 1, 'rgba(255,255,255,0.35)')
+    if (!RAISED.has(s)) P(0, C - 1, C, 1, 'rgba(0,0,0,0.4)')
+    if (!RAISED.has(e)) P(C - 1, 0, 1, C, 'rgba(0,0,0,0.25)')
+  }
+  // trees and bushes: rounder edges and a soft shadow down-right
+  if (CANOPY.has(t)) {
+    if (!CANOPY.has(n) && !CANOPY.has(wv)) P(0, 0, 1, 1, BLEND[T.GRASS])
+    if (!CANOPY.has(n) && !CANOPY.has(e)) P(C - 1, 0, 1, 1, BLEND[T.GRASS])
+    if (!CANOPY.has(s)) P(0, C - 1, C, 1, 'rgba(0,30,0,0.35)')
+    if (!CANOPY.has(e)) P(C - 1, 1, 1, C - 1, 'rgba(0,30,0,0.3)')
+  } else if (BLEND[t] || t === T.FARM || t === T.CROP || t === T.FLOWER) {
+    // shadow cast onto the ground by a tree or wall to the upper-left
+    if (CANOPY.has(n) || RAISED.has(n) || ROCKY.has(n)) P(0, 0, C, 2, 'rgba(0,20,0,0.22)')
+    if (CANOPY.has(wv) || RAISED.has(wv) || ROCKY.has(wv)) P(0, 0, 2, C, 'rgba(0,20,0,0.18)')
   }
 }
 // a little icon of one material (for the tool buttons)
