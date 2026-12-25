@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@upstash/redis": "^1.38.4",
+    "cannon-es": "^0.20.0",
     "html2canvas": "^1.4.1",
     "peerjs": "^1.5.5",
     "react": "^18.3.1",

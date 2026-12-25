@@ -186,6 +186,13 @@ export const CATEGORIES = [
     name: 'Action & Arcade',
     games: [
       {
+        id: 'volcano-surfer',
+        title: 'Volcano Surfer',
+        description: "Surf rivers of LAVA down five volcanoes! Pick a fire kid, salamander, fire fox, magma turtle, phoenix chick or rock golem, then jump off the waves to spin, flip and grab, and land clean to fill your boost. Dodge flaming rocks, lava snakes, magma crabs and fire bats, race rival surfers, and escape the Lava Whale. If it catches you, you slide right through its belly to rescue swallowed surfers and blast out the blowhole! Beat a boss on every volcano: the Lava Whale, the Frostfire Dragon, the Magma Gorilla, the Magma Octopus and the Sapphire Serpent. Unlock boards and suits with gems. Solo, 2 players split-screen, or online.",
+        emoji: '🌋',
+        path: '/volcano-surfer',
+      },
+      {
         id: 'hide-seek-monsters',
         title: 'Hide & Seek Monsters',
         description: "First-person hide and seek with cute monsters! Hiders turn into the furniture they look at, squeeze into closets, beds and boxes, go invisible, leave fake decoys, taunt for bonus points and use monster powers. The seeker hunts with a flashlight, a beeping radar, a squeaky bonk hammer and a little bat. Found monsters go to jail until a friend pulls the lever. Five maps (haunted house, school at night, toy store, spooky forest camp and a Greek labyrinth) and five boss seekers: the Giant Ghost, the Minotaur, the Robot Janitor, the Toy Soldier General and the Shadow. Play the computer, 2 players split-screen, or online with friends.",
@@ -437,6 +444,13 @@ export const CATEGORIES = [
   {
     name: 'Cards, Puzzles & Party Games',
     games: [
+      {
+        id: 'dream-machine',
+        title: 'Dream Machine',
+        description: "Build crazy chain-reaction machines in a 3D workshop! Dominoes, ramps, seesaws, springs, fans and conveyor belts, plus rubber ducks, bowling balls, a sneezing cat and a toast-launching toaster. Blow stuff up with TNT, rockets, cannons and fireworks, or go sci-fi with portals, magnets, lasers and gravity switches. 14 puzzles and silly jobs (make breakfast, feed the doggo, wake up Grandpa, brush a dinosaur's teeth), stars for using fewer parts, new parts to unlock, slow motion, Free Build, and share codes so friends can play your machines.",
+        emoji: '⚙️',
+        path: '/dream-machine',
+      },
       {
         id: 'easy-game',
         title: 'Easy Game',
