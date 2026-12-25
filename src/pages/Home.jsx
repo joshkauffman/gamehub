@@ -186,6 +186,13 @@ export const CATEGORIES = [
     name: 'Action & Arcade',
     games: [
       {
+        id: 'ghost-train',
+        title: 'Ghost Train Conductor',
+        description: "All aboard the haunted express! Drive from the cab of a ghost train and lay the track as you go: left, straight or right, with bridges over glowing rivers. Pick up silly ghosts (and a ghost doggo) and drop them at the Haunted Mansion, Graveyard Gate, Pumpkin Patch and more before the sun comes up. Whistle away bats and giant spiders, slow down for fallen tombstones and wobbly bridges, escape the Ghost Hunter's ghost vacuum, and race the Phantom Express for passengers. Keep the VIPs happy, because a bad review in the Ghostly Gazette is the worst thing that can happen!",
+        emoji: '🚂',
+        path: '/ghost-train',
+      },
+      {
         id: 'volcano-surfer',
         title: 'Volcano Surfer',
         description: "Surf rivers of LAVA down five volcanoes! Pick a fire kid, salamander, fire fox, magma turtle, phoenix chick or rock golem, then jump off the waves to spin, flip and grab, and land clean to fill your boost. Dodge flaming rocks, lava snakes, magma crabs and fire bats, race rival surfers, and escape the Lava Whale. If it catches you, you slide right through its belly to rescue swallowed surfers and blast out the blowhole! Beat a boss on every volcano: the Lava Whale, the Frostfire Dragon, the Magma Gorilla, the Magma Octopus and the Sapphire Serpent. Unlock boards and suits with gems. Solo, 2 players split-screen, or online.",
@@ -519,6 +526,13 @@ export const CATEGORIES = [
   {
     name: 'Exploration',
     games: [
+      {
+        id: 'planet-pet',
+        title: 'Planet Pet',
+        description: "Your pet is a tiny planet with a FACE! Feed it meteors, comets and space snacks, then grow trees, oceans, mountains and volcanoes on it. Give it moons, rings and a Sun Buddy, tickle it, and clean up space junk. Tiny aliens land and build a civilization that grows from cave aliens to space-age rockets. Your Pet Hatchery pets fly over to visit, along with moon bunnies, star whales, comet cats and even humans. Zap asteroid storms, push away black holes, and trade with neighbor planets. Spin it in space or land and walk on it as an astronaut. Look after it and it grows from a baby into a giant, then a STAR!",
+        emoji: '🪐',
+        path: '/planet-pet',
+      },
       {
         id: 'shrink-ray-backyard',
         title: 'Shrink Ray Backyard',

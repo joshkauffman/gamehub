@@ -12,6 +12,8 @@ import GravityGoo from './games/gravity-goo/GravityGoo.jsx'
 import HideSeek from './games/hide-seek/HideSeek.jsx'
 import DreamMachine from './games/dream-machine/DreamMachine.jsx'
 import VolcanoSurfer from './games/volcano-surfer/VolcanoSurfer.jsx'
+import GhostTrain from './games/ghost-train/GhostTrain.jsx'
+import PlanetPet from './games/planet-pet/PlanetPet.jsx'
 import BoltBuddies from './games/bolt-buddies/BoltBuddies.jsx'
 import HollowishNight from './games/hollowish-night/HollowishNight.jsx'
 import UltimateTicTacToe from './games/ultimate-ttt/UltimateTicTacToe.jsx'
@@ -222,6 +224,8 @@ export default function App() {
         <Route path="/hide-seek-monsters" element={<HideSeek />} />
         <Route path="/dream-machine" element={<DreamMachine />} />
         <Route path="/volcano-surfer" element={<VolcanoSurfer />} />
+        <Route path="/ghost-train" element={<GhostTrain />} />
+        <Route path="/planet-pet" element={<PlanetPet />} />
         <Route path="/bolt-buddies" element={<BoltBuddies />} />
         <Route path="/hollowish-night" element={<HollowishNight />} />
       </Routes>
