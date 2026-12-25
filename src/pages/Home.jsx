@@ -186,6 +186,13 @@ export const CATEGORIES = [
     name: 'Action & Arcade',
     games: [
       {
+        id: 'snowball-fort',
+        title: 'Snowball Fort Battle',
+        description: "Build a snow fort, stockpile snowballs, then knock down their walls and grab their flag! Play as kids, penguins, polar bears, living snowmen or an arctic fox. Bring snowman helpers, cannons, catapults, freeze balls, GIANT rolling snowballs and snowplows that drive right through walls. Story Mode has three snowy lands and three bosses: the Yeti, the Frost King and the Snowplow Monster. Play the computer, 2 players on one keyboard, or online with a room code.",
+        emoji: '☃️',
+        path: '/snowball-fort',
+      },
+      {
         id: 'redline',
         title: 'Redline',
         description: "Realistic-looking arcade racing for one player, two players on one screen, or online with a room code. 13 tracks, including a volcano, a space station, a glass tube under the sea, Sugar Rush candy land and the impossible 0 Dimension with loops and warp portals. 17 cars (police, rocket, hover car, tank, shopping cart, hot dog, couch, shark, glitch car…), 7 bosses including IGNIS the dragon, MEGA-BOLT the robot and the Phantom Bus, and 9 modes: race, boss battle, time trial, drift, battle with missiles and mines, demolition derby, police chase and stunt show. Plus FREE ROAM: one giant open world with a city, a parking garage and mall you can drive into, a beach, a glass tunnel under the sea, mountains with a ski jump, a volcano, an airport and a stunt park. Get out and walk or swim, borrow any parked car, find 51 hidden stars, and do quests, races and jumps.",
@@ -484,6 +491,13 @@ export const CATEGORIES = [
   {
     name: 'Exploration',
     games: [
+      {
+        id: 'shrink-ray-backyard',
+        title: 'Shrink Ray Backyard',
+        description: "ZAP! You shrank yourself with your own shrink ray, and now your backyard is a GIANT jungle. Pick an animal kid or a bug (bunny, fox, bear cub, cat, frog, ladybug, bee, beetle or ant), then explore the grass jungle, the underground Ant City, the pond, the garden and the dark old shed. Fight with a pin sword, a slingshot and MUD BOMBS, sneak in the tall grass, ride beetles, grasshoppers, leaf boats and a flying fly, help the bug village, beat Queen Wasp and the Spider King, and find all 5 shrink ray pieces. Duchess the sacred cat might even let you ride her. Play alone or online with friends.",
+        emoji: '🔬',
+        path: '/shrink-ray-backyard',
+      },
       {
         id: 'bolt-buddies',
         title: 'Bolt Buddies',
