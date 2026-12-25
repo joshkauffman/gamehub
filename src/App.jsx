@@ -8,6 +8,8 @@ import GameOverlay from './hub/GameOverlay.jsx'
 import Redline from './games/redline/Redline.jsx'
 import SnowballFort from './games/snowball-fort/SnowballFort.jsx'
 import ShrinkRay from './games/shrink-ray/ShrinkRay.jsx'
+import GravityGoo from './games/gravity-goo/GravityGoo.jsx'
+import HideSeek from './games/hide-seek/HideSeek.jsx'
 import BoltBuddies from './games/bolt-buddies/BoltBuddies.jsx'
 import HollowishNight from './games/hollowish-night/HollowishNight.jsx'
 import UltimateTicTacToe from './games/ultimate-ttt/UltimateTicTacToe.jsx'
@@ -214,6 +216,8 @@ export default function App() {
         <Route path="/redline" element={<Redline />} />
         <Route path="/snowball-fort" element={<SnowballFort />} />
         <Route path="/shrink-ray-backyard" element={<ShrinkRay />} />
+        <Route path="/gravity-goo" element={<GravityGoo />} />
+        <Route path="/hide-seek-monsters" element={<HideSeek />} />
         <Route path="/bolt-buddies" element={<BoltBuddies />} />
         <Route path="/hollowish-night" element={<HollowishNight />} />
       </Routes>

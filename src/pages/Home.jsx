@@ -186,6 +186,20 @@ export const CATEGORIES = [
     name: 'Action & Arcade',
     games: [
       {
+        id: 'hide-seek-monsters',
+        title: 'Hide & Seek Monsters',
+        description: "First-person hide and seek with cute monsters! Hiders turn into the furniture they look at, squeeze into closets, beds and boxes, go invisible, leave fake decoys, taunt for bonus points and use monster powers. The seeker hunts with a flashlight, a beeping radar, a squeaky bonk hammer and a little bat. Found monsters go to jail until a friend pulls the lever. Five maps (haunted house, school at night, toy store, spooky forest camp and a Greek labyrinth) and five boss seekers: the Giant Ghost, the Minotaur, the Robot Janitor, the Toy Soldier General and the Shadow. Play the computer, 2 players split-screen, or online with friends.",
+        emoji: '👀',
+        path: '/hide-seek-monsters',
+      },
+      {
+        id: 'gravity-goo',
+        title: 'Gravity Goo',
+        description: "You're a goo that EATS stuff! Eat snacks to grow big enough to smash crates and gobble bad guys. Eat a spring to bounce, a magnet to stick to ceilings, a hot pepper to breathe fire, or a rubber ball, sugar cube or balloon to turn into one. Flip gravity, split into two tiny goos to fit through vents and press buttons, and stretch to fling yourself over slime pits. Escape Dr. Gloop through the lab, kitchen, sewers, space station and basement, beat his 5 crazy machines, rescue goo friends from jars to unlock colors, and grow GIANT in the end.",
+        emoji: '🟢',
+        path: '/gravity-goo',
+      },
+      {
         id: 'snowball-fort',
         title: 'Snowball Fort Battle',
         description: "Build a snow fort, stockpile snowballs, then knock down their walls and grab their flag! Play as kids, penguins, polar bears, living snowmen or an arctic fox. Bring snowman helpers, cannons, catapults, freeze balls, GIANT rolling snowballs and snowplows that drive right through walls. Story Mode has three snowy lands and three bosses: the Yeti, the Frost King and the Snowplow Monster. Play the computer, 2 players on one keyboard, or online with a room code.",
