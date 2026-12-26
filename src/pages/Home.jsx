@@ -529,6 +529,13 @@ export const CATEGORIES = [
     name: 'Exploration',
     games: [
       {
+        id: 'blacksmith',
+        title: "The Blacksmith's Apprentice",
+        description: "A first-person forging game. You arrive in the castle town of Highwall with your father's broken sword and an empty forge. Heat the metal with the bellows, hammer it on the anvil, quench, temper, grind and build every hilt by hand. Forge real swords, axes, war hammers, maces, flails, spears, halberds, bows, crossbows, shields, helmets, chainmail and full plate, from iron and bronze up to pattern-welded steel and adamantium, with magic gems. Show your best work on your rack to bring in knights, hunters, mercenaries and the Queen herself. Mine ore, chop wood, spar with the castle guards, win tournaments, learn secret weapons, and reforge the legendary blade. (Plus armored chickens.)",
+        emoji: '⚒️',
+        path: '/blacksmiths-apprentice',
+      },
+      {
         id: 'planet-pet',
         title: 'My Pocket Planet',
         description: "Land your rocket on a tiny bare planet and explore it in third person! Mine trees, rocks and shiny ore into your backpack (watch the stack grow on your back), then stand on glowing pads to spend it. Unlock 55 little places one at a time, from sunny fields and frosty hills to crystal caves, golden dunes and the Star Crater, and make better pickaxes and bigger backpacks to mine tougher ore. Can you fill the whole planet?",

@@ -14,6 +14,7 @@ import DreamMachine from './games/dream-machine/DreamMachine.jsx'
 import VolcanoSurfer from './games/volcano-surfer/VolcanoSurfer.jsx'
 import GhostTrain from './games/ghost-train/GhostTrain.jsx'
 import PlanetPet from './games/planet-pet/PlanetPet.jsx'
+import Blacksmith from './games/blacksmith/Blacksmith.jsx'
 import BoltBuddies from './games/bolt-buddies/BoltBuddies.jsx'
 import HollowishNight from './games/hollowish-night/HollowishNight.jsx'
 import UltimateTicTacToe from './games/ultimate-ttt/UltimateTicTacToe.jsx'
@@ -226,6 +227,7 @@ export default function App() {
         <Route path="/volcano-surfer" element={<VolcanoSurfer />} />
         <Route path="/ghost-train" element={<GhostTrain />} />
         <Route path="/my-pocket-planet" element={<PlanetPet />} />
+        <Route path="/blacksmiths-apprentice" element={<Blacksmith />} />
         <Route path="/planet-pet" element={<Navigate to="/my-pocket-planet" replace />} />
         <Route path="/bolt-buddies" element={<BoltBuddies />} />
         <Route path="/hollowish-night" element={<HollowishNight />} />
