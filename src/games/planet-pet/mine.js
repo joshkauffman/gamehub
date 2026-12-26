@@ -1,4 +1,4 @@
-// ── Planet Pet: the rules (pure, no THREE) ───────────────────────────────
+// ── My Pocket Planet: the rules (pure, no THREE) ───────────────────────────────
 // You land on a tiny bare planet. Mine trees, rocks and ore into your
 // backpack, then stand on a glowing pad to spend it: unlock a little new
 // place next to the ones you have, upgrade your pickaxe or your backpack.

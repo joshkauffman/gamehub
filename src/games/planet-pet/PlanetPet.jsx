@@ -1,4 +1,4 @@
-// ── Planet Pet ──
+// ── My Pocket Planet ── (folder still called planet-pet; save key kept)
 // You land on a tiny bare planet as an astronaut. Mine trees, rocks and
 // shiny ore into your backpack, then spend it on glowing pads to unlock
 // little new places one by one, and to get better pickaxes and backpacks.
@@ -34,8 +34,8 @@ function Start({ onGo }) {
   return (
     <div className={styles.menu}>
       <div className={styles.bigPlanet}><span>🧑‍🚀</span></div>
-      <div className={styles.logo}>PLANET <span>PET</span></div>
-      <p className={styles.tag}>Your rocket landed on a tiny, bare planet with just one little meadow on it. Mine trees, rocks and shiny ore, fill up your backpack, and spend it to unlock new little places one at a time: woods, quarries, frosty hills, crystal caves, golden dunes, all the way to the Star Crater. Can you fill the whole planet?</p>
+      <div className={styles.logo}>MY POCKET <span>PLANET</span></div>
+      <p className={styles.tag}>Your rocket landed on a tiny, bare planet, small enough to fit in your pocket, with just one little meadow on it. Mine trees, rocks and shiny ore, fill up your backpack, and spend it to unlock new little places one at a time: woods, quarries, frosty hills, crystal caves, golden dunes, all the way to the Star Crater. Can you fill the whole planet?</p>
       <label className={styles.nameRow}>Name your planet: <input value={name} maxLength={14} onChange={e => setName(e.target.value)} /></label>
       <button className={styles.big} onClick={() => onGo(name.trim() || 'Pip')}>🚀 Land on {name.trim() || 'Pip'}!</button>
       <Link to="/" className={styles.back}>← Back to GameHub</Link>

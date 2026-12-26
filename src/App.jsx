@@ -225,7 +225,8 @@ export default function App() {
         <Route path="/dream-machine" element={<DreamMachine />} />
         <Route path="/volcano-surfer" element={<VolcanoSurfer />} />
         <Route path="/ghost-train" element={<GhostTrain />} />
-        <Route path="/planet-pet" element={<PlanetPet />} />
+        <Route path="/my-pocket-planet" element={<PlanetPet />} />
+        <Route path="/planet-pet" element={<Navigate to="/my-pocket-planet" replace />} />
         <Route path="/bolt-buddies" element={<BoltBuddies />} />
         <Route path="/hollowish-night" element={<HollowishNight />} />
       </Routes>

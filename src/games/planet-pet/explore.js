@@ -1,4 +1,4 @@
-// ── Planet Pet: the 3D world (third person, walking on a tiny planet) ──
+// ── My Pocket Planet: the 3D world (third person, walking on a tiny planet) ──
 import * as THREE from 'three'
 import * as MINE from './mine.js'
 import { toonMat } from '../shared/charKit.js'

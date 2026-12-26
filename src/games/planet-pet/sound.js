@@ -1,4 +1,4 @@
-// Tiny synthesized sound effects for Planet Pet (no audio files).
+// Tiny synthesized sound effects for My Pocket Planet (no audio files).
 let ctx = null
 let muted = false
 export function setMuted(m) { muted = m }

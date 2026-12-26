@@ -528,10 +528,10 @@ export const CATEGORIES = [
     games: [
       {
         id: 'planet-pet',
-        title: 'Planet Pet',
+        title: 'My Pocket Planet',
         description: "Land your rocket on a tiny bare planet and explore it in third person! Mine trees, rocks and shiny ore into your backpack (watch the stack grow on your back), then stand on glowing pads to spend it. Unlock 55 little places one at a time, from sunny fields and frosty hills to crystal caves, golden dunes and the Star Crater, and make better pickaxes and bigger backpacks to mine tougher ore. Can you fill the whole planet?",
         emoji: '🪐',
-        path: '/planet-pet',
+        path: '/my-pocket-planet',
       },
       {
         id: 'shrink-ray-backyard',
