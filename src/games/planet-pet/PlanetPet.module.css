@@ -62,3 +62,6 @@ kbd { background: #fff; color: #1a1030; border-radius: 4px; padding: 0 5px; font
 .trade { background: rgba(255,255,255,0.12); border: 2px solid #8affb8; color: #fff; border-radius: 12px; padding: 8px 12px; cursor: pointer; font-family: inherit; font-size: 14px; }
 .trade:disabled { opacity: 0.4; border-color: #888; cursor: default; }
 .over { position: absolute; inset: 0; z-index: 30; }
+.bag { display: flex; gap: 10px; align-items: center; background: rgba(0,0,0,0.25); border-radius: 12px; padding: 6px 12px; font-size: 16px; font-weight: 700; flex-wrap: wrap; }
+.bag b { color: #ffe88a; }
+.bag small { font-size: 12px; opacity: 0.8; font-weight: 600; }

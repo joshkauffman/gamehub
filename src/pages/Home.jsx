@@ -529,7 +529,7 @@ export const CATEGORIES = [
       {
         id: 'planet-pet',
         title: 'Planet Pet',
-        description: "Your pet is a tiny planet with a FACE! Feed it meteors, comets and space snacks, then grow trees, oceans, mountains and volcanoes on it. Give it moons, rings and a Sun Buddy, tickle it, and clean up space junk. Tiny aliens land and build a civilization that grows from cave aliens to space-age rockets. Your Pet Hatchery pets fly over to visit, along with moon bunnies, star whales, comet cats and even humans. Zap asteroid storms, push away black holes, and trade with neighbor planets. Spin it in space or land and walk on it as an astronaut. Look after it and it grows from a baby into a giant, then a STAR!",
+        description: "Land your rocket on a tiny bare planet and explore it in third person! Mine trees, rocks and shiny ore into your backpack (watch the stack grow on your back), then stand on glowing pads to spend it. Unlock 55 little places one at a time, from sunny fields and frosty hills to crystal caves, golden dunes and the Star Crater, and make better pickaxes and bigger backpacks to mine tougher ore. Can you fill the whole planet?",
         emoji: '🪐',
         path: '/planet-pet',
       },

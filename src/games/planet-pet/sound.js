@@ -60,5 +60,9 @@ export const sfx = {
   age: () => [262, 330, 392, 523].forEach((f, i) => tone(f, 0.3, { type: 'triangle', vol: 0.1, delay: i * 0.15 })),
   rocket: () => noise(0.8, { vol: 0.08, freq: 800 }),
   sparkle: () => tone(1500 + Math.random() * 400, 0.1, { type: 'sine', vol: 0.05 }),
+  mine: () => { noise(0.06, { vol: 0.12, freq: 1800 }); tone(260 + Math.random() * 80, 0.06, { type: 'square', vol: 0.04 }) },
+  pay: () => tone(700 + Math.random() * 200, 0.05, { type: 'sine', vol: 0.05 }),
+  land: () => [392, 523, 659, 784, 1046].forEach((f, i) => tone(f, 0.22, { type: 'triangle', vol: 0.1, delay: i * 0.09 })),
+  upgrade: () => [523, 784, 1046].forEach((f, i) => tone(f, 0.18, { type: 'square', vol: 0.06, delay: i * 0.1 })),
   nope: () => tone(200, 0.15, { type: 'square', vol: 0.05 }),
 }
