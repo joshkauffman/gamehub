@@ -34,7 +34,7 @@ function nodeModel(kind) {
 }
 function padModel(kind) {
   const g = new THREE.Group()
-  const col = kind === 'land' ? 0x8affd8 : kind === 'feed' ? 0xff8ad8 : 0xffd23f
+  const col = { land: 0x8affd8, sell: 0xffd23f, shop: 0x7ab8ff, chest: 0xd8a868, fac: 0xff8a5a, cart: 0xc8c8d8 }[kind] ?? 0xffd23f
   const disc = new THREE.Mesh(new THREE.CircleGeometry(0.32, 28), glow(col, 0.35)); disc.rotation.x = -Math.PI / 2; disc.position.y = 0.012; g.add(disc)
   const ring = new THREE.Mesh(new THREE.RingGeometry(0.29, 0.34, 32), glow(col, 0.95)); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.016; g.add(ring)
   g.userData.disc = disc; g.userData.ring = ring
@@ -93,6 +93,68 @@ function glowTex(inner = 'rgba(255,240,170,1)', outer = 'rgba(255,200,80,0)') {
   return new THREE.CanvasTexture(c)
 }
 
+
+// ── helper models (world units) ──
+function robotModel() {
+  const g = new THREE.Group()
+  const body = M(new THREE.SphereGeometry(0.1, 14, 10), 0xe8f0ff); body.scale.y = 0.8; g.add(body)
+  const visor = at(new THREE.Mesh(new THREE.SphereGeometry(0.06, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), glow(0x3ad8ff)), 0, 0.02, 0.06)
+  visor.rotation.x = Math.PI / 2; g.add(visor)
+  const rotors = []
+  for (const sx of [-1, 1]) { g.add(at(M(new THREE.CylinderGeometry(0.006, 0.006, 0.08, 4), 0x8a8a9a), sx * 0.1, 0.08, 0)); const r = M(new THREE.BoxGeometry(0.16, 0.005, 0.025), 0x5a5a6a); r.position.set(sx * 0.1, 0.12, 0); g.add(r); rotors.push(r) }
+  const load = new THREE.Group(); load.position.y = -0.11; g.add(load)
+  g.userData = { rotors, load, key: '' }
+  return g
+}
+function stallModel(kind) {
+  const g = new THREE.Group()
+  if (kind === 'sell') { g.add(at(M(new THREE.BoxGeometry(0.4, 0.22, 0.25), 0xd8a868), 0, 0.11, 0)); const roof = M(new THREE.BoxGeometry(0.46, 0.04, 0.32), 0xff5a5a); roof.position.y = 0.42; g.add(roof); for (const sx of [-1, 1]) g.add(at(M(new THREE.CylinderGeometry(0.012, 0.012, 0.2, 5), 0xffffff), sx * 0.2, 0.31, 0.1)); g.add(at(new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.015, 14), glow(0xffd23f)), 0, 0.235, 0)) }
+  else if (kind === 'shop') { g.add(at(M(new THREE.BoxGeometry(0.4, 0.3, 0.3), 0x4a7ad8), 0, 0.15, 0)); const roof = at(M(new THREE.ConeGeometry(0.3, 0.16, 4), 0x2a4aa8), 0, 0.38, 0); roof.rotation.y = Math.PI / 4; g.add(roof); const r = robotModel(); r.position.set(0, 0.55, 0); r.scale.setScalar(0.9); g.add(r) }
+  else if (kind === 'chest') { g.add(at(M(new THREE.BoxGeometry(0.42, 0.22, 0.28), 0x9a6a3a), 0, 0.11, 0)); g.add(at(M(new THREE.BoxGeometry(0.44, 0.06, 0.3), 0x7a4a2a), 0, 0.25, 0)); g.add(at(M(new THREE.BoxGeometry(0.06, 0.06, 0.02), 0xffd23f), 0, 0.2, 0.15)); const pile = new THREE.Group(); pile.position.y = 0.29; g.add(pile); g.userData.pile = pile }
+  else if (kind === 'saw') { g.add(at(M(new THREE.BoxGeometry(0.45, 0.16, 0.25), 0x8a6a4a), 0, 0.08, 0)); const b = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.01, 16), new THREE.MeshPhongMaterial({ color: 0xd8dce8, shininess: 100 })); b.rotation.x = Math.PI / 2; b.position.y = 0.2; g.add(b); g.userData.spin = b }
+  else if (kind === 'furnace') { g.add(at(M(new THREE.CylinderGeometry(0.17, 0.2, 0.3, 10), 0x6a6a7a), 0, 0.15, 0)); g.add(at(M(new THREE.CylinderGeometry(0.04, 0.05, 0.25, 8), 0x4a4a5a), 0.08, 0.4, 0)); const fire = new THREE.Mesh(new THREE.CircleGeometry(0.07, 12), glow(0xff8a2a)); fire.position.set(0, 0.11, 0.2); g.add(fire); g.userData.fire = fire }
+  else if (kind === 'cart') g.add(cartModel())
+  return g
+}
+function cartModel() {
+  const g = new THREE.Group()
+  g.add(at(M(new THREE.BoxGeometry(0.3, 0.14, 0.4), 0x8a5a3a), 0, 0.12, 0))
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) { const w = M(new THREE.CylinderGeometry(0.05, 0.05, 0.03, 10), 0x3a3a4a); w.rotation.z = Math.PI / 2; w.position.set(sx * 0.16, 0.05, sz * 0.13); g.add(w) }
+  return g
+}
+function petModel(kind, color) {
+  const g = new THREE.Group()
+  const body = M(new THREE.SphereGeometry(0.08, 10, 8), color); body.scale.set(1, 0.85, 1.25); body.position.y = 0.08; g.add(body)
+  g.add(at(M(new THREE.SphereGeometry(0.06, 10, 8), color), 0, 0.15, 0.09))
+  for (const sx of [-1, 1]) {
+    const e = kind === 'bunny' ? M(new THREE.CapsuleGeometry(0.014, 0.08, 3, 6), color) : M(new THREE.ConeGeometry(0.025, 0.06, 4), kind === 'fox' ? 0x3a8aff : color)
+    e.position.set(sx * 0.03, kind === 'bunny' ? 0.25 : 0.21, 0.08); g.add(e)
+    g.add(at(new THREE.Mesh(new THREE.SphereGeometry(0.012, 6, 5), glow(0x1a1a2a)), sx * 0.024, 0.165, 0.145))
+  }
+  const tail = kind === 'bunny' ? M(new THREE.SphereGeometry(0.03, 6, 5), 0xffffff) : M(new THREE.ConeGeometry(0.025, 0.13, 6), kind === 'fox' ? 0xbff2ff : color)
+  tail.position.set(0, 0.11, -0.11); if (kind !== 'bunny') tail.rotation.x = -1.1; g.add(tail)
+  g.userData.legsT = 0
+  return g
+}
+// a flat strip that follows the curve of the planet between two points
+function ribbon(a, b, width, lift, mat, side = 0) {
+  const A = v3(a), B = v3(b), w = A.angleTo(B), n = Math.max(2, Math.ceil(w * 40))
+  const pos = [], uv = [], idx = []
+  for (let i = 0; i <= n; i++) {
+    const t = i / n, d = A.clone().lerp(B, t).normalize()
+    const along = B.clone().sub(A).projectOnPlane(d).normalize(), right = along.clone().cross(d).normalize()
+    const c = d.clone().multiplyScalar(R0 + lift).addScaledVector(right, side)
+    const l = c.clone().addScaledVector(right, -width / 2), r = c.clone().addScaledVector(right, width / 2)
+    pos.push(l.x, l.y, l.z, r.x, r.y, r.z)
+    uv.push(0, t * w * R0 / 0.4, 1, t * w * R0 / 0.4)
+    if (i) { const k = i * 2; idx.push(k - 2, k - 1, k, k - 1, k + 1, k) }
+  }
+  const geo = new THREE.BufferGeometry()
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setIndex(idx); geo.computeVertexNormals()
+  return new THREE.Mesh(geo, mat)
+}
+const R0 = MINE.PLANET_R
+function stripeTex(draw) { const c = document.createElement('canvas'); c.width = 32; c.height = 64; draw(c.getContext('2d')); const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; return t }
 
 export function createWorld(canvas, { getGame, onEvent }) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' })
@@ -186,9 +248,19 @@ export function createWorld(canvas, { getGame, onEvent }) {
   const stack = new THREE.Group(); stack.position.set(0, 0.1, -0.085); astro.add(stack)
   let stackKey = ''
   const nodeObjs = new Map(), padObjs = new Map(), fly = []
+  // helpers
+  const stalls = new Map(), botObjs = new Map(), ships = [], beams = []
+  const beltTex = stripeTex(g => { g.fillStyle = '#3a3a48'; g.fillRect(0, 0, 32, 64); g.strokeStyle = '#ffd23f'; g.lineWidth = 4; g.beginPath(); g.moveTo(6, 40); g.lineTo(16, 24); g.lineTo(26, 40); g.stroke() })
+  const railTex = stripeTex(g => { g.clearRect(0, 0, 32, 64); g.fillStyle = '#6a4a2a'; g.fillRect(0, 26, 32, 12); g.fillStyle = '#b8c0cc'; g.fillRect(3, 0, 4, 64); g.fillRect(25, 0, 4, 64) })
+  const beltMat = new THREE.MeshToonMaterial({ map: beltTex }), railMat = new THREE.MeshToonMaterial({ map: railTex, transparent: true, alphaTest: 0.5 })
+  const beltGroup = new THREE.Group(), railGroup = new THREE.Group(); scene.add(beltGroup, railGroup)
+  let lineKey = ''
+  let pet = null, petKey = '', petD = null
+  const cart = cartModel(); cart.visible = false; scene.add(cart)
   const g0 = getGame(), L0 = MINE.layout(g0.seed)
-  const W = { n: v3(L0.start), f: new THREE.Vector3(), look: new THREE.Vector3(), h: 0, vh: 0, step: 0, swingT: 0, padT: 0, target: null, why: null, pad: null }
-  W.f.copy(v3(L0.places[L0.home].c)).sub(W.n).projectOnPlane(W.n).normalize()
+  const W = { n: v3(L0.start), f: new THREE.Vector3(), look: new THREE.Vector3(), h: 0, vh: 0, step: 0, swingT: 0, padT: 0, target: null, targets: [], why: null, pad: null, ride: null }
+  // start facing the Helper Shop
+  W.f.copy(v3(L0.homePads.shop)).sub(W.n).projectOnPlane(W.n).normalize()
   W.look.copy(W.f)
   let camInit = false
 
@@ -230,13 +302,14 @@ export function createWorld(canvas, { getGame, onEvent }) {
       let o = padObjs.get(pad.id)
       if (!o) { o = padModel(pad.kind === 'place' ? 'land' : pad.kind); place(o, pad.d); scene.add(o); padObjs.set(pad.id, o) }
       const cost = MINE.padCost(g, pad), paid = MINE.padPaid(g, pad)
-      drawPadLabel(o, MINE.padTitle(g, pad), Object.entries(cost).map(([r, n]) => ({ emoji: MINE.RES[r].emoji, txt: `${Math.min(n, paid[r] || 0)}/${n}`, done: (paid[r] || 0) >= n })))
+      drawPadLabel(o, MINE.padTitle(g, pad), Object.entries(cost || {}).map(([r, n]) => ({ emoji: MINE.RES[r].emoji, txt: `${Math.min(n, paid[r] || 0)}/${n}`, done: (paid[r] || 0) >= n })))
       o.userData.ring.material.opacity = 0.6 + Math.sin(T * 4) * 0.35
       const dd = Math.acos(Math.max(-1, Math.min(1, W.n.dot(v3(pad.d))))) * R
       // nearby signs only, and not the one you're standing on (the hint shows that)
       o.userData.lab.visible = dd < 3.6 && W.pad?.id !== pad.id
     }
     for (const [id, o] of padObjs) if (!seen.has(id)) { scene.remove(o); padObjs.delete(id) }
+    syncHelpers(g, L)
     if (pickLv !== g.tool) { pickLv = g.tool; astro.remove(pick); pick = pickaxeModel(MINE.TOOLS[g.tool].color); astro.add(pick) }
     const sk = Object.entries(g.bag).filter(([, n]) => n > 0).map(([r, n]) => r + n).join(',')
     if (sk !== stackKey) {
@@ -244,6 +317,92 @@ export function createWorld(canvas, { getGame, onEvent }) {
       stack.clear()
       let i = 0
       for (const [r, n] of Object.entries(g.bag)) for (let j = 0; j < n && i < 30; j++, i++) { const c = new THREE.Mesh(cubeGeo, cubeMat(r)); c.position.set((i % 2 ? 0.012 : -0.012), (i >> 1) * 0.034 + (i % 2) * 0.017, 0); c.rotation.y = (i * 0.7) % 0.5; stack.add(c) }
+    }
+  }
+  function syncHelpers(g, L) {
+    const H = L.homePads, hc = v3(L.places[L.home].c)
+    // stalls stand just behind their pads (factories only once built)
+    const want = { sell: 1, shop: 1, chest: 1, saw: g.fac.saw ? 1 : 0, furnace: g.fac.furnace ? 1 : 0, cart: g.carts ? 1 : 0 }
+    for (const [k, on] of Object.entries(want)) {
+      let o = stalls.get(k)
+      if (on && !o) {
+        o = stallModel(k)
+        // a step outward from the pad, facing the middle of Home
+        const pd = v3(H[k]), out = pd.clone().sub(hc).projectOnPlane(pd).normalize()
+        const d = pd.clone().addScaledVector(out, 0.055).normalize(), toHome = hc.clone().sub(d).projectOnPlane(d).normalize()
+        o.position.copy(d).multiplyScalar(R)
+        o.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3().crossVectors(d, toHome), d, toHome))
+        scene.add(o); stalls.set(k, o)
+      }
+      if (o) o.visible = !!on
+    }
+    stalls.get('saw')?.userData.spin && (stalls.get('saw').userData.spin.rotation.y += lastDt * (Object.values(g.fac.saw?.queue || {}).some(n => n > 0) ? 12 : 0.5))
+    const fire = stalls.get('furnace')?.userData.fire
+    if (fire) fire.material.color.setHex(Object.values(g.fac.furnace?.queue || {}).some(n => n > 0) ? (Math.sin(T * 20) > 0 ? 0xffaa3a : 0xff5a1a) : 0x8a3a1a)
+    // storage pile
+    const pile = stalls.get('chest')?.userData.pile
+    if (pile) { const n = Math.min(12, Math.ceil(MINE.chestCount(g) / 10)); if (pile.children.length !== n) { pile.clear(); const ks = Object.keys(g.chest).filter(r => g.chest[r] > 0); for (let i = 0; i < n; i++) { const c = new THREE.Mesh(cubeGeo, cubeMat(ks[i % ks.length] || 'wood')); c.position.set(((i % 4) - 1.5) * 0.06, Math.floor(i / 4) * 0.036, ((i >> 2) % 2) * 0.03); pile.add(c) } } }
+    // belts and rails along your paths
+    const lk = g.open.length + ':' + g.belts + ':' + g.carts
+    if (lk !== lineKey) {
+      lineKey = lk
+      beltGroup.clear(); railGroup.clear()
+      for (const [a, b] of MINE.paths(g)) {
+        if (g.belts) beltGroup.add(ribbon(a, b, 0.16, 0.025, beltMat, g.carts ? -0.13 : 0))
+        if (g.carts) railGroup.add(ribbon(a, b, 0.2, 0.02, railMat, g.belts ? 0.13 : 0))
+      }
+    }
+    beltTex.offset.y -= lastDt * 1.5
+    // robots
+    const list = g.robots ? MINE.bots(g) : []
+    for (const b of list) {
+      let o = botObjs.get(b.id)
+      if (!o) { o = robotModel(); scene.add(o); botObjs.set(b.id, o) }
+      const d = v3(b.d), lift = 0.55 + Math.sin(T * 3 + b.bob) * 0.06
+      const goal = b.state === 'home' ? v3(L.homePads.chest) : b.node ? v3(b.node.d) : d
+      const fwd = goal.clone().sub(d).projectOnPlane(d)
+      o.position.copy(d).multiplyScalar(R + lift)
+      if (fwd.lengthSq() > 1e-8) o.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3().crossVectors(d, fwd.normalize()), d, fwd))
+      o.userData.rotors.forEach((r, i) => { r.rotation.y = T * 30 * (i ? 1 : -1) })
+      // what it's carrying hangs underneath
+      const ck = Object.entries(b.carry).map(([r, n]) => r + n).join(',')
+      if (ck !== o.userData.key) { o.userData.key = ck; o.userData.load.clear(); let i = 0; for (const [r, n] of Object.entries(b.carry)) for (let j = 0; j < n; j++, i++) { const c = new THREE.Mesh(cubeGeo, cubeMat(r)); c.position.y = -i * 0.036; o.userData.load.add(c) } }
+      // a little tap-tap when mining
+      o.rotation.x += b.state === 'mine' ? Math.sin(T * 18) * 0.15 : 0
+    }
+    // shipments riding the belts home
+    for (const sh of [...ships]) {
+      sh.t += lastDt * 1.4
+      let left = sh.t, i = 0
+      while (i < sh.seg.length && left > sh.seg[i]) { left -= sh.seg[i]; i++ }
+      if (i >= sh.seg.length) { scene.remove(sh.c); ships.splice(ships.indexOf(sh), 1); continue }
+      const a = v3(sh.pts[i]), b = v3(sh.pts[i + 1]), d = a.lerp(b, left / sh.seg[i]).normalize()
+      sh.c.position.copy(d).multiplyScalar(R + 0.07)
+      sh.c.quaternion.setFromUnitVectors(Y, d)
+    }
+    // the helper pet trots after you
+    if (g.pet !== petKey) { petKey = g.pet; if (pet) scene.remove(pet); pet = null; if (g.pet) { const P = MINE.PETS.find(x => x.id === g.pet); pet = petModel(P.id, P.color); scene.add(pet); petD = W.n.clone() } }
+    if (pet) {
+      const target = W.n.clone().addScaledVector(W.look, -0.45 / R).addScaledVector(new THREE.Vector3().crossVectors(W.look, W.n), 0.25 / R).normalize()
+      const gap = petD.angleTo(target) * R
+      const moved = gap > 0.12
+      if (moved) petD.lerp(target, Math.min(1, lastDt * 4)).normalize()
+      const face = W.n.clone().sub(petD).projectOnPlane(petD)
+      pet.position.copy(petD).multiplyScalar(R + (moved ? Math.abs(Math.sin(T * 14)) * 0.05 : 0))
+      if (face.lengthSq() > 1e-8) pet.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3().crossVectors(petD, face.normalize()), petD, face))
+    }
+  }
+  // things the rules did on their own (robots, belts)
+  function simEvents(g, evs) {
+    const L = MINE.layout(g.seed)
+    for (const e of evs) {
+      if (e.type === 'botMine') { const o = nodeObjs.get(e.node); if (o) o.userData.shake = 0.2 }
+      if (e.type === 'belt' && g.belts) {
+        const ids = MINE.chainHome(g, e.from), pts = ids.map(i => L.places[i].c)
+        pts.push(L.homePads.chest)
+        const seg = []; for (let i = 0; i + 1 < pts.length; i++) seg.push(v3(pts[i]).angleTo(v3(pts[i + 1])) * R)
+        e.items.slice(0, 5).forEach((r, k) => { const c = new THREE.Mesh(cubeGeo, cubeMat(r)); c.scale.setScalar(1.5); scene.add(c); ships.push({ c, pts, seg, t: -k * 0.25 }) })
+      }
     }
   }
   function flyCube(res, from, to) {
@@ -259,8 +418,8 @@ export function createWorld(canvas, { getGame, onEvent }) {
     W.why = null
     const turn = (keys.KeyA || keys.ArrowLeft ? 1 : 0) - (keys.KeyD || keys.ArrowRight ? 1 : 0)
     const fw = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0)
-    if (turn) W.f.applyAxisAngle(W.n, turn * dt * 2.6)
-    const moving = fw !== 0
+    if (turn && !W.ride) W.f.applyAxisAngle(W.n, turn * dt * 2.6)
+    const moving = fw !== 0 && !W.ride
     if (moving) {
       const sp = (fw > 0 ? 2.0 : 1.3) * fw * dt / R
       const right = new THREE.Vector3().crossVectors(W.f, W.n)
@@ -269,33 +428,41 @@ export function createWorld(canvas, { getGame, onEvent }) {
       if (!tryMove(W.f, 1) && !tryMove(W.f.clone().add(right).normalize(), 0.7) && !tryMove(W.f.clone().sub(right).normalize(), 0.7)) W.why = 'edge'
       W.step += dt * 12
     }
-    W.f.projectOnPlane(W.n).normalize()
+    W.f.projectOnPlane(W.n)
+    if (W.f.lengthSq() < 1e-8) W.f.set(1, 0, 0).projectOnPlane(W.n)
+    W.f.normalize()
     W.vh -= dt * 5; W.h = Math.max(0, W.h + W.vh * dt); if (W.h <= 0) W.vh = 0
     const nW = W.n.clone(), foot = nW.clone().multiplyScalar(R + W.h)
+    if (W.ride) nW.copy(W.n)
     const back = () => astro.localToWorld(new THREE.Vector3(0, 0.1 + Math.min(15, MINE.bagCount(g) / 2) * 0.034, -0.085))
     // standing on a pad? pay it bit by bit
     W.pad = null
     for (const pad of MINE.pads(g)) if (ang(pad.d) < 0.36) { W.pad = pad; break }
     W.padT -= dt
-    if (W.pad && !moving && W.padT <= 0) {
-      const evs = []
-      const r = MINE.deposit(g, W.pad, evs)
-      if (r) {
-        W.padT = 0.07
-        const o = padObjs.get(W.pad.id)
-        flyCube(r, back(), o ? o.position.clone() : foot.clone())
-        onEvent?.({ type: 'pay' })
-        for (const e of evs) onEvent?.(e)
-      } else W.padT = 0.3
+    if (W.pad && !moving && W.padT <= 0 && !W.ride) {
+      const evs = [], pad = W.pad, o = padObjs.get(pad.id), at = o ? o.position.clone() : foot.clone()
+      const built = pad.kind === 'fac' && g.fac[pad.fac]
+      let r = null
+      if (pad.kind === 'sell') { r = MINE.sellOne(g); if (r) { flyCube(r, back(), at); onEvent?.({ type: 'sell' }) } }
+      else if (pad.kind === 'chest') { r = MINE.takeOne(g); if (r) { flyCube(r, at.clone().addScaledVector(nW, 0.3), back); onEvent?.({ type: 'pay' }) } }
+      else if (built) { const x = MINE.facStep(g, pad.fac); r = x?.res; if (x) { if (x.dir === 'in') flyCube(x.res, back(), at); else flyCube(x.res, at.clone().addScaledVector(nW, 0.3), back); onEvent?.({ type: 'pay' }) } }
+      else if (pad.kind !== 'shop' && pad.kind !== 'cart') { r = MINE.deposit(g, pad, evs); if (r) { flyCube(r, back(), at); onEvent?.({ type: 'pay' }) } }
+      for (const e of evs) onEvent?.(e)
+      W.padT = r ? 0.07 : 0.3
     }
     // mining: swing at the closest thing in reach
     W.target = null
-    let best = null, bd = 0.6
-    if (!W.pad) for (const nd of L.nodes) {
+    // the block magnet reaches farther and mines several things at once
+    const reach = 0.6 + g.magnet * 0.45, many = 1 + g.magnet
+    const near = []
+    if (!W.pad && !W.ride) for (const nd of L.nodes) {
       if (!g.open.includes(nd.place) || !MINE.alive(g, nd)) continue
       const d = ang(nd.d)
-      if (d < bd) { bd = d; best = nd }
+      if (d < reach) near.push([d, nd])
     }
+    near.sort((a, b) => a[0] - b[0])
+    const best = near[0]?.[1] || null
+    W.targets = near.slice(1, many).map(x => x[1]).filter(nd => g.tool + 1 >= MINE.RES[nd.kind].tool)
     W.look.lerp(W.f, Math.min(1, dt * 10))
     if (best) {
       W.target = best
@@ -309,9 +476,10 @@ export function createWorld(canvas, { getGame, onEvent }) {
         W.swingT += dt
         if (W.swingT >= MINE.swingTime(g)) {
           W.swingT = 0
-          const r = MINE.swing(g, best)
-          if (r.ok) {
-            const o = nodeObjs.get(best.id)
+          for (const nd of [best, ...W.targets]) {
+            const r = MINE.swing(g, nd)
+            if (!r.ok) continue
+            const o = nodeObjs.get(nd.id)
             if (o) { o.userData.shake = 0.2; flyCube(r.got, o.position.clone().addScaledVector(nW, 0.25), back) }
             onEvent?.({ type: 'mine', ...r })
           }
@@ -319,6 +487,34 @@ export function createWorld(canvas, { getGame, onEvent }) {
       }
     } else W.swingT = Math.min(W.swingT, 0.2)
     W.look.projectOnPlane(W.n).normalize()
+    // magnet beams to the extra things you're mining
+    while (beams.length < 3) { const b = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 1, 5, 1, true), glow(0x7ad8ff, 0.6)); b.visible = false; scene.add(b); beams.push(b) }
+    beams.forEach((b, i) => {
+      const nd = W.target && !W.why ? W.targets[i] : null
+      b.visible = !!nd
+      if (!nd) return
+      const a = foot.clone().addScaledVector(nW, 0.3), c = v3(nd.d).multiplyScalar(R + 0.2)
+      b.position.copy(a).lerp(c, 0.5); b.scale.set(1, a.distanceTo(c), 1); b.quaternion.setFromUnitVectors(Y, c.clone().sub(a).normalize())
+      b.material.opacity = 0.35 + Math.sin(T * 20 + i) * 0.25
+    })
+    // riding a mine cart
+    cart.visible = !!W.ride
+    if (W.ride) {
+      const rd = W.ride
+      rd.t += dt * 3.2
+      let left = rd.t, i = 0
+      while (i < rd.seg.length && left > rd.seg[i]) { left -= rd.seg[i]; i++ }
+      if (i >= rd.seg.length) { const end = v3(rd.pts[rd.pts.length - 1]); W.n.copy(end); W.ride = null; onEvent?.({ type: 'arrive', place: rd.to }) }
+      else {
+        const a = v3(rd.pts[i]), b = v3(rd.pts[i + 1])
+        W.n.copy(a.clone().lerp(b, left / rd.seg[i]).normalize())
+        W.f.copy(b.clone().sub(W.n).projectOnPlane(W.n).normalize()); W.look.copy(W.f)
+      }
+      const d = W.n.clone()
+      cart.position.copy(d).multiplyScalar(R)
+      cart.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3().crossVectors(d, W.f), d, W.f))
+      foot.copy(d).multiplyScalar(R + 0.12)
+    }
     // the astronaut
     astro.position.copy(foot)
     astro.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3().crossVectors(nW, W.look), nW, W.look))
@@ -352,6 +548,11 @@ export function createWorld(canvas, { getGame, onEvent }) {
   // a hint about what's right here
   function nearby() {
     const g = getGame()
+    if (W.ride) return '🛒 Wheee!'
+    if (W.pad?.kind === 'sell') return MINE.bagCount(g) ? '💰 Selling your stuff for space coins…' : '💰 Bring blocks here to sell them for space coins!'
+    if (W.pad?.kind === 'chest') return MINE.chestCount(g) ? (MINE.bagCount(g) >= MINE.bagCap(g) ? '📦 Your backpack is full!' : '📦 Taking stuff out of storage…') : '📦 Storage is empty. Robot helpers put what they mine in here!'
+    if (W.pad?.kind === 'shop' || W.pad?.kind === 'cart') return null
+    if (W.pad?.kind === 'fac' && g.fac[W.pad.fac]) { const F = MINE.FACTORIES[W.pad.fac]; return `${F.emoji} ${F.name}: bring ${Object.keys(F.makes).map(r => MINE.RES[r].emoji + ' ' + MINE.RES[r].name).join(', ')} and it makes ${[...new Set(Object.values(F.makes))].map(r => MINE.RES[r].emoji + ' ' + MINE.RES[r].name).join(', ')}! Made things sell for more.` }
     if (W.pad) {
       const cost = MINE.padCost(g, W.pad), paid = MINE.padPaid(g, W.pad)
       const need = Object.entries(cost).filter(([r, n]) => (paid[r] || 0) < n && !(g.bag[r] > 0))
@@ -364,9 +565,18 @@ export function createWorld(canvas, { getGame, onEvent }) {
     return null
   }
   return {
-    render, nearby,
+    render, nearby, simEvents: (evs) => simEvents(getGame(), evs),
+    // hop in a mine cart
+    ride(to) {
+      const g = getGame(), L = MINE.layout(g.seed), from = MINE.placeOf(g, [W.n.x, W.n.y, W.n.z]).id
+      const pts = [[W.n.x, W.n.y, W.n.z], ...MINE.cartRoute(g, from, to)]
+      if (to === L.home) pts.push(L.start)
+      const seg = []; for (let i = 0; i + 1 < pts.length; i++) seg.push(Math.max(0.001, v3(pts[i]).angleTo(v3(pts[i + 1])) * R))
+      W.ride = { pts, seg, t: 0, to }
+    },
     placeName() { const g = getGame(), d = [W.n.x, W.n.y, W.n.z], pl = MINE.placeOf(g, d); return pl && MINE.dot(d, pl.c) > Math.cos(pl.r) && g.open.includes(pl.id) ? pl.name : 'on the path' },
     walkState: () => W,
+    debug: { scene, cam, astro },
     dispose() {
       window.removeEventListener('keydown', kd); window.removeEventListener('keyup', ku); window.removeEventListener('resize', resize)
       canvas.removeEventListener('pointerdown', pd); window.removeEventListener('pointermove', pm); window.removeEventListener('pointerup', pu)

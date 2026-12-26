@@ -13,8 +13,9 @@ import { earn } from '../../hub/coins.js'
 import { pkey } from '../../hub/profiles.js'
 
 const SAVE = 'planet-pet-v2'
-const loadGame = () => { try { const g = JSON.parse(localStorage.getItem(pkey(SAVE))); return g && g.v === 2 ? g : null } catch { return null } }
-const storeGame = (g) => { try { localStorage.setItem(pkey(SAVE), JSON.stringify(g)) } catch { /* no storage */ } }
+const loadGame = () => { try { const g = JSON.parse(localStorage.getItem(pkey(SAVE))); return g && g.v === 2 ? MINE.ensure(g) : null } catch { return null } }
+// robots are remade when you come back, so they aren't saved
+const storeGame = (g) => { try { localStorage.setItem(pkey(SAVE), JSON.stringify(g, (k, v) => (k === '_bots' ? undefined : v))) } catch { /* no storage */ } }
 const NAMES = ['Pip', 'Bloop', 'Zorbo', 'Mimi', 'Gloop', 'Twinkle', 'Rocky', 'Squish', 'Nova', 'Bubbles']
 
 export default function PlanetPet() {
@@ -50,6 +51,8 @@ function Play({ start, onNew }) {
   const [near, setNear] = useState(null)
   const [toast, setToast] = useState(null)
   const [done, setDone] = useState(false)
+  const W = useRef(null)
+  const [, bump] = useState(0)
   const say = (txt) => { const id = Math.random(); setToast({ txt, id }); setTimeout(() => setToast(t => (t?.id === id ? null : t)), 2800) }
   useEffect(() => {
     const cv = document.createElement('canvas')
@@ -61,6 +64,9 @@ function Play({ start, onNew }) {
         const g = G.current
         if (e.type === 'mine') sfx.mine()
         else if (e.type === 'pay') sfx.pay()
+        else if (e.type === 'sell') sfx.coin()
+        else if (e.type === 'built') { sfx.upgrade(); say(`${MINE.FACTORIES[e.fac].emoji} You built a ${MINE.FACTORIES[e.fac].name}! Bring it stuff to make things.`); storeGame(g) }
+        else if (e.type === 'arrive') sfx.pay()
         else if (e.type === 'place') {
           sfx.land()
           say(`🗺️ You unlocked ${MINE.layout(g.seed).places[e.place].name}!`)
@@ -77,6 +83,7 @@ function Play({ start, onNew }) {
         }
       },
     })
+    W.current = w
     let raf = 0, last = performance.now(), hudT = 0, saveT = 0, alive = true
     const frame = (now) => {
       if (!alive) return
@@ -84,7 +91,8 @@ function Play({ start, onNew }) {
       let dt = (now - last) / 1000; last = now
       if (!(dt >= 0)) dt = 0
       dt = Math.min(dt, 0.1)
-      MINE.tick(G.current, dt)
+      const evs = MINE.tick(G.current, dt)
+      if (evs.length) w.simEvents(evs)
       w.render(dt)
       hudT -= dt
       if (hudT <= 0) { hudT = 0.15; setHud(snap(G.current, w)); setNear(w.nearby()) }
@@ -113,10 +121,12 @@ function Play({ start, onNew }) {
             {Object.entries(MINE.RES).filter(([k]) => hud.bag[k] > 0).map(([k, R]) => <span key={k}>{R.emoji} {hud.bag[k]}</span>)}
             {!hud.count && <small>empty</small>}
           </div>
-          <div className={styles.bag}><span>⛏️ {MINE.TOOLS[hud.tool].name}</span></div>
+          <div className={styles.bag}><span>🪙 {hud.coins}</span><span>📦 {hud.chest}</span>{hud.robots > 0 && <span>🤖 ×{hud.robots}</span>}<span>⛏️ {MINE.TOOLS[hud.tool].name}</span></div>
           <span className={styles.hint}><kbd>W</kbd><kbd>S</kbd> walk · <kbd>A</kbd><kbd>D</kbd> turn (or drag the mouse) · <kbd>Space</kbd> jump · stop on a glowing pad to spend your stuff</span>
         </div>
       </div>
+      {hud.pad === 'shop' && <Shop g={G.current} onBuy={(id, pet) => { const r = MINE.buy(G.current, id, pet); if (r.ok) { sfx.upgrade(); say({ robot: '🤖 A new robot helper is ready to work!', magnet: '🧲 Your block magnet got stronger!', pet: '🐾 Your helper pet is here!', belts: '➡️ Conveyor belts are running along your paths!', carts: '🛒 Mine carts are ready! Find the cart stops.' }[id]); storeGame(G.current) } else { sfx.nope?.(); if (r.why === 'coins') say(`🪙 You need ${r.cost} space coins. Sell some blocks!`) } bump(x => x + 1) }} />}
+      {hud.pad === 'cart' && <Carts g={G.current} here={hud.padPlace} onRide={(to) => W.current?.ride(to)} />}
       <Link to="/" className={styles.home}>← GameHub</Link>
       {done && (
         <div className={styles.over}>
@@ -133,9 +143,45 @@ function Play({ start, onNew }) {
   )
 }
 
+function Shop({ g, onBuy }) {
+  return (
+    <div className={styles.shop}>
+      <h3>🤖 Helper Shop <small>🪙 {g.coins} space coins</small></h3>
+      <div className={styles.shopRow}>
+        {MINE.SHOP.map(it => {
+          const have = it.have(g), cost = it.cost(g)
+          if (it.id === 'pet' && g.pet) return (
+            <div key={it.id} className={styles.shopItem}><b>{MINE.PETS.find(p => p.id === g.pet).emoji}</b><span>Your pet</span><small>Pick a different one (free):</small>
+              <div className={styles.petRow}>{MINE.PETS.map(p => <button key={p.id} className={p.id === g.pet ? styles.on : ''} onClick={() => onBuy('pet', p.id)}>{p.emoji}</button>)}</div></div>
+          )
+          return (
+            <button key={it.id} className={styles.shopItem} disabled={have || g.coins < cost} onClick={() => onBuy(it.id)}>
+              <b>{it.emoji}</b><span>{it.name}</span><small>{it.desc}</small>
+              <i>{have ? '✓ got it' : `🪙 ${cost}`}{it.count(g) && !have ? ` · ${it.count(g)}` : ''}</i>
+            </button>
+          )
+        })}
+      </div>
+    </div>
+  )
+}
+function Carts({ g, here, onRide }) {
+  const L = MINE.layout(g.seed)
+  if (here !== L.home) return <div className={styles.shop}><button className={styles.big} onClick={() => onRide(L.home)}>🛒 Ride home!</button></div>
+  return (
+    <div className={styles.shop}>
+      <h3>🛒 Where to?</h3>
+      <div className={styles.shopRow}>{g.open.filter(i => i !== L.home).map(i => <button key={i} className={styles.cartBtn} onClick={() => onRide(i)}>{L.places[i].name}</button>)}</div>
+      {g.open.length === 1 && <small>Unlock some places first!</small>}
+    </div>
+  )
+}
+
 function snap(g, w) {
   const W = MINE.layout(g.seed)
+  const pad = w.walkState().pad
   return {
+    coins: g.coins, chest: MINE.chestCount(g), robots: g.robots, pad: !w.walkState().ride && pad && (pad.kind === 'shop' || pad.kind === 'cart') ? pad.kind : null, padPlace: pad?.place,
     name: g.name, bag: { ...g.bag }, count: MINE.bagCount(g), cap: MINE.bagCap(g), tool: g.tool, open: g.open.length, total: W.places.length, mined: g.mined,
     place: w.placeName(),
   }
