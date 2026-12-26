@@ -8,6 +8,7 @@ import { pkey } from './profiles.js'
 import { dayKey } from './playStats.js'
 
 export const HUB_SECRETS = [
+  { id: 'island', name: 'The Secret Island', hint: 'In the island world, one of the spooky islands has a dark portal that isn\'t on the map…' },
   { id: '123secret', name: 'The secret games', hint: 'Type 1, 2, 3 and then a word that means "hidden"… anywhere on this page.' },
   { id: 'logo', name: 'The logo door', hint: 'The big GameHub logo at the top is a door. Click it!' },
   { id: 'konami', name: 'The famous code', hint: 'The most famous cheat code ever works here: ↑ ↑ ↓ ↓ ← → ← → B A' },

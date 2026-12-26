@@ -43,6 +43,21 @@ const TUNES = {
   daylight: { bpm: 112, lead: 'triangle', bass: 'triangle', chords: [[60, 'maj'], [67, 'maj'], [57, 'min'], [65, 'maj']], pattern: [0, 1, 2, 1, 3, 2, 1, 2] },
   arcade: { bpm: 132, lead: 'square', bass: 'square', chords: [[57, 'min'], [53, 'maj'], [60, 'maj'], [55, 'maj']], pattern: [0, 2, 3, 2, 1, 2, 3, 1] },
   spooky: { bpm: 72, lead: 'sine', bass: 'sawtooth', chords: [[57, 'min'], [53, 'maj'], [52, '7'], [57, 'min']], pattern: [0, -1, 2, -1, 1, 3, -1, 2] },
+  // the island world: every island has its own tune
+  isle_home: { bpm: 108, lead: 'triangle', bass: 'triangle', chords: [[60, 'maj'], [65, 'maj'], [67, 'maj'], [60, 'maj']], pattern: [0, 2, 1, 2, 3, 2, 1, 2] },
+  isle_neon: { bpm: 128, lead: 'square', bass: 'square', chords: [[57, 'min'], [53, 'maj'], [60, 'maj'], [55, 'maj']], pattern: [0, 2, 3, 2, 1, 2, 3, 1], tick: true },
+  isle_jungle: { bpm: 116, lead: 'triangle', bass: 'sine', chords: [[62, 'min'], [67, 'maj'], [60, 'maj'], [62, 'min']], pattern: [0, -1, 1, 2, -1, 1, 3, -1] },
+  isle_castle: { bpm: 96, lead: 'triangle', bass: 'triangle', chords: [[62, 'min'], [58, 'maj'], [60, 'maj'], [57, 'min']], pattern: [0, 1, 2, 3, 2, 1, 0, 1] },
+  isle_space: { bpm: 80, lead: 'sine', bass: 'sine', chords: [[60, 'maj7'], [62, 'm7'], [57, 'm7'], [65, 'maj7']], pattern: [0, 3, 2, -1, 1, 3, -1, 2] },
+  isle_haunted: { bpm: 70, lead: 'sine', bass: 'sawtooth', chords: [[57, 'min'], [53, 'maj'], [52, '7'], [57, 'min']], pattern: [0, -1, 2, -1, 1, 3, -1, 2], ghost: true },
+  isle_sea: { bpm: 88, lead: 'sine', bass: 'sine', chords: [[65, 'maj7'], [64, 'm7'], [62, 'm7'], [60, 'maj7']], pattern: [0, 2, 3, 2, 1, -1, 2, -1] },
+  isle_candy: { bpm: 140, lead: 'square', bass: 'triangle', chords: [[60, 'maj'], [57, 'min'], [65, 'maj'], [67, 'maj']], pattern: [0, 1, 2, 3, 2, 1, 2, 3] },
+  isle_volcano: { bpm: 120, lead: 'sawtooth', bass: 'sawtooth', chords: [[52, 'min'], [48, 'maj'], [50, 'maj'], [47, '7']], pattern: [0, 0, 2, 0, 3, 0, 2, 1], tick: true },
+  isle_pirate: { bpm: 126, lead: 'triangle', bass: 'triangle', chords: [[62, 'min'], [60, 'maj'], [58, 'maj'], [57, '7']], pattern: [0, 2, 1, 2, 0, 2, 3, 2] },
+  isle_dino: { bpm: 100, lead: 'triangle', bass: 'sawtooth', chords: [[55, 'maj'], [53, 'maj'], [48, 'maj'], [55, 'maj']], pattern: [0, -1, 0, 2, -1, 1, 0, -1] },
+  isle_ice: { bpm: 92, lead: 'sine', bass: 'triangle', chords: [[64, 'min'], [60, 'maj7'], [67, 'maj'], [62, 'maj']], pattern: [3, 2, 1, 0, 1, 2, 3, -1] },
+  isle_sky: { bpm: 84, lead: 'sine', bass: 'sine', chords: [[65, 'maj7'], [67, 'maj'], [64, 'm7'], [69, 'm7']], pattern: [0, 1, 2, 3, 2, 3, 1, 2] },
+  isle_secret: { bpm: 66, lead: 'sine', bass: 'sine', chords: [[61, 'm7'], [57, 'maj7'], [59, 'maj'], [56, '7']], pattern: [0, -1, 3, -1, 2, -1, 1, -1], ghost: true },
 }
 const SHAPES = { maj: [0, 4, 7, 12], min: [0, 3, 7, 12], maj7: [0, 4, 7, 11], m7: [0, 3, 7, 10], '7': [0, 4, 7, 10] }
 
@@ -67,8 +82,8 @@ export function startMusic(theme, speed = 1) {
       const p = tune.pattern[i % 8]
       if (p >= 0) note(c, out, { type: tune.lead, freq: midi(root + 12 + SHAPES[shape][p]), at: t, dur: step * 1.8, peak: 0.25 })
       if (i % 8 === 0) note(c, out, { type: tune.bass, freq: midi(root - 12), at: t, dur: step * 7.5, peak: tune.bass === 'sawtooth' ? 0.12 : 0.3 })
-      if (theme === 'spooky' && i % 32 === 28) note(c, out, { type: 'sine', freq: midi(root + 24), glide: midi(root + 19), at: t, dur: step * 6, peak: 0.12 })
-      if (theme === 'arcade' && i % 2 === 1) note(c, out, { type: 'square', freq: 90, glide: 40, at: t, dur: 0.05, peak: 0.15 })
+      if ((theme === 'spooky' || tune.ghost) && i % 32 === 28) note(c, out, { type: 'sine', freq: midi(root + 24), glide: midi(root + 19), at: t, dur: step * 6, peak: 0.12 })
+      if ((theme === 'arcade' || tune.tick) && i % 2 === 1) note(c, out, { type: 'square', freq: 90, glide: 40, at: t, dur: 0.05, peak: 0.15 })
       t += step
       i++
     }

@@ -30,6 +30,8 @@ import { Floaters, SeasonBanner, Ghost, CoinChip, ShopDialog, BadgeBook, PlayerC
 import { PhotoStrip, PhotoViewer, MapDialog, IdeaBox, IdeaCard, MakerDialog, MiniGameCard, NEW_MINI } from '../hub/Creations.jsx'
 import { UNLOCK_ALL } from '../shared/devUnlock.js'
 import GlitchText from '../hub/GlitchText.jsx'
+import HubWorld, { Postcards } from '../hub/world/HubWorld.jsx'
+import worldStyles from '../hub/world/HubWorld.module.css'
 
 // Some games' names and descriptions won't hold still (glitch: true)
 const nameOf = (g) => (g.glitch ? <GlitchText text={g.title} /> : g.title)
@@ -822,6 +824,11 @@ function HomeForPlayer({ profiles, refreshProfiles }) {
   const season = useMemo(() => specialDay(profiles), [profiles])
   const searchRef = useRef(null)
   const [theme, setTheme] = useState(loadTheme)
+  // the island world is the home page; the old list is one button away
+  const [view, setViewS] = useState(() => { try { return localStorage.getItem(pkey('hub-view')) || 'world' } catch { return 'world' } })
+  function setView(v) { setViewS(v); try { localStorage.setItem(pkey('hub-view'), v) } catch { /* storage unavailable */ } }
+  const [worldTune, setWorldTune] = useState('home')
+  const [panel, setPanel] = useState(null)
   function pickTheme(t) {
     setTheme(t)
     sfx('click')
@@ -927,9 +934,9 @@ function HomeForPlayer({ profiles, refreshProfiles }) {
   }
   useEffect(() => {
     if (!sound.music) { stopMusic(); return }
-    startMusic(theme, fx.disco ? 1.5 : 1)
+    startMusic(view === 'world' ? 'isle_' + worldTune : theme, fx.disco ? 1.5 : 1)
     return () => stopMusic()
-  }, [sound.music, theme, fx.disco])
+  }, [sound.music, theme, fx.disco, view, worldTune])
   useEffect(() => {
     // Saved "music on" from last time can't start until the first click on the page.
     const onFirst = () => { unlockAudio(); window.removeEventListener('pointerdown', onFirst) }
@@ -1145,134 +1152,13 @@ function HomeForPlayer({ profiles, refreshProfiles }) {
     frame: wallet.frame ? extras['frame_' + wallet.frame.split(':')[1]] : '',
   })
 
-  const pageClass = [styles.page, fx.disco && styles.disco, fx.gravity && styles.gravity, fx.flip && styles.flip, fools && funStyles.foolsPage].filter(Boolean).join(' ')
-
-  return (
-    <div className={pageClass} data-theme={themeCfg ? 'custom' : themeId} data-pattern={themeCfg?.pattern} style={themeCfg ? themeVars(themeCfg) : undefined}>
-      <div className={styles.backdrop} aria-hidden="true">
-        <span className={styles.blobA} />
-        <span className={styles.blobB} />
-        <span className={styles.blobC} />
-        <span className={styles.bats}>
-          {[0, 1, 2, 3].map(k => <span key={k} className={styles.bat} style={{ top: `${12 + k * 21}%`, animationDelay: `${-k * 4.7}s`, animationDuration: `${16 + k * 3}s` }}>🦇</span>)}
-        </span>
-        {themeCfg?.floaters?.length > 0 && <Floaters items={themeCfg.floaters} mode="fly" count={6} />}
-        {season && <Floaters items={season.floaters} mode={season.mode} count={10} />}
-        {fx.disco && <span className={styles.discoLights} />}
-      </div>
-
-      <a href={SUGGESTION_BOX_URL} target="_blank" rel="noopener noreferrer" className={styles.suggestionBar}>
-        <span className={styles.suggestionEmoji}>📮</span>
-        Found a bug or have an idea? Drop an anonymous suggestion →
-      </a>
-
-      <header className={styles.header}>
-        {fx.disco && <div className={styles.discoBall} aria-hidden="true">🪩</div>}
-        <h1>
-          <Link to="/kaboom-corral" className={styles.logo} onClick={() => foundSecret('logo')}>GameHub</Link>
-        </h1>
-        <p className={styles.tagline}>Pick a game. Play smart.</p>
-        {season?.banner && <SeasonBanner text={season.banner} birthday={season.id === 'birthday'} />}
-        <div className={styles.stats}>
-          <button className={styles.statChip} onClick={clickGamesChip}>🎮 {total} games</button>
-          <span>🗂️ {CATEGORIES.length} categories</span>
-          <span>🆓 no accounts, no ads</span>
-        </div>
-        <div className={styles.actions}>
-          <ProfileChip profile={profile} onClick={() => { sfx('click'); setModal({ kind: 'card', pid }) }} />
-          <CoinChip key={coinBump} balance={wallet.balance} bump={coinBump > 0} onClick={() => { sfx('click'); setModal({ kind: 'shop' }) }} />
-          <button className={styles.surpriseBtn} onClick={() => { unlockAudio(); setModal({ kind: 'surprise' }) }}>🎲 Surprise me!</button>
-        </div>
-        <div className={styles.actions} style={{ marginTop: '0.6rem' }}>
-          <button className={styles.iconBtn + ' ' + styles.iconOn} onClick={() => { sfx('click'); setModal({ kind: 'badges' }) }}>🏅<span className={styles.iconLabel}>Badges {Object.keys(badges).length}/{BADGES.length}</span></button>
-          <button className={styles.iconBtn + ' ' + styles.iconOn} onClick={() => { sfx('click'); setModal({ kind: 'shop' }) }}>🛍️<span className={styles.iconLabel}>Shop</span></button>
-          <button className={styles.iconBtn + ' ' + styles.iconOn} onClick={() => { sfx('click'); setModal({ kind: 'cameos' }) }}>📸<span className={styles.iconLabel}>Cameos {Object.keys(loadCameos()).length}/{CAMEOS.length}</span></button>
-          {map.started && <button className={styles.iconBtn + ' ' + styles.iconOn} onClick={() => { sfx('click'); setModal({ kind: 'map' }) }}>🗺️<span className={styles.iconLabel}>Map {map.solved ? '✓' : `${map.found}/${PIECES.length}`}</span></button>}
-          <button className={`${styles.iconBtn} ${sound.music ? styles.iconOn : ''}`} onClick={() => changeSound({ ...sound, music: !sound.music })} aria-pressed={sound.music} title={sound.music ? 'Turn music off' : 'Turn music on'}>
-            🎵<span className={styles.iconLabel}>{sound.music ? 'Music on' : 'Music off'}</span>
-          </button>
-          <button className={`${styles.iconBtn} ${sound.sfx ? styles.iconOn : ''}`} onClick={() => changeSound({ ...sound, sfx: !sound.sfx })} aria-pressed={sound.sfx} title={sound.sfx ? 'Mute click sounds' : 'Turn click sounds on'}>
-            {sound.sfx ? '🔊' : '🔇'}<span className={styles.iconLabel}>Sounds</span>
-          </button>
-        </div>
-        <div className={styles.themes} role="radiogroup" aria-label="Theme">
-          {[...THEMES, ...ownedThemes.map(id => ({ id, label: PRESETS[id].name })), ...(custom ? [{ id: 'custom', label: custom.name || '🎨 Mine' }] : [])].map(t => (
-            <button key={t.id} role="radio" aria-checked={themeId === t.id} className={`${styles.themeBtn} ${themeId === t.id ? styles.themeOn : ''}`} onClick={() => pickTheme(t.id)}>
-              {t.label}
-            </button>
-          ))}
-          <button className={styles.themeBtn} onClick={() => { sfx('click'); setPreview(custom || DEFAULT_CUSTOM); setModal({ kind: 'studio' }) }} title="Make your own theme">✏️ Make one</button>
-        </div>
-      </header>
-
-      <div className={styles.toolbar}>
-        <label className={styles.search}>
-          <span className={styles.searchIcon}>🔍</span>
-          <input
-            ref={searchRef}
-            value={query}
-            onChange={e => setQuery(e.target.value)}
-            placeholder="Search games…"
-            aria-label="Search games"
-          />
-          {query ? <button className={styles.clear} onClick={() => setQuery('')} aria-label="Clear search">✕</button> : <kbd className={styles.kbd}>/</kbd>}
-        </label>
-        {!filtering && (
-          <div className={styles.pills}>
-            {['All', ...sections.map(sec => sec.name)].map(name => (
-              <button
-                key={name}
-                className={`${styles.pill} ${filter === name ? styles.pillOn : ''}`}
-                style={{ '--h': CATEGORY_STYLE[name]?.hue ?? 255 }}
-                onClick={() => { sfx('click'); setFilter(name) }}
-              >
-                {name === 'All' ? '✨ All' : `${CATEGORY_STYLE[name]?.icon ?? '🎮'} ${name}`}
-              </button>
-            ))}
-          </div>
-        )}
-        <div className={styles.tagRow}>
-          {TAGS.map(t => (
-            <button key={t.id} className={`${styles.tagChip} ${tags.includes(t.id) ? styles.tagOn : ''}`} style={{ '--h': t.hue }} onClick={() => toggleTag(t.id)} aria-pressed={tags.includes(t.id)}>
-              {t.label}
-            </button>
-          ))}
-          {tags.length > 0 && <button className={styles.tagClear} onClick={() => setTags([])}>✕ clear</button>}
-        </div>
-      </div>
-
-      <main className={styles.main}>
-        {fx.gravity && (
-          <button className={styles.putBack} onClick={() => { setFx(f => ({ ...f, gravity: false })); sfx('win') }}>🪂 Put everything back</button>
-        )}
-        {results ? (
-          <section className={styles.section}>
-            <h2 className={styles.sectionTitle}>
-              <span>
-                {q ? `🔍 ${results.length} result${results.length === 1 ? '' : 's'} for “${query.trim()}”` : `🏷️ ${results.length} game${results.length === 1 ? '' : 's'}`}
-                {tags.length > 0 && q ? ' with those tags' : ''}
-              </span>
-            </h2>
-            {results.length ? (
-              <div className={styles.grid}>
-                {results.map(game => <GameCard key={game.id} {...cardProps(game)} />)}
-              </div>
-            ) : (
-              <div className={styles.empty}>
-                <span>🤷</span>
-                <p>No games match that. Try a different word, or fewer tags?</p>
-              </div>
-            )}
-          </section>
-        ) : (
-          <>
-            {filter === 'All' && (
+  // ── pieces of the home page (the list view shows them all; island buildings show one each) ──
+  const bossEl = <BossCard onReward={list => { grant(list); setConfetti(n => n + 1) }} />
+  const mysteryEl = <MysteryCard games={pool} catalog={catalog} onPlay={played} />
+  const dailyEl = (
               <DailyCard today={daily.today} progress={progress} streak={dailyStreak} hint={hint} gameLink={dailyGame} celebrate={dailyPop} />
-            )}
-            {filter === 'All' && <BossCard onReward={list => { grant(list); setConfetti(n => n + 1) }} />}
-            {filter === 'All' && <MysteryCard games={pool} catalog={catalog} onPlay={played} />}
-
-            {filter === 'All' && gotw.game && (
+  )
+  const gotwEl = (gotw.game) && (
               <div className={styles.gotw} style={{ '--h': hueFor(gotw.game, gotw.game.category) }} data-fall>
                 <Link to={gotw.game.path} className={styles.gotwMain} onClick={() => played(gotw.game)}>
                   <span className={styles.featuredBadge}>🏅 Game of the Week{gotw.votes ? ` · ${gotw.votes} vote${gotw.votes > 1 ? 's' : ''}` : ''}</span>
@@ -1287,65 +1173,30 @@ function HomeForPlayer({ profiles, refreshProfiles }) {
                   🗳️ Vote for next week{votes[week + 1]?.[pid] && catalog[votes[week + 1][pid]] ? ` (you picked ${catalog[votes[week + 1][pid]].emoji})` : ''}
                 </button>
               </div>
-            )}
-
-            {filter === 'All' && (
-              <Link to="/school-prep" className={styles.featured} data-fall>
-                <span className={styles.featuredBadge}>⭐ Featured</span>
-                <span className={styles.featuredEmoji}>🎓</span>
-                <span className={styles.featuredBody}>
-                  <span className={styles.featuredTitle}>School Prep</span>
-                  <span className={styles.featuredDesc}>Timed RWA entrance-exam practice rounds in Math, English &amp; Français — nothing's marked until you submit.</span>
-                </span>
-                <span className={styles.featuredPlay}>Practice →</span>
-              </Link>
-            )}
-
-            {filter === 'All' && favGames.length > 0 && (
+  )
+  const favsEl = (favGames.length > 0) && (
               <section className={styles.section}>
                 <h2 className={styles.sectionTitle}><span>❤️ {profile.name}’s Favorites</span><span className={styles.count}>{favGames.length}</span></h2>
                 <div className={styles.recentRow}>
                   {favGames.map(game => <MiniTile key={game.id} game={game} onPlay={played} />)}
                 </div>
               </section>
-            )}
-
-            {filter === 'All' && recentGames.length > 0 && (
+  )
+  const recentEl = (recentGames.length > 0) && (
               <section className={styles.section}>
                 <h2 className={styles.sectionTitle}><span>⏱️ Jump back in</span></h2>
                 <div className={styles.recentRow}>
                   {recentGames.map(game => <MiniTile key={game.id} game={game} onPlay={played} />)}
                 </div>
               </section>
-            )}
-
-            {filter === 'All' && familyPicks.length > 0 && (
-              <section className={styles.section}>
-                <h2 className={styles.sectionTitle}><span>⭐ Family Picks</span><span className={styles.count}>{familyPicks.length}</span></h2>
-                <div className={styles.picks}>
-                  {familyPicks.map(({ game, avg, n, raters, latest }) => (
-                    <Link key={game.id} to={game.path} className={styles.pick} style={{ '--h': hueFor(game, game.category) }} onClick={() => played(game)} data-fall>
-                      <span className={styles.pickTop}>
-                        <span className={styles.recentEmoji}>{game.emoji}</span>
-                        <span className={styles.pickStars}>{'★'.repeat(Math.round(avg))}<span>{'★'.repeat(5 - Math.round(avg))}</span></span>
-                      </span>
-                      <span className={styles.recentTitle}>{nameOf(game)}</span>
-                      <span className={styles.pickWho}>{raters.map(r => profilesById[r]?.avatar).join(' ')} · {avg.toFixed(1)} from {n}</span>
-                      {latest && <span className={styles.pickQuote}>“{latest[1].note}” — {profilesById[latest[0]]?.name}</span>}
-                    </Link>
-                  ))}
-                </div>
-              </section>
-            )}
-
-            {filter === 'All' && photos.length > 0 && (
+  )
+  const photosEl = (photos.length > 0) && (
               <section className={styles.section}>
                 <h2 className={styles.sectionTitle}><span>📸 Photo Gallery</span><span className={styles.count}>{photos.length}</span></h2>
                 <PhotoStrip photos={photos} catalog={catalog} profilesById={profilesById} onOpen={i => setModal({ kind: 'photo', index: i })} />
               </section>
-            )}
-
-            {filter === 'All' && stats.plays > 0 && (
+  )
+  const statsEl = (stats.plays > 0) && (
               <section className={styles.section}>
                 <h2 className={styles.sectionTitle}><span>📊 {profile.name}’s Stats</span></h2>
                 <div className={styles.statTiles}>
@@ -1358,9 +1209,8 @@ function HomeForPlayer({ profiles, refreshProfiles }) {
                   )}
                 </div>
               </section>
-            )}
-
-            {filter === 'All' && (
+  )
+  const shelfEl = (
               <section className={styles.section}>
                 <h2 className={styles.sectionTitle}>
                   <span>🏆 Trophy Shelf</span>
@@ -1385,9 +1235,8 @@ function HomeForPlayer({ profiles, refreshProfiles }) {
                   <p className={styles.shelfEmpty}>Your best scores and achievements from every game will collect here. Go set some records! 🏅</p>
                 )}
               </section>
-            )}
-
-            {filter === 'All' && (
+  )
+  const madeEl = (
               <section className={styles.section}>
                 <h2 className={styles.sectionTitle}><span>🛠️ Made by Us</span>{minis.length > 0 && <span className={styles.count}>{minis.length}</span>}</h2>
                 <div className={extras.minis}>
@@ -1400,9 +1249,8 @@ function HomeForPlayer({ profiles, refreshProfiles }) {
                   <button className={extras.newIdea} onClick={() => { sfx('click'); setModal({ kind: 'maker', initial: NEW_MINI }) }}><span>🛠️</span>Make your own game!</button>
                 </div>
               </section>
-            )}
-
-            {filter === 'All' && (
+  )
+  const ideasEl = (
               <section className={styles.section}>
                 <h2 className={styles.sectionTitle}><span>🧪 Coming Soon… maybe!</span>{ideas.length > 0 && <span className={styles.count}>{ideas.length}</span>}</h2>
                 <div className={extras.ideas}>
@@ -1414,32 +1262,47 @@ function HomeForPlayer({ profiles, refreshProfiles }) {
                   <button className={extras.newIdea} onClick={() => { sfx('click'); setModal({ kind: 'idea' }) }}><span>💡</span>Got an idea for a game?</button>
                 </div>
               </section>
-            )}
+  )
 
-            {shownSections.map(sec => (
-              <section key={sec.name} className={styles.section}>
-                <h2 className={`${styles.sectionTitle} ${sec.secret ? styles.secretTitle : ''}`}>
-                  <span>{CATEGORY_STYLE[sec.name]?.icon} {sec.name}</span>
-                  <span className={styles.count}>{sec.games.length}</span>
-                </h2>
-                <div className={styles.grid}>
-                  {sec.games.map(game => (
-                    <GameCard key={game.id} {...cardProps({ ...game, category: sec.name, secret: !!sec.secret })} />
-                  ))}
-                </div>
-              </section>
-            ))}
-          </>
-        )}
-      </main>
-
-      <footer className={styles.footer}>
-        Made for family &amp; friends · press <kbd className={styles.kbd}>/</kbd> to search
-        <div className={styles.eggs} title="Hub secrets found by this player">
-          🥚 {foundCount}/{HUB_SECRETS.length} hub secrets found{foundCount === HUB_SECRETS.length ? ' — all of them! 🎉' : ''}
+  // ── island buildings open the matching part of the hub ──
+  function openThing(kind) {
+    sfx('click')
+    if (kind === 'shop' || kind === 'badges' || kind === 'cameos' || kind === 'pet') { setModal({ kind }); return }
+    if (kind === 'card') { setModal({ kind: 'card', pid }); return }
+    if (kind === 'map') {
+      if (!map.started) { const m = { ...map, started: true }; saveMap(m); setMap(m); showToast(`🗺️ The ghost dropped a treasure map and the pieces blew into the games! ${FIRST_CLUE}`, 'secret') }
+      setModal({ kind: 'map' })
+      return
+    }
+    setPanel(kind)
+  }
+  // (each key is a building id from the island world)
+  const PANELS = {
+    arena: { title: '👹 Boss Arena', body: () => bossEl },
+    mystery: { title: '🎁 Mystery Box', body: () => mysteryEl },
+    daily: { title: '📅 Challenge Board', body: () => dailyEl },
+    gotw: { title: '🏅 Game of the Week', body: () => gotwEl || <p>No game of the week yet!</p> },
+    trophies: { title: '🏆 Trophy Hall', body: () => <>{statsEl}{shelfEl}<div className={worldStyles.panelBtns}><button className={worldStyles.panelBtn} onClick={() => setModal({ kind: 'badges' })}>🏅 Badges {Object.keys(badges).length}/{BADGES.length}</button><button className={worldStyles.panelBtn} onClick={() => setModal({ kind: 'cameos' })}>📸 Cameos {Object.keys(loadCameos()).length}/{CAMEOS.length}</button></div></> },
+    workshop: { title: '🛠️ Workshop', body: () => <>{madeEl}{ideasEl}</> },
+    house: { title: `🏡 ${profile.name}’s House`, body: () => (
+      <>
+        <div className={worldStyles.panelBtns}>
+          <button className={worldStyles.panelBtn} onClick={() => setModal({ kind: 'pet' })}>{petNow.emoji} {petNow.name}</button>
+          <button className={worldStyles.panelBtn} onClick={() => setModal({ kind: 'card', pid })}>{profile.avatar} My player card</button>
+          <button className={worldStyles.panelBtn} onClick={() => setModal({ kind: 'badges' })}>🏅 Badges</button>
+          {map.started && <button className={worldStyles.panelBtn} onClick={() => setModal({ kind: 'map' })}>🗺️ Treasure map {map.solved ? '✓' : `${map.found}/${PIECES.length}`}</button>}
+          <button className={worldStyles.panelBtn} onClick={() => setModal({ kind: 'profiles' })}>👥 Switch player</button>
         </div>
-      </footer>
+        <h3 className={worldStyles.panelH}>📮 Postcards from the islands</h3>
+        <Postcards />
+        {favsEl}{recentEl}{photosEl}
+      </>
+    ) },
+  }
 
+  // dialogs, toasts and helpers that both views share
+  const overlays = (
+    <>
       {justUnlocked && <div className={styles.secretToast}>🔓 Secret code accepted! New games unlocked below.</div>}
       {toast && !justUnlocked && <div key={toast.id} className={`${styles.secretToast} ${styles['toast_' + toast.kind] || ''}`}>{toast.text}</div>}
       <Confetti burst={confetti} />
@@ -1551,6 +1414,232 @@ function HomeForPlayer({ profiles, refreshProfiles }) {
 
       <PetWidget info={petNow} hat={wallet.petHat?.slice(4)} onOpen={() => setModal({ kind: 'pet' })} />
       <Ghost getMessage={ghostMessage} often={themeId === 'spooky' || season?.id === 'halloween' || season?.id === 'october'} />
+    </>
+  )
+
+  const pageClass = [styles.page, fx.disco && styles.disco, fx.gravity && styles.gravity, fx.flip && styles.flip, fools && funStyles.foolsPage].filter(Boolean).join(' ')
+
+  if (view === 'world') return (
+    <div className={worldStyles.page}>
+      <HubWorld
+        games={allGames} favorites={favorites} stats={statsRaw} tried={stats.tried} unlockAll={UNLOCK_ALL}
+        profile={profile} wallet={wallet} season={season?.id} sound={sound} onSound={changeSound}
+        onPlay={played} onOpen={openThing} onFav={fav} onRate={game => setModal({ kind: 'rate', game })} ratings={ratings}
+        onList={(search) => { setView('list'); if (search) setTimeout(() => searchRef.current?.focus(), 60) }}
+        onIsland={setWorldTune}
+        onPostcard={(isl) => { sfx('win'); setConfetti(n => n + 1); if (!grant([[`postcard:${isl.id}`, 5, `a postcard from ${isl.name}`]])) showToast(`📮 New postcard: ${isl.emoji} ${isl.name}!`, 'win') }}
+        onSecret={() => foundSecret('island')}
+        blocked={!!modal || !!(panel && PANELS[panel])}
+        gotw={gotw.game} petEmoji={petNow.emoji} toast={(t) => showToast(t, 'info')}
+      />
+      {panel && PANELS[panel] && (
+        <div className={worldStyles.panelWrap} onClick={() => setPanel(null)}>
+          <div className={worldStyles.panel} onClick={e => e.stopPropagation()}>
+            <div className={worldStyles.panelHead}><h2>{PANELS[panel].title}</h2><button className={worldStyles.panelBtn} onClick={() => setPanel(null)}>✕ Close</button></div>
+            <div className={`${styles.page} ${worldStyles.panelBody}`} data-theme={themeCfg ? 'custom' : themeId} style={themeCfg ? themeVars(themeCfg) : undefined}>{PANELS[panel].body()}</div>
+          </div>
+        </div>
+      )}
+      {overlays}
+    </div>
+  )
+
+  return (
+    <div className={pageClass} data-theme={themeCfg ? 'custom' : themeId} data-pattern={themeCfg?.pattern} style={themeCfg ? themeVars(themeCfg) : undefined}>
+      <div className={styles.backdrop} aria-hidden="true">
+        <span className={styles.blobA} />
+        <span className={styles.blobB} />
+        <span className={styles.blobC} />
+        <span className={styles.bats}>
+          {[0, 1, 2, 3].map(k => <span key={k} className={styles.bat} style={{ top: `${12 + k * 21}%`, animationDelay: `${-k * 4.7}s`, animationDuration: `${16 + k * 3}s` }}>🦇</span>)}
+        </span>
+        {themeCfg?.floaters?.length > 0 && <Floaters items={themeCfg.floaters} mode="fly" count={6} />}
+        {season && <Floaters items={season.floaters} mode={season.mode} count={10} />}
+        {fx.disco && <span className={styles.discoLights} />}
+      </div>
+
+      <a href={SUGGESTION_BOX_URL} target="_blank" rel="noopener noreferrer" className={styles.suggestionBar}>
+        <span className={styles.suggestionEmoji}>📮</span>
+        Found a bug or have an idea? Drop an anonymous suggestion →
+      </a>
+
+      <header className={styles.header}>
+        {fx.disco && <div className={styles.discoBall} aria-hidden="true">🪩</div>}
+        <h1>
+          <Link to="/kaboom-corral" className={styles.logo} onClick={() => foundSecret('logo')}>GameHub</Link>
+        </h1>
+        <p className={styles.tagline}>Pick a game. Play smart.</p>
+        {season?.banner && <SeasonBanner text={season.banner} birthday={season.id === 'birthday'} />}
+        <div className={styles.stats}>
+          <button className={styles.statChip} onClick={clickGamesChip}>🎮 {total} games</button>
+          <span>🗂️ {CATEGORIES.length} categories</span>
+          <span>🆓 no accounts, no ads</span>
+        </div>
+        <div className={styles.actions}>
+          <ProfileChip profile={profile} onClick={() => { sfx('click'); setModal({ kind: 'card', pid }) }} />
+          <CoinChip key={coinBump} balance={wallet.balance} bump={coinBump > 0} onClick={() => { sfx('click'); setModal({ kind: 'shop' }) }} />
+          <button className={styles.surpriseBtn} onClick={() => { unlockAudio(); setModal({ kind: 'surprise' }) }}>🎲 Surprise me!</button>
+          <button className={styles.surpriseBtn} onClick={() => { sfx('click'); setView('world') }}>🏝️ Island world</button>
+        </div>
+        <div className={styles.actions} style={{ marginTop: '0.6rem' }}>
+          <button className={styles.iconBtn + ' ' + styles.iconOn} onClick={() => { sfx('click'); setModal({ kind: 'badges' }) }}>🏅<span className={styles.iconLabel}>Badges {Object.keys(badges).length}/{BADGES.length}</span></button>
+          <button className={styles.iconBtn + ' ' + styles.iconOn} onClick={() => { sfx('click'); setModal({ kind: 'shop' }) }}>🛍️<span className={styles.iconLabel}>Shop</span></button>
+          <button className={styles.iconBtn + ' ' + styles.iconOn} onClick={() => { sfx('click'); setModal({ kind: 'cameos' }) }}>📸<span className={styles.iconLabel}>Cameos {Object.keys(loadCameos()).length}/{CAMEOS.length}</span></button>
+          {map.started && <button className={styles.iconBtn + ' ' + styles.iconOn} onClick={() => { sfx('click'); setModal({ kind: 'map' }) }}>🗺️<span className={styles.iconLabel}>Map {map.solved ? '✓' : `${map.found}/${PIECES.length}`}</span></button>}
+          <button className={`${styles.iconBtn} ${sound.music ? styles.iconOn : ''}`} onClick={() => changeSound({ ...sound, music: !sound.music })} aria-pressed={sound.music} title={sound.music ? 'Turn music off' : 'Turn music on'}>
+            🎵<span className={styles.iconLabel}>{sound.music ? 'Music on' : 'Music off'}</span>
+          </button>
+          <button className={`${styles.iconBtn} ${sound.sfx ? styles.iconOn : ''}`} onClick={() => changeSound({ ...sound, sfx: !sound.sfx })} aria-pressed={sound.sfx} title={sound.sfx ? 'Mute click sounds' : 'Turn click sounds on'}>
+            {sound.sfx ? '🔊' : '🔇'}<span className={styles.iconLabel}>Sounds</span>
+          </button>
+        </div>
+        <div className={styles.themes} role="radiogroup" aria-label="Theme">
+          {[...THEMES, ...ownedThemes.map(id => ({ id, label: PRESETS[id].name })), ...(custom ? [{ id: 'custom', label: custom.name || '🎨 Mine' }] : [])].map(t => (
+            <button key={t.id} role="radio" aria-checked={themeId === t.id} className={`${styles.themeBtn} ${themeId === t.id ? styles.themeOn : ''}`} onClick={() => pickTheme(t.id)}>
+              {t.label}
+            </button>
+          ))}
+          <button className={styles.themeBtn} onClick={() => { sfx('click'); setPreview(custom || DEFAULT_CUSTOM); setModal({ kind: 'studio' }) }} title="Make your own theme">✏️ Make one</button>
+        </div>
+      </header>
+
+      <div className={styles.toolbar}>
+        <label className={styles.search}>
+          <span className={styles.searchIcon}>🔍</span>
+          <input
+            ref={searchRef}
+            value={query}
+            onChange={e => setQuery(e.target.value)}
+            placeholder="Search games…"
+            aria-label="Search games"
+          />
+          {query ? <button className={styles.clear} onClick={() => setQuery('')} aria-label="Clear search">✕</button> : <kbd className={styles.kbd}>/</kbd>}
+        </label>
+        {!filtering && (
+          <div className={styles.pills}>
+            {['All', ...sections.map(sec => sec.name)].map(name => (
+              <button
+                key={name}
+                className={`${styles.pill} ${filter === name ? styles.pillOn : ''}`}
+                style={{ '--h': CATEGORY_STYLE[name]?.hue ?? 255 }}
+                onClick={() => { sfx('click'); setFilter(name) }}
+              >
+                {name === 'All' ? '✨ All' : `${CATEGORY_STYLE[name]?.icon ?? '🎮'} ${name}`}
+              </button>
+            ))}
+          </div>
+        )}
+        <div className={styles.tagRow}>
+          {TAGS.map(t => (
+            <button key={t.id} className={`${styles.tagChip} ${tags.includes(t.id) ? styles.tagOn : ''}`} style={{ '--h': t.hue }} onClick={() => toggleTag(t.id)} aria-pressed={tags.includes(t.id)}>
+              {t.label}
+            </button>
+          ))}
+          {tags.length > 0 && <button className={styles.tagClear} onClick={() => setTags([])}>✕ clear</button>}
+        </div>
+      </div>
+
+      <main className={styles.main}>
+        {fx.gravity && (
+          <button className={styles.putBack} onClick={() => { setFx(f => ({ ...f, gravity: false })); sfx('win') }}>🪂 Put everything back</button>
+        )}
+        {results ? (
+          <section className={styles.section}>
+            <h2 className={styles.sectionTitle}>
+              <span>
+                {q ? `🔍 ${results.length} result${results.length === 1 ? '' : 's'} for “${query.trim()}”` : `🏷️ ${results.length} game${results.length === 1 ? '' : 's'}`}
+                {tags.length > 0 && q ? ' with those tags' : ''}
+              </span>
+            </h2>
+            {results.length ? (
+              <div className={styles.grid}>
+                {results.map(game => <GameCard key={game.id} {...cardProps(game)} />)}
+              </div>
+            ) : (
+              <div className={styles.empty}>
+                <span>🤷</span>
+                <p>No games match that. Try a different word, or fewer tags?</p>
+              </div>
+            )}
+          </section>
+        ) : (
+          <>
+            {filter === 'All' && dailyEl}
+            {filter === 'All' && bossEl}
+            {filter === 'All' && mysteryEl}
+
+            {filter === 'All' && gotwEl}
+
+            {filter === 'All' && (
+              <Link to="/school-prep" className={styles.featured} data-fall>
+                <span className={styles.featuredBadge}>⭐ Featured</span>
+                <span className={styles.featuredEmoji}>🎓</span>
+                <span className={styles.featuredBody}>
+                  <span className={styles.featuredTitle}>School Prep</span>
+                  <span className={styles.featuredDesc}>Timed RWA entrance-exam practice rounds in Math, English &amp; Français — nothing's marked until you submit.</span>
+                </span>
+                <span className={styles.featuredPlay}>Practice →</span>
+              </Link>
+            )}
+
+            {filter === 'All' && favsEl}
+
+            {filter === 'All' && recentEl}
+
+            {filter === 'All' && familyPicks.length > 0 && (
+              <section className={styles.section}>
+                <h2 className={styles.sectionTitle}><span>⭐ Family Picks</span><span className={styles.count}>{familyPicks.length}</span></h2>
+                <div className={styles.picks}>
+                  {familyPicks.map(({ game, avg, n, raters, latest }) => (
+                    <Link key={game.id} to={game.path} className={styles.pick} style={{ '--h': hueFor(game, game.category) }} onClick={() => played(game)} data-fall>
+                      <span className={styles.pickTop}>
+                        <span className={styles.recentEmoji}>{game.emoji}</span>
+                        <span className={styles.pickStars}>{'★'.repeat(Math.round(avg))}<span>{'★'.repeat(5 - Math.round(avg))}</span></span>
+                      </span>
+                      <span className={styles.recentTitle}>{nameOf(game)}</span>
+                      <span className={styles.pickWho}>{raters.map(r => profilesById[r]?.avatar).join(' ')} · {avg.toFixed(1)} from {n}</span>
+                      {latest && <span className={styles.pickQuote}>“{latest[1].note}” — {profilesById[latest[0]]?.name}</span>}
+                    </Link>
+                  ))}
+                </div>
+              </section>
+            )}
+
+            {filter === 'All' && photosEl}
+
+            {filter === 'All' && statsEl}
+
+            {filter === 'All' && shelfEl}
+
+            {filter === 'All' && madeEl}
+
+            {filter === 'All' && ideasEl}
+
+            {shownSections.map(sec => (
+              <section key={sec.name} className={styles.section}>
+                <h2 className={`${styles.sectionTitle} ${sec.secret ? styles.secretTitle : ''}`}>
+                  <span>{CATEGORY_STYLE[sec.name]?.icon} {sec.name}</span>
+                  <span className={styles.count}>{sec.games.length}</span>
+                </h2>
+                <div className={styles.grid}>
+                  {sec.games.map(game => (
+                    <GameCard key={game.id} {...cardProps({ ...game, category: sec.name, secret: !!sec.secret })} />
+                  ))}
+                </div>
+              </section>
+            ))}
+          </>
+        )}
+      </main>
+
+      <footer className={styles.footer}>
+        Made for family &amp; friends · press <kbd className={styles.kbd}>/</kbd> to search
+        <div className={styles.eggs} title="Hub secrets found by this player">
+          🥚 {foundCount}/{HUB_SECRETS.length} hub secrets found{foundCount === HUB_SECRETS.length ? ' — all of them! 🎉' : ''}
+        </div>
+      </footer>
+
+      {overlays}
     </div>
   )
 }
