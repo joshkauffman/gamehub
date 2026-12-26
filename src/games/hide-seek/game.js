@@ -18,8 +18,10 @@ export function startGame(opts) {
   const two = mode === 'local2'
   const K = {}
   const edges = humans.map(() => ({}))
-  const cam = humans.map(() => ({ yaw: null, pitch: 0, third: false }))
-  let locked = false, mouseL = false, alive = true, raf = 0, last = performance.now(), acc = 0, overSent = false
+  const cam = humans.map(() => ({ yaw: null }))
+  // the mouse aims (single player): where it points on the floor
+  let mouse = null, mouseT = -1e9
+  let mouseL = false, alive = true, raf = 0, last = performance.now(), acc = 0, overSent = false
 
   const kd = (e) => {
     if (e.target?.tagName === 'INPUT') return
@@ -35,39 +37,41 @@ export function startGame(opts) {
       if (e.code === k.decoy) E.decoy = true
       if (e.code === k.taunt) E.taunt = true
       if (e.code === k.jump) E.jump = true
-      if (e.code === k.third) cam[i].third = !cam[i].third
       if (!two && e.code === 'KeyF') E.use = true
     })
   }
   const ku = (e) => { K[e.code] = false }
   const md = (e) => {
     if (two) return
-    if (!locked) { try { canvas.requestPointerLock?.()?.catch?.(() => {}) } catch { /* no lock */ } return }
+    mm(e)
     if (e.button === 0) { edges[0].use = true; mouseL = true }
     if (e.button === 2) edges[0].power = true
   }
   const mu = (e) => { if (e.button === 0) mouseL = false }
-  const mm = (e) => { if (!locked || two || cam[0].yaw == null) return; cam[0].yaw -= e.movementX * 0.003; cam[0].pitch = Math.max(-0.8, Math.min(0.8, cam[0].pitch + e.movementY * 0.0026)) }
+  const mm = (e) => { if (two) return; const r = canvas.getBoundingClientRect(); if (!r.width) return; mouse = { u: (e.clientX - r.left) / r.width, v: (e.clientY - r.top) / r.height }; mouseT = performance.now() }
   const ctx = (e) => e.preventDefault()
-  const onLock = () => { locked = document.pointerLockElement === canvas; if (!locked) mouseL = false }
   window.addEventListener('keydown', kd); window.addEventListener('keyup', ku)
   canvas.addEventListener('mousedown', md); window.addEventListener('mouseup', mu); window.addEventListener('mousemove', mm)
-  canvas.addEventListener('contextmenu', ctx); document.addEventListener('pointerlockchange', onLock)
+  canvas.addEventListener('contextmenu', ctx)
 
   function readInput(i, p) {
     const k = two ? KEYS2[i] : KEYS2[0]
     const E = edges[i]
     const inp = SIM.blankInput()
-    inp.mz = (K[k.f] ? 1 : 0) - (K[k.b] ? 1 : 0)
-    if (two) inp.turn = (K[k.r] ? 1 : 0) - (K[k.l] ? 1 : 0)
-    else {
-      inp.mx = (K.KeyD ? 1 : 0) - (K.KeyA ? 1 : 0)
-      if (cam[i].yaw == null && p) cam[i].yaw = p.yaw
-      if (cam[i].yaw != null) cam[i].yaw -= ((K.ArrowRight ? 1 : 0) - (K.ArrowLeft ? 1 : 0)) * 0.045
-      if (!two && (K.ArrowUp || K.ArrowDown)) inp.mz = (K.ArrowUp ? 1 : 0) - (K.ArrowDown ? 1 : 0) || inp.mz
-      inp.yaw = cam[i].yaw
-      inp.pitch = cam[i].pitch
-    }
+    // top-down: keys move across the map (up = up the screen)
+    let dx = (K[k.r] ? 1 : 0) - (K[k.l] ? 1 : 0), dz = (K[k.b] ? 1 : 0) - (K[k.f] ? 1 : 0)
+    if (!two) { dx = dx || ((K.ArrowRight ? 1 : 0) - (K.ArrowLeft ? 1 : 0)); dz = dz || ((K.ArrowDown ? 1 : 0) - (K.ArrowUp ? 1 : 0)) }
+    if (cam[i].yaw == null && p) cam[i].yaw = p.yaw
+    // face the mouse if it moved lately, otherwise face where you walk
+    const aim = !two && mouse && p && performance.now() - mouseT < 2500 && R.pick(i, mouse.u, mouse.v)
+    if (aim && Math.hypot(aim.x - p.x, aim.z - p.z) > 0.4) cam[i].yaw = SIM.yawTo(aim.x - p.x, aim.z - p.z)
+    else if (dx || dz) cam[i].yaw = SIM.yawTo(dx, dz)
+    const yaw = cam[i].yaw ?? 0
+    const len = Math.hypot(dx, dz) || 1
+    const [fx, fz] = SIM.fwd(yaw)
+    inp.mz = (dx * fx + dz * fz) / len
+    inp.mx = (-dx * fz + dz * fx) / len
+    inp.yaw = yaw
     const seeker = p?.role === 'seeker'
     inp.jump = !!E.jump
     inp.use = !!E.use && !seeker
@@ -92,7 +96,7 @@ export function startGame(opts) {
     else if (m.t === 'end' || m.t === 'gone') { if (m.t === 'end' || m.from === 'host') opts.onEvent?.({ type: 'left' }) }
   })
 
-  const views = () => humans.map((id, i) => ({ id, rect: two ? [i * 0.5, 0, 0.5, 1] : [0, 0, 1, 1], third: cam[i].third }))
+  const views = () => humans.map((id, i) => ({ id, rect: two ? [i * 0.5, 0, 0.5, 1] : [0, 0, 1, 1] }))
   function handle(e) {
     R.effect(e, views())
     const f = sfx[e.type]
@@ -132,7 +136,7 @@ export function startGame(opts) {
       for (const k of ['use', 'bonk', 'power', 'invis', 'decoy', 'taunt', 'jump']) gEdge[k] = gEdge[k] || inp[k]
       if (now - lastIn > 33) { lastIn = now; net.send({ t: 'in', inp: { ...inp, ...gEdge } }); gEdge = {} }
     }
-    humans.forEach((id, i) => { const p = s.players.find(q => q.id === id); if (!p) return; if (two || cam[i].yaw == null) cam[i].yaw = p.yaw; if (!two) p.pitch = cam[i].pitch })
+    humans.forEach((id, i) => { const p = s.players.find(q => q.id === id); if (p && cam[i].yaw == null) cam[i].yaw = p.yaw })
     R.render(s, views(), dt)
     // the seeker's radar beeps faster when a monster is close
     const sk = s.players.find(q => humans.includes(q.id) && q.role === 'seeker')
@@ -141,7 +145,6 @@ export function startGame(opts) {
     if (hudT <= 0) { hudT = 0.1; opts.onHud?.(hud()) }
     if (s.phase === 'over' && !overSent && ((s.overT || 0) > 1.5 || guest)) {
       overSent = true
-      if (document.pointerLockElement) document.exitPointerLock?.()
       opts.onOver?.({ winner: s.winner, players: s.players.map(p => ({ id: p.id, name: p.name, role: p.role, kind: p.kind, points: Math.round(p.points), found: p.found, rescues: p.rescues, taunts: p.taunts, jailed: p.jailed })) })
     }
   }
@@ -149,7 +152,7 @@ export function startGame(opts) {
 
   function hud() {
     return {
-      phase: s.phase, phaseT: s.phaseT, chaos: s.chaos, locked,
+      phase: s.phase, phaseT: s.phaseT, chaos: s.chaos,
       hiders: s.players.filter(p => p.role === 'hider').length, jailed: s.players.filter(p => p.jailed).length,
       seeker: s.seeker && { name: s.seeker.name, kind: s.seeker.kind },
       me: humans.map((id, i) => {
@@ -159,22 +162,20 @@ export function startGame(opts) {
         return {
           id, role: p.role, kind: p.kind, name: p.name, jailed: p.jailed, spot: !!p.spot, disguise: p.disguise?.kind, invis: p.invisT > 0, stun: p.stunT > 0,
           cds: { invis: p.invisCd, power: p.powerCd, decoy: p.decoyCd, taunt: p.tauntCd }, powerOn: p.powerT > 0, points: Math.round(p.points), found: p.found,
-          prompt: seeker ? '' : SIM.hiderPrompt(s, p), radar: seeker ? SIM.radar(s, p) : 0, third: cam[i].third,
+          prompt: seeker ? '' : SIM.hiderPrompt(s, p), radar: seeker ? SIM.radar(s, p) : 0,
           room: s.map.rooms[Math.max(0, s.map.roomOf[Math.floor(p.z / 1.5) * s.map.W + Math.floor(p.x / 1.5)])]?.name,
         }
       }),
     }
   }
   const api = {
-    lock() { try { canvas.requestPointerLock?.()?.catch?.(() => {}) } catch { /* no lock */ } },
     destroy() {
       alive = false
       cancelAnimationFrame(raf)
       unlisten?.()
       window.removeEventListener('keydown', kd); window.removeEventListener('keyup', ku)
       canvas.removeEventListener('mousedown', md); window.removeEventListener('mouseup', mu); window.removeEventListener('mousemove', mm)
-      canvas.removeEventListener('contextmenu', ctx); document.removeEventListener('pointerlockchange', onLock)
-      if (document.pointerLockElement) document.exitPointerLock?.()
+      canvas.removeEventListener('contextmenu', ctx)
       R.dispose()
     },
   }

@@ -170,7 +170,8 @@ function lookTarget(s, p, list, maxD = 2.6) {
     const dx = o.x - p.x, dz = o.z - p.z, d = Math.hypot(dx, dz)
     if (d > maxD + o.r) continue
     const dot = (dx * fx + dz * fz) / (d || 1)
-    if (dot < 0.5) continue
+    // right next to it counts even if you're not facing it (top-down)
+    if (dot < 0.5 && d > o.r + 0.9) continue
     const sc = d - dot
     if (sc < bs) { bs = sc; best = o }
   }

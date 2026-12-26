@@ -2,7 +2,7 @@
 // Cute monsters hide (turn into furniture! hide in closets! go invisible!
 // leave decoys!) and the seeker hunts with a flashlight, a radar, a squeaky
 // bonk hammer and a little bat. Found monsters go to jail… unless a friend
-// pulls the lever! First person, vs the computer, 2 players or online.
+// pulls the lever! Top-down, vs the computer, 2 players or online.
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import styles from './HideSeek.module.css'
@@ -105,9 +105,9 @@ function Title({ save, onMode, onShop }) {
       </div>
       <div className={styles.how}>
         <b>Hiders</b>
-        <span><kbd>E</kbd> / click: turn into the furniture you look at, or hide in a closet, bed, box… · <kbd>Q</kbd> invisible · <kbd>R</kbd> decoy · <kbd>T</kbd> silly taunt (bonus points!) · <kbd>G</kbd> monster power · <kbd>V</kbd> see yourself</span>
+        <span><kbd>WASD</kbd> / arrows: move · mouse: aim · <kbd>E</kbd> / click: turn into the furniture next to you, or hide in a closet, bed, box… · <kbd>Q</kbd> invisible · <kbd>R</kbd> decoy · <kbd>T</kbd> silly taunt (bonus points!) · <kbd>G</kbd> monster power</span>
         <b>Seeker</b>
-        <span>Click / <kbd>E</kbd>: BONK! (bonk furniture: if it squeaks, it's a monster) · the radar beeps faster when you're close · <kbd>G</kbd> / right-click: power</span>
+        <span>You only see monsters that aren't behind walls! · Click / <kbd>E</kbd>: BONK! (bonk furniture: if it squeaks, it's a monster) · the radar beeps faster when you're close · <kbd>G</kbd> / right-click: power</span>
         <span>🕐 The last 30 seconds get CHAOTIC: lights flicker, and furniture wiggles…</span>
       </div>
       <Link to="/" className={styles.back}>← Back to GameHub</Link>
@@ -287,7 +287,6 @@ function Play({ game, onQuit, onAgain, onCoins }) {
               {m.role === 'seeker' && hud.phase === 'hide' && <div className={styles.blind}>🙈 Counting… no peeking!<br /><span>{Math.ceil(hud.phaseT)}</span></div>}
               {m.role === 'hider' && (m.disguise || m.spot || m.invis) && <div className={styles.state}>{m.spot ? '🫣 Hiding inside! (E to come out)' : m.disguise ? `🪄 You're a ${m.disguise}! Stay still…` : '✨ Invisible!'}</div>}
               {m.jailed && <div className={styles.state}>🔒 MONSTER JAIL! A friend can pull the lever to free you.</div>}
-              {m.spot && <div className={styles.peek} />}
               {m.prompt && !m.jailed && <div className={styles.prompt}>{m.prompt}</div>}
               {m.role === 'seeker' && hud.phase === 'seek' && (
                 <div className={styles.radar}><span>📡</span><div className={styles.radarBar}><i style={{ width: `${m.radar * 100}%`, background: m.radar > 0.7 ? '#ff3a3a' : m.radar > 0.4 ? '#ffd23f' : '#5ae84a' }} /></div><small>{m.radar > 0.7 ? 'SO CLOSE!' : m.radar > 0.4 ? 'Getting warmer…' : 'Cold…'}</small></div>
@@ -302,10 +301,8 @@ function Play({ game, onQuit, onAgain, onCoins }) {
                   </>
                 ) : <Cd k={two ? (i ? '/' : 'G') : 'G'} icon={({ sniff: '👃', boo: '👻', charge: '🐂', vacuum: '🌀', soldiers: '💂', teleport: '🌑' })[seekerDef(m.kind).power]} t={m.cds.power} on={m.powerOn} />}
               </div>
-              {!m.spot && !two && <div className={styles.cross} />}
             </div>
           ))}
-          {!two && !hud.locked && !over && <div className={styles.clickMe} onClick={() => api.current?.lock()}>🖱️ Click to look around with the mouse</div>}
         </>
       )}
       {two && <div className={styles.split} />}

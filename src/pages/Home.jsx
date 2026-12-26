@@ -202,7 +202,7 @@ export const CATEGORIES = [
       {
         id: 'hide-seek-monsters',
         title: 'Hide & Seek Monsters',
-        description: "First-person hide and seek with cute monsters! Hiders turn into the furniture they look at, squeeze into closets, beds and boxes, go invisible, leave fake decoys, taunt for bonus points and use monster powers. The seeker hunts with a flashlight, a beeping radar, a squeaky bonk hammer and a little bat. Found monsters go to jail until a friend pulls the lever. Five maps (haunted house, school at night, toy store, spooky forest camp and a Greek labyrinth) and five boss seekers: the Giant Ghost, the Minotaur, the Robot Janitor, the Toy Soldier General and the Shadow. Play the computer, 2 players split-screen, or online with friends.",
+        description: "Top-down hide and seek with cute monsters! Hiders turn into the furniture next to them, squeeze into closets, beds and boxes, go invisible, leave fake decoys, taunt for bonus points and use monster powers. The seeker hunts with a flashlight, a beeping radar, a squeaky bonk hammer and a little bat. Found monsters go to jail until a friend pulls the lever. Five maps (haunted house, school at night, toy store, spooky forest camp and a Greek labyrinth) and five boss seekers: the Giant Ghost, the Minotaur, the Robot Janitor, the Toy Soldier General and the Shadow. Play the computer, 2 players split-screen, or online with friends.",
         emoji: '👀',
         path: '/hide-seek-monsters',
       },

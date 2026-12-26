@@ -30,7 +30,7 @@ export function makeMonster(id, hat) {
   if (id === 'slimo') {
     const b = mesh(S(0.42), new THREE.MeshPhongMaterial({ color: 0x5ae84a, shininess: 110, specular: 0xffffff, transparent: true, opacity: 0.9 })); b.scale.set(1.1, 0.85, 1); b.position.y = 0.36; body.add(b)
     eyes(body, 0.11, 0.48, 0.34, 0.15)
-    body.add(at(mesh(new THREE.TorusGeometry(0.08, 0.025, 6, 12, Math.PI), 0x1a3a1a), 0, 0.33, 0.4)).rotation.z = Math.PI
+    body.add(at(mesh(new THREE.TorusGeometry(0.08, 0.025, 6, 12, Math.PI), 0x1a3a1a), 0, 0.33, 0.4)); body.children.at(-1).rotation.z = Math.PI
     top = 0.72
   } else if (id === 'fuzz') {
     body.add(at(mesh(S(0.36), 0xb07aff), 0, 0.4, 0))
@@ -41,12 +41,12 @@ export function makeMonster(id, hat) {
   } else if (id === 'blinky') {
     const b = mesh(S(0.4), 0x4ab8ff); b.scale.set(1, 1.1, 1); b.position.y = 0.42; body.add(b)
     const e = cartoonEye(0.2, 0x7a2a8a); e.position.set(0, 0.5, 0.3); body.add(e)
-    body.add(at(mesh(new THREE.TorusGeometry(0.1, 0.03, 6, 12, Math.PI), 0x1a2a4a), 0, 0.25, 0.37)).rotation.z = Math.PI
+    body.add(at(mesh(new THREE.TorusGeometry(0.1, 0.03, 6, 12, Math.PI), 0x1a2a4a), 0, 0.25, 0.37)); body.children.at(-1).rotation.z = Math.PI
     for (const sx of [-1, 1]) { const ant = mesh(Cy(0.015, 0.015, 0.25, 4), 0x2a7ad8); ant.position.set(sx * 0.12, 0.88, 0); ant.rotation.z = -sx * 0.3; body.add(ant); body.add(at(mesh(S(0.04, 6, 5), 0xffe14a), sx * 0.16, 1.0, 0)) }
     top = 0.88
   } else if (id === 'boo') {
     const b = mesh(S(0.36), new THREE.MeshToonMaterial({ color: 0xeef0ff, transparent: true, opacity: 0.85 })); b.scale.set(1, 1.2, 1); b.position.y = 0.55; body.add(b)
-    for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; body.add(at(mesh(new THREE.ConeGeometry(0.08, 0.18, 6), 0xeef0ff), Math.sin(a) * 0.3, 0.12, Math.cos(a) * 0.3)).rotation.x = Math.PI }
+    for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; body.add(at(mesh(new THREE.ConeGeometry(0.08, 0.18, 6), 0xeef0ff), Math.sin(a) * 0.3, 0.12, Math.cos(a) * 0.3)); body.children.at(-1).rotation.x = Math.PI }
     for (const sx of [-1, 1]) body.add(at(mesh(S(0.06, 8, 6), 0x1a1a2a), sx * 0.12, 0.62, 0.32))
     body.add(at(mesh(S(0.05, 8, 6), 0x1a1a2a), 0, 0.46, 0.33))
     for (const sx of [-1, 1]) body.add(at(mesh(S(0.05, 8, 6), 0xffaac8), sx * 0.2, 0.52, 0.29))
@@ -60,7 +60,7 @@ export function makeMonster(id, hat) {
   } else { // chompy
     body.add(at(mesh(B(0.6, 0.5, 0.6), 0xc89a5a), 0, 0.25, 0))
     const lid = mesh(B(0.62, 0.08, 0.62), 0xb8884a); lid.position.set(0, 0.52, -0.05); lid.rotation.x = -0.4; body.add(lid)
-    for (let i = 0; i < 5; i++) body.add(at(mesh(new THREE.ConeGeometry(0.04, 0.1, 4), 0xffffff), -0.2 + i * 0.1, 0.46, 0.29)).rotation.x = Math.PI
+    for (let i = 0; i < 5; i++) { body.add(at(mesh(new THREE.ConeGeometry(0.04, 0.1, 4), 0xffffff), -0.2 + i * 0.1, 0.46, 0.29)); body.children.at(-1).rotation.x = Math.PI }
     eyes(body, 0.08, 0.66, 0.15, 0.12)
     top = 0.8
   }
@@ -83,7 +83,7 @@ export function makeSeeker(id) {
     const h = new THREE.Group(); h.position.y = 1.75; body.add(h)
     h.add(mesh(S(0.42), 0x6a8aff))
     eyes(h, 0.13, 0.08, 0.34, 0.15)
-    h.add(at(mesh(new THREE.TorusGeometry(0.14, 0.04, 6, 12, Math.PI), 0x1a1a3a), 0, -0.14, 0.38)).rotation.z = Math.PI
+    h.add(at(mesh(new THREE.TorusGeometry(0.14, 0.04, 6, 12, Math.PI), 0x1a1a3a), 0, -0.14, 0.38)); h.children.at(-1).rotation.z = Math.PI
     for (const sx of [-1, 1]) { const horn = mesh(new THREE.ConeGeometry(0.08, 0.3, 8), 0xffe0a8); horn.position.set(sx * 0.28, 0.35, 0); horn.rotation.z = -sx * 0.4; h.add(horn) }
     for (const sx of [-1, 1]) body.add(at(mesh(new THREE.CapsuleGeometry(0.13, 0.25, 4, 8), 0x6a8aff), sx * 0.2, 0.22, 0))
     eyeY = 1.85
@@ -111,12 +111,12 @@ export function makeSeeker(id) {
     body.add(at(new THREE.Mesh(S(0.07, 8, 6), glow(0xff3a3a)), 0, 2.25, 0))
     const hose = mesh(Cy(0.08, 0.08, 0.9, 8), 0xffd23f); hose.position.set(0.5, 1.0, 0.35); hose.rotation.x = 1.2; body.add(hose)
     body.add(at(mesh(B(0.4, 0.12, 0.2), 0x3a4a5a), 0.5, 0.75, 0.75))
-    for (const sx of [-1, 1]) body.add(at(mesh(Cy(0.16, 0.16, 0.12, 12), 0x2a2a2a), sx * 0.35, 0.15, 0)).rotation.z = Math.PI / 2
+    for (const sx of [-1, 1]) { body.add(at(mesh(Cy(0.16, 0.16, 0.12, 12), 0x2a2a2a), sx * 0.35, 0.15, 0)); body.children.at(-1).rotation.z = Math.PI / 2 }
     eyeY = 1.7
   } else if (id === 'general') {
     body.add(at(mesh(Cy(0.3, 0.32, 0.9, 12), 0xd83a3a), 0, 1.0, 0))
     for (const sx of [-1, 1]) body.add(at(mesh(Cy(0.12, 0.12, 0.6, 8), 0x1a1a3a), sx * 0.13, 0.3, 0))
-    body.add(at(mesh(B(0.62, 0.06, 0.06), 0xffffff), 0, 1.2, 0.29)).rotation.z = 0.7
+    body.add(at(mesh(B(0.62, 0.06, 0.06), 0xffffff), 0, 1.2, 0.29)); body.children.at(-1).rotation.z = 0.7
     const h = at(mesh(S(0.26), 0xf2c49b), 0, 1.7, 0); body.add(h)
     eyes(h, 0.06, 0.03, 0.22, 0.09)
     h.add(at(mesh(B(0.3, 0.04, 0.04), 0x5a3a1a), 0, -0.08, 0.24))
@@ -152,7 +152,7 @@ export function makeHammer() {
   head.rotation.z = Math.PI / 2
   head.position.y = 0.32
   g.add(head)
-  for (const sx of [-1, 1]) g.add(at(mesh(Cy(0.125, 0.125, 0.04, 14), 0xffffff), sx * 0.15, 0.32, 0)).rotation.z = Math.PI / 2
+  for (const sx of [-1, 1]) { g.add(at(mesh(Cy(0.125, 0.125, 0.04, 14), 0xffffff), sx * 0.15, 0.32, 0)); g.children.at(-1).rotation.z = Math.PI / 2 }
   return g
 }
 

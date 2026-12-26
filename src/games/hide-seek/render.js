@@ -1,8 +1,8 @@
-// ── Hide & Seek Monsters: first-person renderer (1 or 2 views) ──
+// ── Hide & Seek Monsters: top-down renderer (1 or 2 views) ──
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { toonMat, addInkOutline } from '../shared/charKit.js'
-import { T } from './maps.js'
+import { T, lineOfSight } from './maps.js'
 import { fwd, inBeam, monsterDef } from './sim.js'
 import { makeMonster, makeSeeker, makeProp, makeSpot, makePet, makeSoldier, makeJail, makeLever, makeHammer } from './models.js'
 
@@ -69,7 +69,7 @@ export function createRenderer(canvas, s) {
   const scene = new THREE.Scene()
   const bg = new THREE.Color(D.outdoor ? 0x0a0c1a : D.ceil)
   scene.background = bg.clone()
-  scene.fog = new THREE.Fog(bg.clone(), 6, D.outdoor ? 40 : 30)
+  scene.fog = new THREE.Fog(bg.clone(), 24, 48)
   const hemi = new THREE.HemisphereLight(D.light, 0x1a1a2a, 0.9)
   scene.add(hemi)
   const moon = new THREE.DirectionalLight(0xaab8ff, 0.5)
@@ -90,12 +90,7 @@ export function createRenderer(canvas, s) {
   floor.rotation.x = -Math.PI / 2
   floor.position.set(FW / 2, 0, FH / 2)
   scene.add(floor)
-  if (!D.outdoor) {
-    const ceil = new THREE.Mesh(new THREE.PlaneGeometry(FW, FH), new THREE.MeshLambertMaterial({ color: D.ceil }))
-    ceil.rotation.x = Math.PI / 2
-    ceil.position.set(FW / 2, 3, FH / 2)
-    scene.add(ceil)
-  } else {
+  if (D.outdoor) {
     // stars & a moon
     const sg = new THREE.BufferGeometry()
     const sp = new Float32Array(600 * 3)
@@ -106,18 +101,19 @@ export function createRenderer(canvas, s) {
     mn.position.set(FW / 2 + 60, 70, FH / 2 - 80)
     scene.add(mn)
   }
+  const WALLH = 2.2
   let nWall = 0
   for (let z = 0; z < m.H; z++) for (let x = 0; x < m.W; x++) if (m.g[z][x] === '#') nWall++
   const m4 = new THREE.Matrix4()
   if (D.outdoor) {
-    const trunks = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.3, 0.45, 4, 8), toonMat(0x4a3420), nWall)
-    const leaves = new THREE.InstancedMesh(new THREE.ConeGeometry(1.4, 3.6, 8), toonMat(0x1a3a1a), nWall * 2)
+    const trunks = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.22, 0.32, 1.6, 8), toonMat(0x4a3420), nWall)
+    const leaves = new THREE.InstancedMesh(new THREE.ConeGeometry(0.85, 1.8, 8), toonMat(0x1a3a1a), nWall * 2)
     let i = 0, j = 0
     for (let z = 0; z < m.H; z++) for (let x = 0; x < m.W; x++) if (m.g[z][x] === '#') {
       const ox = (x * 7 % 5) / 10 - 0.25, oz = (z * 3 % 5) / 10 - 0.25
-      m4.makeTranslation((x + 0.5) * T + ox, 2, (z + 0.5) * T + oz); trunks.setMatrixAt(i++, m4)
-      m4.makeTranslation((x + 0.5) * T + ox, 4.5, (z + 0.5) * T + oz); leaves.setMatrixAt(j++, m4)
-      m4.makeTranslation((x + 0.5) * T + ox, 6.2, (z + 0.5) * T + oz); m4.scale(new THREE.Vector3(0.7, 0.7, 0.7)); leaves.setMatrixAt(j++, m4)
+      m4.makeTranslation((x + 0.5) * T + ox, 0.8, (z + 0.5) * T + oz); trunks.setMatrixAt(i++, m4)
+      m4.makeTranslation((x + 0.5) * T + ox, 2.1, (z + 0.5) * T + oz); leaves.setMatrixAt(j++, m4)
+      m4.makeTranslation((x + 0.5) * T + ox, 2.9, (z + 0.5) * T + oz); m4.scale(new THREE.Vector3(0.7, 0.7, 0.7)); leaves.setMatrixAt(j++, m4)
     }
     trunks.count = i; leaves.count = j
     scene.add(trunks, leaves)
@@ -127,9 +123,9 @@ export function createRenderer(canvas, s) {
       if (D.maze) { g.strokeStyle = 'rgba(0,0,0,0.25)'; g.lineWidth = 3; for (let y = 0; y < 128; y += 32) { g.beginPath(); g.moveTo(0, y); g.lineTo(128, y); g.stroke(); for (let x = (y / 32 % 2) * 32; x < 128; x += 64) { g.beginPath(); g.moveTo(x, y); g.lineTo(x, y + 32); g.stroke() } } }
       else { g.fillStyle = 'rgba(0,0,0,0.12)'; for (let x = 0; x < 128; x += 16) g.fillRect(x, 0, 6, 128); g.fillStyle = 'rgba(0,0,0,0.25)'; g.fillRect(0, 108, 128, 20) }
     }, [1, 2])
-    const walls = new THREE.InstancedMesh(new THREE.BoxGeometry(T, 3, T), new THREE.MeshLambertMaterial({ map: wallTex }), nWall)
+    const walls = new THREE.InstancedMesh(new THREE.BoxGeometry(T, WALLH, T), new THREE.MeshLambertMaterial({ map: wallTex }), nWall)
     let i = 0
-    for (let z = 0; z < m.H; z++) for (let x = 0; x < m.W; x++) if (m.g[z][x] === '#') { m4.makeTranslation((x + 0.5) * T, 1.5, (z + 0.5) * T); walls.setMatrixAt(i++, m4) }
+    for (let z = 0; z < m.H; z++) for (let x = 0; x < m.W; x++) if (m.g[z][x] === '#') { m4.makeTranslation((x + 0.5) * T, WALLH / 2, (z + 0.5) * T); walls.setMatrixAt(i++, m4) }
     scene.add(walls)
   }
   // props & hiding spots
@@ -162,10 +158,29 @@ export function createRenderer(canvas, s) {
   const decoyObjs = new Map()
   const pingSprites = { taunt: [], pet: [], soldier: [], sniff: [] }
   const pingEmoji = { taunt: '🎵', pet: '🦇', soldier: '❗', sniff: '👃' }
-  // first-person hammers for seeker views
-  const cams = [0, 1].map(() => new THREE.PerspectiveCamera(70, 1, 0.05, 80))
-  const hammers = cams.map(c => { const h = makeHammer(); h.scale.setScalar(0.55); h.position.set(0.42, -0.4, -0.75); h.rotation.set(-0.3, 0, -0.3); c.add(h); scene.add(c); return h })
-  const bonkT = [0, 0]
+  // top-down cameras that follow each player
+  const cams = [0, 1].map(() => new THREE.PerspectiveCamera(48, 1, 0.5, 120))
+  const camAt = [null, null]
+  // the seeker carries the bonk hammer
+  const hammer = makeHammer()
+  hammer.scale.setScalar(1.1)
+  const hammerPivot = new THREE.Group()
+  hammerPivot.add(hammer)
+  hammer.position.set(0, 0.45, 0)
+  scene.add(hammerPivot)
+  let bonkT = 0
+  const boom = emojiSprite('💥', 1.4)
+  boom.visible = false
+  scene.add(boom)
+  let boomT = 0
+  // a glowing ring under you so you can always find yourself
+  const rings = [0xffd23f, 0x3ad8ff].map(c => {
+    const r = new THREE.Mesh(new THREE.RingGeometry(0.55, 0.75, 32), new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.85, depthWrite: false, fog: false }))
+    r.rotation.x = -Math.PI / 2
+    r.visible = false
+    scene.add(r)
+    return r
+  })
 
   let W = 1, H = 1
   function resize() { W = canvas.clientWidth || innerWidth; H = canvas.clientHeight || innerHeight; renderer.setSize(W, H, false) }
@@ -218,8 +233,20 @@ export function createRenderer(canvas, s) {
     s.soldiers.forEach((so, i) => { soldierObjs[i].position.set(so.x, Math.abs(Math.sin(TT * 9 + i)) * 0.05, so.z); soldierObjs[i].rotation.y = so.yaw + Math.PI })
     lever.userData.arm.rotation.x = s.players.some(p => p.jailed) ? -0.6 : 0.6
     leverTag.visible = s.players.some(p => p.jailed)
-    // flashlight follows the seeker
     const sk = s.seeker
+    // the hammer swings beside the seeker
+    hammerPivot.visible = !!sk && s.phase === 'seek'
+    if (sk) {
+      const [fx, fz] = fwd(sk.yaw)
+      hammerPivot.position.set(sk.x - fz * 0.55 + fx * 0.2, 0.9 + (sk.y || 0), sk.z + fx * 0.55 + fz * 0.2)
+      hammerPivot.rotation.set(0, sk.yaw, 0)
+      bonkT = Math.max(0, bonkT - dt)
+      hammer.rotation.x = -0.4 - Math.sin(Math.min(1, bonkT / 0.25) * Math.PI) * 1.4
+    }
+    boomT = Math.max(0, boomT - dt)
+    boom.visible = boomT > 0
+    if (boom.visible) boom.scale.setScalar(1 + (0.35 - boomT) * 2)
+    // flashlight follows the seeker
     if (sk) {
       const [fx, fz] = fwd(sk.yaw)
       const eye = pObjs.get(sk.id)?.userData.eyeY ?? 1.6
@@ -229,7 +256,7 @@ export function createRenderer(canvas, s) {
     }
     // lights: darker for the Shadow, flickery in the chaos
     const shadowBoss = sk?.kind === 'shadow' && s.phase === 'seek'
-    hemi.intensity = (shadowBoss ? 0.35 : 0.9) * (s.chaos ? (Math.sin(TT * 23) > 0.6 ? 0.3 : 1) : 1)
+    hemi.intensity = (shadowBoss ? 0.45 : 1.35) * (s.chaos ? (Math.sin(TT * 23) > 0.6 ? 0.3 : 1) : 1)
     for (const l of lamps) l.intensity = (shadowBoss ? 2 : 6) * (s.chaos && Math.sin(TT * 17 + l.position.x) > 0.5 ? 0.1 : 1) * (l.distance > 10 ? 5 : 1)
     // pings
     for (const k in pingSprites) pingSprites[k].forEach(sp => { sp.visible = false })
@@ -255,51 +282,61 @@ export function createRenderer(canvas, s) {
       cam.updateProjectionMatrix()
       if (!me) return
       const seeker = me.role === 'seeker'
-      const eye = seeker ? (pObjs.get(me.id)?.userData.eyeY ?? 1.6) : me.disguise ? Math.max(0.5, me.disguise.h * 0.8) : 0.62
-      const [fx, fz] = fwd(me.yaw)
-      if (seeker && s.phase === 'hide') {
-        // counting with your eyes closed…
-        cam.position.set(me.x, eye, me.z); cam.lookAt(me.x, 0, me.z + 0.01)
-      } else if (!seeker && (v.third || me.jailed)) {
-        cam.position.set(me.x - fx * 2.6, eye + 1.3, me.z - fz * 2.6)
-        cam.lookAt(me.x + fx, eye * 0.6, me.z + fz)
-      } else if (me.spot) {
-        cam.position.set(me.x + fx * 0.2, 0.7, me.z + fz * 0.2)
-        cam.lookAt(me.x + fx * 4, 0.6 - (me.pitch || 0) * 3, me.z + fz * 4)
-      } else {
-        cam.position.set(me.x, eye + (me.y || 0), me.z)
-        const pitch = me.pitch || 0
-        cam.lookAt(me.x + fx * Math.cos(pitch), eye + (me.y || 0) - Math.sin(pitch), me.z + fz * Math.cos(pitch))
-      }
+      // the camera floats above you, looking down (a little tilted)
+      const camH = views.length > 1 ? 17 : 14
+      const tx = me.x, tz = me.z
+      let ca = camAt[vi]
+      if (!ca || Math.hypot(ca.x - tx, ca.z - tz) > 12) ca = camAt[vi] = { x: tx, z: tz }
+      const kk = Math.min(1, dt * 8)
+      ca.x += (tx - ca.x) * kk; ca.z += (tz - ca.z) * kk
+      cam.position.set(ca.x, camH, ca.z + camH * 0.42)
+      cam.lookAt(ca.x, 0, ca.z + 0.3)
+      rings.forEach((r, ri) => { r.visible = false; if (ri === vi) { r.visible = !(seeker && s.phase === 'hide'); r.position.set(me.x, 0.03 + (me.y || 0), me.z) } })
       // who can this view see?
       for (const p of s.players) {
         const o = pObjs.get(p.id)
         if (!o) continue
         let vis = o.userData.baseVisible
-        if (p.id === me.id) vis = vis && !seeker && (v.third || me.jailed) && !me.spot
+        if (p.id === me.id) vis = true
         else if (p.role === 'hider' && p.invisT > 0) vis = seeker ? (me.kind === 'ghost' || (inBeam(me, p) && Math.sin(TT * 30) > -0.4)) : true
+        // you can only see what's in your line of sight (from up here you'd see everything otherwise!)
+        if (vis && p.id !== me.id && !p.jailed && seeker && p.role === 'hider' && !p.disguise && !canSee(me, p)) vis = false
+        if (vis && p.id !== me.id && !seeker && p.role === 'seeker' && !canSee(me, p) && !(me.powerT > 0 && monsterDef(me.kind).power === 'xray')) vis = false
         if (p.role === 'hider' && p.invisT > 0 && !seeker && p.id !== me.id) o.scale.setScalar(0.98 + Math.sin(TT * 20) * 0.02)
         else o.scale.setScalar(1)
         o.visible = vis
       }
+      for (const d of s.decoys) { const o = decoyObjs.get(d.id); if (o) o.visible = !seeker || !!d.disguise || canSee(me, d) }
       // X-ray eye (Blinky's power)
       xray.visible = !seeker && me.powerT > 0 && monsterDef(me.kind).power === 'xray' && !!sk
       if (xray.visible) xray.position.set(sk.x, 1.1, sk.z)
       // pings are just for the seeker
       for (const k in pingSprites) for (const sp of pingSprites[k]) if (sp.userData.ping) sp.visible = sp.visible && (seeker || k === 'taunt')
-      hammers.forEach((hm, i) => { hm.visible = i === vi && seeker && s.phase === 'seek' })
-      if (seeker) { bonkT[vi] = Math.max(0, bonkT[vi] - dt); hammers[vi].rotation.x = -0.3 - Math.sin(Math.min(1, bonkT[vi] / 0.25) * Math.PI) * 1.2 }
       renderer.setViewport(x * W, (1 - y - h) * H, w * W, h * H)
       renderer.setScissor(x * W, (1 - y - h) * H, w * W, h * H)
+      // counting with your eyes closed…
+      if (seeker && s.phase === 'hide') { renderer.setClearColor(0x000000); renderer.clear(); return }
       renderer.render(scene, cam)
     })
   }
+  function canSee(a, b) {
+    const d = Math.hypot(a.x - b.x, a.z - b.z)
+    if (d < 1.6) return true
+    if (d > 15) return false
+    return lineOfSight(s.map, a.x, a.z, b.x, b.z) || (a.kind === 'ghost' && d < 6)
+  }
+  // screen point (0..1 inside a view) → spot on the floor
+  const ray = new THREE.Raycaster(), ground = new THREE.Plane(new THREE.Vector3(0, 1, 0), -0.6), hit = new THREE.Vector3()
+  function pick(vi, u, v) {
+    ray.setFromCamera(new THREE.Vector2(u * 2 - 1, 1 - v * 2), cams[vi])
+    return ray.ray.intersectPlane(ground, hit) ? { x: hit.x, z: hit.z } : null
+  }
   function effect(e, views) {
-    if (e.type === 'bonk') views.forEach((v, i) => { if (s.seeker && v.id === s.seeker.id) bonkT[i] = 0.25 })
+    if (e.type === 'bonk') { bonkT = 0.25; boomT = 0.35; boom.position.set(e.x, 1.4, e.z) }
     if (e.type === 'openSpot') { const i = s.spots.findIndex(q => q.id === e.id); if (i >= 0) spotObjs[i].scale.x = 1.25 }
   }
   return {
-    render, effect,
+    render, effect, pick,
     dispose() { window.removeEventListener('resize', resize); renderer.dispose(); renderer.forceContextLoss?.() },
     debug: { scene, renderer },
   }
