@@ -65,7 +65,7 @@ export const HAT_ORDER = ['chicken', 'catnip', 'pie', 'trumpet', 'bowling', 'bun
 export const PLACES = {
   square: { name: 'Town Square' }, treehouse: { name: 'The Treehouse' }, graveyard: { name: 'The Graveyard' }, church: { name: 'The Old Church' },
   school: { name: 'Hollowbrook School' }, playground: { name: 'The Playground' }, docks: { name: 'The Fish Market & Docks' },
-  mansion: { name: 'The Mansion on the Hill' }, streets: { name: 'Hollowbrook' },
+  mansion: { name: 'The Mansion on the Hill' }, streets: { name: 'Hollowbrook' }, sewers: { name: 'The Sewers' },
 }
 
 // the hat's to-do list for part 1
@@ -240,3 +240,110 @@ export const TWIST = [
   { who: 'hat', text: 'And if it\'s a game, you know what that means? We can play it AGAIN. But this time… let\'s turn the whole town UPSIDE DOWN.' },
 ]
 export const UPSIDE_KEY = 'zombie-cats-upside'
+
+// ══════════════════════ PART 4: THE HAT'S SECRET ══════════════════════
+// (designed by pdawg & hdawg: story first, the hat is the mega boss, it rains cats and dogs,
+// a rat inventor, more hat stuff, new zombie cats, cure EVERY cat, and a super weird plot twist)
+export const CATS4 = {
+  slime: { name: 'Slime Cat', desc: 'Drippy and gooey. Leaves sticky slime puddles that slow you down. Lives in the sewers.', speed: 2.7, scale: 1.05, color: 0x5ad86a, hp: 1, sight: 15, slimer: true },
+  ghost: { name: 'Ghost Cat', desc: 'See-through and floaty. Walks right through walls! Shine your flashlight (F) on it to make it solid and dizzy.', speed: 3.3, scale: 1, color: 0xc8d8ff, hp: 1, sight: 18, ghost: true },
+  ninja: { name: 'Ninja Cat', desc: 'Super fast and sneaky. POOF! Teleports right behind you in a puff of smoke.', speed: 5.6, scale: 0.9, color: 0x3a3a44, hp: 1, sight: 20, ninja: true },
+  chonk: { name: 'MEGA CHONK', desc: 'Chonkier than Big Tom. The ground shakes when it walks. You need THREE traps!', speed: 1.7, scale: 2.9, color: 0x6a8a4a, hp: 3, sight: 14 },
+}
+export const KIND_PARTS4 = { slime: ['sticky', 'curly', 'floppy'], ghost: ['lantern', 'bat', 'frosty'], ninja: ['zoom', 'bat', 'boxing'], chonk: ['horns', 'giant', 'fluffy'] }
+
+// Professor Nibbles' Gadget Belt (G to use, C to change)
+export const GADGETS = {
+  wand: { name: 'Magic Wand', emoji: '🪄', cool: 0.6, desc: 'Zap! Shoots a sparkly spell. Zombie cats it hits get dizzy, frozen or launched (all curable). And it HURTS the Mega Hat.' },
+  grapple: { name: 'Grappling Hook', emoji: '🪝', cool: 0.8, desc: 'Aim at a wall or a roof and click: ZOOOM, it pulls you right up there.' },
+  fish: { name: 'Giant Fish', emoji: '🐟', cool: 12, desc: 'Throw a fish as big as you are. Every zombie cat comes running, eats too much, and falls into a FOOD COMA (curable!).' },
+  disguise: { name: 'Zombie Disguise', emoji: '🥸', cool: 25, desc: 'Glasses, a fake nose and a zombie smell. For 15 seconds zombie cats think you\'re one of them.' },
+  mini: { name: 'Mini Chubbs', emoji: '👯', cool: 20, desc: 'A tiny clone of you in a tiny hat. It runs around, zombie cats chase it, and it bonks them dizzy.' },
+}
+export const GADGET_ORDER = ['wand', 'grapple', 'fish', 'disguise', 'mini']
+
+export const QUESTS4 = [
+  { id: 'storm', text: 'Survive the night it rains CATS AND DOGS (or sleep through it in your cat bed)' },
+  { id: 'manhole', text: 'Follow the cheese to the manhole by the town square and climb down (E)' },
+  { id: 'nibbles', text: 'Find whoever left the cheese, deep in the sewers' },
+  { id: 'clues', text: 'Find the 4 clues: who started the zombie cats? (sewers, lighthouse top, crypt, school clock tower)' },
+  { id: 'belt', text: 'Your hat is GONE! Talk to Professor Nibbles at the treehouse' },
+  { id: 'megahat', text: 'Fight the MEGA HAT over the town square (E at the fountain)' },
+  { id: 'cureall', text: 'Cure EVERY cat in Hollowbrook' },
+]
+export const QUESTS4_EXTRA = [
+  { id: 'arcade', text: 'Try Professor Nibbles\' arcade machine by the treehouse (careful, it\'s a portal!)' },
+  { id: 'kinds4', text: 'Cure a Slime Cat, a Ghost Cat, a Ninja Cat and a MEGA CHONK' },
+]
+
+export const JOKES4 = {
+  part4: ['Hey, Mr. Chubbs… do you hear thunder? I LOVE storms. Storms are like jokes: BOOM, then everyone screams. …Wait, that\'s not how jokes work?'],
+  storm: ['It\'s raining cats and dogs! No really. LOOK UP. It is LITERALLY raining cats and dogs!'],
+  horrible: [
+    'Why did the cat… the cat… the c̷a̷t̷… HA HA HA HA HA! I forgot the end! HA HA HA!',
+    'Knock knock. Who\'s there? NOBODY LAUGHS. Nobody laughs who? NOBODY. EVER. LAUGHS.',
+    'What do you call a zombie that groans at a joke? A FAN! My BIGGEST FAN! Heh. Heh heh. HEH.',
+    'Wh̸y d̸id the h̸at cross the road? Because it was SO TIRED of being on your HEAD.',
+    'What\'s black, red and has no friends? Me. I\'m a hat. HA. HA. Get it? …Get it?!',
+    'A dog falls from the sky. Why? Because the sky is a JOKE. Like my jokes. Which are GREAT. LAUGH.',
+  ],
+  nibbles: ['A rat?! In the sewers?! Okay that part makes sense. A rat with GOGGLES though…'],
+  clue: ['A clue! I hope it\'s not about me. Ha ha. Why would it be about me. Ha.', 'Another clue! Who could it be? Not me. Definitely, totally, not me.'],
+  evil: ['MWA HA HA HA! Now EVERYONE will hear my jokes!', 'Why did the hat fly away? Because it was SICK OF YOUR HEAD!', 'Ha ha ha! Can\'t catch me without a hat, Chubbs!'],
+  bossJoke: ['Why do bowling balls make bad friends? They always STRIKE first! HA HA HA HA!', 'What falls from the sky and squeaks? CHICKENS! RUBBER ONES! HA HA HA!', 'Why don\'t zombie cats tell jokes? Because I tell them ALL! HA HA HA HA!', 'What has a brim and NO FRIENDS? …Wait, that one\'s sad. HA HA… ha.'],
+}
+
+// the cutscenes
+export const STORY4 = {
+  nibbles: [
+    { who: 'nibbles', text: 'SQUEAK! Oh! A visitor! Don\'t mind the goggles, I\'m an INVENTOR. Professor Nibbles, at your service. Did you like my cheese trail? I wasn\'t sure cats could read cheese.' },
+    { who: 'nibbles', text: 'I\'ve been watching you, Mr. Chubbs. Curing all those zombie cats. VERY impressive. And I know something about you that you don\'t even know yourself.' },
+    { who: 'narrator', text: 'Professor Nibbles pulls down a dusty old poster. A tiny orange kitten, sitting in a top hat, on a stage. THE GREAT MARVELLO\'S MAGIC SHOW.' },
+    { who: 'nibbles', text: 'That\'s YOU! When you were a teeny kitten. And that hat on the poster? It belonged to the Great Marvello. Every show, it told jokes on stage. And every show… nobody laughed. Not once.' },
+    { who: 'nibbles', text: 'When Marvello retired, the hat got packed away in a box in the attic. Then one day a little kitten climbed into the box (no cat can resist a box) and put the hat on. You two have been best friends ever since!' },
+    { who: 'hat', text: 'Aww. That\'s a nice story. Can we go now? It\'s damp down here. Hats hate damp.' },
+    { who: 'nibbles', text: 'One more thing. The zombie cats didn\'t just HAPPEN. Someone did it ON PURPOSE. I\'ve found four clues, but my legs are very short. Find them! One is down here in the sewers. One is at the top of the lighthouse. One is in the crypt. And one is in the school clock tower.' },
+    { who: 'hat', text: '…Ha ha. Clues. Great. Love clues. Hey, why don\'t we skip the clues and go home and tell jokes instead?' },
+  ],
+  clue_sewer: [{ who: 'narrator', text: 'A soggy page from a spell book. ABRA-CAT-ZOMBRA: turns any cat into a groaning zombie. WARNING: zombies groan at EVERYTHING. Somebody underlined "groan at EVERYTHING" three times.' }],
+  clue_light: [{ who: 'narrator', text: 'A diary page, stuck to the lighthouse window. "Night 999. Told my very best joke. Nobody laughed. Not one meow." The writing is all loopy… like someone wrote it without any hands.' }],
+  clue_crypt: [{ who: 'narrator', text: 'You push open the crypt door. On the wall inside: an old poster. THE GREAT MARVELLO & HAT-DINI! Somebody scribbled out "Marvello" and wrote: HAT-DINI: THE ONE-HAT SHOW!!!' }],
+  clue_clock: [{ who: 'narrator', text: 'A note hidden in the clock. "When every cat is a zombie, EVERYONE will groan at my jokes. And groaning is BASICALLY laughing. Signed, H."' }],
+  reveal: [
+    { who: 'hat', text: 'H. Hmm. H… Harold? Herbert? Some guy named Hank? Lots of names start with H. HAMBURGER starts with H!' },
+    { who: 'narrator', text: 'Mr. Chubbs takes off his hat and looks at it. The hat looks back. For a long, long time.' },
+    { who: 'hat', text: '…Okay. OKAY. It was me. I did it. I said the magic words, ABRA-CAT-ZOMBRA, and every cat in town turned into a zombie. Because zombies GROAN. And groaning is kind of like laughing!' },
+    { who: 'hat', text: 'Nobody EVER laughed at my jokes. Not at the magic show. Not in the attic. Not even you, Chubbs. You just say "meow."' },
+    { who: 'chubbs', text: '…Meow?' },
+    { who: 'hat', text: 'SEE?! And there\'s one more thing. Remember when we found out we were in a computer game? Well… I\'m not even a real hat. I\'m a GLITCH. A bug in the game that looks like a hat. That\'s why I can pull ANYTHING out of me!' },
+    { who: 'mega', text: 'And now I\'m going to be the BIGGEST glitch EVER. MWA HA HA HA! Everyone will hear my jokes! FOREVER!' },
+    { who: 'narrator', text: 'The hat flies off your head, spins up into the storm clouds, and grows… and GROWS… and GROWS… into the MEGA HAT. It floats over the town square, laughing at its own jokes.' },
+    { who: 'nibbles', text: '(from far away) SQUEAK! Mr. Chubbs! Without a hat you\'ve got nothing to throw and nothing to pull out! Come to your treehouse, QUICK. I\'ve made you something!' },
+  ],
+  belt: [
+    { who: 'nibbles', text: 'I scurried all the way here! Don\'t worry, I\'ve been building gadgets for YEARS. Here: the GADGET BELT!' },
+    { who: 'nibbles', text: 'A Magic Wand, a Grappling Hook, a Giant Fish, a Zombie Disguise and… a MINI CHUBBS. Press G to use a gadget, and C to change gadgets. Clicking works too.' },
+    { who: 'nibbles', text: 'When the Mega Hat laughs at its own jokes, it gets dizzy and floats down low. That\'s when you zap it with the MAGIC WAND!' },
+    { who: 'nibbles', text: 'Oh, and I built you an arcade machine next to the treehouse. Be careful, it\'s a little bit of a portal. To the GAMEHUB. Don\'t ask.' },
+  ],
+  laugh: [
+    { who: 'narrator', text: 'The Mega Hat crashes down in the middle of the square. It shrinks, and shrinks, until it\'s just a normal hat again. A sad, crumpled hat.' },
+    { who: 'hat', text: 'Okay. You win. I\'m sorry, Chubbs. I just wanted somebody to laugh. One last joke, okay? …Why did the cat sit on the computer?' },
+    { who: 'hat', text: '…To keep an eye on the MOUSE.' },
+    { who: 'narrator', text: 'And Mr. Chubbs LAUGHS. A big, loud, rolling-on-the-ground laugh. The first time anyone has EVER laughed at one of the hat\'s jokes.' },
+    { who: 'chubbs', text: 'Ha ha ha! That\'s a good one, Hat-dini. You\'re funny. You\'ve ALWAYS been funny.' },
+    { who: 'hat', text: '…Chubbs. You can TALK?!' },
+    { who: 'chubbs', text: 'I could always talk. I just never had anything to say until now.' },
+    { who: 'narrator', text: 'The hat glows bright gold. It laughs too: a real, happy laugh. And the golden light spreads out across the whole town…' },
+  ],
+  after: [
+    { who: 'narrator', text: '…and every single zombie cat in Hollowbrook stops groaning, blinks, and starts to PURR.' },
+    { who: 'hat', text: 'ABRA-CAT-UN-ZOMBRA! They\'re all cured! EVERY cat! I\'m so sorry, everybody. I\'ll be good now. I\'ll even make my jokes 10% better.' },
+    { who: 'nibbles', text: 'Squeak! Happy ending! …Oh. Wait. The mail\'s here. There\'s a postcard.' },
+    { who: 'narrator', text: 'GREETINGS FROM SPOOKYPORT-ON-SEA! Home of the world\'s most haunted carnival! P.S. Help. Our cats are turning into ROBOTS.' },
+    { who: 'hat', text: 'Robots? That wasn\'t me! I promise! …Chubbs. Pack your bags. We\'re going on a TRIP.' },
+  ],
+}
+export const PART4_DONE_KEY = 'zombie-cats-part4'
+Object.assign(CATS, CATS4)
+Object.assign(KIND_PARTS, KIND_PARTS4)

@@ -2,9 +2,9 @@
 // Designed by a very brave kid. Mr. Chubbs, a cat in a talking top hat,
 // has to cure a whole town of zombie cats, one cardboard box at a time.
 import { useEffect, useRef, useState, useCallback } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import styles from './ZombieCats.module.css'
-import { SAVE_KEY, DIFFICULTY, TRAPS, TRAP_ORDER, BUILDS, JUNK, CATS, HAT_ITEMS, QUESTS, QUESTS2, PLACES, TH_STAGES, DECOR, DECOR_ORDER, WALL_COLORS, ROOF_COLORS, PARTS, PART_SLOTS, PET_COLORS, PET_NAMES, MOUNT_COST, UPGRADES, UPGRADE_ORDER, QUESTS3, TWIST, UPSIDE_KEY, newSave } from './data.js'
+import { SAVE_KEY, DIFFICULTY, TRAPS, TRAP_ORDER, BUILDS, JUNK, CATS, HAT_ITEMS, QUESTS, QUESTS2, PLACES, TH_STAGES, DECOR, DECOR_ORDER, WALL_COLORS, ROOF_COLORS, PARTS, PART_SLOTS, PET_COLORS, PET_NAMES, MOUNT_COST, UPGRADES, UPGRADE_ORDER, QUESTS3, QUESTS4, QUESTS4_EXTRA, GADGETS, GADGET_ORDER, TWIST, UPSIDE_KEY, newSave } from './data.js'
 import { createGame } from './game.js'
 import { audio, sfx, setMuted, isMuted, stopMusic } from './sound.js'
 import { earn } from '../../hub/coins.js'
@@ -35,7 +35,7 @@ export default function ZombieCats() {
           : <div className={styles.row}><span>Start over? Your town will be gone.</span><button className={styles.btn} onClick={() => { setSure(false); setScreen('setup') }}>Yes</button><button className={styles.btn} onClick={() => setSure(false)}>No</button></div>}
         {upsideOpen && <button className={`${styles.btn} ${styles.upsideBtn}`} onClick={() => { audio(); sfx.click(); setScreen('setupUpside') }}>🙃 Play UPSIDE-DOWN TOWN <small>(a brand-new game, starts over)</small></button>}
         <div className={styles.row}><button className={styles.btn} onClick={() => { setMuted(!muted); setMute(!muted) }}>{muted ? '🔇 Sound off' : '🔊 Sound on'}</button><Link className={styles.back} to="/">← Back to GameHub</Link></div>
-        <p className={styles.small}>All 3 parts! Traps and curing, Mix-a-pet helper monsters, the Monster Mount, the Ghost Hearse, the Headless Principal… and CERBERUS up at the mansion. Finish it to unlock Upside-down Town.</p>
+        <p className={styles.small}>All 4 parts! Traps and curing, Mix-a-pet helper monsters, the Monster Mount, the Ghost Hearse, the Headless Principal, CERBERUS up at the mansion… and in PART 4: a storm that rains cats and dogs, the sewers, Professor Nibbles' Gadget Belt, and the MEGA HAT. (Part 4 designed by pdawg &amp; hdawg.)</p>
       </div>
     </div>
   )
@@ -70,11 +70,15 @@ function Play({ save, onQuit }) {
   const [bench, setBench] = useState(false)
   const [lab, setLab] = useState(false)
   const [twist, setTwist] = useState(null)
+  const [story, setStory] = useState(null)
+  const [p4done, setP4done] = useState(false)
+  const [hub, setHub] = useState(false)
+  const navigate = useNavigate()
   const [faint, setFaint] = useState(null)
   const [hurtT, setHurtT] = useState(0)
   const [tutorial, setTutorial] = useState(save.tutorial)
   const g = gRef.current
-  const overlay = !!(menu || bench || lab || faint || tutorial || twist != null)
+  const overlay = !!(menu || bench || lab || faint || tutorial || twist != null || story || p4done || hub)
   const showBanner = useCallback((b, ms = 4500) => { setBanner(b); clearTimeout(showBanner.t); showBanner.t = setTimeout(() => setBanner(null), ms) }, [])
 
   useEffect(() => {
@@ -83,9 +87,12 @@ function Play({ save, onQuit }) {
       else if (ev.type === 'lock') setLocked(ev.locked)
       else if (ev.type === 'msg') { const id = Math.random(); setMsgs(m => [...m.slice(-3), { id, text: ev.text }]); setTimeout(() => setMsgs(m => m.filter(x => x.id !== id)), 5000) }
       else if (ev.type === 'float') { const id = Math.random(); setFloats(f => [...f.slice(-4), { id, text: ev.text }]); setTimeout(() => setFloats(f => f.filter(x => x.id !== id)), 1400) }
-      else if (ev.type === 'say') { setSpeech({ text: ev.text, id: Math.random() }); clearTimeout(window.__zcSay); window.__zcSay = setTimeout(() => setSpeech(null), Math.max(4500, ev.text.length * 70)) }
+      else if (ev.type === 'say') { setSpeech({ text: ev.text, who: ev.who, glitch: ev.glitch, id: Math.random() }); clearTimeout(window.__zcSay); window.__zcSay = setTimeout(() => setSpeech(null), Math.max(4500, ev.text.length * 70)) }
       else if (ev.type === 'menu') { if (document.pointerLockElement) document.exitPointerLock?.(); setMenu(ev.tab) }
       else if (ev.type === 'bench') setBench(true)
+      else if (ev.type === 'story') { if (document.pointerLockElement) document.exitPointerLock?.(); setStory({ id: ev.id, lines: ev.lines, step: 0 }) }
+      else if (ev.type === 'part4done') { if (document.pointerLockElement) document.exitPointerLock?.(); setP4done(true); earn('zcats-part4', 100) }
+      else if (ev.type === 'gamehub') setHub(true)
       else if (ev.type === 'lab') setLab(true)
       else if (ev.type === 'twist') { if (document.pointerLockElement) document.exitPointerLock?.(); setTwist(0); earn('zcats-cerberus', 80); try { localStorage.setItem(UPSIDE_KEY, '1') } catch { /* no storage */ } }
       else if (ev.type === 'banner') showBanner({ big: ev.big, small: ev.small, gold: ev.gold, night: ev.night }, ev.ms || 4500)
@@ -97,7 +104,7 @@ function Play({ save, onQuit }) {
       else if (ev.type === 'dawn') { showBanner({ big: 'MORNING!', small: `You survived night ${ev.night}! All the junk around town is back.` }, 5000); earn('zcats-night' + ev.night, ev.night <= 5 ? 10 : 0) }
       else if (ev.type === 'sleep') showBanner({ big: 'Zzzzz…', small: 'You curl up in your cat bed and sleep until morning.' }, 3500)
       else if (ev.type === 'cured') { showBanner({ big: `${ev.name}!`, small: `You cured a ${CATS[ev.kind].name}! It's a happy cat again, heading for the treehouse. (${ev.total} cured)`, cure: true }, 4000); if (ev.total === 1) earn('zcats-cure1', 10); if (ev.total === 10) earn('zcats-cure10', 25) }
-      else if (ev.type === 'quest') { const q = [...QUESTS, ...QUESTS2, ...QUESTS3].find(q => q.id === ev.id); showBanner({ big: '✔ QUEST DONE', small: q?.text }, 3500) }
+      else if (ev.type === 'quest') { const q = [...QUESTS, ...QUESTS2, ...QUESTS3, ...QUESTS4, ...QUESTS4_EXTRA].find(q => q.id === ev.id); showBanner({ big: '✔ QUEST DONE', small: q?.text }, 3500) }
       else if (ev.type === 'secret') { showBanner({ big: `⭐ SECRET COIN! ${ev.n}/${ev.total}`, small: `${ev.name}! ${ev.canUpgrade ? 'You have enough secret coins to UPGRADE your treehouse! Go to the workbench.' : 'Find more to make your treehouse bigger and better!'}`, secret: true }, 5000); earn('zcats-secret' + ev.n, ev.n % 5 === 0 ? 10 : 0) }
       else if (ev.type === 'upgraded') { showBanner({ big: ev.name.toUpperCase() + '!', small: 'Your treehouse got a HUGE upgrade. Go and look!', gold: true }, 5000); if (ev.stage === 4) earn('zcats-castle', 40) }
       else if (ev.type === 'part1') { showBanner({ big: 'PART 1 COMPLETE!', small: 'Ding… dong… The school bell rings all by itself, at midnight. And from the mansion on the hill: three barks, at the exact same time. (Part 2 is coming!)', gold: true }, 12000); earn('zcats-part1', 50) }
@@ -106,7 +113,7 @@ function Play({ save, onQuit }) {
     return () => game.destroy()
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { g?.setPaused(!locked || overlay) }, [locked, overlay, g])
-  const resume = () => { setMenu(null); setBench(false); setLab(false); g?.lock() }
+  const resume = () => { setMenu(null); setBench(false); setLab(false); setHub(false); g?.lock() }
 
   const H = hud
   const hurtNow = Date.now() - hurtT < 400
@@ -114,6 +121,7 @@ function Play({ save, onQuit }) {
     <div className={`${styles.play} ${H?.night ? styles.isNight : ''}`}>
       <div ref={mountRef} className={styles.mount} />
       {hurtNow && <div className={styles.hurt} />}
+      {H?.disguise > 0 && <div className={styles.disguise}><span>🥸</span><b>ZOMBIE DISGUISE · {H.disguise}s</b></div>}
       {H && <>
         <div className={styles.crosshair}>{H.hand ? '◎' : '+'}</div>
         <div className={styles.topLeft}>
@@ -130,15 +138,16 @@ function Play({ save, onQuit }) {
         </div>
         <div className={styles.trapBar}>
           {TRAP_ORDER.map((k, i) => <div key={k} className={`${styles.slot} ${H.sel === k ? styles.slotOn : ''} ${H.traps[k] ? '' : styles.slotEmpty}`} title={TRAPS[k].name}><small>{i + 1}</small><span>{TRAPS[k].emoji}</span><b>{H.traps[k] || 0}</b></div>)}
-          <div className={`${styles.slot} ${styles.handSlot}`}><small>R</small><span>{H.hand ? HAT_ITEMS[H.hand].emoji : '🎩'}</span><b>{H.hand ? 'click!' : H.hatOut ? 'flying' : 'pull'}</b></div>
+          <div className={`${styles.slot} ${styles.handSlot} ${H.hatGone ? styles.slotEmpty : ''}`}><small>R</small><span>{H.hatGone ? '❌' : H.hand ? HAT_ITEMS[H.hand].emoji : '🎩'}</span><b>{H.hatGone ? 'no hat!' : H.hand ? 'click!' : H.hatOut ? 'flying' : 'pull'}</b></div>
+          {H.gadget && <div className={`${styles.slot} ${styles.gadgetSlot} ${H.gadget.ready ? '' : styles.slotEmpty}`} title={`${H.gadget.name} (G to use, C to change)`}><small>G · C</small><span>{H.gadget.emoji}</span><b>{H.gadget.ready ? 'ready' : H.gadget.left + 's'}</b></div>}
         </div>
-        <div className={styles.selName}>{TRAPS[H.sel].name} · T to place{H.ride ? ` · riding the ${({ bike: 'bike 🚲', skate: 'skateboard 🛹', hearse: 'Ghost Hearse 👻', mount: 'Monster Mount 🦖' })[H.ride]}` : ''}{H.flash ? ' · 🔦 on' : ''}{H.climbing ? ' · 🧗 climbing! (Space to wall-jump)' : ''}</div>
+        <div className={styles.selName}>{TRAPS[H.sel].name} · T to place{H.ride ? ` · riding the ${({ bike: 'bike 🚲', skate: 'skateboard 🛹', hearse: 'Ghost Hearse 👻', mount: 'Monster Mount 🦖' })[H.ride]}` : ''}{H.flash ? ' · 🔦 on' : ''}{H.climbing ? ' · 🧗 climbing! (Space to wall-jump)' : ''}{H.gadget ? ` · ${H.gadget.emoji} ${H.gadget.name} (G use · C change)` : ''}</div>
         {H.prompt && <div className={styles.prompt}><b>E</b> {H.prompt}</div>}
         {H.boss && <div className={styles.bossBar}><b>{H.boss.name}</b><div className={styles.bossHp}>{Array.from({ length: H.boss.max }, (_, i) => <span key={i} className={i < H.boss.hp ? styles.bossOn : ''} />)}</div><small>{H.boss.text ? H.boss.text : H.boss.stunned ? '⭐ HE\'S STUCK! Throw your hat at the floating head! (Q)' : 'Walk quietly (no Shift). Put traps where he\'ll step!'}</small></div>}
       </>}
       <div className={styles.floats}>{floats.map(f => <div key={f.id} className={styles.float}>{f.text}</div>)}</div>
       <div className={styles.msgs}>{msgs.map(m => <div key={m.id} className={styles.msg}>{m.text}</div>)}</div>
-      {speech && <div key={speech.id} className={styles.speech}><HatFace talking /><div className={styles.bubble}><small>THE HAT</small>{speech.text}</div></div>}
+      {speech && <div key={speech.id} className={`${styles.speech} ${speech.glitch ? styles.speechGlitch : ''}`}><HatFace talking /><div className={styles.bubble}><small>{speech.who === 'mega' ? 'THE MEGA HAT' : 'THE HAT'}</small>{speech.text}</div></div>}
       {banner && <div className={`${styles.banner} ${banner.night ? styles.bannerNight : ''} ${banner.gold ? styles.bannerGold : ''} ${banner.cure ? styles.bannerCure : ''} ${banner.secret ? styles.bannerSecret : ''}`}><b>{banner.big}</b><small>{banner.small}</small></div>}
 
       {tutorial && <div className={styles.modalWrap}><div className={styles.modal}>
@@ -164,7 +173,15 @@ function Play({ save, onQuit }) {
 
       {bench && H && <Bench g={g} hud={H} onClose={resume} />}
       {lab && H && <Lab g={g} onClose={resume} />}
-      {twist != null && <Twist step={twist} setStep={setTwist} save={g?.save} onDone={() => { setTwist(null); g?.lock() }} onQuit={onQuit} />}
+      {twist != null && <Twist step={twist} setStep={setTwist} save={g?.save} onDone={() => { setTwist(null); g?.twistDone(); g?.lock() }} onQuit={onQuit} />}
+      {story && <Story story={story} setStory={setStory} onDone={(id) => { setStory(null); g?.p4?.storyDone(id); g?.lock() }} />}
+      {p4done && <Part4End save={g?.save} onDone={() => { setP4done(false); g?.lock() }} onQuit={onQuit} />}
+      {hub && <div className={`${styles.modalWrap} ${styles.glitchWrap}`}><div className={`${styles.modal} ${styles.endCard}`}>
+        <div className={styles.glitchTitle} data-text="GAMEHUB">GAMEHUB</div>
+        <p>Mr. Chubbs puts a coin in the arcade machine. The screen goes fuzzy… and starts to PULL him in! On the other side: the GameHub, with all the other games.</p>
+        <p className={styles.dim}>Your Zombie Cats game is saved. Come back any time!</p>
+        <div className={styles.row}><button className={styles.bigBtn} onClick={() => { stopMusic(); navigate('/') }}>🕹️ Jump in!</button><button className={styles.btn} onClick={resume}>Stay in Hollowbrook</button></div>
+      </div></div>}
       {menu && <Menu tab={menu} setTab={setMenu} g={g} hud={H} onClose={resume} />}
       {faint && <div className={styles.modalWrap}><div className={styles.modal}>
         <div className={styles.bigEmoji}>😵</div><h2>You fainted!</h2>
@@ -227,7 +244,7 @@ function Menu({ tab, setTab, g, hud, onClose }) {
   return <div className={styles.modalWrap}><div className={`${styles.modal} ${styles.wide}`}>
     <div className={styles.tabs}>{[['quests', '📜 To-do list'], ['map', '🗺️ Map'], ['secret', '⭐ Secret coins'], ['cats', '🐈 Your cats'], ['bestiary', '🧟 Zombie cats']].map(([k, l]) => <button key={k} className={tab === k ? styles.tabOn : ''} onClick={() => setTab(k)}>{l}</button>)}</div>
     {tab === 'secret' && g && <div className={styles.list}><p className={styles.dim}>Secret coins are hidden in tricky places all over Hollowbrook. They never come back once you find them. The hat has a riddle for each one!</p>{g.secretList().map((c, i) => <div key={c.id} className={c.found ? styles.done : ''}>{c.found ? `⭐ ${c.name}` : `${i + 1}. 🎩 "${c.hint}"`}</div>)}</div>}
-    {tab === 'quests' && <div className={styles.list}>{save?.boss?.principal && <><h3>Part 3</h3>{QUESTS3.map(q => <div key={q.id} className={save?.quests[q.id] ? styles.done : ''}>{save?.quests[q.id] ? '✔' : '○'} {q.text}</div>)}</>}<h3>Part 2</h3>{QUESTS2.map(q => <div key={q.id} className={save?.quests[q.id] ? styles.done : ''}>{save?.quests[q.id] ? '✔' : '○'} {q.text}</div>)}<h3>Part 1</h3>{QUESTS.map(q => <div key={q.id} className={save?.quests[q.id] ? styles.done : ''}>{save?.quests[q.id] ? '✔' : '○'} {q.text}</div>)}<p className={styles.dim}>Nights survived: {save?.night} · Cats cured: {save?.cured.length}</p></div>}
+    {tab === 'quests' && <div className={styles.list}>{save?.p4 && <><h3>Part 4: The Hat's Secret</h3>{[...QUESTS4, ...QUESTS4_EXTRA].map(q => <div key={q.id} className={save?.quests[q.id] ? styles.done : ''}>{save?.quests[q.id] ? '✔' : '○'} {q.text}</div>)}{save.p4.stage === 'clues' && <p className={styles.dim}>Clues found: {['sewer', 'light', 'crypt', 'clock'].map(k => `${save.p4.clues[k] ? '✔' : '○'} ${{ sewer: 'sewers', light: 'lighthouse top', crypt: 'crypt', clock: 'school clock tower' }[k]}`).join(' · ')}</p>}{save.p4.belt && <p className={styles.dim}>Gadget Belt: {GADGET_ORDER.map(k => `${GADGETS[k].emoji} ${GADGETS[k].name}`).join(' · ')}. G to use, C to change.</p>}</>}{save?.boss?.principal && <><h3>Part 3</h3>{QUESTS3.map(q => <div key={q.id} className={save?.quests[q.id] ? styles.done : ''}>{save?.quests[q.id] ? '✔' : '○'} {q.text}</div>)}</>}<h3>Part 2</h3>{QUESTS2.map(q => <div key={q.id} className={save?.quests[q.id] ? styles.done : ''}>{save?.quests[q.id] ? '✔' : '○'} {q.text}</div>)}<h3>Part 1</h3>{QUESTS.map(q => <div key={q.id} className={save?.quests[q.id] ? styles.done : ''}>{save?.quests[q.id] ? '✔' : '○'} {q.text}</div>)}<p className={styles.dim}>Nights survived: {save?.night} · Cats cured: {save?.cured.length}</p></div>}
     {tab === 'map' && g && <TownMap g={g} />}
     {tab === 'cats' && <div className={styles.catGrid}>{save?.cured.length ? save.cured.map((c, i) => <div key={i} className={styles.catCard}><span className={styles.swatch} style={{ background: '#' + c.color.toString(16).padStart(6, '0') }} /> <b>{c.name}</b><small>was a {CATS[c.kind].name} · cured on day {c.day}</small></div>) : <p>No cats cured yet. Trap a zombie cat, then press E next to it!</p>}<p className={styles.dim}>Every cat you cure gives you a part for Mix-a-pet: {Object.entries(save?.parts || {}).filter(([, n]) => n > 0).map(([k, n]) => `${PARTS[k].emoji}${PARTS[k].name} ×${n}`).join(' · ') || 'none yet'}</p></div>}
     {tab === 'bestiary' && <div className={styles.grid}>{Object.entries(CATS).map(([k, c]) => <div key={k} className={styles.card}><b>{c.name}</b><small>{c.desc}</small>{save?.kinds[k] ? <span className={styles.ok}>✔ cured one!</span> : <span className={styles.dim}>not cured yet</span>}</div>)}</div>}
@@ -246,7 +263,7 @@ function TownMap({ g }) {
     x.fillStyle = '#4a4a54'; for (const r of [-40, 0, 40]) { const [a] = P(r - 4, 0); x.fillRect(a, 0, 8 * s, P(0, 52)[1]); const [, b] = P(0, r - 4); x.fillRect(0, b, Wd, 8 * s) }
     for (const b of W.boxes) { if (b.tag === 'bound') continue; const [a, c] = P(b.x0, b.z0); x.fillStyle = b.tag === 'deck' ? '#8a6a4a' : '#8a7a9a'; x.fillRect(a, c, (b.x1 - b.x0) * s, (b.z1 - b.z0) * s) }
     x.font = 'bold 14px sans-serif'; x.textAlign = 'center'; x.fillStyle = '#ffe8a0'
-    for (const [t, wx, wz] of [['🌳 Treehouse', -24, 14], ['⛲ Square', 0, -6], ['🪦 Graveyard', -72, -66], ['⛪ Church', -70, -36], ['🏫 School', 70, -90], ['🛝 Playground', 72, -48], ['🐟 Fish Market', 0, 56], ['⚓ Docks', 0, 86], ['🏚️ Mansion', 0, -96]]) x.fillText(t, ...P(wx, wz))
+    for (const [t, wx, wz] of [['🌳 Treehouse', -24, 14], ['⛲ Square', 0, -6], ['🪦 Graveyard', -72, -66], ['⛪ Church', -70, -36], ['🏫 School', 70, -90], ['🛝 Playground', 72, -48], ['🐟 Fish Market', 0, 56], ['⚓ Docks', 0, 86], ['🏚️ Mansion', 0, -96], ...(g.save.p4 && g.save.p4.stage !== 'storm' ? [['🕳️ Manhole', 11, 9]] : [])]) x.fillText(t, ...P(wx, wz))
     for (const f of friends) { x.fillStyle = '#ffd890'; x.beginPath(); x.arc(...P(f.x, f.z), 2, 0, 7); x.fill() }
     for (const c of cats) { x.fillStyle = c.state === 'chase' ? '#ff3a2a' : '#8adf4a'; x.beginPath(); x.arc(...P(c.x, c.z), 3, 0, 7); x.fill() }
     const [px, pz] = P(pl.x, pl.z); x.save(); x.translate(px, pz); x.rotate(-pl.yaw); x.fillStyle = '#fff'; x.beginPath(); x.moveTo(0, -9); x.lineTo(6, 6); x.lineTo(-6, 6); x.fill(); x.restore()
@@ -293,7 +310,35 @@ function Lab({ g, onClose }) {
   </div></div>
 }
 
-const WHO = { hat: 'THE HAT', narrator: '', pawsley: 'PRINCIPAL PAWSLEY', pup: 'THE PUPPY (all three heads)', chubbs: 'MR. CHUBBS' }
+const WHO = { hat: 'THE HAT', narrator: '', pawsley: 'PRINCIPAL PAWSLEY', pup: 'THE PUPPY (all three heads)', chubbs: 'MR. CHUBBS', nibbles: 'PROFESSOR NIBBLES 🐀', mega: 'THE MEGA HAT' }
+function Story({ story, setStory, onDone }) {
+  const { id, lines, step } = story, line = lines[step]
+  useEffect(() => { sfx.click() }, [step])
+  const next = () => { if (step + 1 >= lines.length) onDone(id); else setStory({ ...story, step: step + 1 }) }
+  const spooky = id === 'reveal' || line.who === 'mega'
+  return <div className={`${styles.modalWrap} ${spooky ? styles.glitchWrap : ''}`} onClick={next}>
+    <div className={`${styles.modal} ${styles.twistBox} ${spooky && step >= 5 ? styles.shakeBox : ''}`}>
+      {(line.who === 'hat' || line.who === 'mega') && <div className={line.who === 'mega' ? styles.megaFace : ''}><HatFace big talking /></div>}
+      {line.who === 'nibbles' && <div className={styles.bigEmoji}>🐀</div>}
+      {line.who === 'chubbs' && <div className={styles.bigEmoji}>🐈</div>}
+      {WHO[line.who] && <small className={styles.who}>{WHO[line.who]}</small>}
+      <p className={line.who === 'narrator' ? styles.narrate : styles.twistLine}>{line.text}</p>
+      <small className={styles.dim}>click to continue ({step + 1}/{lines.length})</small>
+    </div>
+  </div>
+}
+function Part4End({ save, onDone, onQuit }) {
+  return <div className={styles.modalWrap}><div className={`${styles.modal} ${styles.endCard}`}>
+    <div className={styles.goldTitle}>PART 4 COMPLETE!</div>
+    <p>The Mega Hat is just Hat-dini again, every cat in Hollowbrook is cured, and Mr. Chubbs can TALK. (He was just shy.)</p>
+    <div className={styles.stats}>
+      <span>📅 {save?.day} days</span><span>🐈 {save?.cured.length} cats cured</span><span>🔍 4 clues</span><span>🎩 1 hat, forgiven</span>
+    </div>
+    <p className={styles.credits}>PART 4: THE HAT'S SECRET<br />Story &amp; ideas: pdawg &amp; hdawg<br />Gadgets: Professor Nibbles<br />Jokes: Hat-dini (now 10% better)</p>
+    <div className={styles.upsideUnlock}>📮 <b>A postcard from SPOOKYPORT-ON-SEA…</b><small>A haunted carnival. Cats turning into ROBOTS. To be continued in Part 5!</small></div>
+    <div className={styles.row}><button className={styles.bigBtn} onClick={onDone}>Keep playing</button><button className={styles.btn} onClick={onQuit}>Title screen</button></div>
+  </div></div>
+}
 function Twist({ step, setStep, save, onDone, onQuit }) {
   const last = step >= TWIST.length
   useEffect(() => { sfx.click() }, [step])

@@ -164,3 +164,14 @@
 .stats span { background: rgba(255,255,255,0.08); padding: 6px 10px; border-radius: 8px; }
 .credits { font-size: 13px; letter-spacing: 2px; opacity: 0.75; line-height: 1.7; }
 .upsideUnlock { margin: 14px 0; padding: 12px; border-radius: 12px; background: linear-gradient(90deg, #6a3a8a, #2aa88a); display: flex; flex-direction: column; gap: 4px; }
+
+/* ── part 4 ── */
+.gadgetSlot { margin-left: 6px; border-color: rgba(255, 216, 90, 0.7) }
+.speechGlitch .bubble { animation: shake 0.3s infinite; background: #f0e0ff; border-color: #6a1a8a; text-shadow: 1px 0 #ff2a6a, -1px 0 #2affea }
+.speechGlitch .bubble small { color: #8a1a8a }
+.disguise { position: absolute; inset: 0; pointer-events: none; box-shadow: inset 0 0 120px 40px rgba(90, 200, 90, 0.35); display: flex; flex-direction: column; align-items: center; padding-top: 70px; gap: 4px }
+.disguise span { font-size: 40px }
+.disguise b { color: #bfffb0; letter-spacing: 2px; text-shadow: 0 2px 4px #000 }
+.megaFace { filter: hue-rotate(260deg) saturate(2); animation: shake 0.4s infinite }
+.shakeBox { animation: shake 0.3s infinite }
+.goldTitle { font-size: 52px; font-weight: 900; letter-spacing: 3px; color: #ffe060; text-shadow: 0 3px 0 #8a5a00, 0 0 20px rgba(255, 220, 90, 0.5) }

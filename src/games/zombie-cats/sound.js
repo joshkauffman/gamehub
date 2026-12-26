@@ -77,6 +77,15 @@ export const sfx = {
   faint: () => { tone(500, 1.2, 'triangle', 0.12, -400) },
   joke: () => { tone(300, 0.06, 'square', 0.04); tone(420, 0.06, 'square', 0.04, 0, 0.07) },
   rimshot: () => { noise(0.06, 0.2, 3000, 1); noise(0.08, 0.15, 300, 1, 0.12); noise(0.5, 0.12, 7000, 0.5, 0.22) },
+  thunder: (v = 1) => { noise(1.8, 0.35 * v, 140, 0.5, 0, -60); noise(0.4, 0.25 * v, 900, 0.6, 0, -600); noise(1.2, 0.2 * v, 80, 0.8, 0.3) },
+  rain: () => { for (let i = 0; i < 6; i++) noise(0.05, 0.025, 5000 + Math.random() * 3000, 2, Math.random() * 0.5) },
+  laugh: (v = 1, p = 1) => { for (let i = 0; i < 4; i++) tone((260 - i * 18) * p, 0.16, 'sawtooth', 0.09 * v, 60, i * 0.19) },
+  zap: () => { tone(1600, 0.18, 'square', 0.06, -1200); noise(0.15, 0.1, 5000, 3) },
+  grapple: () => { noise(0.35, 0.12, 2200, 2, 0, 1800); tone(900, 0.1, 'square', 0.05, 0, 0.3) },
+  smoke: () => noise(0.35, 0.18, 1800, 0.6, 0, -1200),
+  slurp: () => { noise(0.3, 0.15, 400, 2, 0, 300); tone(140, 0.25, 'sine', 0.08, 60) },
+  glitch: () => { for (let i = 0; i < 5; i++) tone(200 + Math.random() * 1600, 0.04, 'square', 0.05, 0, i * 0.05) },
+  woof: (v = 1) => { tone(420, 0.12, 'sawtooth', 0.08 * v, -150); noise(0.08, 0.08 * v, 1200, 1) },
 }
 
 // day: a bouncy, spooky-cute tune. night: tense. chase: frantic.

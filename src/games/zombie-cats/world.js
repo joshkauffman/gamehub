@@ -12,6 +12,7 @@ export const TREE = { x: -24, z: 24, deck: 6 }
 export const WATER_Z = 78
 
 export function areaAt(x, z, y = 0) {
+  if (z < -220) return 'sewers'
   if (Math.abs(x - TREE.x) < 12 && Math.abs(z - TREE.z) < 12) return 'treehouse'
   if (Math.abs(x) < 15 && Math.abs(z) < 15) return 'square'
   if (x < -48 && z < -48) return 'graveyard'
