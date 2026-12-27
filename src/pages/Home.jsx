@@ -529,6 +529,13 @@ export const CATEGORIES = [
     name: 'Exploration',
     games: [
       {
+        id: 'ruin-your-life',
+        title: 'Ruin Your Life',
+        description: "The game where you ruin your life (designed by pdawg). Wake up in an alley in neon Glow City with a mask stuck to your face and no memory. Walk, run, jump and CLIMB any building, drive (or borrow…) any car, work pizza, taxi and window-cleaning jobs, buy foam swords, goo blasters, outfits, cars and a penthouse, make friends or make enemies. Cause too much chaos and the very polite Safety Bots chase you. Run out of health and you're a ghost until you float back to your body. Day and night, rain, sneaky pickpockets, rowdies, stray dogs, raccoons, cheat codes, and 19 ways to ruin (or fix) your life. Part 1: Glow City.",
+        emoji: '🎭',
+        path: '/ruin-your-life',
+      },
+      {
         id: 'blacksmith',
         title: "The Blacksmith's Apprentice",
         description: "A first-person forging game. You arrive in the castle town of Highwall with your father's broken sword and an empty forge. Heat the metal with the bellows, hammer it on the anvil, quench, temper, grind and build every hilt by hand. Forge real swords, axes, war hammers, maces, flails, spears, halberds, bows, crossbows, shields, helmets, chainmail and full plate, from iron and bronze up to pattern-welded steel and adamantium, with magic gems. Show your best work on your rack to bring in knights, hunters, mercenaries and the Queen herself. Mine ore, chop wood, spar with the castle guards, win tournaments, learn secret weapons, and reforge the legendary blade. (Plus armored chickens.)",

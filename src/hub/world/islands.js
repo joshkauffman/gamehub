@@ -47,7 +47,7 @@ const BY_GAME = {
   volcano: ['volcano-surfer', 'wings-of-fire', 'lil-monster-battles', 'twisted-fort', 'pixel-beasts', 'monster-builder'],
   candy: ['obvious-mario-knockoff', 'shirby-and-the-forgotten-place', 'bob-vs-health-food', 'simpsons-tcg', 'card-designer', 'obvious-guitar-hero-knockoff', 'dice-roller'],
   castle: ['blacksmith', 'questing-kingdom', 'wizard-wars', 'obvious-zelda-knockoff', 'pixelvale-legends', 'dungeon-crawler-max', 'dungeon-crawler-free-roam', 'hogwarts-spellbound'],
-  neon: ['retro-arcade', 'redline', 'capeville', 'obvious-sonic-knockoff', 'obvious-megaman-knockoff', 'bolt-buddies', 'robot-coding', 'race-tracks', 'level-maker', 'animation-station', 'chat-lounge', 'obvious-portal-knockoff'],
+  neon: ['ruin-your-life', 'retro-arcade', 'redline', 'capeville', 'obvious-sonic-knockoff', 'obvious-megaman-knockoff', 'bolt-buddies', 'robot-coding', 'race-tracks', 'level-maker', 'animation-station', 'chat-lounge', 'obvious-portal-knockoff'],
   pirate: ['island-escape', 'x-marks-the-spot', 'loot-and-scoot', 'ship-captain-crew'],
   dino: ['dino-suit-up', 'poetry-for-neanderthals', 'obvious-pokemon-knockoff', 'obvious-minecraft-knockoff', 'world-maker', 'snake-clash'],
   sky: ['flappy-goose', 'world3d', 'dream-machine', 'mr-pidgy-boi', 'obvious-crossyroad-knockoff', 'trophy-room', 'mini-golf'],
