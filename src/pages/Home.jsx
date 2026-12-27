@@ -839,8 +839,8 @@ function HomeForPlayer({ profiles, refreshProfiles }) {
   const searchRef = useRef(null)
   const [theme, setTheme] = useState(loadTheme)
   // the island world is the home page; the old list is one button away
-  const [view, setViewS] = useState(() => { try { return localStorage.getItem(pkey('hub-view')) || 'world' } catch { return 'world' } })
-  function setView(v) { setViewS(v); try { localStorage.setItem(pkey('hub-view'), v) } catch { /* storage unavailable */ } }
+  // the island world is the only way to play; the list is just a backup for computers that can't show 3D
+  const [view, setView] = useState('world')
   const [worldTune, setWorldTune] = useState('home')
   const [panel, setPanel] = useState(null)
   function pickTheme(t) {
@@ -1439,7 +1439,7 @@ function HomeForPlayer({ profiles, refreshProfiles }) {
         games={allGames} favorites={favorites} stats={statsRaw} tried={stats.tried} unlockAll={UNLOCK_ALL}
         profile={profile} wallet={wallet} season={season?.id} sound={sound} onSound={changeSound}
         onPlay={played} onOpen={openThing} onFav={fav} onRate={game => setModal({ kind: 'rate', game })} ratings={ratings}
-        onList={(search) => { setView('list'); if (search) setTimeout(() => searchRef.current?.focus(), 60) }}
+        onList={() => setView('list')}
         onIsland={setWorldTune}
         onPostcard={(isl) => { sfx('win'); setConfetti(n => n + 1); if (!grant([[`postcard:${isl.id}`, 5, `a postcard from ${isl.name}`]])) showToast(`📮 New postcard: ${isl.emoji} ${isl.name}!`, 'win') }}
         onSecret={() => foundSecret('island')}

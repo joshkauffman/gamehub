@@ -6,7 +6,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import styles from './HubWorld.module.css'
 import { createWorld } from './world3d.js'
-import { ISLANDS, islandById, sortGames, isOpen, WORLD_KEY, blankWorld } from './islands.js'
+import { ISLANDS, islandById, sortGames, isOpen, islandOf, WORLD_KEY, blankWorld } from './islands.js'
 import { pkey } from '../profiles.js'
 import { activePixelPet, petSprite } from '../pixelPet.js'
 
@@ -31,13 +31,14 @@ export default function HubWorld(props) {
   const [menu, setMenu] = useState(false)
   const [world, setWorld] = useState(loadWorld)
   const [failed, setFailed] = useState(false)
+  const [search, setSearch] = useState(null) // the search box (null = closed)
   const byIsland = useMemo(() => sortGames(games, favorites, stats), [games, favorites, stats])
   const open = useMemo(() => Object.fromEntries(ISLANDS.map(i => [i.id, isOpen(i, tried, unlockAll)])), [tried, unlockAll])
   // the world reads these through a ref, so it doesn't have to be rebuilt
   const live = useRef({})
   live.current = { props, byIsland, open, world }
   const blockedRef = useRef(blocked)
-  blockedRef.current = blocked || menu
+  blockedRef.current = blocked || menu || search != null
 
   useEffect(() => {
     const cv = document.createElement('canvas')
@@ -83,6 +84,12 @@ export default function HubWorld(props) {
 
   useEffect(() => { if (failed) onList?.(false) }, [failed]) // eslint-disable-line react-hooks/exhaustive-deps
 
+  // press / to find a game
+  useEffect(() => {
+    const k = (e) => { if (e.key === '/' && !['INPUT', 'TEXTAREA'].includes(e.target?.tagName) && !blockedRef.current) { e.preventDefault(); setSearch('') } }
+    window.addEventListener('keydown', k)
+    return () => window.removeEventListener('keydown', k)
+  }, [])
   const pipTimer = useRef(null)
   function sayPip(text) { clearTimeout(pipTimer.current); setPip(text); pipTimer.current = setTimeout(() => setPip(null), 7000) }
   useEffect(() => () => clearTimeout(pipTimer.current), [])
@@ -132,8 +139,7 @@ export default function HubWorld(props) {
       <div className={styles.topRight}>
         <button className={styles.chip} onClick={() => onOpen('card')}><span>{profile.avatar}</span>{profile.name}</button>
         <button className={styles.chip} onClick={() => onOpen('shop')}>🪙 {wallet.balance}</button>
-        <button className={styles.chip} onClick={() => onList(true)} title="Search for a game">🔍</button>
-        <button className={styles.chip} onClick={() => onList(false)} title="Show the games as a list">📜 List</button>
+        <button className={styles.chip} onClick={() => setSearch('')} title="Find a game (/)">🔍 Find a game</button>
         <button className={`${styles.chip} ${sound.music ? styles.on : ''}`} onClick={() => onSound({ ...sound, music: !sound.music })} title="Music">🎵</button>
         <button className={`${styles.chip} ${sound.sfx ? styles.on : ''}`} onClick={() => onSound({ ...sound, sfx: !sound.sfx })} title="Sounds">{sound.sfx ? '🔊' : '🔇'}</button>
       </div>
@@ -164,6 +170,7 @@ export default function HubWorld(props) {
 
       {!near && !flying && <div className={styles.help}><kbd>W</kbd><kbd>S</kbd> walk · <kbd>A</kbd><kbd>D</kbd> step · drag or <kbd>←</kbd><kbd>→</kbd> to look · tap the ground to walk there · walk up to a game and press <kbd>E</kbd></div>}
 
+      {search != null && <Finder q={search} setQ={setSearch} games={games} open={open} onPlay={(g) => { setSearch(null); play(g) }} onFly={(id) => { setSearch(null); W.current?.go(id) }} here={island} />}
       {menu && (
         <div className={styles.menuWrap} onClick={() => setMenu(false)}>
           <div className={styles.menu} onClick={e => e.stopPropagation()}>
@@ -183,6 +190,30 @@ export default function HubWorld(props) {
           </div>
         </div>
       )}
+    </div>
+  )
+}
+
+// ── find a game: type to search, then play it or fly to its island ──
+function Finder({ q, setQ, games, open, onPlay, onFly, here }) {
+  const t = q.trim().toLowerCase()
+  const list = (t ? games.filter(g => `${g.title} ${g.description}`.toLowerCase().includes(t)) : games).slice(0, 12)
+  return (
+    <div className={styles.menuWrap} onClick={() => setQ(null)}>
+      <div className={styles.menu} onClick={e => e.stopPropagation()}>
+        <h3>🔍 Find a game</h3>
+        <input className={styles.find} autoFocus value={q} placeholder="Type a game's name…" onChange={e => setQ(e.target.value)} onKeyDown={e => { if (e.key === 'Escape') setQ(null); if (e.key === 'Enter' && list[0]) onPlay(list[0]) }} />
+        <div className={styles.found}>
+          {list.map(g => { const isl = islandById(islandOf(g)), ok = isl.id === 'secret' || open[isl.id]; return (
+            <div key={g.id} className={styles.foundRow}>
+              <span>{g.emoji}</span><b>{g.title}</b><small>{isl.emoji} {isl.name}</small>
+              <button className={styles.play} onClick={() => onPlay(g)}>▶ Play</button>
+              {isl.id !== here && <button className={styles.small} disabled={!ok} onClick={() => onFly(isl.id)} title={ok ? `Fly to ${isl.name}` : 'That island is still locked'}>{ok ? '🌀 Go there' : '🔒'}</button>}
+            </div>) })}
+          {!list.length && <p>No games match that. Try another word?</p>}
+        </div>
+        <button className={styles.small} onClick={() => setQ(null)}>Close</button>
+      </div>
     </div>
   )
 }

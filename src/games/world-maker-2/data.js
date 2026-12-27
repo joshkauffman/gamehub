@@ -82,6 +82,27 @@ export const PRESETS = {
   robot: { name: 'Clankers', emoji: '🤖', body: 'robot', color: 0xa8b0c0, size: 1, habitat: 'land', diet: 'rocks', smart: 0.55, cold: 0.8, heat: 0.7, fierce: 0.3, parts: ['antenna'], cost: 60 },
   fairy: { name: 'Glimmerfolk', emoji: '🧚', body: 'fairy', color: 0xffb8f0, size: 0.5, habitat: 'air', diet: 'plants', smart: 0.55, cold: 0.4, heat: 0.4, fierce: 0, parts: ['wings', 'glow'], cost: 60 },
   monster: { name: 'Grumblor', emoji: '👹', body: 'quad', color: 0xb83a5a, size: 2, habitat: 'land', diet: 'meat', smart: 0.2, cold: 0.5, heat: 0.6, fierce: 0.9, parts: ['horns', 'spikes', 'eyes3'], cost: 60 },
+  // won by beating the other gods in a god battle
+  lavaling: { name: 'Lavalings', emoji: '🔥', body: 'blob', color: 0xff6a1a, size: 1.2, habitat: 'land', diet: 'rocks', smart: 0.3, cold: 0.1, heat: 1, fierce: 0.5, parts: ['glow', 'spikes'], god: 'zorg' },
+  starmoth: { name: 'Starmoths', emoji: '🦋', body: 'fairy', color: 0xd8b8ff, size: 0.6, habitat: 'air', diet: 'plants', smart: 0.6, cold: 0.7, heat: 0.5, fierce: 0, parts: ['wings', 'glow', 'antenna'], god: 'nebula' },
+  clockbug: { name: 'Clockbugs', emoji: '⚙️', body: 'bug', color: 0xc8a050, size: 0.7, habitat: 'land', diet: 'rocks', smart: 0.55, cold: 0.8, heat: 0.8, fierce: 0.3, parts: ['antenna', 'shell', 'eyes3'], god: 'blip' },
+}
+// ── the other gods: alien scientists with their own worlds ──
+export const GODS = [
+  { id: 'zorg', name: 'Zorg the Magnificent', short: 'Zorg', emoji: '🦑', color: 0xff5a3a, kind: 'rival', planet: 'lava', life: ['monster', 'dino', 'animal', 'people'], prize: 'lavaling',
+    says: { hello: 'I am ZORG. My worlds are the best worlds. You will see.', taunt: ['Your little creatures are adorable. Mine are better.', 'Is that a planet or a potato?', 'I have seen better oceans in a teacup.'], challenge: 'ZORG CHALLENGES YOU TO A GOD BATTLE! Prepare to be out-magnificented!', win: 'HA! Zorg is magnificent as always.', lose: 'Impossible! ...Fine. Take my Lavalings. You earned them.' } },
+  { id: 'nebula', name: 'Lady Nebula', short: 'Nebula', emoji: '🌸', color: 0xff8ad8, kind: 'friend', planet: 'candy', life: ['fairy', 'bird', 'animal', 'alien'], prize: 'starmoth',
+    says: { hello: 'Oh, a new scientist! Welcome to the galaxy, dear. Let me know if you need anything!', taunt: ['Your world is looking lovely today!', 'I made a new flower. Want to see?', 'Have you tried mixing crystal and forest? It\'s gorgeous.'], challenge: 'Shall we have a friendly little god battle? Just for fun!', win: 'Good game, dear! You almost had me.', lose: 'Wonderful! You\'re a natural. Here, take some of my Starmoths.' } },
+  { id: 'blip', name: 'Professor Blip', short: 'Blip', emoji: '🤖', color: 0x5ad8ff, kind: 'trickster', planet: 'crystal', life: ['robot', 'bug', 'alien', 'fish'], prize: 'clockbug',
+    says: { hello: 'Beep! Another scientist? Excellent. More worlds to... experiment on. Hehehe.', taunt: ['Did you notice anything... different on your planet? No? Beep boop.', 'I may have turned something purple. Allegedly.', 'Science is about surprises! Mostly MY surprises.'], challenge: 'Battle protocol activated! Let us see whose experiment is superior!', win: 'Calculations correct. Blip wins. Beep.', lose: 'Error. Error. You win. Please accept these Clockbugs.' } },
+]
+export const BATTLE = {
+  dur: 200, // years
+  actions: {
+    meteor: { name: 'Meteor', emoji: '☄️', cost: 3 }, volcano: { name: 'Volcano', emoji: '🌋', cost: 3 }, quake: { name: 'Earthquake', emoji: '🫨', cost: 2 },
+    tornado: { name: 'Tornado', emoji: '🌪️', cost: 2 }, flood: { name: 'Flood', emoji: '🌊', cost: 2 }, monster: { name: 'Send a monster', emoji: '👹', cost: 4 },
+    invade: { name: 'Invasion', emoji: '🚀', cost: 5, need: 'A civilization in the Castle Age or later' }, shield: { name: 'Shield', emoji: '🛡️', cost: 3, self: true },
+  },
 }
 // silly-scientific names for new species
 const SYL = ['zor', 'blip', 'gl', 'oo', 'mox', 'fren', 'quib', 'thr', 'ax', 'ix', 'ump', 'sn', 'vor', 'lu', 'ka', 'pip', 'rog', 'zee', 'flo', 'grub']
@@ -124,6 +145,12 @@ export const RESEARCH = [
   { id: 'colony', text: 'Have a civilization fly a rocket to another planet.', reward: 60 },
   { id: 'worlds3', text: 'Have life on 3 different planets.', reward: 50 },
   { id: 'species10', text: 'Discover 10 different species.', reward: 60 },
+  { id: 'meetgod', text: 'Meet the other gods of the galaxy (open the 👽 Gods panel).', reward: 10 },
+  { id: 'battle', text: 'Fight a god battle.', reward: 20 },
+  { id: 'shield', text: 'Block an attack with a shield.', reward: 20 },
+  { id: 'invade', text: 'Send an invasion to another god\'s world.', reward: 30 },
+  { id: 'winbattle', text: 'Win a god battle.', reward: 60 },
+  { id: 'allgods', text: 'Beat all three other gods.', reward: 150 },
 ]
 // powers (the tool bar)
 export const POWERS = {

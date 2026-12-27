@@ -1,6 +1,6 @@
 // ── World Maker 2: the rules of the galaxy (no THREE, no React) ──
 import { topology, around, center } from './geo.js'
-import { MATS, MAT, MID, LAND_MIX, PLANET_TYPES, PLANET_NAMES, PRESETS, speciesName, AGES, CIV_NAMES, TALK, RESEARCH } from './data.js'
+import { MATS, MAT, MID, LAND_MIX, PLANET_TYPES, PLANET_NAMES, PRESETS, speciesName, AGES, CIV_NAMES, TALK, RESEARCH, GODS, BATTLE } from './data.js'
 
 export const SAVE_KEY = 'world-maker-2-v1'
 let NID = 1
@@ -13,12 +13,15 @@ const clamp = (v, a = 0, b = 1) => (v < a ? a : v > b ? b : v)
 export function newGalaxy() {
   const G = { v: 1, year: 0, science: 20, speed: 1, planets: [], species: {}, civs: {}, research: {}, found: {}, blends: [], unlocked: { rocky: true, ocean: true, blank: true, microbe: true, animal: true, fish: true, people: true }, msgs: [], quests: [], rockets: [], events: [], stats: { evolved: 0 } }
   addPlanet(G, 'earthy', true)
+  ensureGods(G)
   say(G, 'Welcome, Scientist! Professor Zib has given you a whole galaxy for your experiments. Start with this little world.', 'zib')
   return G
 }
-export function addPlanet(G, type, free) {
+export const mine = (P) => !P.owner || P.owner === 'you'
+export const myPlanets = (G) => G.planets.filter(mine)
+export function addPlanet(G, type, free, owner = 'you') {
   const T = PLANET_TYPES[type]
-  if (!free && G.planets.length >= 8) return { ok: false, why: 'full' }
+  if (!free && myPlanets(G).length >= 8) return { ok: false, why: 'full' }
   if (!free && !G.unlocked[type]) { if (G.science < T.cost) return { ok: false, why: 'science' }; G.science -= T.cost; G.unlocked[type] = true }
   const { N, centers } = topology()
   const mat = new Uint8Array(N), wet = new Uint8Array(N)
@@ -38,15 +41,171 @@ export function addPlanet(G, type, free) {
     mat[f] = MID(m)
     wet[f] = MAT[m].water ? 255 : 90
   }
-  const k = G.planets.length, a = k * 2.4
+  // your worlds circle close to the sun; the other gods' worlds are farther out
+  const k = owner === 'you' ? myPlanets(G).length : 0
+  const gi = GODS.findIndex(g => g.id === owner)
+  const a = owner === 'you' ? k * 2.4 : 0.6 + gi * (Math.PI * 2 / GODS.length)
+  const dist = owner === 'you' ? 16 + k * 6 : 78
   const free2 = PLANET_NAMES.filter(n => !G.planets.some(p => p.name === n))
-  const P = { id: nid('p'), name: pick(free2.length ? free2 : PLANET_NAMES) + (free2.length ? '' : ' ' + (k + 1)), type, pos: [Math.cos(a) * (16 + k * 6), (k % 2 ? 2 : -2), Math.sin(a) * (16 + k * 6)], temp: T.temp, mat, wet, pops: {}, towns: [], volcanoes: [], tornado: null, evo: {}, born: G.year }
+  const P = { id: nid('p'), name: pick(free2.length ? free2 : PLANET_NAMES) + (free2.length ? '' : ' ' + (k + 1)), type, pos: [Math.cos(a) * dist, owner === 'you' ? (k % 2 ? 2 : -2) : 4 - gi * 4, Math.sin(a) * dist], temp: T.temp, owner, mat, wet, pops: {}, towns: [], volcanoes: [], tornado: null, evo: {}, born: G.year }
   G.planets.push(P)
-  if (G.planets.length >= 2) research(G, 'planet2')
+  if (myPlanets(G).length >= 2) research(G, 'planet2')
   G.events.push({ type: 'planet', id: P.id })
   return { ok: true, planet: P }
 }
 export const planetById = (G, id) => G.planets.find(p => p.id === id)
+
+// ── the other gods ──
+export const godById = (id) => GODS.find(g => g.id === id)
+export const godPlanet = (G, id) => G.planets.find(p => p.owner === id)
+// old saves (and new galaxies) get the other gods and their worlds
+export function ensureGods(G) {
+  if (G.gods) return
+  G.gods = {}
+  for (const D of GODS) {
+    G.gods[D.id] = { id: D.id, mood: D.kind === 'friend' ? 0.8 : 0.4, wins: 0, losses: 0, t: rnd(20, 60), met: false }
+    const r = addPlanet(G, D.planet, true, D.id)
+    r.planet.name = `${D.short}'s ${PLANET_TYPES[D.planet].name.split(' ')[0]} World`
+    for (const k of D.life.slice(0, 2)) { const S = presetSpecies(G, k); const cells = homeCells(S, r.planet); if (cells.length) r.planet.pops[S.id] = 12 }
+  }
+  G.events = G.events.filter(e => e.type !== 'planet')
+}
+const godSay = (G, D, txt) => say(G, `${D.emoji} ${D.name}: "${txt}"`, 'god')
+function godStep(G, dt) {
+  for (const D of GODS) {
+    const g = G.gods[D.id]
+    g.t -= dt
+    if (g.t > 0) continue
+    g.t = rnd(25, 55)
+    const P = godPlanet(G, D.id)
+    // look after their own world
+    if (P) {
+      const have = speciesOn(G, P)
+      if (have.length < 4 || Math.random() < 0.25) { const k = pick(D.life); const S = presetSpecies(G, k); if (homeCells(S, P).length) { P.pops[S.id] = (P.pops[S.id] || 0) + 8; maybeAwaken(G, P, S) } }
+      const dry = [...P.mat.keys()].filter(f => MATS[P.mat[f]].id === 'desert')
+      if (dry.length) usePower(G, P, 'rain', pick(dry), { quiet: true })
+    }
+    if (!g.met) continue
+    const r = Math.random()
+    if (r < 0.3) godSay(G, D, pick(D.says.taunt))
+    else if (D.kind === 'trickster' && r < 0.55) prank(G, D)
+    else if (D.kind === 'friend' && r < 0.5) gift(G, D)
+    else if (D.kind !== 'friend' && !G.battle && !G.invite && G.year - (G.lastBattle || -999) > 160 && myPlanets(G).some(p => lifeCount(p) > 20)) {
+      G.invite = { god: D.id, t: 80 }
+      godSay(G, D, D.says.challenge)
+      G.events.push({ type: 'invite', god: D.id })
+    }
+  }
+  if (G.invite) { G.invite.t -= dt; if (G.invite.t <= 0) G.invite = null }
+}
+// harmless tricks from Professor Blip
+function prank(G, D) {
+  const P = pick(myPlanets(G).filter(p => lifeCount(p) > 0)) || pick(myPlanets(G))
+  if (!P) return
+  const r = Math.random()
+  if (r < 0.5) { const f = pick([...P.mat.keys()].filter(c => MATS[P.mat[c]].land)); if (f == null) return; const m = pick(['candy', 'crystal', 'slime', 'mushroom']); for (const c of around(f, 2)) if (MATS[P.mat[c]].land) P.mat[c] = MID(m); P.ver = (P.ver || 0) + 1; P.redraw = true; godSay(G, D, `Beep! I turned a bit of ${P.name} into ${MAT[m].name.toLowerCase()}. For science.`) }
+  else { const S = pick(speciesOn(G, P)); if (!S) return; S.color = pick([0xb86aff, 0xff5ad8, 0x5affd8]); S.gen++; godSay(G, D, `Your ${S.name} look much better in this color. You're welcome.`) }
+}
+// presents from Lady Nebula
+function gift(G, D) {
+  const locked = Object.keys(PRESETS).filter(k => !G.unlocked[k] && !PRESETS[k].god)
+  if (locked.length && Math.random() < 0.5) { const k = pick(locked); G.unlocked[k] = true; godSay(G, D, `I brought you some ${PRESETS[k].name} to play with! They're unlocked now.`) }
+  else { G.science += 15; godSay(G, D, 'Here, have some of my science notes, dear. (+15 science)') }
+}
+export function meetGods(G) { for (const g of Object.values(G.gods)) if (!g.met) { g.met = true; const D = godById(g.id); godSay(G, D, D.says.hello) } research(G, 'meetgod') }
+
+// ── god battles ──
+// glory: how alive and clever a world is
+export function glory(G, P) {
+  if (!P) return 0
+  let v = 0
+  for (const S of speciesOn(G, P)) v += Math.sqrt(P.pops[S.id]) * 2 + 8
+  v += P.towns.length * 6
+  for (const C of Object.values(G.civs)) if (C.planet === P.id) v += (C.age + 1) * 25
+  return Math.round(v)
+}
+export function startBattle(G, godId, mineId) {
+  const theirs = godPlanet(G, godId)
+  if (!theirs || G.battle) return { ok: false }
+  G.battle = { god: godId, mine: mineId, theirs: theirs.id, t: 0, dur: BATTLE.dur, energy: { you: 4, god: 4 }, shield: { you: 0, god: 0 }, aiT: rnd(6, 12), start: { you: glory(G, planetById(G, mineId)), god: glory(G, theirs) } }
+  G.invite = null
+  research(G, 'battle')
+  const D = godById(godId)
+  godSay(G, D, D.says.challenge)
+  say(G, `⚔️ GOD BATTLE! Your ${planetById(G, mineId).name} vs ${theirs.name}. Whoever's world has the most glory in ${BATTLE.dur} years wins!`, 'god')
+  G.events.push({ type: 'battle', start: true })
+  return { ok: true }
+}
+// one move in a god battle. side = 'you' or 'god'
+export function battleAct(G, side, action, f) {
+  const b = G.battle, A = BATTLE.actions[action]
+  if (!b || !A) return { ok: false }
+  if (b.energy[side] < A.cost) return { ok: false, why: 'energy' }
+  const other = side === 'you' ? 'god' : 'you'
+  const myP = planetById(G, side === 'you' ? b.mine : b.theirs), targetP = planetById(G, side === 'you' ? b.theirs : b.mine)
+  const D = godById(b.god), who = side === 'you' ? 'You' : D.name
+  if (action === 'invade' && !Object.values(G.civs).some(c => c.planet === myP.id && c.age >= 2)) return { ok: false, why: 'civ' }
+  b.energy[side] -= A.cost
+  if (A.self) { b.shield[side] = 45; say(G, `🛡️ ${who} put a shield around ${myP.name}.`, 'god'); G.events.push({ type: 'shield', planet: myP.id }); return { ok: true } }
+  if (f == null) { const towns = targetP.towns.map(t => t.f); const land = [...targetP.mat.keys()].filter(c => MATS[targetP.mat[c]].land); f = pick(towns.length && Math.random() < 0.7 ? towns : land.length ? land : [0]) }
+  // a shield stops the next attack
+  if (b.shield[other] > 0) {
+    b.shield[other] = 0
+    say(G, `🛡️ ${other === 'you' ? 'Your shield' : D.name + "'s shield"} blocked the ${A.name.toLowerCase()}!`, 'god')
+    if (other === 'you') research(G, 'shield')
+    G.events.push({ type: 'blocked', planet: targetP.id, f })
+    return { ok: true, blocked: true }
+  }
+  if (action === 'monster') {
+    const S = makeSpecies(G, 'monster', { name: 'Giant ' + speciesName(), size: 3.6, fierce: 1, color: side === 'you' ? 0x6a3aff : D.color, preset: false })
+    targetP.pops[S.id] = 6
+    say(G, `👹 ${who} dropped a giant ${S.name} on ${targetP.name}!`, 'god')
+  } else if (action === 'invade') {
+    const C = Object.values(G.civs).find(c => c.planet === myP.id && c.age >= 2)
+    G.rockets.push({ id: nid('r'), from: myP.id, to: targetP.id, civ: C.id, t: 0, dur: 4, invade: true })
+    say(G, `🚀 ${who} sent an invasion fleet from ${C.name} toward ${targetP.name}!`, 'god')
+    if (side === 'you') research(G, 'invade')
+  } else {
+    usePower(G, targetP, action, f, { quiet: true })
+    say(G, `${A.emoji} ${who} hit ${targetP.name} with a ${A.name.toLowerCase()}!`, 'god')
+  }
+  return { ok: true }
+}
+function battleStep(G, dt) {
+  const b = G.battle
+  b.t += dt
+  for (const k of ['you', 'god']) { b.energy[k] = Math.min(10, b.energy[k] + dt * 0.08); b.shield[k] = Math.max(0, b.shield[k] - dt) }
+  // the other god's moves
+  b.aiT -= dt
+  if (b.aiT <= 0) {
+    b.aiT = rnd(7, 15)
+    const theirs = planetById(G, b.theirs)
+    const canInvade = Object.values(G.civs).some(c => c.planet === b.theirs && c.age >= 2)
+    if (b.shield.god <= 0 && b.energy.god >= 3 && Math.random() < 0.25) battleAct(G, 'god', 'shield')
+    else {
+      const opts = Object.entries(BATTLE.actions).filter(([k, A]) => !A.self && A.cost <= b.energy.god && (k !== 'invade' || canInvade))
+      if (opts.length && Math.random() < 0.8) battleAct(G, 'god', pick(opts)[0])
+    }
+    if (theirs && Math.random() < 0.5) { const D = godById(b.god); const S = presetSpecies(G, pick(D.life)); if (homeCells(S, theirs).length) theirs.pops[S.id] = (theirs.pops[S.id] || 0) + 4 }
+  }
+  if (b.t >= b.dur) endBattle(G)
+}
+function endBattle(G) {
+  const b = G.battle, D = godById(b.god), g = G.gods[b.god]
+  const you = glory(G, planetById(G, b.mine)), them = glory(G, planetById(G, b.theirs))
+  G.battle = null; G.lastBattle = G.year
+  const won = you >= them
+  if (won) {
+    g.losses++; G.science += 80
+    godSay(G, D, D.says.lose)
+    if (!G.unlocked[D.prize]) { G.unlocked[D.prize] = true; say(G, `🏆 You won! ${PRESETS[D.prize].emoji} ${PRESETS[D.prize].name} are unlocked in Make Life. +80 science`, 'good') }
+    else say(G, '🏆 You won the god battle! +80 science', 'good')
+    research(G, 'winbattle')
+    if (GODS.every(x => G.gods[x.id].losses > 0)) research(G, 'allgods')
+  } else { g.wins++; G.science += 20; godSay(G, D, D.says.win); say(G, `😤 ${D.name} won this time (${them} glory to your ${you}). +20 science for trying!`, 'bad') }
+  G.events.push({ type: 'battleEnd', won, you, them, god: D.id })
+  G.lastResult = { won, you, them, god: D.id, prize: won ? D.prize : null }
+}
 function say(G, txt, kind = 'info', planet = null) { G.msgs.push({ year: Math.floor(G.year), txt, kind, planet }); if (G.msgs.length > 60) G.msgs.shift() }
 export function research(G, id) {
   if (G.research[id]) return
@@ -234,7 +393,8 @@ function awaken(G, P, S) {
   const home = homeCells(S, P).filter(f => MATS[P.mat[f]].land)
   if (!home.length) return
   S.civ = true
-  const C = { id: nid('c'), name: pick(CIV_NAMES), species: S.id, planet: P.id, age: 0, tech: 0, mood: 0.7, talkT: 20 + Math.random() * 20, war: null, color: S.color, born: G.year }
+  // a people that grows up on another god's world belongs to that god (and doesn't pray to you)
+  const C = { id: nid('c'), name: pick(CIV_NAMES), species: S.id, planet: P.id, owner: P.owner && P.owner !== 'you' ? P.owner : 'you', age: 0, tech: 0, mood: 0.7, talkT: 20 + Math.random() * 20, war: null, color: S.color, born: G.year }
   G.civs[C.id] = C
   P.towns.push({ id: nid('t'), f: home[0], civ: C.id, pop: Math.max(5, P.pops[S.id] || 5), hp: 1 })
   P.pops[S.id] = Math.max(5, P.pops[S.id] || 5)
@@ -278,7 +438,7 @@ function civStep(G, P, dt) {
     }
     // exploring: new towns
     const big = towns.find(t => t.pop > capT * 0.75)
-    if (big && towns.length < 12 && Math.random() < dt * 0.15) {
+    if (big && towns.length < 12 && P.towns.length < 40 && Math.random() < dt * 0.15) {
       const reach = C.age >= 2 ? 9 : 4
       const spots = around(big.f, reach).filter(f => S && suitable(S, P, f) && MATS[P.mat[f]].land && !P.towns.some(t => around(t.f, 1).includes(f)))
       if (spots.length) { const f = pick(spots); P.towns.push({ id: nid('t'), f, civ: C.id, pop: big.pop * 0.3, hp: 1 }); big.pop *= 0.7; if (Math.random() < 0.4) say(G, `🧭 Explorers from ${C.name} founded a new town.`, 'info', P.id) }
@@ -310,7 +470,7 @@ function civStep(G, P, dt) {
     C.mood = clamp(C.mood + dt * 0.004)
     // talking to you
     C.talkT -= dt
-    if (C.talkT <= 0) { C.talkT = rnd(35, 75); talk(G, P, C, towns) }
+    if (C.talkT <= 0) { C.talkT = rnd(35, 75); if (!C.owner || C.owner === 'you') talk(G, P, C, towns) }
     // space age: rockets to other worlds
     if (C.age >= 5) {
       C.launchT = (C.launchT || 30) - dt
@@ -318,7 +478,7 @@ function civStep(G, P, dt) {
         C.launchT = rnd(50, 90)
         const targets = G.planets.filter(p => p.id !== P.id && S && homeCells(S, p).some(f => MATS[p.mat[f]].land))
         if (targets.length) { const to = pick(targets); G.rockets.push({ id: nid('r'), from: P.id, to: to.id, civ: C.id, t: 0, dur: 6 }); say(G, `🚀 ${C.name} launched a rocket toward ${to.name}!`, 'good', P.id) }
-        else if (!G.quests.some(q => q.type === 'world')) addQuest(G, P, C, towns[0], 'world', '🚀 "Great Scientist, we can fly to the stars now, but there\'s nowhere to go! Please make us a new world with land."')
+        else if ((!C.owner || C.owner === 'you') && !G.quests.some(q => q.type === 'world')) addQuest(G, P, C, towns[0], 'world', '🚀 "Great Scientist, we can fly to the stars now, but there\'s nowhere to go! Please make us a new world with land."')
       }
     }
   }
@@ -378,11 +538,18 @@ function rocketStep(G, dt) {
     G.rockets = G.rockets.filter(x => x !== r)
     const to = planetById(G, r.to), C = G.civs[r.civ]
     if (!to || !C) continue
+    if (r.invade) { invadeLand(G, to, C); continue }
     const S = G.species[C.species]
     const spots = S ? homeCells(S, to).filter(f => MATS[to.mat[f]].land) : []
     if (!spots.length) continue
-    const NC = { ...C, id: nid('c'), name: `New ${C.name.replace(/^the /, '')}`, planet: to.id, war: null, talkT: 40, launchT: 80, born: G.year }
-    G.civs[NC.id] = NC
+    // a planet only has room for so many towns and peoples
+    if (to.towns.length >= 40) { say(G, `🚀 The rocket from ${C.name} found ${to.name} too crowded and flew home.`, 'info', to.id); continue }
+    let NC = Object.values(G.civs).find(c => c.planet === to.id && c.species === C.species)
+    if (!NC) {
+      if (Object.values(G.civs).filter(c => c.planet === to.id).length >= 6) continue
+      NC = { ...C, id: nid('c'), name: `New ${C.name.replace(/^the /, '')}`, planet: to.id, war: null, talkT: 40, launchT: 80, born: G.year }
+      G.civs[NC.id] = NC
+    }
     to.towns.push({ id: nid('t'), f: spots[0], civ: NC.id, pop: 8, hp: 1 })
     to.pops[S.id] = (to.pops[S.id] || 0) + 8
     research(G, 'colony')
@@ -390,9 +557,25 @@ function rocketStep(G, dt) {
     say(G, `🛸 The rocket from ${C.name} landed on ${to.name}! They started a colony: ${NC.name}.`, 'good', to.id)
   }
 }
+// the invasion fleet lands: it beats up a town and might take it over
+function invadeLand(G, to, C) {
+  const enemy = to.towns.filter(t => G.civs[t.civ]?.species !== C.species)
+  if (!enemy.length) { say(G, `🚀 The invasion from ${C.name} found nobody to fight on ${to.name}.`, 'god'); return }
+  const t = pick(enemy)
+  t.pop *= 0.4
+  let mineHere = Object.values(G.civs).find(c => c.planet === to.id && c.species === C.species)
+  if (t.pop < 6 || Math.random() < 0.4) {
+    if (!mineHere) { if (Object.values(G.civs).filter(c => c.planet === to.id).length >= 6) { say(G, `💥 ${C.name}'s invasion smashed a town on ${to.name}!`, 'god'); return } mineHere = { ...C, id: nid('c'), name: `${C.name.replace(/^the /, '')} Outpost`, planet: to.id, war: null, talkT: 60, launchT: 120, born: G.year }; G.civs[mineHere.id] = mineHere }
+    t.civ = mineHere.id; t.pop = Math.max(t.pop, 6)
+    to.pops[C.species] = (to.pops[C.species] || 0) + 6
+    say(G, `🚩 ${C.name} captured a town on ${to.name}!`, 'god')
+  } else say(G, `💥 ${C.name}'s invasion smashed a town on ${to.name}!`, 'god')
+  G.events.push({ type: 'invaded', planet: to.id, f: t.f })
+}
 // ── time passes ──
 export function step(G, dtReal) {
-  const years = dtReal * G.speed * 2
+  // god battles always run at normal speed (about 100 seconds), even if you fast-forward
+  const years = dtReal * (G.battle ? Math.min(G.speed, 1) : G.speed) * 2
   if (years <= 0) return
   G.year += years
   for (const P of G.planets) {
@@ -405,6 +588,9 @@ export function step(G, dtReal) {
   }
   questStep(G, years)
   rocketStep(G, years)
+  ensureGods(G)
+  godStep(G, years)
+  if (G.battle) battleStep(G, years)
 }
 
 // ── your powers ──
@@ -414,10 +600,10 @@ export function usePower(G, P, power, f, opt = {}) {
   const set = (c, id) => { P.mat[c] = MID(id); P.dirty = true }
   const id = (c) => MATS[P.mat[c]].id
   const hurt = (r, k) => { for (const t of P.towns) if (around(f, r).includes(t.f)) { t.pop *= k; const C = G.civs[t.civ]; if (C) C.mood = Math.max(0, C.mood - 0.08) } }
-  mark(G, P, power, f)
+  if (!opt.quiet) mark(G, P, power, f)
   G.events.push({ type: 'power', power, planet: P.id, f })
   if (power === 'paint') ring(P, f, opt.size ?? 1, (c) => set(c, opt.mat))
-  else if (power === 'rain') { let greened = 0; ring(P, f, 3, (c) => { P.wet[c] = 255; const m = id(c); if (m === 'fire') set(c, 'ash'); else if (m === 'desert' && Math.random() < 0.5) { set(c, 'grass'); greened++ } else if (m === 'grass' && Math.random() < 0.15) set(c, 'forest'); else if (m === 'lava' && Math.random() < 0.4) set(c, 'rock') }); P.temp = clamp(P.temp - 0.003, -1, 1); if (greened) research(G, 'rain') }
+  else if (power === 'rain') { let greened = 0; ring(P, f, 3, (c) => { P.wet[c] = 255; const m = id(c); if (m === 'fire') set(c, 'ash'); else if (m === 'desert' && Math.random() < 0.5) { set(c, 'grass'); greened++ } else if (m === 'grass' && Math.random() < 0.15) set(c, 'forest'); else if (m === 'lava' && Math.random() < 0.4) set(c, 'rock') }); P.temp = clamp(P.temp - 0.003, -1, 1); if (greened && !opt.quiet) research(G, 'rain') }
   else if (power === 'snow') { ring(P, f, 3, (c) => { const m = id(c); if (['grass', 'forest', 'desert', 'rock', 'farm'].includes(m) && Math.random() < 0.6) set(c, 'snow'); else if ((m === 'ocean' || m === 'shallow') && Math.random() < 0.4) set(c, 'ice'); else if (m === 'lava' || m === 'fire') set(c, 'rock') }); P.temp = clamp(P.temp - 0.015, -1, 1) }
   else if (power === 'heat') { ring(P, f, 3, (c) => { const m = id(c); if (m === 'ice') set(c, 'ocean'); else if (m === 'snow') set(c, 'grass'); else if (m === 'grass' && Math.random() < 0.3) set(c, 'desert'); P.wet[c] = Math.max(0, P.wet[c] - 80) }); P.temp = clamp(P.temp + 0.015, -1, 1) }
   else if (power === 'lightning') {
@@ -438,14 +624,14 @@ export function usePower(G, P, power, f, opt = {}) {
     for (const c of around(f, 4)) if (!around(f, 3).includes(c) && MATS[P.mat[c]].land) set(c, 'mountain')
     for (const k of Object.keys(P.pops)) P.pops[k] *= 0.75
     hurt(4, 0.1)
-    research(G, 'disaster')
+    if (!opt.quiet) research(G, 'disaster')
     if (Math.random() < 0.3) { const S = makeSpecies(G, 'microbe', { name: 'Space spore ' + speciesName(), color: 0xd8ff3a, cold: 0.7, heat: 0.8 }); P.pops[S.id] = 5; say(G, `☄️🦠 Something alive was hiding inside the meteor! The ${S.name} are spreading.`, 'good', P.id) }
-  } else if (power === 'quake') { ring(P, f, 5, (c) => { if (MATS[P.mat[c]].land && Math.random() < 0.35) set(c, 'mountain') }); hurt(5, 0.7); research(G, 'disaster') }
-  else if (power === 'volcano') { set(f, 'lava'); ring(P, f, 1, (c) => { if (c !== f) set(c, 'mountain') }); P.volcanoes.push(f); hurt(2, 0.6); research(G, 'disaster') }
-  else if (power === 'tornado') { P.tornado = { f, t: 12 }; research(G, 'disaster') }
-  else if (power === 'flood') { ring(P, f, 4, (c) => { const M = MATS[P.mat[c]]; if (M.land && M.h <= 1.1 && M.id !== 'mountain') set(c, Math.random() < 0.5 ? 'shallow' : 'ocean') }); hurt(4, 0.5); research(G, 'disaster') }
+  } else if (power === 'quake') { ring(P, f, 5, (c) => { if (MATS[P.mat[c]].land && Math.random() < 0.35) set(c, 'mountain') }); hurt(5, 0.7); if (!opt.quiet) research(G, 'disaster') }
+  else if (power === 'volcano') { set(f, 'lava'); ring(P, f, 1, (c) => { if (c !== f) set(c, 'mountain') }); P.volcanoes.push(f); hurt(2, 0.6); if (!opt.quiet) research(G, 'disaster') }
+  else if (power === 'tornado') { P.tornado = { f, t: 12 }; if (!opt.quiet) research(G, 'disaster') }
+  else if (power === 'flood') { ring(P, f, 4, (c) => { const M = MATS[P.mat[c]]; if (M.land && M.h <= 1.1 && M.id !== 'mountain') set(c, Math.random() < 0.5 ? 'shallow' : 'ocean') }); hurt(4, 0.5); if (!opt.quiet) research(G, 'disaster') }
   if (P.dirty) { P.ver = (P.ver || 0) + 1; P.dirty = false; P.redraw = true }
-  if (landCount(P) >= 30) research(G, 'land')
+  if (mine(P) && !opt.quiet && landCount(P) >= 30) research(G, 'land')
   return { ok: true }
 }
 export function resize(G, S, grow) {

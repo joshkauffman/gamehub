@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import styles from './WorldMaker2.module.css'
 import * as W from './sim.js'
-import { MATS, MAT, PAINT, PLANET_TYPES, PRESETS, BODIES, PARTS, AGES, RESEARCH, POWERS } from './data.js'
+import { MATS, MAT, PAINT, PLANET_TYPES, PRESETS, BODIES, PARTS, AGES, RESEARCH, POWERS, GODS, BATTLE } from './data.js'
 import { createView } from './view.js'
 import { tempAt } from './sim.js'
 import { pkey } from '../../hub/profiles.js'
@@ -111,6 +111,9 @@ function Game({ start, onReset }) {
     const g = Gr.current, P = W.planetById(g, pid), t = toolRef.current, o = opt.current
     if (!P || pid !== V.current.focus()) return
     if (t === 'look' || t === 'spin') { look(pid, f); return }
+    // aiming an attack in a god battle
+    if (t.startsWith('b_')) { if (g.battle && pid === g.battle.theirs) { const r = W.battleAct(g, 'you', t.slice(2), f); if (!r.ok) say(r.why === 'energy' ? 'Not enough battle energy yet. It refills over time.' : 'You need a civilization in the Castle Age or later to invade.'); setToolS('spin') } return }
+    if (!W.mine(P)) { say(`This is ${GODS.find(d => d.id === P.owner)?.name}'s world. You can only change your own worlds… unless you attack it in a god battle!`); return }
     if (dragging && !DRAG.includes(t)) return
     if (t === 'paint') W.usePower(g, P, 'paint', f, { mat: o.paintMat, size: o.brush })
     else if (['rain', 'snow', 'heat', 'lightning', 'meteor', 'quake', 'volcano', 'tornado', 'flood'].includes(t)) W.usePower(g, P, t, f)
@@ -139,30 +142,32 @@ function Game({ start, onReset }) {
         <div className={styles.logo}>World Maker 3D <small>by h dawg</small></div>
         <span className={styles.chip}>⚗️ {Math.floor(G.science)} science</span>
         <span className={styles.chip}>📅 Year {Math.floor(G.year).toLocaleString()}</span>
-        <div className={styles.speed}>{[[0, '⏸'], [1, '▶'], [5, '⏩'], [25, '⏭']].map(([s, l]) => <button key={s} className={G.speed === s ? styles.on : ''} onClick={() => { G.speed = s; bump() }} title={s ? `${s * 2} years a second` : 'Pause'}>{l}</button>)}</div>
+        <div className={styles.speed}>{[[0, '⏸'], [1, '▶'], [5, '⏩'], [25, '⏭']].map(([s, l]) => <button key={s} className={G.speed === s ? styles.on : ''} disabled={!!G.battle && s > 1} onClick={() => { G.speed = s; bump() }} title={G.battle && s > 1 ? 'No fast-forwarding in a god battle!' : s ? `${s * 2} years a second` : 'Pause'}>{l}</button>)}</div>
         <div className={styles.right}>
           <button onClick={() => (focus ? go(null) : null)} disabled={!focus}>🌌 Galaxy</button>
           <button onClick={() => setModal('mix')}>🧪 Mix Lab</button>
+          <button onClick={() => { W.meetGods(G); setModal('gods'); bump() }}>👽 Gods</button>
           <button onClick={() => setModal('research')}>🔬 Research {Object.keys(G.research).length}/{RESEARCH.length}</button>
           <button onClick={() => setModal('codex')}>📖 Codex</button>
           <Link to="/">← GameHub</Link>
         </div>
       </div>
       {/* tools */}
-      {focus && (
+      {focus && P && W.mine(P) && (
         <div className={styles.tools}>
           {TOOLS.map(([id, e, n]) => <button key={id} className={tool === id ? styles.on : ''} onClick={() => setTool(id)} title={n}><span>{e}</span><small>{n}</small></button>)}
         </div>
       )}
-      {focus && tool === 'paint' && (
+      {P && !W.mine(P) && !G.battle && <div className={styles.hintBar}>{GODS.find(d => d.id === P.owner)?.emoji} This is {GODS.find(d => d.id === P.owner)?.name}'s world. Drag to look around.{G.battle?.theirs === P.id ? ' Use your battle buttons to attack it!' : ''}</div>}
+      {focus && P && W.mine(P) && tool === 'paint' && (
         <div className={styles.sub}>
           <div className={styles.swatches}>{paintable.map(id => <button key={id} className={paintMat === id ? styles.on : ''} onClick={() => setPaintMat(id)} title={MAT[id].name}><i style={{ background: hex(MAT[id].color) }} /><small>{MAT[id].name}</small></button>)}</div>
           <div className={styles.row}>Brush: {[0, 1, 2, 3].map(b => <button key={b} className={brush === b ? styles.on : ''} onClick={() => setBrush(b)}>{['•', '●', '⬤', '🟠'][b]}</button>)}</div>
           <small>Click and drag on the planet to paint. Drag on space to spin.</small>
         </div>
       )}
-      {focus && tool === 'life' && <LifePicker G={G} pick={lifeKey} onPick={setLifeKey} onUnlock={(k) => { if (W.unlockPreset(G, k)) { say(`🔓 ${PRESETS[k].name} unlocked!`); setLifeKey('p:' + k) } else say('Not enough science yet.'); bump() }} onMix={() => setModal('mix')} />}
-      {focus && ['lightning', 'meteor', 'quake', 'volcano', 'tornado', 'flood', 'rain', 'snow', 'heat', 'grow', 'shrink', 'look', 'spin'].includes(tool) && (
+      {focus && P && W.mine(P) && tool === 'life' && <LifePicker G={G} pick={lifeKey} onPick={setLifeKey} onUnlock={(k) => { if (W.unlockPreset(G, k)) { say(`🔓 ${PRESETS[k].name} unlocked!`); setLifeKey('p:' + k) } else say('Not enough science yet.'); bump() }} onMix={() => setModal('mix')} />}
+      {focus && P && W.mine(P) && ['lightning', 'meteor', 'quake', 'volcano', 'tornado', 'flood', 'rain', 'snow', 'heat', 'grow', 'shrink', 'look', 'spin'].includes(tool) && (
         <div className={styles.hintBar}>{{
           spin: 'Drag to spin the planet. Scroll to zoom. Click a creature to see it.', lightning: 'Click to strike. Zap the ocean to spark LIFE. Zap sand to make glass.',
           meteor: 'Click where the meteor hits. Something might be living inside it…', quake: 'Click to shake the ground and raise mountains.', volcano: 'Click to make a volcano erupt.',
@@ -184,6 +189,18 @@ function Game({ start, onReset }) {
         </div>
       )}
       {!focus && <Galaxy G={G} onGo={go} onNew={(type) => { const r = W.addPlanet(G, type); if (r.ok) { say(`🪐 A new world is born: ${r.planet.name}!`); setTimeout(() => go(r.planet.id), 200) } else say(r.why === 'full' ? 'Your galaxy is full (8 planets).' : 'Not enough science for that kind of planet.'); bump() }} />}
+      {G.invite && !G.battle && <Invite G={G} onAccept={(pid) => { W.startBattle(G, G.invite.god, pid); bump() }} onNo={() => { G.invite = null; bump() }} />}
+      {G.battle && <BattleBar G={G} focus={focus} onGo={go} onAct={(k) => {
+        const b = G.battle
+        if (!BATTLE.actions[k].self && !['monster', 'invade'].includes(k) && focus === b.theirs) { setToolS('b_' + k); say(`${BATTLE.actions[k].emoji} Click where on ${W.planetById(G, b.theirs).name} to aim it!`); return }
+        const r = W.battleAct(G, 'you', k); if (!r.ok) say(r.why === 'energy' ? 'Not enough battle energy yet. It refills over time.' : 'You need a civilization in the Castle Age or later to invade.'); bump()
+      }} />}
+      {G.lastResult && <Modal title={G.lastResult.won ? '🏆 You won the god battle!' : '😤 You lost this one'} onClose={() => { G.lastResult = null; bump() }}>
+        <p>Your world: <b>{G.lastResult.you}</b> glory · {GODS.find(d => d.id === G.lastResult.god).name}'s world: <b>{G.lastResult.them}</b> glory</p>
+        {G.lastResult.prize && <p>{PRESETS[G.lastResult.prize].emoji} You unlocked the <b>{PRESETS[G.lastResult.prize].name}</b>! Find them in 🧬 Make life.</p>}
+        <button className={styles.big} onClick={() => { G.lastResult = null; bump() }}>OK</button>
+      </Modal>}
+      {modal === 'gods' && <Gods G={G} onClose={() => setModal(null)} onGo={(pid) => { setModal(null); go(pid) }} onFight={(gid, pid) => { W.startBattle(G, gid, pid); setModal(null); bump() }} />}
       {/* creature card */}
       {S && P && <div className={styles.card}>
         <div className={styles.cardHead}><i style={{ background: hex(S.color) }}>{BODY_EMOJI[S.body]}</i><div><b>{S.name}</b><small>{BODIES[S.body]?.name} · generation {S.gen}{S.parent && G.species[S.parent] ? ` · evolved from ${G.species[S.parent].name}` : ''}</small></div><button onClick={() => setSel(null)}>✕</button></div>
@@ -215,9 +232,44 @@ function LifePicker({ G, pick, onPick, onUnlock, onMix }) {
   const mine = Object.values(G.species).filter(s => s.invented || !s.preset).slice(-16)
   return (
     <div className={styles.sub}>
-      <div className={styles.lifeGrid}>{Object.entries(PRESETS).map(([k, p]) => { const ok = G.unlocked[k]; return <button key={k} className={pick === 'p:' + k ? styles.on : ''} onClick={() => (ok ? onPick('p:' + k) : onUnlock(k))}><span>{ok ? p.emoji : '🔒'}</span><small>{p.name}{!ok ? ` · ${p.cost}⚗️` : ''}</small></button> })}</div>
+      <div className={styles.lifeGrid}>{Object.entries(PRESETS).map(([k, p]) => { const ok = G.unlocked[k]; const D = p.god && GODS.find(d => d.id === p.god); return <button key={k} className={pick === 'p:' + k ? styles.on : ''} disabled={!ok && !!D} onClick={() => (ok ? onPick('p:' + k) : onUnlock(k))}><span>{ok ? p.emoji : '🔒'}</span><small>{p.name}{!ok ? (D ? ` · beat ${D.short}` : ` · ${p.cost}⚗️`) : ''}</small></button> })}</div>
       {mine.length > 0 && <><small>Your inventions and evolved species:</small><div className={styles.lifeGrid}>{mine.map(s => <button key={s.id} className={pick === s.id ? styles.on : ''} onClick={() => onPick(s.id)}><span style={{ background: hex(s.color), borderRadius: 8 }}>{BODY_EMOJI[s.body]}</span><small>{s.name}</small></button>)}</div></>}
       <div className={styles.row}><small>Click the planet to put some down.</small><button onClick={onMix}>🧪 Invent one</button></div>
+    </div>
+  )
+}
+function Gods({ G, onClose, onGo, onFight }) {
+  const mineP = W.myPlanets(G)
+  const [pick, setPick] = useState(mineP[0]?.id)
+  return (
+    <Modal title="👽 The other gods" onClose={onClose}>
+      <p className={styles.muted}>Other alien scientists have worlds in this galaxy too. Challenge them to a god battle: pick one of your worlds to fight with. Whoever's world has the most glory after {BATTLE.dur} years wins. Glory comes from life, towns and clever civilizations.</p>
+      <div className={styles.row}><span>Fight with:</span>{mineP.map(p => <button key={p.id} className={pick === p.id ? styles.on : ''} onClick={() => setPick(p.id)}>{p.name} ({W.glory(G, p)})</button>)}</div>
+      {GODS.map(D => { const g = G.gods?.[D.id] || {}, P = W.godPlanet(G, D.id); return (
+        <div key={D.id} className={styles.god}>
+          <span className={styles.godFace} style={{ background: hex(D.color) }}>{D.emoji}</span>
+          <div><b>{D.name}</b> <small>{{ rival: 'Rival', friend: 'Friendly', trickster: 'Trickster' }[D.kind]} · wins {g.wins || 0} · losses {g.losses || 0}</small><p>"{D.says.hello}"</p><small>Beat them to win {PRESETS[D.prize].emoji} {PRESETS[D.prize].name}{G.unlocked[D.prize] ? ' ✓' : ''}</small></div>
+          <div className={styles.col2}>{P && <button onClick={() => onGo(P.id)}>🔭 Visit</button>}<button disabled={!!G.battle || !pick} onClick={() => onFight(D.id, pick)}>⚔️ Battle!</button></div>
+        </div>) })}
+    </Modal>
+  )
+}
+function Invite({ G, onAccept, onNo }) {
+  const D = GODS.find(d => d.id === G.invite.god), mineP = W.myPlanets(G)
+  const best = mineP.reduce((a, p) => (W.glory(G, p) > W.glory(G, a) ? p : a), mineP[0])
+  return <div className={styles.invite}><b>{D.emoji} {D.name} challenges you to a god battle!</b><div className={styles.row}><button className={styles.big} onClick={() => onAccept(best.id)}>⚔️ Fight with {best.name}</button><button className={styles.ghost} onClick={onNo}>Not now</button></div></div>
+}
+function BattleBar({ G, focus, onGo, onAct }) {
+  const b = G.battle, D = GODS.find(d => d.id === b.god)
+  const mineP = W.planetById(G, b.mine), theirs = W.planetById(G, b.theirs)
+  const you = W.glory(G, mineP), them = W.glory(G, theirs), tot = Math.max(1, you + them)
+  return (
+    <div className={styles.battle}>
+      <div className={styles.row}><b>⚔️ God battle vs {D.emoji} {D.name}</b><small>{Math.max(0, Math.ceil(b.dur - b.t))} years left</small></div>
+      <div className={styles.glory}><i style={{ width: `${you / tot * 100}%` }} /><span>You {you}</span><span>{them} {D.short}</span></div>
+      <div className={styles.row}><small>⚡ Battle energy</small><div className={styles.energy}><i style={{ width: `${b.energy.you * 10}%` }} /></div><small>{Math.floor(b.energy.you)}/10</small>{b.shield.you > 0 && <small>🛡️ shielded</small>}</div>
+      <div className={styles.row}>{Object.entries(BATTLE.actions).map(([k, A]) => <button key={k} disabled={b.energy.you < A.cost} onClick={() => onAct(k)} title={A.need || ''}>{A.emoji} {A.name} <small>{A.cost}</small></button>)}</div>
+      <div className={styles.row}><button className={focus === b.mine ? styles.on : ''} onClick={() => onGo(b.mine)}>🏠 My world</button><button className={focus === b.theirs ? styles.on : ''} onClick={() => onGo(b.theirs)}>🎯 Their world</button></div>
     </div>
   )
 }
@@ -225,7 +277,9 @@ function Galaxy({ G, onGo, onNew }) {
   return (
     <div className={styles.panel}>
       <h2>🌌 Your galaxy</h2>
-      <div className={styles.list}>{G.planets.map(p => <button key={p.id} className={styles.sp} onClick={() => onGo(p.id)}><i>{PLANET_TYPES[p.type]?.emoji}</i><b>{p.name}</b><small>{W.speciesOn(G, p).length} species · {p.towns.length} towns</small></button>)}</div>
+      <div className={styles.list}>{W.myPlanets(G).map(p => <button key={p.id} className={styles.sp} onClick={() => onGo(p.id)}><i>{PLANET_TYPES[p.type]?.emoji}</i><b>{p.name}</b><small>{W.speciesOn(G, p).length} species · {p.towns.length} towns</small></button>)}</div>
+      <h3>👽 Other gods' worlds</h3>
+      <div className={styles.list}>{G.planets.filter(p => !W.mine(p)).map(p => <button key={p.id} className={styles.sp} onClick={() => onGo(p.id)}><i>{GODS.find(d => d.id === p.owner)?.emoji}</i><b>{p.name}</b><small>{W.glory(G, p)} glory</small></button>)}</div>
       <h3>➕ Make a new planet</h3>
       <div className={styles.lifeGrid}>{Object.entries(PLANET_TYPES).map(([k, T]) => <button key={k} onClick={() => onNew(k)}><span>{T.emoji}</span><small>{T.name}{!G.unlocked[k] && T.cost ? ` · ${T.cost}⚗️` : ''}</small></button>)}</div>
       <small className={styles.muted}>Drag to spin the galaxy. Click a planet to fly to it.</small>

@@ -3,7 +3,7 @@
 // "boil" like hand-drawn lines, and a paper texture laid over the top (CSS).
 import * as THREE from 'three'
 import { topology, cellAt, center } from './geo.js'
-import { MATS, MAT } from './data.js'
+import { MATS, MAT, GODS } from './data.js'
 import { homeCells, speciesOn } from './sim.js'
 
 const R = 1.6 // planet radius in the world
@@ -169,8 +169,12 @@ export function createView(canvas, opts) {
     // a dashed sketchy orbit line
     const pts = []; const rr = Math.hypot(P.pos[0], P.pos[2]); for (let i = 0; i <= 96; i++) { const a = i / 96 * Math.PI * 2; pts.push(new THREE.Vector3(Math.cos(a) * rr, P.pos[1], Math.sin(a) * rr)) }
     const orbit = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineDashedMaterial({ color: 0x8a90b0, dashSize: 0.8, gapSize: 0.6 })); orbit.computeLineDistances(); scene.add(orbit)
-    const label = labelSprite(P.name); label.position.set(0, R + 0.9, 0); group.add(label)
-    e = { group, spin, mesh, geo, hull, orbit, label, critters: [], towns: new Map(), fx: [], ver: -1 }
+    const D = GODS.find(g => g.id === P.owner)
+    const label = labelSprite(D ? `${D.emoji} ${P.name}` : P.name); label.position.set(0, R + 0.9, 0); group.add(label)
+    // the other gods' worlds wear a ring in their colour
+    if (D) { const ring = new THREE.Mesh(new THREE.TorusGeometry(R * 1.45, 0.05, 6, 48), glowM(D.color, 0.8)); ring.rotation.x = Math.PI / 2 - 0.3; group.add(ring) }
+    const shield = new THREE.Mesh(new THREE.SphereGeometry(R * 1.25, 24, 16), glowM(0x8ad8ff, 0.22)); shield.visible = false; group.add(shield)
+    e = { group, spin, mesh, geo, hull, orbit, label, shield, critters: [], towns: new Map(), fx: [], ver: -1 }
     mesh.userData.planet = P.id
     pl.set(P.id, e)
     paint(P, e)
@@ -189,8 +193,8 @@ export function createView(canvas, opts) {
   // ── camera ──
   let focus = null // planet id, or null for the whole galaxy
   const camT = new THREE.Vector3(), camWant = new THREE.Vector3()
-  let yaw = 0.6, pitch = 0.35, dist = 70, distWant = 70
-  function lookAt(id) { focus = id; distWant = id ? 6.2 : 70 }
+  let yaw = 0.6, pitch = 0.45, dist = 120, distWant = 120
+  function lookAt(id) { focus = id; distWant = id ? 6.2 : 120 }
   let Wd = 1, Hd = 1
   function resize() { Wd = canvas.clientWidth || innerWidth; Hd = canvas.clientHeight || innerHeight; renderer.setSize(Wd, Hd, false); cam.aspect = Wd / Hd; cam.updateProjectionMatrix() }
   resize(); window.addEventListener('resize', resize)
@@ -238,7 +242,7 @@ export function createView(canvas, opts) {
     const d = drag; drag = null
     if (d && d.spin && d.moved < 6) { const h = hitPlanet(e); if (h) opts.onPick?.(h.planet, h.f, hitCritter(e)) }
   }
-  const wheel = (e) => { e.preventDefault(); distWant = Math.max(focus ? 3.2 : 25, Math.min(focus ? 14 : 140, distWant * (e.deltaY > 0 ? 1.1 : 0.9))) }
+  const wheel = (e) => { e.preventDefault(); distWant = Math.max(focus ? 3.2 : 25, Math.min(focus ? 14 : 220, distWant * (e.deltaY > 0 ? 1.1 : 0.9))) }
   const ctx = (e) => e.preventDefault()
   canvas.addEventListener('pointerdown', pd); window.addEventListener('pointermove', pm); window.addEventListener('pointerup', pu); canvas.addEventListener('wheel', wheel, { passive: false }); canvas.addEventListener('contextmenu', ctx)
 
@@ -256,6 +260,8 @@ export function createView(canvas, opts) {
       else if (ev.power === 'quake') { shake = 0.6 }
       else if (ev.power === 'flood') { const w = new THREE.Mesh(new THREE.SphereGeometry(0.4, 12, 8), glowM(0x4aa8e8, 0.4)); placeOn(w, f); en.spin.add(w); fx.push({ o: w, parent: en.spin, t: 1.2, grow: 1 }) }
     }
+    if (ev.type === 'blocked' || ev.type === 'shield') { en.shield.userData.flash = 1.2 }
+    if (ev.type === 'invaded' && f != null) { const fl = new THREE.Group(); fl.add(at(M(new THREE.CylinderGeometry(0.01, 0.01, 0.3, 4), 0x3a2a1a), 0, 0.15, 0)); fl.add(at(new THREE.Mesh(new THREE.PlaneGeometry(0.14, 0.09), new THREE.MeshBasicMaterial({ color: 0xff3a3a, side: THREE.DoubleSide })), 0.07, 0.26, 0)); placeOn(fl, f); en.spin.add(fl); fx.push({ o: fl, parent: en.spin, t: 6 }); flash(en, f, 0.4) }
     if (ev.type === 'spark' || ev.type === 'evolve' || ev.type === 'civ' || ev.type === 'thanks') { const s = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.02, 6, 20), glowM(ev.type === 'thanks' ? 0xffd25a : 0x8aff9a)); if (f != null) placeOn(s, f, 0.05); else s.position.copy(cellPos(0)); s.rotation.x = Math.PI / 2; s.scale.setScalar(0.5); en.spin.add(s); fx.push({ o: s, parent: en.spin, t: 1.2, grow: 0.8 }) }
   }
   function flash(en, f, s = 0.3) { const b = new THREE.Mesh(new THREE.SphereGeometry(s, 10, 8), glowM(0xfff6c8, 0.8)); placeOn(b, f); en.spin.add(b); fx.push({ o: b, parent: en.spin, t: 0.4, grow: 2 }) }
@@ -331,7 +337,14 @@ export function createView(canvas, opts) {
     dt = Math.min(0.1, dt); T0 += dt
     const G = opts.getGalaxy()
     for (const ev of G.events.splice(0)) effect(ev, G)
-    for (const P of G.planets) { const en = ensurePlanet(P); syncPlanet(G, P, en); en.spin.rotation.y += dt * (focus === P.id ? 0.015 : 0.06) * (G.speed ? 1 : 0); en.label.visible = !focus; en.orbit.visible = !focus }
+    const b = G.battle
+    for (const P of G.planets) { const en = ensurePlanet(P); syncPlanet(G, P, en)
+      // shields glow around a world while they're up (and flash when they block something)
+      const sh = b && ((b.mine === P.id && b.shield.you > 0) || (b.theirs === P.id && b.shield.god > 0))
+      en.shield.userData.flash = Math.max(0, (en.shield.userData.flash || 0) - dt)
+      en.shield.visible = !!sh || en.shield.userData.flash > 0
+      en.shield.material.opacity = 0.18 + Math.sin(T0 * 4) * 0.05 + en.shield.userData.flash * 0.4
+ en.spin.rotation.y += dt * (focus === P.id ? 0.015 : 0.06) * (G.speed ? 1 : 0); en.label.visible = !focus; en.orbit.visible = !focus }
     for (const [id, en] of pl) if (!G.planets.some(p => p.id === id)) { scene.remove(en.group); scene.remove(en.orbit); pl.delete(id) }
     syncRockets(G)
     // creatures wander
