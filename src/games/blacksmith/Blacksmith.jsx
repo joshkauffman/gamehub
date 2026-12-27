@@ -5,14 +5,15 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import styles from './Blacksmith.module.css'
-import { ITEMS, METALS, GEMS, STUFF, KINDS_OF_STEP, TEMPER_COLORS, RANKS, UPGRADES, HELPERS, RECIPES, CUSTOMERS, PLACES, STORY, MARKET } from './data.js'
+import { ITEMS, METALS, GEMS, STUFF, KINDS_OF_STEP, TEMPER_COLORS, RANKS, UPGRADES, HELPERS, RECIPES, CUSTOMERS, PLACES, STORY, MARKET, SECRETS, JOURNAL, TALK } from './data.js'
+import { TOWN_PLAN, SECRET_IDS } from './town.js'
 import * as G from './rules.js'
 import { createScene, heatColor } from './scene.js'
 import { sfx, setMuted, isMuted } from './sound.js'
 import { pkey } from '../../hub/profiles.js'
 import { earn } from '../../hub/coins.js'
 
-const load = () => { try { const s = JSON.parse(localStorage.getItem(pkey(G.SAVE_KEY))); return s?.v ? s : null } catch { return null } }
+const load = () => { try { const s = JSON.parse(localStorage.getItem(pkey(G.SAVE_KEY))); if (s?.v) s.secrets ||= {}; return s?.v ? s : null } catch { return null } }
 const store = (s) => { try { localStorage.setItem(pkey(G.SAVE_KEY), JSON.stringify(s)) } catch { /* no storage */ } }
 const BRANNOC = { id: 'brannoc', name: 'Master Brannoc', title: 'Old smith', emoji: '🧓', says: 'Show me what you can do. A plain iron dagger, nothing fancy.' }
 const who = (id) => CUSTOMERS.find(c => c.id === id) || BRANNOC
@@ -58,6 +59,8 @@ function Game({ start, onReset }) {
   const [finished, setFinished] = useState(null)
   const [confirm, setConfirm] = useState(null)
   const hits = useRef({})
+  const [near, setNear] = useState(null) // a door you're standing at
+  const block = useRef(false) // a panel or minigame is open: no walking
   const s = S.current
   const toast = (txt) => { const id = Math.random(); setToasts(t => [...t.slice(-3), { txt, id }]); setTimeout(() => setToasts(t => t.filter(x => x.id !== id)), 4200) }
   const saveNow = () => store(S.current)
@@ -66,7 +69,14 @@ function Game({ start, onReset }) {
     const cv = document.createElement('canvas')
     cv.className = styles.canvas
     wrap.current.prepend(cv)
-    const w = createScene(cv, { onClick: (id, obj) => clickThing(id, obj) })
+    const w = createScene(cv, {
+      onClick: (id, obj) => clickThing(id, obj),
+      onNear: (d) => setNear(d),
+      onEnter: (d) => enter(d),
+      onSecret: (id) => findSecret(id),
+      canWalk: () => !block.current,
+    })
+    w.setFound(S.current.secrets || {})
     W.current = w
     if (import.meta.env?.DEV) window.__bs = { S, w, G, click: (id) => clickThing(id) }
     const t = setInterval(saveNow, 3000)
@@ -87,17 +97,44 @@ function Game({ start, onReset }) {
     w.setHeld(held, held === 'weapon' ? G.bestWeapon(s) : null)
   })
 
-  function go(p) {
-    W.current.setPlace(p); setPlace(p); setStation(null); setPanel(null); setGame(null); hits.current = {}
-    W.current.resetPlace(p)
+  function go(p, from) {
+    W.current.setPlace(p, from); setPlace(p); setStation(null); setPanel(null); setGame(null); hits.current = {}
+    if (p !== 'town' && p !== 'tunnels') W.current.resetPlace(p)
     if (p === 'range') W.current.resetRange()
     if (p !== 'forge') toast(`${PLACES[p]?.emoji || '🎯'} ${PLACES[p]?.name || 'The test range'}`)
+  }
+  // walking through a door (or a gate, or down a well)
+  function enter(d) {
+    const s = S.current
+    if (d.id === 'town') { go('town', d.from || place); return }
+    if (d.id === 'pass' && !s.story.master) { sfx.nope(); toast('💂 "Only master smiths may take the pass road. Come back when you\'re a Master."'); return }
+    if (d.id === 'yard') { go('yard'); setGame({ kind: 'spar', foe: 'guard' }); return }
+    go(d.id)
+  }
+  // finding a hidden place
+  function findSecret(id) {
+    const s = S.current, X = SECRETS[id]
+    if (!X || s.secrets[id]) return
+    s.secrets[id] = true
+    const got = []
+    if (X.gold) { s.gold += X.gold; got.push(`🪙 ${X.gold} gold`) }
+    for (const [k, n] of Object.entries(X.inv || {})) { s.inv[k] = (s.inv[k] || 0) + n; got.push(`${n} ${METALS[k] ? METALS[k].name + ' bars' : STUFF[k]?.name || k}`) }
+    for (const [k, n] of Object.entries(X.gems || {})) { s.gems[k] = (s.gems[k] || 0) + n; got.push(`${GEMS[k].emoji} ${GEMS[k].name}`) }
+    sfx.magic()
+    W.current.setFound(s.secrets)
+    const n = SECRET_IDS.filter(k => s.secrets[k]).length
+    setPanel({ secret: id, got, n })
+    if (n === SECRET_IDS.length) earn('blacksmith-secrets', 25)
+    else earn('blacksmith-secret-' + id, 3)
+    saveNow(); bump()
   }
   function view(st) { W.current.setView(st || 'forge'); setStation(st); setPanel(null) }
   // clicking things in the world
   function clickThing(id, obj) {
     const s = S.current
     if (!id) return
+    if (id === 'far') { toast('🚶 Walk closer to reach that.'); return }
+    if (id.startsWith('talk:')) { toast(`💬 "${TALK[id.slice(5)]}"`); return }
     if (STATION[id]) { view(id === 'bellows' ? 'furnace' : id); return }
     if (id.startsWith('vein:')) {
       const [, i, kind] = id.split(':')
@@ -178,6 +215,9 @@ function Game({ start, onReset }) {
 
   const rk = G.rank(s), nextRep = RANKS[rk + 1]?.rep
   const I = s.job && ITEMS[s.job.item]
+  block.current = !!(panel || game || story || finished)
+  const walkHere = ['town', 'tunnels', 'forge', 'mines', 'forest', 'castle', 'tourney', 'pass', 'market'].includes(place) && !station
+  const found = SECRET_IDS.filter(k => s.secrets?.[k]).length
   return (
     <div className={styles.play} ref={wrap}>
       {/* ── top bar ── */}
@@ -194,7 +234,10 @@ function Game({ start, onReset }) {
           <button onClick={() => setPanel(panel === 'items' ? null : 'items')}>⚔️ My work ({s.items.length})</button>
           {place === 'forge' && <button onClick={() => setPanel(panel === 'up' ? null : 'up')}>🔧 Forge</button>}
           {place === 'forge' && <button onClick={endDay}>🌙 End day</button>}
-          {place !== 'forge' && <button className={styles.home} onClick={() => go('forge')}>⚒️ Back to forge</button>}
+          {(place === 'town' || place === 'tunnels') && <button onClick={() => setPanel(panel === 'journal' ? null : 'journal')}>🗝️ Secrets {found}/{SECRET_IDS.length}</button>}
+          {place === 'town' && <button onClick={() => setPanel(panel === 'map' ? null : 'map')}>🗺️ Map</button>}
+          {place !== 'forge' && place !== 'town' && <button className={styles.home} onClick={() => go('town', place === 'yard' ? 'castle' : place)}>🏘️ Back to town</button>}
+          {place !== 'forge' && <button className={styles.home} onClick={() => go('forge')}>⚒️ Forge</button>}
         </div>
       </div>
       {/* ── the piece you're working on ── */}
@@ -206,7 +249,7 @@ function Game({ start, onReset }) {
         </div>
       )}
       {s.made === 0 && place === 'forge' && !game && !story && (s.job?.item === 'dagger' || !s.job) && <Brannoc step={step} canDo={canDoStep} first={!s.job} took={s.orders.length > 0} />}
-      {place === 'forge' && !station && !game && <div className={styles.hint}>Drag to look around. Click a station: the furnace, the anvil, the quench barrel, the grindstone, the workbench, your display rack, the order board or the door.</div>}
+      {place === 'forge' && !station && !game && <div className={styles.hint}>Walk with WASD or the arrows, drag to look. Click a station: the furnace, the anvil, the quench barrel, the grindstone, the workbench, your display rack, the order board or the door.</div>}
 
       {/* ── station panels ── */}
       {place === 'forge' && station && !game && (
@@ -217,7 +260,7 @@ function Game({ start, onReset }) {
           {atStation === 'anvil' && s.job && !canDoStep && <p>You're already working on a piece. <button className={styles.ghost} onClick={() => { if (confirm === 'scrap') { G.scrapJob(s); setConfirm(null); bump() } else { setConfirm('scrap'); toast('Click "Scrap it" again to throw this piece away.') } }}>{confirm === 'scrap' ? '🗑️ Yes, scrap it' : '🗑️ Scrap it'}</button></p>}
           {atStation === 'furnace' && !canDoStep && <Smelter s={s} onSmelt={(id) => { if (G.smelt(s, id)) { sfx.roar(); toast('🔥 Done!'); bump() } else { sfx.nope(); toast('You need more supplies (or a bigger furnace).') } }} />}
           {atStation === 'rack' && <Rack s={s} onToggle={(id) => { if (!G.toggleRack(s, id)) toast('Your rack is full.'); bump() }} onRange={() => go('range')} />}
-          {atStation === 'door' && <Door s={s} onAccept={(id) => { if (G.accept(s, id)) { sfx.coin(); toast('📜 Order pinned to your board.') } else toast('Your board is full (6 orders).'); bump() }} onDecline={(id) => { G.decline(s, id); bump() }} onOut={() => setPanel('map')} onHire={(k) => { if (!G.hire(s, k)) toast('Not enough gold.'); bump() }} />}
+          {atStation === 'door' && <Door s={s} onAccept={(id) => { if (G.accept(s, id)) { sfx.coin(); toast('📜 Order pinned to your board.') } else toast('Your board is full (6 orders).'); bump() }} onDecline={(id) => { G.decline(s, id); bump() }} onOut={() => go('town', 'forge')} onHire={(k) => { if (!G.hire(s, k)) toast('Not enough gold.'); bump() }} />}
           {atStation === 'board' && <Board s={s} onDeliver={(oid, iid) => { const r = G.deliver(s, oid, iid); if (r) { sfx.coin(); toast(`🪙 +${r.pay} gold, ⭐ +${r.rep} reputation`); checkRank(); saveNow() } bump() }} />}
           {(atStation === 'grind' || atStation === 'quench' || atStation === 'bench') && !canDoStep && <p className={styles.muted}>{s.job ? `Your ${I.name.toLowerCase()} isn't ready for this yet.` : 'Start a new piece at the anvil.'}</p>}
         </div>
@@ -260,15 +303,32 @@ function Game({ start, onReset }) {
       {panel === 'items' && <Items s={s} onClose={() => setPanel(null)} onSell={(id) => { const v = G.sellItem(s, id); if (v) { sfx.coin(); toast(`🪙 Sold for ${v} gold.`) } bump() }} canSell={place === 'market'} />}
       {panel === 'up' && <Upgrades s={s} onClose={() => setPanel(null)} onBuy={(k) => { if (G.upgrade(s, k)) { sfx.done(); toast(`🔧 ${UPGRADES[k].name} installed!`); checkRank() } else { sfx.nope(); toast('Not enough gold.') } bump() }} />}
       {panel === 'map' && <MapPanel s={s} onGo={(p) => go(p)} onClose={() => setPanel(null)} />}
+      {walkHere && !block.current && !['market', 'tourney'].includes(place) && <WalkPad W={W.current} near={near} onEnter={() => near && enter(near)} />}
+      {place === 'town' && !block.current && <MiniMap s={s} W={W.current} />}
+      {panel?.secret && <Modal title={`${SECRETS[panel.secret].emoji} You found a hidden place!`} onClose={() => setPanel(null)}>
+        <p><b>{SECRETS[panel.secret].name}</b> · secret {panel.n} of {SECRET_IDS.length}</p>
+        <p>Inside: {panel.got.join(', ')}.</p>
+        {SECRETS[panel.secret].page != null && <><p className={styles.muted}>…and a page torn from an old journal. The handwriting is your father's.</p><blockquote className={styles.journal}>{JOURNAL[SECRETS[panel.secret].page]}</blockquote></>}
+        {panel.n === SECRET_IDS.length && <p>🏆 You found every hidden place in Highwall!</p>}
+        <button className={styles.big} onClick={() => setPanel(null)}>Keep exploring</button>
+      </Modal>}
+      {panel === 'journal' && <Modal title="🗝️ Hidden places of Highwall" onClose={() => setPanel(null)}>
+        <div className={styles.list}>{SECRET_IDS.map(k => <div key={k} className={styles.line}><span>{s.secrets[k] ? `${SECRETS[k].emoji} ${SECRETS[k].name}` : '❔ Not found yet'}</span></div>)}</div>
+        <p className={styles.muted}>Talk to the people of Highwall. Some of them know things.</p>
+        {JOURNAL.some((_, i) => SECRET_IDS.some(k => s.secrets[k] && SECRETS[k].page === i)) && <h3>📖 Your father's journal</h3>}
+        {JOURNAL.map((t, i) => SECRET_IDS.some(k => s.secrets[k] && SECRETS[k].page === i) && <blockquote key={i} className={styles.journal}>{t}</blockquote>)}
+      </Modal>}
       {place === 'market' && <Market s={s} onBuy={(k, n) => { if (G.buy(s, k, n)) sfx.coin(); else { sfx.nope(); toast('Not enough gold.') } bump() }} onSell={(k) => { const v = G.sellStuff(s, k); if (v) sfx.coin(); bump() }} onSellWork={() => setPanel('items')} />}
       {panel === 'pit' && <Modal title="🔥 Charcoal pit" onClose={() => setPanel(null)}><p>Burn wood slowly under earth and it becomes charcoal, which burns much hotter in your furnace. 2 wood makes 3 charcoal.</p><button className={styles.big} disabled={s.inv.wood < 2} onClick={() => { s.inv.wood -= 2; s.inv.charcoal += 3; sfx.roar(); toast('⚫ +3 charcoal'); bump() }}>Burn 2 wood (you have {s.inv.wood})</button></Modal>}
       {panel === 'queen' && <Queen s={s} onClose={() => setPanel(null)} onOrder={() => { const C = CUSTOMERS[0]; const o = { id: 'r' + Date.now(), who: 'king', item: ['longsword', 'plate', 'helmet', 'shield', 'barding'][Math.floor(Math.random() * 5)], metal: 'steel', gem: null, minStars: 4, pay: 0, rep: 10, day: s.day }; o.pay = Math.round(ITEMS[o.item].value * 1.6 * C.pay); s.orders.push(o); s.royalDay = s.day; toast('👑 A royal order is pinned to your board.'); bump() }} />}
       {panel === 'learn' && <Learn s={s} onClose={() => setPanel(null)} onLearn={(k) => { if (G.learn(s, k)) { sfx.magic(); toast(`📜 You learned ${RECIPES[k].name}!`) } else { sfx.nope(); toast('Not yet.') } bump() }} />}
       {place === 'pass' && !s.story.golem && !story && !game && s.story.golemSeen && <div className={styles.station}><p>The stone guardian blocks the vein.</p><button className={styles.big} onClick={() => { W.current.showGolem(true); setGame({ kind: 'spar', foe: 'golem' }) }}>⚔️ Fight the guardian</button></div>}
       {place === 'pass' && s.story.golem && <div className={styles.hint}>Click the glowing blue vein to mine adamantium ore. Smelt it at your furnace (it needs the bigger furnace).</div>}
-      {place === 'mines' && <div className={styles.hint}>Click the ore veins to mine them. Red and blue sparkles mean gems!</div>}
-      {place === 'forest' && <div className={styles.hint}>Click the nearby trees to chop wood. The smoking mound is the charcoal pit.</div>}
-      {place === 'castle' && <div className={styles.hint}>Click the Queen for royal orders, the librarian to learn techniques, or the door on the right for the sparring yard.</div>}
+      {place === 'mines' && !near && <div className={styles.hint}>Walk up to the ore veins and click them to mine. Red and blue sparkles mean gems!</div>}
+      {place === 'forest' && !near && <div className={styles.hint}>Walk up to the nearby trees and click to chop wood. The smoking mound is the charcoal pit.</div>}
+      {place === 'castle' && !near && <div className={styles.hint}>Walk up to the Queen for royal orders, the librarian to learn techniques, or the door on the right for the sparring yard.</div>}
+      {place === 'town' && !near && !block.current && <div className={styles.hint}>WASD or arrow keys to walk · drag to look · Shift to run · Space to jump. Walk to a door and press E. Click people to talk.</div>}
+      {place === 'tunnels' && !near && !block.current && <div className={styles.hint}>Old tunnels under Highwall. Something drips in the dark…</div>}
       {s.story.ready && !s.story.done && !s.job && place === 'forge' && atStation === 'anvil' && !game && <div className={styles.station}><button className={styles.big} onClick={() => { const r = G.startJob(s, 'emberheart', 'adamantium', 'ruby'); if (r.ok) { sfx.roar(); view('furnace'); bump() } else toast('You need 3 adamantium bars, a ruby, leather and charcoal.') }}>🔥 Reforge Emberheart</button></div>}
 
       {finished && <Modal title="Finished!" onClose={() => setFinished(null)}>
@@ -784,6 +844,38 @@ function SparGame({ foe, s, W, onEnd }) {
   )
 }
 // ── the kingdom ──
+// on-screen walking buttons (for touch screens), and the door you're at
+function WalkPad({ W, near, onEnter }) {
+  const hold = (k) => ({ onPointerDown: (e) => { e.preventDefault(); W?.press(k, true) }, onPointerUp: () => W?.press(k, false), onPointerLeave: () => W?.press(k, false), onPointerCancel: () => W?.press(k, false) })
+  return <>
+    {near && <button className={styles.enter} onClick={onEnter}><kbd>E</kbd> {near.label}</button>}
+    <div className={styles.pad}>
+      <button {...hold('f')} style={{ gridArea: 'u' }}>▲</button>
+      <button {...hold('tl')} style={{ gridArea: 'l' }}>⟲</button>
+      <button {...hold('tr')} style={{ gridArea: 'r' }}>⟳</button>
+      <button {...hold('b')} style={{ gridArea: 'd' }}>▼</button>
+      <button {...hold('jump')} style={{ gridArea: 'j' }}>⤒</button>
+    </div>
+  </>
+}
+// a little map of Highwall: you're the arrow
+function MiniMap({ s, W }) {
+  const [, setT] = useState(0)
+  useEffect(() => { const t = setInterval(() => setT(x => x + 1), 200); return () => clearInterval(t) }, [])
+  const me = W?.where()
+  const Z = TOWN_PLAN.size, sc = 2.2
+  const X = (x) => (x - Z.x0) * sc, Y = (z) => (z - Z.z0) * sc
+  return (
+    <svg className={styles.minimap} viewBox={`0 0 ${(Z.x1 - Z.x0) * sc} ${(Z.z1 - Z.z0) * sc}`}>
+      <rect x="0" y="0" width={(Z.x1 - Z.x0) * sc} height={(Z.z1 - Z.z0) * sc} fill="#4a4440" />
+      <rect x={X(-29.4)} y={Y(-33.4)} width={58.8 * sc} height={58.8 * sc} fill="#7a746c" />
+      {TOWN_PLAN.buildings.map((b, i) => <rect key={i} x={X(b.x0)} y={Y(b.z0)} width={(b.x1 - b.x0) * sc} height={(b.z1 - b.z0) * sc} fill={b.c} stroke="#2a2018" strokeWidth="0.8" />)}
+      {TOWN_PLAN.places.map((p, i) => <text key={i} x={X(p.x)} y={Y(p.z) + 4} fontSize="11" textAnchor="middle">{p.e}</text>)}
+      {Object.entries(TOWN_PLAN.secrets).map(([k, [x, z]]) => s.secrets?.[k] && <text key={k} x={X(x)} y={Y(z) + 4} fontSize="10" textAnchor="middle">✨</text>)}
+      {me?.place === 'town' && <g transform={`translate(${X(me.x)} ${Y(me.z)}) rotate(${-me.yaw * 180 / Math.PI})`}><path d="M0 -7 L5 5 L0 2 L-5 5 Z" fill="#ffd23f" stroke="#2a1a0a" strokeWidth="1.2" /></g>}
+    </svg>
+  )
+}
 function MapPanel({ s, onGo, onClose }) {
   return (
     <Modal title="🗺️ The kingdom of Highwall" onClose={onClose}>

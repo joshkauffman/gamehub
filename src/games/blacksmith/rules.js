@@ -10,7 +10,7 @@ export function newSave() {
     v: 1, gold: 40, rep: 0, day: 1,
     inv: { iron: 4, bronze: 2, steel: 1, silver: 0, pattern: 0, adamantium: 0, wood: 4, leather: 3, charcoal: 6, string: 2, gears: 0, ore_iron: 0, ore_copper: 0, ore_silver: 0, ore_adamantium: 0 },
     gems: {}, items: [], rack: [], orders: [], door: [], job: null,
-    up: {}, helpers: {}, recipes: {}, story: {}, chickens: 0, best: null, tourneyDay: 0, sparDay: 0,
+    up: {}, helpers: {}, recipes: {}, story: {}, secrets: {}, chickens: 0, best: null, tourneyDay: 0, sparDay: 0,
     made: 0, msgs: [],
   }
 }

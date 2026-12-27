@@ -133,6 +133,37 @@ export const PLACES = {
   castle: { name: 'The castle', emoji: '🏰', desc: 'Royal orders, the library, and sparring with the guards.' },
   tourney: { name: 'Tournament grounds', emoji: '🏇', desc: 'Knights fight with weapons from every forge. Is yours the best?' },
   pass: { name: 'The mountain pass', emoji: '🏔️', desc: 'Adamantium lies here. So does the thing that guards it.', rank: 2 },
+  town: { name: 'Highwall', emoji: '🏘️' },
+  tunnels: { name: 'Under the old well', emoji: '🕳️' },
+}
+
+// ── hidden places around Highwall ──
+// reward: gold, bars/supplies (inv), gems; page = a page of your father's journal
+export const SECRETS = {
+  well: { name: 'The tunnels under the well', emoji: '🕳️', gold: 25, page: 0 },
+  cache: { name: "The smugglers' room", emoji: '📦', inv: { silver: 2 }, gems: { amethyst: 1 } },
+  shrine: { name: 'The shrine in the garden', emoji: '⛲', gems: { sapphire: 1 } },
+  nest: { name: "The lookout on the wall", emoji: '🔭', gold: 40, page: 1 },
+  alley: { name: 'The mark in the alley', emoji: '✒️', inv: { steel: 2 }, page: 2 },
+  ruin: { name: 'The ruined tower', emoji: '🏚️', inv: { ore_iron: 3 }, gems: { topaz: 1 } },
+}
+export const JOURNAL = [
+  'Day 40 of my apprenticeship. Master Brannoc says I hammer too hard. He says the steel tells you when it is ready, if you listen. I am trying to listen.',
+  'I climb up here when the forge gets too hot. You can see the whole kingdom. One day I will have a forge of my own, and a family, and I will make my child a sword worth carrying.',
+  'I carved my mark here the day I became a journeyman. If you find it, whoever you are: keep going. Every master was once a beginner who did not quit.',
+]
+// what the people of Highwall say (some of them know things)
+export const TALK = {
+  kid: 'I dropped a coin down the old well and never heard it splash. Not even a little.',
+  baker: 'There was a young smith, years back, who used to sneak down the alley behind my bakery. Always smelled of coal.',
+  westguard: 'From the top of the wall you can see the whole kingdom. The steps are just inside this gate.',
+  northguard: 'This road goes up to the mountain pass. Only master smiths go up there. Something guards the high veins.',
+  oldman: 'That tumbledown tower in the corner? Nobody goes in. The stones have a gap in them, round the back of the bushes.',
+  priest: 'The chapel garden is very old. The hedge has grown wild. I have never found the way in myself.',
+  merchant: 'Steel, iron, leather, gems! The market hall is right behind me.',
+  eastguard: 'The tournament grounds are out this gate. Knights come from all over the kingdom.',
+  girl: 'My brother says there are tunnels under the whole town. He says a lot of things.',
+  drinker: 'Smugglers, under the town? Hah. They hung sacks over their doors so nobody would notice. Or so the story goes.',
 }
 
 // ── the story: your father's blade ──

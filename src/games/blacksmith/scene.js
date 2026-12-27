@@ -1,9 +1,10 @@
 // ── The Blacksmith's Apprentice: the 3D world (first person) ──
-// Every place is a little room you look around in. Your forge has a furnace,
+// You walk around Highwall and most places (WASD / arrows, drag to look). Your forge has a furnace,
 // anvil, quench barrel, grindstone, workbench, display rack and a door.
 import * as THREE from 'three'
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
 import { ITEMS, METALS, GEMS } from './data.js'
+import { buildTown, buildTunnels } from './town.js'
 
 const lam = (c, o) => new THREE.MeshLambertMaterial({ color: c, ...o })
 const M = (g, m) => new THREE.Mesh(g, typeof m === 'number' ? lam(m) : m)
@@ -362,6 +363,22 @@ export function createScene(canvas, opts) {
       const a2 = (i - 2) * 0.55; s.position.set(Math.sin(a2) * 6, 0, -Math.cos(a2) * 6); s.rotation.y = -a2; g.add(s)
     }
   }
+  // ── the town, and the tunnels under it: places you walk around ──
+  const ctx = { lam, M, at, box, cyl, canvasTex, emojiSprite, stoneTex, woodTex, brickTex, addClick }
+  const TOWN = buildTown(ctx); places.town = TOWN.group; scene.add(TOWN.group)
+  const TUN = buildTunnels(ctx); places.tunnels = TUN.group; scene.add(TUN.group)
+  const chests = [...TOWN.chests, ...TUN.chests]
+  const treeSolids = places.forest.userData.trees.map(t => ({ x0: t.position.x - 0.4, x1: t.position.x + 0.4, z0: t.position.z - 0.4, z1: t.position.z + 0.4, y0: 0, y1: 6, obj: t }))
+  const WALK = {
+    town: TOWN.walk, tunnels: TUN.walk,
+    forge: { bounds: { x0: -4.8, x1: 4.1, z0: -1.7, z1: 4.9 }, start: { x: 0, z: 3.4, yaw: 0 } },
+    mines: { circle: 4.1, start: { x: 0, z: 1.5, yaw: 0 } },
+    forest: { circle: 20, solids: treeSolids, start: { x: 0, z: 0, yaw: 0 } },
+    castle: { bounds: { x0: -5.9, x1: 6.3, z0: -7.2, z1: 8.3 }, start: { x: 0, z: 6, yaw: 0 } },
+    tourney: { bounds: { x0: -14, x1: 14, z0: -5.3, z1: 9 }, start: { x: 0, z: 5, yaw: 0 } },
+    pass: { bounds: { x0: -10, x1: 10, z0: -2.4, z1: 8 }, start: { x: 0, z: 3, yaw: 0 } },
+    market: { circle: 4.6, start: { x: 0, z: 2, yaw: 0 } },
+  }
   for (const k in places) places[k].visible = false
 
   // ── what's on the anvil / in your hands ──
@@ -382,6 +399,7 @@ export function createScene(canvas, opts) {
 
   // ── camera: views you glide between, plus looking around by dragging ──
   const VIEWS = {
+    town: { pos: [0, 1.65, 14], look: [0, 1.6, 0] }, tunnels: { pos: [0, 1.65, 0], look: [0, 1.6, -5] },
     forge: { pos: [0, 1.65, 2.2], look: [0, 1.2, -2] },
     furnace: { pos: [-3.1, 1.55, -1.3], look: [-3.9, 0.95, -2.6] },
     bellows: { pos: [-3.1, 1.55, -1.3], look: [-3.9, 0.95, -2.6] },
@@ -405,12 +423,80 @@ export function createScene(canvas, opts) {
   const wantPos = camPos.clone(), wantLook = camLook.clone()
   let yaw = 0, pitch = 0, freeLook = true
   let place = 'forge', view = 'forge'
-  function setPlace(p) {
+  // ── walking ──
+  const me = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, vy: 0, moved: 0 }
+  const keys = {}
+  let near = null, nearT = 0, inZone = new Set()
+  const R = 0.3
+  const walking = () => !!WALK[place] && view === place
+  const solidsOf = (Wk) => Wk.solids || []
+  function blocked(Wk, x, z, y) {
+    const b = Wk.bounds
+    if (b && (x < b.x0 || x > b.x1 || z < b.z0 || z > b.z1)) return true
+    if (Wk.circle && Math.hypot(x, z) > Wk.circle) return true
+    for (const sd of solidsOf(Wk)) {
+      if (sd.obj?.userData.gone) continue
+      if (x + R > sd.x0 && x - R < sd.x1 && z + R > sd.z0 && z - R < sd.z1 && sd.y1 > y + 0.45 && sd.y0 < y + 1.7) return true
+    }
+    return false
+  }
+  function groundAt(Wk, x, z, y) {
+    let g = 0
+    for (const sd of solidsOf(Wk)) if (x > sd.x0 - 0.15 && x < sd.x1 + 0.15 && z > sd.z0 - 0.15 && z < sd.z1 + 0.15 && sd.y1 <= y + 0.45 && sd.y1 > g) g = sd.y1
+    return g
+  }
+  function moveMe(dt) {
+    const Wk = WALK[place]
+    const f = (keys.f ? 1 : 0) - (keys.b ? 1 : 0), st = (keys.r ? 1 : 0) - (keys.l ? 1 : 0), turn = (keys.tl ? 1 : 0) - (keys.tr ? 1 : 0)
+    me.yaw += turn * dt * 2.2
+    const sp = (keys.run ? 6.5 : 3.8) * dt
+    let dx = -Math.sin(me.yaw) * f + Math.cos(me.yaw) * st, dz = -Math.cos(me.yaw) * f - Math.sin(me.yaw) * st
+    const l = Math.hypot(dx, dz); if (l > 1) { dx /= l; dz /= l }
+    if (l > 0) {
+      const ox = me.x, oz = me.z
+      if (!blocked(Wk, me.x + dx * sp, me.z, me.y)) me.x += dx * sp
+      if (!blocked(Wk, me.x, me.z + dz * sp, me.y)) me.z += dz * sp
+      me.moved += Math.hypot(me.x - ox, me.z - oz)
+    }
+    const gnd = groundAt(Wk, me.x, me.z, me.y)
+    if (gnd >= me.y && me.vy <= 0) { me.y = gnd; me.vy = 0; if (keys.jump) { me.vy = 5.5; keys.jump = false } }
+    else { me.vy -= 16 * dt; me.y += me.vy * dt; if (me.y <= gnd) { me.y = gnd; me.vy = 0 } }
+    // doors and hidden places nearby
+    nearT -= dt
+    if (nearT <= 0) {
+      nearT = 0.15
+      let best = null, bd = 1e9
+      for (const d of Wk.doors || []) { const dd = Math.hypot(d.x - me.x, d.z - me.z); if (dd < d.r && dd < bd && me.y < 1.2) { best = d; bd = dd } }
+      if (best !== near) { near = best; opts.onNear?.(near) }
+      for (const z of Wk.secrets || []) {
+        const inside = Math.hypot(z.x - me.x, z.z - me.z) < z.r && (z.minY != null ? me.y >= z.minY : me.y < 1.5)
+        if (inside && !inZone.has(z.id)) { inZone.add(z.id); opts.onSecret?.(z.id) } else if (!inside) inZone.delete(z.id)
+      }
+    }
+  }
+  const KEYMAP = { KeyW: 'f', ArrowUp: 'f', KeyS: 'b', ArrowDown: 'b', KeyA: 'l', KeyD: 'r', ArrowLeft: 'tl', ArrowRight: 'tr', ShiftLeft: 'run', ShiftRight: 'run' }
+  const kd = (e) => {
+    if (e.target?.tagName === 'INPUT' || !walking() || opts.canWalk?.() === false) return
+    if (KEYMAP[e.code]) { keys[KEYMAP[e.code]] = true; if (e.code.startsWith('Arrow')) e.preventDefault() }
+    if (e.code === 'Space') { keys.jump = true; e.preventDefault() }
+    if ((e.code === 'KeyE' || e.code === 'Enter') && near) opts.onEnter?.(near)
+  }
+  const ku = (e) => { if (KEYMAP[e.code]) keys[KEYMAP[e.code]] = false }
+  const blur = () => { for (const k in keys) keys[k] = false }
+  window.addEventListener('keydown', kd); window.addEventListener('keyup', ku); window.addEventListener('blur', blur)
+  function setPlace(p, from) {
     for (const k in places) places[k].visible = k === p
     place = p
-    scene.background = new THREE.Color({ forge: 0x0a0806, mines: 0x050403, forest: 0x9ad0ff, castle: 0x0a0806, yard: 0x9ad0ff, range: 0x9ad0ff, tourney: 0x8ac8ff, pass: 0xc8d8f0, market: 0x9ad0ff }[p] ?? 0x000000)
-    scene.fog = p === 'pass' ? new THREE.Fog(0xc8d8f0, 10, 45) : p === 'mines' ? new THREE.Fog(0x050403, 4, 14) : p === 'forest' ? new THREE.Fog(0x9ad0ff, 12, 40) : null
+    near = null; inZone = new Set(); opts.onNear?.(null); blur()
+    scene.background = new THREE.Color({ town: 0x9ad0ff, tunnels: 0x050403, forge: 0x0a0806, mines: 0x050403, forest: 0x9ad0ff, castle: 0x0a0806, yard: 0x9ad0ff, range: 0x9ad0ff, tourney: 0x8ac8ff, pass: 0xc8d8f0, market: 0x9ad0ff }[p] ?? 0x000000)
+    scene.fog = p === 'town' ? new THREE.Fog(0x9ad0ff, 35, 110) : p === 'tunnels' ? new THREE.Fog(0x050403, 3, 18) : p === 'pass' ? new THREE.Fog(0xc8d8f0, 10, 45) : p === 'mines' ? new THREE.Fog(0x050403, 4, 14) : p === 'forest' ? new THREE.Fog(0x9ad0ff, 12, 40) : null
     setView(p, true)
+    const Wk = WALK[p]
+    if (Wk) {
+      const s = (from && Wk.spots?.[from]) || Wk.start
+      me.x = s.x; me.z = s.z; me.yaw = s.yaw; me.pitch = 0; me.vy = 0; me.y = groundAt(Wk, me.x, me.z, 0)
+      camPos.set(me.x, me.y + 1.62, me.z)
+    }
   }
   function setView(v, snap) {
     const V = VIEWS[v] || VIEWS[place]
@@ -431,7 +517,8 @@ export function createScene(canvas, opts) {
     if (!drag) return
     const dx = e.clientX - drag.x, dy = e.clientY - drag.y
     drag.m += Math.abs(dx) + Math.abs(dy); drag.x = e.clientX; drag.y = e.clientY
-    if (freeLook) { yaw -= dx * 0.005; pitch = Math.max(-0.7, Math.min(0.6, pitch - dy * 0.004)) }
+    if (walking()) { me.yaw -= dx * 0.005; me.pitch = Math.max(-1.1, Math.min(1.1, me.pitch - dy * 0.004)) }
+    else if (freeLook) { yaw -= dx * 0.005; pitch = Math.max(-0.7, Math.min(0.6, pitch - dy * 0.004)) }
   }
   const pu = (e) => {
     const d = drag; drag = null
@@ -441,7 +528,7 @@ export function createScene(canvas, opts) {
     ray.setFromCamera(mouse, cam)
     const list = clickable.filter(o => o.userData.place === place && o.visible)
     const hit = ray.intersectObjects(list, true)[0]
-    if (hit) { let o = hit.object; while (o && !o.userData.click) o = o.parent; if (o) { opts.onClick?.(o.userData.click, o); return } }
+    if (hit) { let o = hit.object; while (o && !o.userData.click) o = o.parent; if (o) { if (walking() && hit.distance > 7.5) { opts.onClick?.('far', o); return } opts.onClick?.(o.userData.click, o); return } }
     opts.onClick?.(null)
   }
   canvas.addEventListener('pointerdown', pd); window.addEventListener('pointermove', pm); window.addEventListener('pointerup', pu)
@@ -552,10 +639,16 @@ export function createScene(canvas, opts) {
     clangPlate() { const r = places.range.userData; burst(r.plate.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, 1.3, 0.1)), 16, 0xffd23f, 2.5); r.plate.userData.shake = 0.3 },
     arrow(score) { const r = places.range.userData; const a = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.6, 4), lam(0x6a4428)); a.rotation.x = Math.PI / 2; const off = (1 - score) * 0.5; a.position.set(r.target.position.x + (Math.random() - 0.5) * off, 1.3 + (Math.random() - 0.5) * off, r.target.position.z + 0.3); r.target.parent.add(a); setTimeout(() => r.target.parent.remove(a), 6000) },
     dispose() {
+      window.removeEventListener('keydown', kd); window.removeEventListener('keyup', ku); window.removeEventListener('blur', blur)
       canvas.removeEventListener('pointerdown', pd); window.removeEventListener('pointermove', pm); window.removeEventListener('pointerup', pu); window.removeEventListener('resize', resize)
       renderer.dispose(); pmrem.dispose(); renderer.forceContextLoss?.()
     },
-    debug: { scene, cam, places, THREE },
+    debug: { scene, cam, places, THREE, me, WALK },
+    // walking: on-screen buttons, the little map, and treasure you've found
+    press(k, on) { if (k === 'jump') { if (on) keys.jump = true } else keys[k] = on },
+    where() { return { place, x: me.x, z: me.z, y: me.y, yaw: me.yaw, walking: walking() } },
+    enterNear() { if (near && walking()) opts.onEnter?.(near) },
+    setFound(found) { for (const c of chests) { const open = !!found[c.userData.secret]; c.userData.lid.rotation.x = open ? -1.9 : 0; c.userData.glow.visible = !open; if (c.userData.gem) c.userData.gem.visible = !open } },
   }
   // ── every frame ──
   let T = 0, last = performance.now(), raf = 0
@@ -565,11 +658,23 @@ export function createScene(canvas, opts) {
     if (!(dt >= 0)) dt = 0
     dt = Math.min(dt, 0.1)
     T += dt
-    camPos.lerp(wantPos, Math.min(1, dt * 4)); camLook.lerp(wantLook, Math.min(1, dt * 4))
-    cam.position.copy(camPos)
-    const dir = camLook.clone().sub(camPos)
-    if (freeLook) { dir.applyAxisAngle(new THREE.Vector3(0, 1, 0), yaw); const r = new THREE.Vector3().crossVectors(dir, new THREE.Vector3(0, 1, 0)).normalize(); dir.applyAxisAngle(r, pitch) }
-    cam.lookAt(camPos.clone().add(dir))
+    if (walking()) {
+      if (opts.canWalk?.() !== false) moveMe(dt); else blur()
+      const bob = me.y > 0.01 && me.vy !== 0 ? 0 : Math.sin(me.moved * 2.4) * 0.04
+      camPos.lerp(new THREE.Vector3(me.x, me.y + 1.62 + bob, me.z), Math.min(1, dt * 12))
+      cam.position.copy(camPos)
+      const cp = Math.cos(me.pitch), dir = new THREE.Vector3(-Math.sin(me.yaw) * cp, Math.sin(me.pitch), -Math.cos(me.yaw) * cp)
+      camLook.copy(camPos).add(dir.multiplyScalar(3)); wantLook.copy(camLook)
+      cam.lookAt(camLook)
+    } else {
+      camPos.lerp(wantPos, Math.min(1, dt * 4)); camLook.lerp(wantLook, Math.min(1, dt * 4))
+      cam.position.copy(camPos)
+      const dir = camLook.clone().sub(camPos)
+      if (freeLook) { dir.applyAxisAngle(new THREE.Vector3(0, 1, 0), yaw); const r = new THREE.Vector3().crossVectors(dir, new THREE.Vector3(0, 1, 0)).normalize(); dir.applyAxisAngle(r, pitch) }
+      cam.lookAt(camPos.clone().add(dir))
+    }
+    if (place === 'town') TOWN.folk.forEach((f, i) => { f.position.y = (f.scale.x < 1 ? 0.3 : 1) + Math.abs(Math.sin(T * 2 + i)) * 0.06 })
+    for (const c of chests) if (c.visible && c.userData.glow.visible) c.userData.glow.intensity = 1.2 + Math.sin(T * 3) * 0.5
     // the fire
     const F = places.forge.userData
     const fire = 0.5 + heat * 0.8
