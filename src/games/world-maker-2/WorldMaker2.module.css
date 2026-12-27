@@ -126,3 +126,7 @@ button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 .energy i { display: block; height: 100%; background: #ffd25a; }
 .m_god { border-left: 6px solid #ff8ad8 !important; }
 @media (max-width: 900px) { .battle { width: calc(100% - 24px); top: auto; bottom: calc(110px + env(safe-area-inset-bottom, 0px)); } }
+
+/* part 3: online */
+.code { font: 400 30px 'Patrick Hand', cursive; letter-spacing: 6px; background: #ffd25a; border: 2px solid var(--ink); border-radius: 8px; padding: 0 10px; }
+.invite small { font-size: 15px; color: var(--pencil); text-align: center; }

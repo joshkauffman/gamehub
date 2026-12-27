@@ -329,14 +329,16 @@ export function createView(canvas, opts) {
     for (const [id, o] of rocketObjs) if (!seen.has(id)) { scene.remove(o); rocketObjs.delete(id) }
   }
 
-  let last = performance.now(), raf = 0, T0 = 0, boil = 0
+  let last = performance.now(), raf = 0, T0 = 0, boil = 0, seenEv = Infinity
   function frame(now) {
     raf = requestAnimationFrame(frame)
     let dt = (now - last) / 1000; last = now
     if (!(dt >= 0)) dt = 0
     dt = Math.min(0.1, dt); T0 += dt
     const G = opts.getGalaxy()
-    for (const ev of G.events.splice(0)) effect(ev, G)
+    if (seenEv === Infinity) seenEv = G.evSeq || 0
+    // show each happening once (it has a number), on your screen or a friend's
+    for (const ev of G.events) if ((ev.id || 0) > seenEv) { seenEv = ev.id || seenEv; effect(ev, G) }
     const b = G.battle
     for (const P of G.planets) { const en = ensurePlanet(P); syncPlanet(G, P, en)
       // shields glow around a world while they're up (and flash when they block something)
