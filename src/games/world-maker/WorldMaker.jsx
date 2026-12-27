@@ -121,7 +121,7 @@ export default function WorldMaker() {
   const fullscreen = () => { const el = document.documentElement; if (document.fullscreenElement) document.exitFullscreen?.(); else el.requestFullscreen?.() }
   return <div className={styles.root}>
     <aside className={styles.side}>
-      <div className={styles.brand}><Link to="/" className={styles.home} title="Back to GameHub">←</Link><b>🌍 World Maker</b><button className={styles.small} onClick={fullscreen} title="Full screen">⛶</button></div>
+      <div className={styles.brand}><Link to="/" className={styles.home} title="Back to GameHub">←</Link><b>🌍 World Maker Top Down</b><button className={styles.small} onClick={fullscreen} title="Full screen">⛶</button></div>
       <div className={styles.cats}>{CATS.map(([k, ic, label]) => <button key={k} className={`${styles.cat} ${cat === k ? styles.catOn : ''}`} onClick={() => setCat(k)}><span>{ic}</span><small>{label}</small></button>)}</div>
       <div className={styles.panel}>
         {cat === 'mix' ? <MixLab mixes={mixes} setMixes={setMixes} tool={tool} pick={pick} setMsg={setMsg} />

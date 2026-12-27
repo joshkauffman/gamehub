@@ -108,6 +108,7 @@ import MiniGolf from './games/mini-golf/MiniGolf.jsx'
 import RaceTracks from './games/race-tracks/RaceTracks.jsx'
 import SpaceStation from './games/space-station/SpaceStation.jsx'
 import WorldMaker from './games/world-maker/WorldMaker.jsx'
+import WorldMaker2 from './games/world-maker-2/WorldMaker2.jsx'
 import PixelPetLayer from './hub/PixelPetLayer.jsx'
 import { CursorTrail } from './hub/Fun.jsx'
 import GlimmerClicker from './games/glimmer-clicker/GlimmerClicker.jsx'
@@ -201,6 +202,7 @@ export default function App() {
         <Route path="/animation-station" element={<AnimationStation />} />
         <Route path="/pixel-pets" element={<PixelPets />} />
         <Route path="/world-maker" element={<WorldMaker />} />
+        <Route path="/world-maker-2" element={<WorldMaker2 />} />
         <Route path="/space-station" element={<SpaceStation />} />
         <Route path="/race-tracks" element={<RaceTracks />} />
         <Route path="/mini-golf" element={<MiniGolf />} />

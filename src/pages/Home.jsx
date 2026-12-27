@@ -701,10 +701,17 @@ export const CATEGORIES = [
       },
       {
         id: 'world-maker',
-        title: "World Maker",
+        title: "World Maker Top Down",
         description: "A top-down sandbox where YOU are in charge of the whole world! Paint 40+ materials (lava, acid, oil, chocolate rivers, slime, TNT, crystals, castles, rainbow roads…), add 18 kinds of creatures (villagers, cows, bunnies, penguins, dinosaurs, dragons, unicorns, robots, UFOs…) and use 20 god powers: lightning, meteor showers, tornadoes, volcanoes, earthquakes, floods, a giant foot, rainbows, fireworks and more. Villagers chop wood, farm wheat, build houses and roads, and grow their village. Weather, day and night, and saving.",
         emoji: '🌍',
         path: '/world-maker',
+      },
+      {
+        id: 'world-maker-2',
+        title: 'World Maker 3D',
+        description: "Designed by h dawg. You're an alien scientist with a whole GALAXY to experiment on, drawn like a 3D sketchbook. Make planets (green, ocean, ice, lava, jungle, candy, crystal), spin them around and paint any land you like. Zap the ocean with lightning until something wiggles, then watch life EVOLVE: microbes grow fins, crawl onto land, grow fur in the cold and spikes when they're hunted. Smart species build towns, farm, invent their way to the Space Age, argue, go to war, talk to you and ask for help, and fly rockets to your other planets. Weather, lightning, meteors, earthquakes, volcanoes, tornados and floods; grow and shrink creatures; control time; and a Mix Lab for inventing creatures and new kinds of land.",
+        emoji: '🛸',
+        path: '/world-maker-2',
       },
       {
         id: 'pixel-pets',

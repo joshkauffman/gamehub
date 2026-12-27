@@ -1,0 +1,106 @@
+/* World Maker 2: a scientist's sketchbook. Ink-blue space, cream paper panels, hand-lettered type, a paper grain over everything. */
+@import url('https://fonts.googleapis.com/css2?family=Patrick+Hand&family=Nunito:wght@600;800&display=swap');
+.root, .title { --ink: #1a1426; --paper: #f4efe0; --paper2: #e8e0c8; --space: #141a2e; --pencil: #5a5470; --accent: #e8573a; --leaf: #3a8a4a;
+  position: fixed; inset: 0; overflow: hidden; background: var(--space); color: var(--ink); font-family: 'Patrick Hand', 'Comic Sans MS', cursive; user-select: none; }
+.canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+/* paper grain laid over the whole screen */
+.paper { position: absolute; inset: 0; pointer-events: none; z-index: 2; opacity: 0.22; mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='200' height='200'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3'/><feColorMatrix values='0 0 0 0 0.5 0 0 0 0 0.45 0 0 0 0 0.4 0 0 0 0.9 0'/></filter><rect width='200' height='200' filter='url(%23n)'/></svg>"); }
+.title { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; text-align: center; padding: 24px max(16px, env(safe-area-inset-left, 0px)); color: var(--paper); }
+.title h1 { margin: 0; font: 400 clamp(46px, 9vw, 86px) 'Patrick Hand', cursive; color: var(--paper); transform: rotate(-2deg); text-shadow: 3px 3px 0 var(--accent); }
+.title p { max-width: 600px; font-size: 20px; line-height: 1.4; }
+.by { margin: -10px 0 4px; color: #ffd25a; font-size: 22px; }
+.back { color: #a8a8c8; }
+.big { background: var(--accent); color: var(--paper); border: 2px solid var(--ink); border-radius: 12px 14px 10px 16px; padding: 10px 22px; font: 400 22px 'Patrick Hand', cursive; cursor: pointer; box-shadow: 3px 3px 0 var(--ink); }
+.big:disabled { opacity: 0.45; cursor: default; }
+.ghost { background: transparent; color: inherit; border: 2px dashed var(--pencil); border-radius: 10px; padding: 5px 12px; font: 400 17px 'Patrick Hand', cursive; cursor: pointer; }
+button { font-family: 'Patrick Hand', cursive; }
+button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+.top { position: absolute; top: calc(8px + env(safe-area-inset-top, 0px)); left: max(10px, env(safe-area-inset-left, 0px)); right: max(10px, env(safe-area-inset-right, 0px)); display: flex; gap: 8px; align-items: center; flex-wrap: wrap; z-index: 5; }
+.logo { color: var(--paper); font-size: 28px; transform: rotate(-1.5deg); text-shadow: 2px 2px 0 var(--accent); }
+.logo small { font-size: 15px; color: #ffd25a; text-shadow: none; }
+.chip { background: var(--paper); border: 2px solid var(--ink); border-radius: 10px 12px 9px 13px; padding: 2px 10px; font-size: 17px; box-shadow: 2px 2px 0 var(--ink); font-variant-numeric: tabular-nums; }
+.speed { display: flex; gap: 3px; }
+.speed button, .right button, .right a { background: var(--paper); border: 2px solid var(--ink); border-radius: 9px; padding: 2px 9px; font-size: 17px; cursor: pointer; color: var(--ink); text-decoration: none; box-shadow: 2px 2px 0 var(--ink); }
+.speed .on { background: #ffd25a; }
+.right { margin-left: auto; display: flex; gap: 6px; flex-wrap: wrap; }
+.right button:disabled { opacity: 0.5; }
+
+.tools { position: absolute; left: max(10px, env(safe-area-inset-left, 0px)); top: calc(62px + env(safe-area-inset-top, 0px)); bottom: calc(10px + env(safe-area-inset-bottom, 0px)); display: flex; flex-direction: column; flex-wrap: wrap; gap: 4px; z-index: 5; align-content: flex-start; }
+.tools button { width: 62px; display: flex; flex-direction: column; align-items: center; background: var(--paper); border: 2px solid var(--ink); border-radius: 10px 12px 9px 13px; padding: 3px 2px; cursor: pointer; box-shadow: 2px 2px 0 var(--ink); }
+.tools button span { font-size: 21px; line-height: 1.1; }
+.tools button small { font-size: 11.5px; line-height: 1; color: var(--pencil); }
+.tools .on { background: #ffd25a; transform: rotate(-3deg); }
+.sub { position: absolute; left: max(150px, calc(env(safe-area-inset-left, 0px) + 150px)); top: calc(62px + env(safe-area-inset-top, 0px)); width: min(420px, calc(100% - 180px)); max-height: 60%; overflow-y: auto; background: var(--paper); border: 2px solid var(--ink); border-radius: 12px 16px 10px 14px; padding: 10px; display: flex; flex-direction: column; gap: 8px; z-index: 6; box-shadow: 4px 4px 0 var(--ink); }
+.swatches { display: grid; grid-template-columns: repeat(auto-fill, minmax(62px, 1fr)); gap: 4px; }
+.swatches button { display: flex; flex-direction: column; align-items: center; gap: 2px; background: transparent; border: 2px solid transparent; border-radius: 8px; cursor: pointer; padding: 2px; }
+.swatches button i { width: 34px; height: 24px; border-radius: 6px 9px 5px 8px; border: 2px solid var(--ink); }
+.swatches button small { font-size: 12px; line-height: 1; text-align: center; }
+.swatches .on { border-color: var(--accent); background: rgba(232, 87, 58, 0.12); }
+.row { display: flex; gap: 5px; flex-wrap: wrap; align-items: center; font-size: 17px; }
+.row button, .lifeGrid button, .mixRow select, .row input { background: var(--paper2); border: 2px solid var(--ink); border-radius: 9px; padding: 2px 9px; font-size: 16px; cursor: pointer; color: var(--ink); }
+.row input { font-family: 'Patrick Hand', cursive; cursor: text; }
+.row .on, .lifeGrid .on { background: #ffd25a; }
+.lifeGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 5px; }
+.lifeGrid button { display: flex; flex-direction: column; align-items: center; padding: 4px; }
+.lifeGrid span { font-size: 24px; line-height: 1.2; padding: 0 4px; }
+.lifeGrid small { font-size: 13px; line-height: 1.05; text-align: center; }
+.hintBar { position: absolute; left: 50%; top: calc(62px + env(safe-area-inset-top, 0px)); transform: translateX(-50%) rotate(-0.5deg); background: var(--paper); border: 2px solid var(--ink); border-radius: 10px; padding: 3px 14px; font-size: 17px; z-index: 4; max-width: min(560px, calc(100% - 200px)); text-align: center; box-shadow: 2px 2px 0 var(--ink); }
+
+.panel { position: absolute; right: max(10px, env(safe-area-inset-right, 0px)); top: calc(62px + env(safe-area-inset-top, 0px)); width: min(290px, 42%); max-height: calc(100% - 230px); overflow-y: auto; background: var(--paper); border: 2px solid var(--ink); border-radius: 14px 10px 16px 12px; padding: 10px 12px; z-index: 5; box-shadow: 4px 4px 0 var(--ink); transform: rotate(0.6deg); }
+.panel h2 { margin: 0 0 4px; font: 400 26px 'Patrick Hand', cursive; }
+.panel h3 { margin: 8px 0 4px; font: 400 20px 'Patrick Hand', cursive; border-bottom: 2px dashed var(--pencil); }
+.muted { color: var(--pencil); font-size: 15px; }
+.bar { position: relative; display: flex; align-items: center; gap: 6px; font-size: 15px; }
+.bar::before { content: ''; flex: 1; height: 10px; border: 2px solid var(--ink); border-radius: 6px; background: linear-gradient(90deg, #7ac8ff, #8aff9a 50%, #ff7a4a); order: 1; }
+.bar span { order: 0; } .bar small { order: 2; width: 70px; }
+.bar i { position: absolute; left: 0; top: -2px; width: 4px; height: 18px; background: var(--ink); margin-left: 22px; transform: translateX(-50%); }
+.list { display: flex; flex-direction: column; gap: 4px; }
+.sp { display: flex; gap: 6px; align-items: center; background: var(--paper2); border: 2px solid var(--ink); border-radius: 9px 11px 8px 12px; padding: 2px 6px; cursor: pointer; text-align: left; color: var(--ink); }
+.sp i, .cardHead i, .codex i { flex: none; width: 26px; height: 26px; border-radius: 50% 45% 52% 48%; border: 2px solid var(--ink); display: grid; place-items: center; font-style: normal; font-size: 15px; }
+.sp b { flex: 1; font-weight: 400; font-size: 17px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sp small { font-size: 14px; font-variant-numeric: tabular-nums; }
+.sp.on { background: #ffd25a; }
+.civ { background: var(--paper2); border: 2px solid var(--ink); border-radius: 9px; padding: 3px 8px; display: flex; flex-direction: column; }
+.civ b { font-weight: 400; font-size: 17px; }
+.civ small { font-size: 14px; color: var(--pencil); }
+.progress { height: 6px; border: 1.5px solid var(--ink); border-radius: 4px; overflow: hidden; margin-top: 2px; }
+.progress i { display: block; height: 100%; background: var(--leaf); }
+
+.card { position: absolute; right: max(10px, env(safe-area-inset-right, 0px)); bottom: calc(160px + env(safe-area-inset-bottom, 0px)); width: min(320px, calc(100% - 24px)); background: var(--paper); border: 2px solid var(--ink); border-radius: 12px 16px 10px 14px; padding: 8px 10px; z-index: 7; display: flex; flex-direction: column; gap: 6px; box-shadow: 4px 4px 0 var(--ink); transform: rotate(-0.8deg); }
+.cardHead { display: flex; gap: 8px; align-items: center; }
+.cardHead > div { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+.cardHead b { font-weight: 400; font-size: 21px; }
+.cardHead small { color: var(--pencil); font-size: 14px; }
+.cardHead button { background: transparent; border: 2px solid var(--ink); border-radius: 8px; cursor: pointer; font-size: 15px; }
+.traits { display: flex; flex-wrap: wrap; gap: 4px; }
+.traits span { background: var(--paper2); border-radius: 8px; padding: 0 6px; font-size: 14.5px; }
+.log { position: absolute; left: max(150px, calc(env(safe-area-inset-left, 0px) + 150px)); bottom: calc(10px + env(safe-area-inset-bottom, 0px)); width: min(520px, calc(100% - 480px)); display: flex; flex-direction: column; gap: 3px; z-index: 5; pointer-events: none; }
+.log > div { background: rgba(244, 239, 224, 0.93); border: 1.5px solid var(--ink); border-radius: 8px; padding: 2px 9px; font-size: 15px; pointer-events: auto; }
+.m_good { border-left: 6px solid var(--leaf) !important; }
+.m_bad { border-left: 6px solid var(--accent) !important; }
+.m_zib { border-left: 6px solid #b86aff !important; }
+.m_ask { border-left: 6px solid #ffd25a !important; }
+.ask { background: #fff4c8 !important; border: 2px solid var(--ink) !important; }
+.ask button { margin-left: 6px; background: #ffd25a; border: 1.5px solid var(--ink); border-radius: 7px; cursor: pointer; }
+.toast { position: absolute; top: 40%; left: 50%; transform: translateX(-50%) rotate(-1deg); background: var(--paper); border: 2px solid var(--ink); border-radius: 12px; padding: 6px 18px; font-size: 20px; z-index: 9; box-shadow: 3px 3px 0 var(--ink); pointer-events: none; text-align: center; max-width: calc(100% - 24px); }
+.modalWrap { position: absolute; inset: 0; z-index: 20; background: rgba(10, 12, 24, 0.6); display: flex; align-items: center; justify-content: center; padding: 16px; }
+.modal { width: min(720px, 100%); max-height: 100%; overflow-y: auto; background: var(--paper); border: 2px solid var(--ink); border-radius: 16px 12px 18px 14px; padding: 12px 16px; display: flex; flex-direction: column; gap: 10px; box-shadow: 6px 6px 0 var(--ink); font-size: 17px; }
+.modal h3 { margin: 4px 0 0; font: 400 21px 'Patrick Hand', cursive; }
+.modal p { margin: 0; }
+.mixRow { display: flex; gap: 10px; align-items: flex-end; flex-wrap: wrap; }
+.slot { display: flex; flex-direction: column; gap: 3px; flex: 1 1 200px; }
+.slot b { font-weight: 400; }
+.slot select { font: 400 17px 'Patrick Hand', cursive; padding: 4px; }
+.plus { font-size: 34px; }
+.col { width: 30px; height: 26px; }
+.res { display: flex; gap: 8px; align-items: center; background: var(--paper2); border-radius: 8px; padding: 3px 8px; }
+.res span:nth-child(2) { flex: 1; }
+.codex { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 5px; }
+.codex > div { display: flex; gap: 6px; align-items: center; background: var(--paper2); border-radius: 8px; padding: 3px 6px; }
+.codex b { font-weight: 400; font-size: 15px; flex: 1; }
+.codex small { font-size: 12px; color: var(--pencil); }
+.lock { opacity: 0.5; }
+@media (max-width: 900px) { .log { width: calc(100% - 170px); } }
+@media (max-width: 640px) { .panel { width: calc(100% - 100px); top: auto; bottom: calc(150px + env(safe-area-inset-bottom, 0px)); max-height: 30%; } .tools button { width: 50px; } .sub { left: 80px; width: calc(100% - 96px); } }

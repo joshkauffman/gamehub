@@ -40,7 +40,7 @@ export const islandById = (id) => ISLANDS.find(i => i.id === id) || ISLANDS[0]
 // Where each game lives, decided by how it looks first, then what kind of game it is.
 const BY_GAME = {
   haunted: ['ghost-train', 'hide-seek-monsters', 'zombie-cats', 'lights-out-funland', 'five-nights-at-noahs', 'totally-scary-horror-game', 'treehouse-tcg', 'hollowish-night', 'nobody-knows', 'the-game'],
-  space: ['planet-pet', 'hollowstar', 'glow-bug-galaxy', 'obvious-metroid-knockoff', 'intergalactic-poker', 'orbit-maze', 'space-station', 'mr-hoppypants', 'guugle'],
+  space: ['world-maker-2', 'planet-pet', 'hollowstar', 'glow-bug-galaxy', 'obvious-metroid-knockoff', 'intergalactic-poker', 'orbit-maze', 'space-station', 'mr-hoppypants', 'guugle'],
   sea: ['deep-trilogy', 'glimmerdeep-clicker', 'rootdeep-clicker', 'gravity-goo', 'soggy-sock', 'sound-lab', 'music-maker'],
   ice: ['snowball-fort', 'avatar', 'ultimate-ttt', 'hangman', 'easy-game', 'hudson-school-practice'],
   jungle: ['shrink-ray-backyard', 'obvious-donkeykong-knockoff', 'tailbound', 'rabbit-hole', 'obvious-pvz-knockoff', 'dog-man-dash', 'pet-hatchery', 'pixel-pets'],
