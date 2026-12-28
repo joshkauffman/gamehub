@@ -1,7 +1,8 @@
 // ── Ruin Your Life: the blocky people, cars, bots and critters of Glow City ──
 import * as THREE from 'three'
+import { buildCar, poseWheels } from '../redline/models.js'
 
-const lam = (c, o) => new THREE.MeshLambertMaterial({ color: c, ...o })
+const lam = (c, o) => new THREE.MeshStandardMaterial({ color: c, ...o })
 const box = (w, h, d, m) => new THREE.Mesh(new THREE.BoxGeometry(w, h, d), typeof m === 'number' ? lam(m) : m)
 const SKIN = [0xf0c8a0, 0xd8a070, 0xa86a40, 0x6a4028, 0xf8d8b8]
 const pick = (a) => a[Math.floor(Math.random() * a.length)]
@@ -9,27 +10,32 @@ const pick = (a) => a[Math.floor(Math.random() * a.length)]
 // a person: legs and arms swing when they walk; parts are kept for animation
 export function makePerson(o = {}) {
   const g = new THREE.Group()
-  const shirt = o.shirt ?? pick([0xd8323a, 0x2a5ad8, 0x3aa85a, 0xffd23f, 0x8a3ad8, 0xff8a2a, 0x2a2a30, 0xe8e8e8, 0x3ad8d8])
-  const pants = o.pants ?? pick([0x2a2a4a, 0x3a2a1a, 0x4a4a52, 0x1a3a5a])
+  const shirt = o.shirt ?? pick([0xb8323a, 0x2a4ab8, 0x3a8a4a, 0xd8b03f, 0x6a3a98, 0xd87a2a, 0x2a2a30, 0xe0e0e0, 0x3aa8a8])
+  const pants = o.pants ?? pick([0x23233a, 0x3a2a1a, 0x4a4a52, 0x1a3a5a, 0x5a5048])
   const skin = o.skin ?? pick(SKIN)
-  const hips = new THREE.Group(); hips.position.y = 0.9; g.add(hips)
-  const legs = [-0.13, 0.13].map(x => { const l = new THREE.Group(); l.position.set(x, 0, 0); const m = box(0.22, 0.9, 0.24, pants); m.position.y = -0.45; l.add(m); hips.add(l); return l })
-  const body = box(0.56, 0.7, 0.32, shirt); body.position.y = 0.36; hips.add(body)
-  const arms = [-0.37, 0.37].map(x => { const a = new THREE.Group(); a.position.set(x, 0.68, 0); const m = box(0.16, 0.66, 0.18, shirt); m.position.y = -0.3; a.add(m); const h = box(0.15, 0.14, 0.16, skin); h.position.y = -0.66; a.add(h); hips.add(a); return a })
-  const head = new THREE.Group(); head.position.y = 0.96; hips.add(head)
-  const face = box(0.42, 0.42, 0.42, skin); face.position.y = 0.2; head.add(face)
-  for (const x of [-0.1, 0.1]) { const e = box(0.07, 0.07, 0.02, 0x101018); e.position.set(x, 0.24, 0.215); head.add(e) }
-  const mouth = box(0.16, 0.04, 0.02, 0x5a2a2a); mouth.position.set(0, 0.1, 0.215); head.add(mouth)
-  if (o.hair !== false) { const hr = box(0.44, 0.12, 0.44, o.hairColor ?? pick([0x2a1a10, 0x5a3a1a, 0xd8b85a, 0x1a1a1a, 0x8a3a1a, 0xd8d8d8])); hr.position.y = 0.44; head.add(hr) }
-  if (o.hat === 'hood') { const hd = box(0.5, 0.5, 0.5, shirt); hd.position.set(0, 0.24, -0.04); head.add(hd); face.scale.set(0.9, 0.9, 1.05) }
-  if (o.hat === 'cap') { const c = box(0.46, 0.12, 0.46, o.hatColor ?? 0xd8323a); c.position.y = 0.46; head.add(c); const bill = box(0.4, 0.04, 0.22, o.hatColor ?? 0xd8323a); bill.position.set(0, 0.42, 0.3); head.add(bill) }
-  if (o.mask) { const mk = box(0.44, 0.3, 0.05, new THREE.MeshBasicMaterial({ color: o.mask })); mk.position.set(0, 0.22, 0.22); head.add(mk) }
+  const cloth = (c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.82 })
+  const skinM = new THREE.MeshStandardMaterial({ color: skin, roughness: 0.55 })
+  const cap = (r, l, m) => { const c = new THREE.Mesh(new THREE.CapsuleGeometry(r, l, 4, 10), m); c.castShadow = true; return c }
+  const hips = new THREE.Group(); hips.position.y = 0.86; g.add(hips)
+  const pantsM = cloth(pants), shoeM = new THREE.MeshStandardMaterial({ color: 0x18181a, roughness: 0.5 })
+  const legs = [-0.11, 0.11].map(x => { const l = new THREE.Group(); l.position.set(x, 0, 0); const m = cap(0.105, 0.6, pantsM); m.position.y = -0.4; l.add(m); const sh = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.08, 0.27), shoeM); sh.position.set(0, -0.82, 0.05); l.add(sh); hips.add(l); return l })
+  const shirtM = cloth(shirt)
+  const body = cap(0.24, 0.36, shirtM); body.position.y = 0.38; body.scale.set(1.1, 1, 0.66); hips.add(body)
+  const arms = [-0.34, 0.34].map(x => { const a = new THREE.Group(); a.position.set(x, 0.66, 0); const m = cap(0.072, 0.5, shirtM); m.position.y = -0.3; a.add(m); const h = new THREE.Mesh(new THREE.SphereGeometry(0.07, 10, 8), skinM); h.position.y = -0.64; a.add(h); hips.add(a); return a })
+  const head = new THREE.Group(); head.position.y = 0.8; head.scale.setScalar(1.18); hips.add(head)
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.065, 0.12, 10), skinM); neck.position.y = 0.02; head.add(neck)
+  const face = new THREE.Mesh(new THREE.SphereGeometry(0.135, 18, 14), skinM); face.scale.set(0.95, 1.1, 1); face.position.y = 0.2; face.castShadow = true; head.add(face)
+  for (const x of [-0.045, 0.045]) { const e = new THREE.Mesh(new THREE.SphereGeometry(0.016, 8, 6), new THREE.MeshStandardMaterial({ color: 0x101014, roughness: 0.2 })); e.position.set(x, 0.225, 0.125); head.add(e) }
+  const mouth = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.01, 0.01), new THREE.MeshStandardMaterial({ color: 0x6a3030 })); mouth.position.set(0, 0.155, 0.13); head.add(mouth)
+  if (o.hair !== false && o.hat !== 'hood') { const hr = new THREE.Mesh(new THREE.SphereGeometry(0.142, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.55), new THREE.MeshStandardMaterial({ color: o.hairColor ?? pick([0x2a1a10, 0x5a3a1a, 0xc8a85a, 0x141414, 0x7a3a1a, 0xc8c8c8]), roughness: 0.7 })); hr.position.set(0, 0.215, -0.01); hr.scale.set(1, 1.1, 1.05); head.add(hr) }
+  if (o.hat === 'hood') { const hd = new THREE.Mesh(new THREE.SphereGeometry(0.17, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.62), cloth(shirt)); hd.position.set(0, 0.2, -0.03); hd.scale.set(1, 1.15, 1.1); head.add(hd) }
+  if (o.hat === 'cap') { const cm = cloth(o.hatColor ?? 0xb8323a); const c = new THREE.Mesh(new THREE.SphereGeometry(0.145, 16, 8, 0, Math.PI * 2, 0, Math.PI * 0.45), cm); c.position.y = 0.24; head.add(c); const bill = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.015, 0.13), cm); bill.position.set(0, 0.27, 0.17); head.add(bill) }
+  if (o.mask) { const mk = new THREE.Mesh(new THREE.SphereGeometry(0.142, 16, 10, Math.PI * 0.18, Math.PI * 0.64, Math.PI * 0.28, Math.PI * 0.32), new THREE.MeshStandardMaterial({ color: o.mask, roughness: 0.35, metalness: 0.1 })); mk.position.y = 0.2; mk.scale.set(0.97, 1.12, 1.02); head.add(mk) }
   // dizzy stars, shown when bonked
-  const stars = new THREE.Group(); stars.position.y = 1.55; hips.add(stars); stars.visible = false
-  for (let k = 0; k < 3; k++) { const s = box(0.1, 0.1, 0.1, new THREE.MeshBasicMaterial({ color: 0xffe23a })); s.position.set(Math.cos(k * 2.1) * 0.35, 0, Math.sin(k * 2.1) * 0.35); stars.add(s) }
-  // a floating mood icon (❤ friend, ! mad)
-  const mood = new THREE.Sprite(new THREE.SpriteMaterial({ color: 0xffffff, depthTest: false })); mood.scale.setScalar(0.35); mood.position.y = 2.25; mood.visible = false; g.add(mood)
-  const goo = box(0.8, 1.9, 0.6, new THREE.MeshBasicMaterial({ color: 0x5aff3a, transparent: true, opacity: 0.45 })); goo.position.y = 0.95; goo.visible = false; g.add(goo)
+  const stars = new THREE.Group(); stars.position.y = 1.4; hips.add(stars); stars.visible = false
+  for (let k = 0; k < 3; k++) { const st = new THREE.Mesh(new THREE.OctahedronGeometry(0.07), new THREE.MeshBasicMaterial({ color: 0xffe23a })); st.position.set(Math.cos(k * 2.1) * 0.32, 0, Math.sin(k * 2.1) * 0.32); stars.add(st) }
+  const mood = new THREE.Sprite(new THREE.SpriteMaterial({ color: 0xffffff, depthTest: false })); mood.scale.setScalar(0.35); mood.position.y = 2.15; mood.visible = false; g.add(mood)
+  const goo = new THREE.Mesh(new THREE.CapsuleGeometry(0.42, 1.1, 4, 10), new THREE.MeshStandardMaterial({ color: 0x5aff3a, transparent: true, opacity: 0.5, roughness: 0.05 })); goo.position.y = 0.95; goo.visible = false; g.add(goo)
   g.userData = { legs, arms, head, hips, stars, mood, goo, body }
   return g
 }
@@ -52,11 +58,11 @@ export function animatePerson(p, t, speed, o = {}) {
 // a car: body, cabin, four wheels, headlights and tail lights
 export function makeCar(color, o = {}) {
   const g = new THREE.Group(), big = o.big ? 1.4 : 1
-  const paint = new THREE.MeshLambertMaterial({ color })
+  const paint = new THREE.MeshStandardMaterial({ color })
   const body = box(2 * big, 0.8 * big, 4.2 * big, paint); body.position.y = 0.75 * big; g.add(body)
   const van = o.van
   const cab = box(1.8 * big, (van ? 1.2 : 0.75) * big, (van ? 3 : 2.1) * big, paint); cab.position.set(0, (van ? 1.75 : 1.5) * big, (van ? -0.2 : -0.1) * big); g.add(cab)
-  const glass = new THREE.MeshLambertMaterial({ color: 0x1a2a3a, emissive: 0x0a1420 })
+  const glass = new THREE.MeshStandardMaterial({ color: 0x1a2a3a, emissive: 0x0a1420 })
   const ws = box(1.7 * big, 0.6 * big, 0.05, glass); ws.position.set(0, 1.5 * big, (van ? 1.32 : 0.97) * big); ws.rotation.x = -0.25; g.add(ws)
   for (const x of [-0.92, 0.92]) { const sw = box(0.05, 0.5 * big, 1.6 * big, glass); sw.position.set(x * big, 1.5 * big, -0.1 * big); g.add(sw) }
   const wheels = []
@@ -116,8 +122,9 @@ export function makeAnimal(kind) {
 export function makeHeld(item, jacket) {
   const g = new THREE.Group()
   const sleeve = lam(jacket), skin = lam(0xf0c8a0)
-  const arm = box(0.12, 0.12, 0.5, sleeve); arm.position.set(0, 0, 0.1); g.add(arm)
-  const hand = box(0.13, 0.13, 0.13, item === 'gloves' ? lam(0xd8323a) : skin); hand.position.set(0, 0, -0.18); if (item === 'gloves') hand.scale.setScalar(1.8); g.add(hand)
+  sleeve.roughness = 0.85; skin.roughness = 0.55
+  const arm = new THREE.Mesh(new THREE.CapsuleGeometry(0.055, 0.42, 4, 12), sleeve); arm.rotation.x = Math.PI / 2; arm.position.set(0, 0, 0.12); g.add(arm)
+  const hand = new THREE.Mesh(new THREE.SphereGeometry(0.06, 14, 10), item === 'gloves' ? new THREE.MeshStandardMaterial({ color: 0xc8202a, roughness: 0.35 }) : skin); hand.scale.set(1, 0.8, 1.25); hand.position.set(0, 0, -0.16); if (item === 'gloves') hand.scale.setScalar(1.9); g.add(hand)
   if (item === 'sword') { const b = box(0.06, 0.06, 1.1, lam(0x3af0ff)); b.position.set(0, 0.05, -0.7); g.add(b); const gd = box(0.25, 0.06, 0.06, lam(0xffd23f)); gd.position.set(0, 0.05, -0.17); g.add(gd) }
   if (item === 'axe') { const h = box(0.05, 0.05, 0.8, lam(0x8a5a3a)); h.position.set(0, 0.05, -0.5); g.add(h); const hd = box(0.05, 0.3, 0.22, lam(0xff8a2a)); hd.position.set(0, 0.15, -0.85); g.add(hd) }
   if (item === 'goo') { const b = box(0.14, 0.16, 0.5, lam(0x5a3ad8)); b.position.set(0, 0.08, -0.35); g.add(b); const tank = new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 6), new THREE.MeshBasicMaterial({ color: 0x5aff3a })); tank.position.set(0, 0.22, -0.25); g.add(tank) }
@@ -186,6 +193,29 @@ export function makeRocco() { const p = makePerson({ shirt: 0x8a1a1a, pants: 0x1
 // the glider you see above you when it's open
 export function makeGlider() {
   const g = new THREE.Group()
-  const wing = new THREE.Mesh(new THREE.ConeGeometry(1.6, 0.4, 3), new THREE.MeshLambertMaterial({ color: 0xff3ad8, side: THREE.DoubleSide })); wing.rotation.x = Math.PI / 2; wing.scale.set(1.6, 1, 0.5); wing.position.set(0, 0.9, -0.6); g.add(wing)
+  const wing = new THREE.Mesh(new THREE.ConeGeometry(1.6, 0.4, 3), new THREE.MeshStandardMaterial({ color: 0xff3ad8, side: THREE.DoubleSide })); wing.rotation.x = Math.PI / 2; wing.scale.set(1.6, 1, 0.5); wing.position.set(0, 0.9, -0.6); g.add(wing)
   return g
 }
+
+// ── realistic cars (Redline's car bodies) ──
+const TRAFFIC_MODELS = ['hatch', 'gt', 'muscle', 'rally', 'hatch', 'super', 'gt']
+const RL_MODEL = { rust: 'hatch', zippy: 'hatch', van: 'rally', icecream: 'hatch', racer: 'hyper', monster: 'truck' }
+export function makeRealCar(color, o = {}) {
+  const g = new THREE.Group()
+  const model = o.bot ? 'police' : o.model ? RL_MODEL[o.model] || 'gt' : TRAFFIC_MODELS[Math.floor(Math.random() * TRAFFIC_MODELS.length)]
+  const car = buildCar(color, { model, glow: o.glow || null })
+  car.traverse(m => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true } })
+  g.add(car)
+  let paint = null
+  car.traverse(m => { if (!paint && m.isMesh && m.material?.clearcoat === 1 && m.material.color && Math.abs(m.material.color.getHex() - new THREE.Color(color).getHex()) < 0x101010) paint = m.material })
+  paint ||= new THREE.MeshStandardMaterial({ color })
+  const roof = 1.3 + (car.userData.eyeLift || 0)
+  if (o.bot) { const bar = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.14, 0.28), new THREE.MeshBasicMaterial({ color: 0x3a8aff })); bar.position.set(0, roof + 0.08, -0.2); g.add(bar); g.userData.bar = bar }
+  if (o.icecream) { const cone = new THREE.Mesh(new THREE.ConeGeometry(0.35, 0.9, 12), new THREE.MeshStandardMaterial({ color: 0xd8a85a, roughness: 0.8 })); cone.rotation.x = Math.PI; cone.position.set(0, roof + 0.55, -0.2); g.add(cone); const sc = new THREE.Mesh(new THREE.SphereGeometry(0.4, 14, 10), new THREE.MeshStandardMaterial({ color: 0xffb8e8, roughness: 0.6 })); sc.position.set(0, roof + 1.05, -0.2); g.add(sc) }
+  const smoke = new THREE.Group(); smoke.position.set(0, 1.0, 1.8); g.add(smoke); smoke.visible = false
+  for (let k = 0; k < 4; k++) { const sm = new THREE.Mesh(new THREE.SphereGeometry(0.3, 8, 6), new THREE.MeshBasicMaterial({ color: 0x5a5a5a, transparent: true, opacity: 0.5 })); sm.position.y = k * 0.3; smoke.add(sm) }
+  const dash = new THREE.Group(); dash.visible = false; g.add(dash)
+  g.userData = { ...g.userData, rl: car, body: car, paint, wheels: [], smoke, dash, steer: new THREE.Group(), big: model === 'truck', seat: new THREE.Vector3(0.37, 1.08 + (car.userData.eyeLift || 0), -0.36), roof }
+  return g
+}
+export function spinWheels(mesh, steer, rot) { if (mesh.userData.rl?.userData.wheels) poseWheels(mesh.userData.rl, steer, rot) }

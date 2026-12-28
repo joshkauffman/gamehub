@@ -14,7 +14,7 @@ export const REGION = {
 }
 export const regionOf = (z) => (z < -1300 ? 'haunted' : z < -700 ? 'under' : 'city')
 
-const lam = (c, o) => new THREE.MeshLambertMaterial({ color: c, ...o })
+const lam = (c, o) => new THREE.MeshStandardMaterial({ color: c, ...o })
 const glowM = (c) => new THREE.MeshBasicMaterial({ color: c })
 const rnd = (a, b) => a + Math.random() * (b - a)
 
@@ -54,7 +54,7 @@ export function buildPart2(scene, C) {
   for (let n = 0; n < 320 && ft.length < 240; n++) { const x = rnd(-226, -66), z = rnd(6, SIZE - 6); if (CLEAR.some(([cx, cz, r]) => Math.hypot(x - cx, z - cz) < r)) continue; ft.push([x, z, rnd(0.8, 1.4)]) }
   trees(ft)
   // the lake, with a fishing dock
-  { const lake = new THREE.Mesh(new THREE.CircleGeometry(24, 28), new THREE.MeshLambertMaterial({ color: 0x2a6ab8, emissive: 0x0a2a5a })); lake.rotation.x = -Math.PI / 2; lake.position.set(-120, 0.05, 120); scene.add(lake)
+  { const lake = new THREE.Mesh(new THREE.CircleGeometry(24, 28), new THREE.MeshStandardMaterial({ color: 0x2a6ab8, emissive: 0x0a2a5a })); lake.rotation.x = -Math.PI / 2; lake.position.set(-120, 0.05, 120); scene.add(lake)
     box(-104, -94, 118, 122, 0, 0.35, 0x6a4a2a); sign('GLOW LAKE', 0x9af0ff, -92, 2.5, 125, Math.PI / 2, 6)
     spot({ kind: 'fish', where: 'lake', x: -101, z: 120, r: 2.5, label: '🎣 Fish in Glow Lake' }) }
   // the cabin, its farm and the campfire
@@ -77,7 +77,7 @@ export function buildPart2(scene, C) {
   }
   // the big cliff (climb it, take the steps, or glide off the top)
   {
-    const cliffM = new THREE.MeshLambertMaterial({ color: 0x6a5a4a })
+    const cliffM = new THREE.MeshStandardMaterial({ color: 0x6a5a4a })
     box(-208, -174, 282, 318, 0, 30, cliffM)
     for (let k = 0; k < 75; k++) box(-178, -172, 318 + k * 0.55, 318 + (k + 1) * 0.55, 0, 30 - k * 0.4, 0x7a6a58)
     sign('GLIDER CLIFF', 0x5aff8a, -191, 33, 318.2, 0, 8)
@@ -93,7 +93,7 @@ export function buildPart2(scene, C) {
   }
   // the cave into the underground
   {
-    const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(10, 0), new THREE.MeshLambertMaterial({ color: 0x4a4440, flatShading: true })); rock.scale.set(1, 0.8, 1); rock.position.set(-214, 3, 60); scene.add(rock)
+    const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(10, 0), new THREE.MeshStandardMaterial({ color: 0x4a4440, flatShading: true })); rock.scale.set(1, 0.8, 1); rock.position.set(-214, 3, 60); scene.add(rock)
     C.addBox({ x0: -224, x1: -205, z0: 51, z1: 69, y0: 0, y1: 10 })
     box(-205.1, -204.9, 57, 63, 0, 4, glowM(0x05040a), false)
     sign('THE DEEP CAVE', 0xb84aff, -204.6, 5.5, 60, -Math.PI / 2, 6)
@@ -132,12 +132,12 @@ export function buildPart2(scene, C) {
   // ════════════ UNDER THE SEA ════════════
   {
     const slopeLen = 78.3, ang = Math.atan2(23.5, slopeLen)
-    const sandM = new THREE.MeshLambertMaterial({ color: 0xc8b47a })
+    const sandM = new THREE.MeshStandardMaterial({ color: 0xc8b47a })
     const sg = new THREE.PlaneGeometry(Math.hypot(slopeLen, 23.5), SIZE + 140); sg.rotateX(-Math.PI / 2); sg.rotateZ(-ang)
     const slope = new THREE.Mesh(sg, sandM); slope.position.set(WATER_X + slopeLen / 2, -13.25, SIZE / 2); scene.add(slope)
     const floor = new THREE.Mesh(new THREE.PlaneGeometry(400, SIZE + 140), sandM); floor.rotation.x = -Math.PI / 2; floor.position.set(WATER_X + slopeLen + 200, -25, SIZE / 2); scene.add(floor)
     const CORAL = [0xff5a8a, 0xff8a3a, 0xb84aff, 0x3af0ff, 0xffd23f, 0x5aff8a]
-    for (let n = 0; n < 90; n++) { const x = WATER_X + rnd(15, 260), z = rnd(-20, SIZE + 20), y = C.seabed(x), h = rnd(0.6, 2.4); const m = new THREE.Mesh(n % 3 ? new THREE.ConeGeometry(rnd(0.4, 1), h, 5) : new THREE.BoxGeometry(rnd(0.6, 1.5), h, rnd(0.6, 1.5)), new THREE.MeshLambertMaterial({ color: CORAL[n % 6], emissive: CORAL[n % 6], emissiveIntensity: 0.25 })); m.position.set(x, y + h / 2, z); scene.add(m) }
+    for (let n = 0; n < 90; n++) { const x = WATER_X + rnd(15, 260), z = rnd(-20, SIZE + 20), y = C.seabed(x), h = rnd(0.6, 2.4); const m = new THREE.Mesh(n % 3 ? new THREE.ConeGeometry(rnd(0.4, 1), h, 5) : new THREE.BoxGeometry(rnd(0.6, 1.5), h, rnd(0.6, 1.5)), new THREE.MeshStandardMaterial({ color: CORAL[n % 6], emissive: CORAL[n % 6], emissiveIntensity: 0.25 })); m.position.set(x, y + h / 2, z); scene.add(m) }
     for (let n = 0; n < 60; n++) { const x = WATER_X + rnd(10, 200), z = rnd(-20, SIZE + 20), y = C.seabed(x), h = Math.min(-y - 1, rnd(3, 12)); if (h < 1) continue; const k = new THREE.Mesh(new THREE.BoxGeometry(0.2, h, 0.2), lam(0x2a8a3a)); k.position.set(x, y + h / 2, z); scene.add(k) }
     // fish schools
     for (let n = 0; n < 7; n++) { const g = new THREE.Group(), c = CORAL[n % 6]; for (let k = 0; k < 9; k++) { const f = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.25, 0.5), glowM(c)); f.position.set(rnd(-2, 2), rnd(-1, 1), rnd(-2, 2)); g.add(f) } const cx = WATER_X + rnd(30, 200), cz = rnd(20, SIZE - 20); g.position.set(cx, rnd(-20, -5), cz); scene.add(g); fish.push({ g, cx, cz, r: rnd(6, 14), a: Math.random() * 6, s: rnd(0.2, 0.5) }) }
@@ -165,7 +165,7 @@ export function buildPart2(scene, C) {
   // ════════════ UNDERGROUND (z ≈ -1000) ════════════
   const U = {}
   {
-    const rockM = new THREE.MeshLambertMaterial({ color: 0x3a3440 }), H = 8
+    const rockM = new THREE.MeshStandardMaterial({ color: 0x3a3440 }), H = 8
     const wall = (x0, x1, z0, z1, mat = rockM) => box(x0, x1, z0, z1, 0, H, mat)
     const floor = new THREE.Mesh(new THREE.PlaneGeometry(170, 70), lam(0x2a2430)); floor.rotation.x = -Math.PI / 2; floor.position.set(80, 0.01, -980); scene.add(floor)
     const ceil = new THREE.Mesh(new THREE.PlaneGeometry(170, 70), lam(0x1a1420)); ceil.rotation.x = Math.PI / 2; ceil.position.set(80, H, -980); scene.add(ceil)
@@ -211,7 +211,7 @@ export function buildPart2(scene, C) {
   // ════════════ INSIDE THE HAUNTED HOUSE (z ≈ -1500) ════════════
   const Hh = {}
   {
-    const H = 5, wallM = new THREE.MeshLambertMaterial({ color: 0x3a2a40 }), Z0 = -1500, Z1 = -1480
+    const H = 5, wallM = new THREE.MeshStandardMaterial({ color: 0x3a2a40 }), Z0 = -1500, Z1 = -1480
     const wall = (x0, x1, z0, z1) => box(x0, x1, z0, z1, 0, H, wallM)
     const floor = new THREE.Mesh(new THREE.PlaneGeometry(170, 24), lam(0x3a2418)); floor.rotation.x = -Math.PI / 2; floor.position.set(80, 0.01, -1490); scene.add(floor)
     const ceil = new THREE.Mesh(new THREE.PlaneGeometry(170, 24), lam(0x1a1018)); ceil.rotation.x = Math.PI / 2; ceil.position.set(80, H, -1490); scene.add(ceil)

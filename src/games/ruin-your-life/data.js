@@ -185,18 +185,21 @@ export const STORY = [
   { goal: 'Make a friend (walk up to someone and press E)', say: ['📱 "Everybody needs friends. Even people in masks. Especially people in masks."'] },
   { goal: 'Find a place to sleep (Home Sweet Home on Main Street)', say: ['📱 "You can\'t sleep in that alley forever. Find a place of your own."'] },
   { goal: 'Find the stranger at the old lighthouse, out in the ocean (swim, or build a machine)', say: ['📱 "You\'ve got a job, friends and a bed. Not bad for someone who doesn\'t know their own name."', '📱 "I know who you are. Meet me at the old lighthouse, out past the pier. Swim if you have to."'] },
-  { goal: 'Find your 3 lost memories: in the haunted house, the sunken ship, and deep underground', say: ['The stranger is waiting at the foot of the lighthouse.', '"You made it. I wasn\'t sure you would."', '"I can\'t just tell you who you are. You wouldn\'t believe me. You have to remember it yourself."', '"Three things will bring it back. One is in the old house at the edge of town. One sank with a ship called the Salty Goose. And one is deep under the forest, in the caves."'] },
-  { goal: 'Big Rocco, boss of the rowdies, wants to see you at the docks', say: ['📱 "You found all three? Then you\'re almost there."', '📱 "One more thing. Big Rocco has been looking for you. He runs the rowdies down at the docks. Be careful. Or be nice. Your choice."'] },
-  { goal: 'Go back to the lighthouse', say: ['📱 "Rocco told me what happened. Come back to the lighthouse. It\'s time."'] },
-  { goal: 'Free roam! Your life is yours now (Part 3, online with friends, is coming)', say: [] },
+  { goal: 'Get all the way through the old haunted house. Someone is waiting at the end.', say: ['The stranger is waiting at the foot of the lighthouse.', '"You made it. I wasn\'t sure you would."', '"I can\'t tell you who you are out here. Go to the old house at the edge of town, and make it all the way to the end."', '"I\'ll be waiting for you there."'] },
+  { goal: 'Get your memories back: one in the old house, one in the sunken ship, one deep in the caves', say: [] },
+  { goal: 'Big Rocco, boss of the rowdies, wants to see you at the docks', say: ['📱 Pip: "You remember everything now? Then there\'s one more thing."', '📱 Pip: "Big Rocco has been looking for you. He runs the rowdies down at the docks. Be careful. Or be nice. Your choice."'] },
+  { goal: 'Free roam! Your life is yours now', say: ['📱 Pip: "You and Big Rocco, friends? Now I\'ve seen everything. Welcome home."'] },
 ]
 // what the stranger tells you at the end, and the choice
 export const REVEAL = [
-  '"You remember the house. You remember the workshop. You remember the mask."',
+  'At the very end of the house, in the attic, the stranger is waiting next to the friendly ghost, holding an old family photo.',
+  '"You made it through. You always were good at puzzles."',
+  '"This was our house. You used to chase me up and down that hall. You promised you\'d always come back for me."',
   '"You were Glowmask. You built the Safety Bots to protect the city, and nobody ever knew it was you."',
   '"One night you went out and never came home. Something went wrong. You lost your memory, and the mask got stuck."',
   '"And me?" The stranger pulls back their hood. "It\'s me. Pip. Your little brother. I\'ve been looking for you for three years."',
   '"The mask will come off now, if you want it to. Or you can keep it, and keep being whoever you\'ve become. It\'s your life."',
+  '"Either way, your memories are still out there: one in this house, one in a sunken ship, one deep in the caves. Go and find them."',
 ]
 
 // ── ways to ruin your life (and a few ways to fix it) ──

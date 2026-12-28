@@ -4,8 +4,13 @@
 // Cause too much chaos and the Safety Bots come for you. Run out of health
 // and you're a ghost until you float back to your body.
 import * as THREE from 'three'
+import { Sky } from 'three/examples/jsm/objects/Sky.js'
+import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js'
+import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js'
+import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js'
+import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js'
 import { buildCity, B, N, SIZE, WATER_X } from './city.js'
-import { makePerson, animatePerson, makeCar, makeBot, makeAnimal, makeHeld, moodMap, makeHorse, makeHover, makeSub, makeWild, makeRocco, makeGlider } from './models.js'
+import { makePerson, animatePerson, makeCar, makeBot, makeAnimal, makeHeld, moodMap, makeHorse, makeHover, makeSub, makeWild, makeRocco, makeGlider, makeRealCar, spinWheels } from './models.js'
 import { buildPart2, REGION, regionOf, MEMORIES } from './world2.js'
 import { ITEMS, HOTBAR, OUTFITS, CARS, TRAFFIC_COLORS, HOUSES, FOOD, JOBS, TALK, NAMES, STORY, RUIN, CHEATS, level, SKILLS, upgrade, seasonOf, FISH, fishInfo, CROPS, RECIPES, MACHINES, RIDES, REVEAL, PART_PRICE, PRIZES, INSURANCE } from './data.js'
 import { sfx, engineOn, engineSpeed, musicTick } from './sound.js'
@@ -22,17 +27,43 @@ export function createGame(mount, save, onEvent) {
   const emit = (e) => { if (dead) return; try { onEvent(e) } catch { /* ui gone */ } }
   const say = (text) => emit({ type: 'msg', text })
   // ── renderer: low resolution for a chunky neon-pixel look ──
-  const PIX = 2
+  // ── renderer: realistic lighting like Redline (tone mapping, shadows, reflections, glow) ──
+  const PR = Math.min(window.devicePixelRatio || 1, 1.25)
   const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' })
-  renderer.setPixelRatio(1); renderer.outputColorSpace = THREE.SRGBColorSpace
-  const cv = renderer.domElement; Object.assign(cv.style, { width: '100%', height: '100%', imageRendering: 'pixelated', display: 'block' })
+  renderer.setPixelRatio(PR); renderer.outputColorSpace = THREE.SRGBColorSpace
+  renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap
+  const cv = renderer.domElement; Object.assign(cv.style, { width: '100%', height: '100%', display: 'block' })
   mount.appendChild(cv)
   const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(75, 1, 0.05, 900); cam.rotation.order = 'YXZ'; scene.add(cam)
-  const resize = () => { const w = mount.clientWidth || 900, h = mount.clientHeight || 600; renderer.setSize(Math.ceil(w / PIX), Math.ceil(h / PIX), false); cam.aspect = w / h; cam.updateProjectionMatrix() }
+  cam.far = 3000; cam.updateProjectionMatrix()
+  const rt = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 })
+  const composer = new EffectComposer(renderer, rt)
+  composer.addPass(new RenderPass(scene, cam))
+  const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.3, 0.55, 0.85); composer.addPass(bloom)
+  composer.addPass(new OutputPass())
+  const resize = () => { const w = mount.clientWidth || 900, h = mount.clientHeight || 600; renderer.setSize(w, h, false); composer.setPixelRatio(PR); composer.setSize(w, h); bloom.resolution.set(w / 2, h / 2); cam.aspect = w / h; cam.updateProjectionMatrix() }
   resize(); window.addEventListener('resize', resize)
-  scene.fog = new THREE.Fog(0x8ad0ff, 70, 260)
-  const hemi = new THREE.HemisphereLight(0xcfe0ff, 0x3a3040, 1); scene.add(hemi)
-  const sun = new THREE.DirectionalLight(0xfff0d8, 1.2); sun.position.set(80, 140, 40); scene.add(sun)
+  scene.fog = new THREE.FogExp2(0xb8d0e8, 0.003)
+  const hemi = new THREE.HemisphereLight(0xcfe0ff, 0x3a3040, 0.6); scene.add(hemi)
+  const sun = new THREE.DirectionalLight(0xfff0d8, 2.4); sun.position.set(80, 140, 40)
+  sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -60, right: 60, top: 60, bottom: -60, near: 1, far: 500 }); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.05
+  scene.add(sun, sun.target)
+  // the sky, with a sun that moves across it
+  const sky = new Sky(); sky.scale.setScalar(2400); sky.frustumCulled = false; scene.add(sky)
+  Object.assign(sky.material.uniforms.turbidity, { value: 5 }); sky.material.uniforms.rayleigh.value = 1.4; sky.material.uniforms.mieCoefficient.value = 0.006; sky.material.uniforms.mieDirectionalG.value = 0.8
+  const sunDir = new THREE.Vector3()
+  // reflections: one soft environment for day, one for night (made from a gradient, like Redline)
+  function envFor(top, hor, lights) {
+    const pm = new THREE.PMREMGenerator(renderer), es = new THREE.Scene()
+    es.add(new THREE.Mesh(new THREE.SphereGeometry(40, 32, 16), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, uniforms: { top: { value: new THREE.Color(top) }, hor: { value: new THREE.Color(hor) } },
+      vertexShader: 'varying vec3 vp; void main(){ vp = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
+      fragmentShader: 'uniform vec3 top, hor; varying vec3 vp; void main(){ float h = clamp(vp.y, 0.0, 1.0); gl_FragColor = vec4(mix(hor, top, pow(h, 0.6)) * (vp.y < 0.0 ? 0.35 : 1.0), 1.0); }' })))
+    if (lights) for (let k = 0; k < 14; k++) { const l = new THREE.Mesh(new THREE.SphereGeometry(1.4, 8, 6), new THREE.MeshBasicMaterial({ color: [0xff3ad8, 0x3af0ff, 0xffd8a0][k % 3] })); l.position.set(Math.cos(k * 0.45) * 30, 2 + (k % 4) * 3, Math.sin(k * 0.45) * 30); es.add(l) }
+    const t = pm.fromScene(es, 0.02).texture; pm.dispose(); return t
+  }
+  const envDay = envFor(0x4a7ac8, 0xc8d8e8), envNight = envFor(0x05060e, 0x1a1630, true)
+  scene.environment = envDay
   upgrade(save)
   const C = buildCity(scene)
   const W2 = buildPart2(scene, C)
@@ -89,13 +120,14 @@ export function createGame(mount, save, onEvent) {
     else if (k === 'f') attack()
     else if (k === 'q') dropTrap()
     else if (k === 'h' && P.car) horn()
+    else if (k === 'v' && P.car) { save.carView = ((save.carView ?? 0) + 1) % 3; chaseInit = false; P.car.mesh.userData.dash.visible = save.carView === 2; say(['🎥 Camera: behind the car', '🎥 Camera: on the hood', '🎥 Camera: driver\'s seat'][save.carView]) }
     else if (k === 'tab' || k === 'p' || k === 'm') emit({ type: 'menu', menu: 'phone' })
     else if (k >= '1' && k <= '5') equip(HOTBAR[+k - 1])
     else if (k >= '6' && k <= '9' || k === '0') emote(['heart', 'thumbs', 'wave', 'dance', 'laugh'][k === '0' ? 0 : +k - 5])
     else if (k === 'o') emit({ type: 'photo' })
   }
   const ku = (e) => { K[e.key.toLowerCase()] = false }
-  const mm = (e) => { if (paused || !locked) return; const s = 0.0022; if (P.car) P.look = clamp(P.look - e.movementX * s, -1.6, 1.6); else P.yaw -= e.movementX * s; P.pitch = clamp(P.pitch - e.movementY * s, -1.45, 1.45) }
+  const mm = (e) => { if (paused || !locked) return; const s = 0.0022; if (P.car) P.look = clamp(P.look - e.movementX * s, -2.4, 2.4); else P.yaw -= e.movementX * s; P.pitch = clamp(P.pitch - e.movementY * s, -1.45, 1.45) }
   const md = (e) => { if (!locked) { lock(); return } if (paused) return; if (e.button === 0) { mouseDown = true; attack() } }
   const mu = () => { mouseDown = false }
   const lock = () => { try { const r = cv.requestPointerLock?.(); r?.catch?.(() => {}) } catch { /* no lock */ } }
@@ -171,7 +203,7 @@ export function createGame(mount, save, onEvent) {
   function addCar(o) {
     const M = o.model && (CARS[o.model] || RIDES[o.model])
     const color = M?.color ?? o.color ?? pick(TRAFFIC_COLORS)
-    const mesh = o.model === 'horse' ? makeHorse() : o.model === 'hover' ? makeHover() : o.model === 'sub' ? makeSub() : makeCar(color, { big: M?.big, van: o.model === 'van' || o.model === 'icecream', icecream: o.model === 'icecream', bot: o.kind === 'bot', glow: o.model === 'racer' ? 0x3af0ff : null })
+    const mesh = o.model === 'horse' ? makeHorse() : o.model === 'hover' ? makeHover() : o.model === 'sub' ? makeSub() : makeRealCar(color, { model: o.model, icecream: o.model === 'icecream', bot: o.kind === 'bot', glow: o.model === 'racer' ? 0x3af0ff : null })
     scene.add(mesh)
     const c = { mesh, kind: o.kind, model: o.model || null, ride: !!RIDES[o.model], y: o.y || 0, x: o.x, z: o.z, yaw: o.yaw || 0, speed: 0, hp: M?.hp || 70, maxHp: M?.hp || 70, top: M?.speed || 16, grip: M?.grip || 2.4, big: !!M?.big, lane: o.lane || null, color, driver: o.kind === 'traffic', crashT: 0, sinking: 0, catchT: 0 }
     mesh.position.set(c.x, c.y, c.z); mesh.rotation.y = c.yaw
@@ -266,7 +298,7 @@ export function createGame(mount, save, onEvent) {
     for (const sp of W2.spots) {
       if (!sp.label || Math.abs((sp.y || 0) - P.y) > 1.6) continue
       if (dist(sp.x, sp.z, P.x, P.z) < sp.r) {
-        if (sp.kind === 'lighthouse' && !(save.story === 5 || save.story === 8)) continue
+        if (sp.kind === 'lighthouse' && save.story !== 5) continue
         if (sp.kind === 'treasure' && (!W2.U.vault.open || save.stats.vault)) continue
         if (sp.kind === 'vault' && W2.U.vault.open) continue
         return { kind: 'spot', spot: sp, label: sp.kind === 'fish' && !save.items.rod ? '🎣 Fishing spot (you need a rod: Bonk & Blast sells them)' : sp.kind === 'vault' ? `🔐 The vault door (you have ${save.keys} of 5 keys)` : sp.kind === 'lighthouse' ? '🗼 Talk to the stranger' : sp.label }
@@ -284,7 +316,7 @@ export function createGame(mount, save, onEvent) {
     if (n.kind === 'spot') return useSpot(n.spot)
     if (n.kind === 'ped') {
       const p = n.ped
-      if (p.kind === 'stranger') { if (save.story === 0) advanceStory(); else if (save.story === 5) advanceStory(); else if (save.story === 8) emit({ type: 'reveal', lines: REVEAL }); else say('The stranger just nods at you.'); return }
+      if (p.kind === 'stranger') { if (save.story === 0) advanceStory(); else if (p.where === 'attic' && !save.ending) emit({ type: 'reveal', lines: REVEAL }); else if (save.story === 5) advanceStory(); else say('The stranger just nods at you.'); return }
       if (p.kind === 'rocco') { if (save.stats.rocco) { say('Big Rocco: "Hey, buddy! Need anything?"'); return } emit({ type: 'menu', menu: 'rocco', meals: Object.values(save.bag.meals).reduce((a, b) => a + b, 0) }); return }
       if (p.state === 'mad' || p.kind === 'rowdy' || p.kind === 'sam') { say(p.kind === 'sam' ? '"Who, me? I\'m just standing here."' : '"You want trouble? You got it!"'); makeMad(p); return }
       sfx.talk(); p.talking = 2; p.yaw = Math.atan2(P.x - p.x, P.z - p.z)
@@ -329,7 +361,6 @@ export function createGame(mount, save, onEvent) {
       case 'gran': say(save.memories.memHaunted ? '👻 "Pip waited for you every single night, you know. Go and find him, dear."' : '👻 "Oh! It is you. You don\'t remember this house, do you? Look around, dear. Something here is yours."'); return
       case 'lighthouse':
         if (save.story === 5) advanceStory()
-        else if (save.story === 8) emit({ type: 'reveal', lines: REVEAL })
         return
       case 'vault': if (save.keys >= 5) { openGate(U.vault); sfx.job(); say('🔓 All five keys turn at once. The vault door rolls open!') } else say(`🔐 Five keyholes. You have ${save.keys} key${save.keys === 1 ? '' : 's'}. They're hidden all over: the pier, the deep sea, the old house, these caves and a hollow tree.`); return
       case 'treasure': save.money += 1000; save.owned['mask:gold'] = true; save.stats.vault = true; sfx.job(); say('💰 $1,000 and a GOLDEN MASK! (Wear it at your house or Masks & More.)'); return
@@ -404,7 +435,7 @@ export function createGame(mount, save, onEvent) {
     if (c.kind !== 'mine' && c.kind !== 'ride') { save.stats.borrowed++; addChaos(1, 'borrowed a car') }
     if (c.kind !== 'ride') c.kind = c.kind === 'mine' ? 'mine' : 'stolen'
     c.lane = null
-    P.car = c; P.look = 0; c.mesh.userData.dash.visible = true; engineOn(true); setHeld(); sfx.door()
+    P.car = c; P.look = 0; chaseInit = false; c.mesh.userData.dash.visible = (save.carView ?? 0) === 2; engineOn(true); setHeld(); sfx.door()
   }
   function exitCar() {
     const c = P.car; if (!c) return
@@ -526,7 +557,7 @@ export function createGame(mount, save, onEvent) {
     if (!kind) { say('No traps left. Bonk & Blast sells banana peels and nets.'); return }
     save.traps[kind]--
     const x = P.x - Math.sin(P.yaw) * 1.2, z = P.z - Math.cos(P.yaw) * 1.2
-    const m = kind === 'banana' ? new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.07, 5, 10, Math.PI), new THREE.MeshLambertMaterial({ color: 0xffe23a, emissive: 0x3a3000 })) : new THREE.Mesh(new THREE.CircleGeometry(0.8, 10), new THREE.MeshBasicMaterial({ color: 0xd8d8d8, wireframe: true }))
+    const m = kind === 'banana' ? new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.07, 5, 10, Math.PI), new THREE.MeshStandardMaterial({ color: 0xffe23a, emissive: 0x3a3000 })) : new THREE.Mesh(new THREE.CircleGeometry(0.8, 10), new THREE.MeshBasicMaterial({ color: 0xd8d8d8, wireframe: true }))
     if (kind === 'net') m.rotation.x = -Math.PI / 2
     m.position.set(x, P.y + 0.06, z); scene.add(m)
     traps.push({ kind, m, x, z, y: P.y, t: 90 }); sfx.click()
@@ -552,16 +583,30 @@ export function createGame(mount, save, onEvent) {
   // ── time, weather ──
   let raining = 0, lastHour = Math.floor(save.time), owl = -1, lastSeason = null, seasonT = 0, snowing = false
   const SKY = { day: new THREE.Color(0x8ad0ff), dusk: new THREE.Color(0xff8a7a), night: new THREE.Color(0x0c0a24), rainDay: new THREE.Color(0x6a7a8a), rainNight: new THREE.Color(0x080814) }
-  const skyCol = new THREE.Color()
+  const skyCol = new THREE.Color(), fogCol = new THREE.Color(), WHITE = new THREE.Color(0xdde8f2)
   function updateSky() {
     const t = save.time
     const day = t > 7 && t < 18 ? 1 : t >= 18 && t < 20 ? 1 - (t - 18) / 2 : t >= 5 && t <= 7 ? (t - 5) / 2 : 0
     const dusk = t >= 17 && t < 21 ? 1 - Math.abs(t - 19) / 2 : t >= 5 && t < 8 ? 1 - Math.abs(t - 6.5) / 1.5 : 0
     skyCol.copy(SKY.night).lerp(SKY.day, day).lerp(SKY.dusk, clamp(dusk, 0, 1) * 0.6)
     if (raining) skyCol.lerp(day > 0.5 ? SKY.rainDay : SKY.rainNight, 0.6)
-    scene.background = skyCol; scene.fog.color.copy(skyCol)
-    const hi = Math.max(0, P.y) * 2.5; scene.fog.near = 40 + day * 40 + hi; scene.fog.far = (raining ? 170 : 230) + day * 60 + hi * 2
-    sun.intensity = 0.25 + day * 1.05; hemi.intensity = 0.6 + day * 0.5
+    // the sun rises at 6, is highest at noon, sets at 18; the moon lights the night
+    const elev = Math.sin((t - 6) / 12 * Math.PI)
+    sunDir.set(Math.cos((t - 6) / 12 * Math.PI) * 0.8, Math.max(0.06, Math.abs(elev)), 0.45).normalize()
+    sky.material.uniforms.sunPosition.value.set(sunDir.x, elev, sunDir.z)
+    sky.visible = day > 0.02 && !raining; sky.position.copy(cam.position)
+    scene.background = sky.visible ? null : skyCol; fogCol.copy(skyCol).lerp(WHITE, day * 0.35); scene.fog.color.copy(fogCol)
+    sun.color.set(day > 0.3 ? (dusk > 0.3 ? 0xffb07a : 0xfff0d8) : 0x9ab0e8)
+    sun.position.copy(cam.position).addScaledVector(sunDir, 200); sun.target.position.copy(cam.position); sun.target.position.y = 0
+    const envWant = day > 0.35 ? envDay : envNight; if (scene.environment !== envWant) scene.environment = envWant
+    scene.environmentIntensity = 0.3 + day * 0.4
+    bloom.strength = 0.1 + (1 - day) * 0.42; bloom.threshold = 0.95 - (1 - day) * 0.22; bloom.radius = 0.35
+    renderer.toneMappingExposure = 0.55 + day * 0.17
+    // wet streets shine in the rain
+    C.groundMat.roughness = raining ? 0.35 : 1; C.groundMat.metalness = raining ? 0.15 : 0
+    C.waves.offset.x = (T * 0.012) % 1; C.waves.offset.y = (T * 0.007) % 1
+    scene.fog.density = Math.max(0.0008, (raining ? 0.0075 : 0.0026) + (1 - day) * 0.0018 - Math.max(0, P.y) * 0.00003)
+    sun.intensity = 0.3 + day * 1.75; hemi.intensity = 0.25 + day * 0.35
     const glow = 0.15 + (1 - day) * 0.95
     // seasons
     const SE = seasonOf(save.day)
@@ -572,12 +617,12 @@ export function createGame(mount, save, onEvent) {
     const underwater = region === 'city' && cam.position.y < -0.65 && cam.position.x > WATER_X
     if (region !== 'city' || underwater) {
       const c = underwater ? 0x0a3a6a : region === 'haunted' ? 0x140a1c : 0x05040a
-      scene.background = new THREE.Color(c); scene.fog.color.set(c); scene.fog.near = underwater ? 2 : 4; scene.fog.far = underwater ? 45 + (save.machines.scuba ? 15 : 0) : 46
+      sky.visible = false; scene.environment = envNight; scene.background = new THREE.Color(c); scene.fog.color.set(c); scene.fog.density = underwater ? (save.machines.scuba ? 0.035 : 0.05) : 0.04
       hemi.intensity = underwater ? 0.7 : 0.55; sun.intensity = underwater ? 0.5 : 0
     }
     stars.visible = region === 'city' && !underwater
     lantern.intensity = region !== 'city' ? 3.4 : underwater && cam.position.y < -10 ? 1.4 : 0
-    for (const m of C.walls) m.emissiveIntensity = glow
+    for (const m of C.walls) m.emissiveIntensity = glow * 0.9
     for (const m of C.houseWalls) m.emissiveIntensity = glow * 0.6
     C.lampMat.color.set(day > 0.6 ? 0x6a6a5a : 0xffe0a0)
     stars.material.opacity = 1 - day
@@ -598,8 +643,8 @@ export function createGame(mount, save, onEvent) {
     else if (s === 2 && save.stats.bought) advanceStory()
     else if (s === 3 && Object.keys(save.friends).length >= 1) advanceStory()
     else if (s === 4 && save.house) advanceStory()
-    else if (s === 6 && ['haunted', 'ship', 'under'].every(k => save.memories[k])) advanceStory()
-    else if (s === 7 && save.stats.rocco) advanceStory()
+    else if (s === 7 && ['haunted', 'ship', 'under'].every(k => save.memories[k])) advanceStory()
+    else if (s === 8 && save.stats.rocco) advanceStory()
   }
   function checkRuin() {
     save.stats.maxMoney = Math.max(save.stats.maxMoney, save.money)
@@ -754,7 +799,7 @@ export function createGame(mount, save, onEvent) {
 
     P.cool = Math.max(0, P.cool - dt); P.swing = Math.max(0, P.swing - dt); P.hurtT = Math.max(0, P.hurtT - dt); P.boost = Math.max(0, P.boost - dt)
     const fwd = (K.w || K.arrowup ? 1 : 0) - (K.s || K.arrowdown ? 1 : 0) - (gp?.my || 0)
-    const side = (K.d ? 1 : 0) - (K.a ? 1 : 0) + (gp?.mx || 0)
+    const side = (K.d ? 1 : 0) - (K.a ? 1 : 0) + (P.car ? (K.arrowright ? 1 : 0) - (K.arrowleft ? 1 : 0) : 0) + (gp?.mx || 0)
     if (gp) { if (P.car) P.look = clamp(P.look - gp.lx * dt * 2.5, -1.6, 1.6); else P.yaw -= gp.lx * dt * 2.6; P.pitch = clamp(P.pitch - gp.ly * dt * 2, -1.45, 1.45) }
     if (!P.car) { if (K.arrowleft) P.yaw += dt * 2.4; if (K.arrowright) P.yaw -= dt * 2.4 }
     if (mouseDown && ITEMS[save.equipped].kind === 'shoot') attack()
@@ -771,6 +816,10 @@ export function createGame(mount, save, onEvent) {
       const night = isNight()
       const wantPeds = night ? 22 : 34
       const normal = peds.filter(p => p.kind === 'ped' && !p.friend).length
+      // the stranger waits at the lighthouse, and at the end of the story, in the attic of the old house
+      if (save.story > 0) { const where = save.ending ? null : save.story === 5 && region === 'city' ? 'lighthouse' : 'attic'
+        if (stranger && stranger.where !== where && stranger.state === 'idle') { removePed(stranger); stranger = null }
+        if (where && !stranger) { stranger = spawnPed({ kind: 'stranger', at: where === 'attic' ? [154, -1488] : [WATER_X + 120, 66], state: 'idle' }); stranger.where = where } }
       if (region !== 'city') { spawnT = 1 } else {
       if (normal < wantPeds) spawnPed()
       if (night && peds.filter(p => p.kind === 'sam').length < 2 && Math.random() < 0.15) spawnPed({ kind: 'sam' })
@@ -781,9 +830,8 @@ export function createGame(mount, save, onEvent) {
       const wantBots = save.chaos, wantBotCars = save.chaos >= 3 ? save.chaos - 2 : 0
       if (bots.length < wantBots && !P.ghost) spawnBot()
       if (cars.filter(c => c.kind === 'bot').length < wantBotCars && !P.ghost) spawnTraffic('bot')
-      // the stranger waits at the lighthouse; Big Rocco waits at the docks
-      if (save.story >= 5 && save.story <= 8 && !stranger) { stranger = spawnPed({ kind: 'stranger', at: [WATER_X + 120, 66], state: 'idle' }) }
-      if (save.story === 7 && !rocco && !save.stats.rocco) { rocco = spawnPed({ kind: 'rocco', at: [WATER_X - 9, 3 * B + 22], state: 'idle' }); for (let k = 0; k < 2; k++) { const r2 = spawnPed({ kind: 'rowdy', at: [WATER_X - 9 + (k ? 2 : -2), 3 * B + 24], state: 'idle' }); r2.guard = true } }
+      // Big Rocco waits at the docks
+      if (save.story === 8 && !rocco && !save.stats.rocco) { rocco = spawnPed({ kind: 'rocco', at: [WATER_X - 9, 3 * B + 22], state: 'idle' }); for (let k = 0; k < 2; k++) { const r2 = spawnPed({ kind: 'rowdy', at: [WATER_X - 9 + (k ? 2 : -2), 3 * B + 24], state: 'idle' }); r2.guard = true } }
       }
       for (const p of [...peds]) if (!p.friend && p !== stranger && p !== rocco && !p.guard && p !== job?.pass && dist(p.x, p.z, P.x, P.z) > (region === 'city' ? 110 : 1e9)) removePed(p)
       for (const a of [...animals]) if (dist(a.x, a.z, P.x, P.z) > 110) { scene.remove(a.mesh); animals.splice(animals.indexOf(a), 1) }
@@ -801,7 +849,7 @@ export function createGame(mount, save, onEvent) {
     }
     // pizza rain
     if (save.cheats.PIZZATIME) {
-      if (pizzas.length < 40 && Math.random() < 0.5) { const m = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.4, 0.06, 8), new THREE.MeshLambertMaterial({ color: 0xffb84a, emissive: 0x3a2000 })); m.position.set(P.x + rnd(-20, 20), P.y + 25, P.z + rnd(-20, 20)); scene.add(m); pizzas.push(m) }
+      if (pizzas.length < 40 && Math.random() < 0.5) { const m = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.4, 0.06, 8), new THREE.MeshStandardMaterial({ color: 0xffb84a, emissive: 0x3a2000 })); m.position.set(P.x + rnd(-20, 20), P.y + 25, P.z + rnd(-20, 20)); scene.add(m); pizzas.push(m) }
       for (const m of [...pizzas]) { m.position.y -= dt * 8; m.rotation.x += dt * 3; if (m.position.y < -1) { scene.remove(m); pizzas.splice(pizzas.indexOf(m), 1) } }
     }
     musicTick(dt, P.car?.model === 'icecream' ? 'icecream' : save.chaos > 0 || peds.some(p => p.state === 'mad' && dist(p.x, p.z, P.x, P.z) < 20) ? 'chase' : isNight() ? 'chill' : null)
@@ -879,7 +927,7 @@ export function createGame(mount, save, onEvent) {
       if (!f) return
       const ready = want.startsWith('ready'), g = ready ? 1 : (Number(want[4]) + 1) / 4
       const col = { carrot: 0xff8a2a, tomato: 0xff3a3a, pumpkin: 0xff9a1a }[f.crop]
-      for (let n = 0; n < 4; n++) { const st = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.8 * g, 0.15), new THREE.MeshLambertMaterial({ color: 0x3aa84a })); st.position.set((n % 2 - 0.5) * 1.4, 0.4 * g, (Math.floor(n / 2) - 0.5) * 1.4); cr.add(st); if (ready) { const fr = new THREE.Mesh(f.crop === 'pumpkin' ? new THREE.SphereGeometry(0.4, 8, 6) : new THREE.SphereGeometry(0.18, 6, 5), new THREE.MeshLambertMaterial({ color: col, emissive: col, emissiveIntensity: 0.2 })); fr.position.set(st.position.x, 0.8, st.position.z); cr.add(fr) } }
+      for (let n = 0; n < 4; n++) { const st = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.8 * g, 0.15), new THREE.MeshStandardMaterial({ color: 0x3aa84a })); st.position.set((n % 2 - 0.5) * 1.4, 0.4 * g, (Math.floor(n / 2) - 0.5) * 1.4); cr.add(st); if (ready) { const fr = new THREE.Mesh(f.crop === 'pumpkin' ? new THREE.SphereGeometry(0.4, 8, 6) : new THREE.SphereGeometry(0.18, 6, 5), new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 0.2 })); fr.position.set(st.position.x, 0.8, st.position.z); cr.add(fr) } }
     })
     const fire = W2.spots.find(x => x.kind === 'cook').fire; fire.scale.y = 1 + Math.sin(T * 9) * 0.15
   }
@@ -968,6 +1016,7 @@ export function createGame(mount, save, onEvent) {
     cam.position.set(P.x, P.y + EYE, P.z); cam.rotation.set(P.pitch, P.yaw, 0)
     if (ghostBody && dist(P.x, P.z, ghostBody.x, ghostBody.z) < 2.6 && Math.abs(P.y - ghostBody.y) < 3) revive()
   }
+  let chaseInit = false
   function drive(c, dt, fwd, side, gp) {
     const lvl = lv('drive')
     const gas = Math.max(fwd > 0 ? fwd : 0, gp?.gas || 0), brake = Math.max(fwd < 0 ? -fwd : 0, gp?.brake || 0)
@@ -993,9 +1042,22 @@ export function createGame(mount, save, onEvent) {
     c.mesh.position.y = c.y
     c.mesh.userData.steer.rotation.z = steer * 0.6
     P.look *= Math.pow(0.2, dt)
-    const s = c.mesh.userData.seat.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), c.yaw)
-    cam.position.set(c.x + s.x, c.y + s.y, c.z + s.z)
-    cam.rotation.set(c.model === 'sub' ? P.pitch : P.pitch * 0.6, c.yaw + Math.PI + P.look, 0)
+    c.steerV = steer * 0.5
+    const view = save.carView ?? 0
+    if (view === 0) {
+      // chase camera: behind and above, swings round with the mouse, never inside a wall
+      const big = c.big || c.model === 'sub', back = big ? 9.5 : 7, up = big ? 3.6 : c.model === 'hover' ? 2.4 : 2.7
+      const yaw = c.yaw + P.look, fx = Math.sin(yaw), fz = Math.cos(yaw)
+      let d = back
+      for (; d > 2.5; d -= 0.5) if (!C.blocked(c.x - fx * d, c.z - fz * d, c.y + up - 1.2, 0.3, 1.4)) break
+      const want = new THREE.Vector3(c.x - fx * d, c.y + up + P.pitch * -2, c.z - fz * d)
+      if (!chaseInit) { cam.position.copy(want); chaseInit = true } else cam.position.lerp(want, Math.min(1, dt * 7))
+      cam.lookAt(c.x + Math.sin(c.yaw) * 3, c.y + 1.2, c.z + Math.cos(c.yaw) * 3)
+    } else {
+      const s = (view === 1 ? new THREE.Vector3(0, (c.mesh.userData.roof || 1.4) + 0.25, 0.9) : c.mesh.userData.seat.clone()).applyAxisAngle(new THREE.Vector3(0, 1, 0), c.yaw)
+      cam.position.set(c.x + s.x, c.y + s.y, c.z + s.z)
+      cam.rotation.set(c.model === 'sub' ? P.pitch : P.pitch * 0.6, c.yaw + Math.PI + P.look, 0)
+    }
     P.x = c.x; P.z = c.z; P.y = c.y
     engineSpeed(c.speed)
     if (save.cheats.RAINBOWCAR) c.mesh.userData.paint.color.setHSL((T * 0.5) % 1, 0.9, 0.55)
@@ -1046,7 +1108,7 @@ export function createGame(mount, save, onEvent) {
       if (myCar === c) myCar = null
     }
     c.mesh.position.set(c.x, c.y, c.z); c.mesh.rotation.y = c.yaw
-    for (const w of c.mesh.userData.wheels) w.rotation.x += c.speed * dt * 2
+    c.wheelRot = (c.wheelRot || 0) + c.speed * dt / 0.34; spinWheels(c.mesh, c === P.car ? c.steerV || 0 : 0, c.wheelRot)
   }
   function crash(c, v) {
     sfx.crash(); if (!c.ride) c.hp -= v * 1.6
@@ -1099,7 +1161,7 @@ export function createGame(mount, save, onEvent) {
         const wantYaw = ln.axis === 'z' ? (ln.dir > 0 ? 0 : Math.PI) : (ln.dir > 0 ? Math.PI / 2 : -Math.PI / 2)
         c.yaw += angDiff(wantYaw, c.yaw) * Math.min(1, dt * 5)
         c.mesh.position.set(c.x, 0, c.z); c.mesh.rotation.y = c.yaw
-        for (const w of c.mesh.userData.wheels) w.rotation.x += c.speed * dt * 2
+        c.wheelRot = (c.wheelRot || 0) + c.speed * dt / 0.34; spinWheels(c.mesh, 0, c.wheelRot)
         // hitting you on foot
         if (!P.car && !P.ghost && dist(c.x, c.z, P.x, P.z) < 1.6 && P.y < 1.5 && c.speed > 4) { hurt(12, 'Look both ways before crossing!'); tryMove(P, (P.x - c.x) * 0.8, (P.z - c.z) * 0.8, R); c.speed = 0 }
       } else if (c.kind === 'bot') {
@@ -1377,8 +1439,11 @@ export function createGame(mount, save, onEvent) {
       case 'choose': {
         s.ending = arg
         if (arg === 'off') { s.owned['mask:none'] = true; s.outfit.mask = 'none' }
+        save.friends.pip = { name: 'Pip', shirt: 0x1a1a22 }
+        if (save.story < 6) save.story = 6
         sfx.job(); advanceStory(); say(arg === 'off' ? '🙂 The mask slides off. You remember everything. Pip hugs you so hard you can\'t breathe.' : '🎭 You keep the mask. Pip grins. "I knew you would. Glowmask is back."')
-        if (stranger) { stranger.state = 'leave'; stranger.timer = 30 }
+        if (stranger) { stranger.state = 'leave'; stranger.timer = 3 }
+        setTimeout(checkStory, 1500)
         return
       }
       // ── Part 3: trading with friends ──
@@ -1409,7 +1474,7 @@ export function createGame(mount, save, onEvent) {
     rain.l.visible = !!raining && region === 'city' && cam.position.y > -0.6
     if (rain.l.visible) { const p = rain.p; for (let i = 0; i < rain.n; i++) { let y = p[i * 6 + 1] - dt * (snowing ? 5 : 40); if (y < cam.position.y - 15 || p[i * 6 + 1] === 0) { const x = cam.position.x + rnd(-30, 30), z = cam.position.z + rnd(-30, 30); y = cam.position.y + rnd(5, 25); p[i * 6] = x; p[i * 6 + 2] = z; p[i * 6 + 3] = x; p[i * 6 + 5] = z } p[i * 6 + 1] = y; p[i * 6 + 4] = y + (snowing ? 0.12 : 0.7) } rain.l.geometry.attributes.position.needsUpdate = true }
     beacon.rotation.y += dt
-    renderer.render(scene, cam)
+    composer.render()
   }
   raf = requestAnimationFrame(frame)
   updateSky(); emitHud()
@@ -1423,14 +1488,14 @@ export function createGame(mount, save, onEvent) {
     map() { return { KIND: C.KIND, doors: C.doors.filter(d => d.kind !== 'home').map(d => ({ id: d.id, x: d.x, z: d.z, label: d.label, kind: d.kind })), B, N } },
     debug: { P, peds, cars, bots, C, save, scene, windowMarks, others, get job() { return job } },
     setOthers, netState, emote, gotBonked,
-    snapshot() { renderer.render(scene, cam); try { return cv.toDataURL('image/jpeg', 0.72) } catch { return null } },
+    snapshot() { composer.render(); try { return cv.toDataURL('image/jpeg', 0.72) } catch { return null } },
     dispose() {
       cancelAnimationFrame(raf); engineOn(false); save.myCar = myCar?.model || save.myCar
       writeSave(); dead = true
       window.removeEventListener('keydown', kd); window.removeEventListener('keyup', ku); window.removeEventListener('mouseup', mu); window.removeEventListener('resize', resize)
       document.removeEventListener('pointerlockchange', onLock)
       if (document.pointerLockElement === cv) document.exitPointerLock?.()
-      renderer.dispose(); renderer.forceContextLoss?.(); cv.remove()
+      composer.dispose?.(); rt.dispose(); envDay.dispose(); envNight.dispose(); renderer.dispose(); renderer.forceContextLoss?.(); cv.remove()
     },
   }
 }
