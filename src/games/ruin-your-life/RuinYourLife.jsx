@@ -56,6 +56,7 @@ function Play({ save, onQuit }) {
   const [story, setStory] = useState(null)
   const [locked, setLocked] = useState(false)
   const [shake, setShake] = useState(false)
+  const [flash, setFlash] = useState(false)
   const [, setTick] = useState(0)
   const menuRef = useRef(null)
   // ── online ──
@@ -154,6 +155,7 @@ function Play({ save, onQuit }) {
       else if (e.type === 'bonkPlayer') { const me = G.current?.netState(); net.current.link?.send({ t: 'bonk', to: e.id, x: me.x, z: me.z }) }
       else if (e.type === 'emote') toast(`${EMOTE_LIST.find(x => x[0] === e.kind)?.[1]} You ${{ wave: 'waved', dance: 'danced', laugh: 'laughed', thumbs: 'gave a thumbs up', heart: 'sent a heart' }[e.kind]}!`)
       else if (e.type === 'photo') takePhoto()
+      else if (e.type === 'travel') { setFlash(true); setTimeout(() => setFlash(false), 450); toast(`🚀 Whoosh! ${e.name}`) }
     })
     G.current = g
     if (import.meta.env?.DEV) window.__ryl = g
@@ -172,6 +174,7 @@ function Play({ save, onQuit }) {
       <div ref={mount} className={styles.mount} />
       {save.outfit.mask !== 'none' && <div className={styles.rim} style={{ '--mask': mask }} />}
       {hud?.ghost && <div className={styles.ghostTint} />}
+      {flash && <div className={styles.whoosh} />}
       {hud?.hurt && <div className={styles.hurt} />}
       {hud && <>
         <div className={styles.tl}>
@@ -268,7 +271,7 @@ function Phone({ save, act, G, onClose, onQuit, online, tab0 }) {
   return (
     <Modal title="📱 Your phone" onClose={onClose} wide>
       <div className={styles.tabs}>{TABS.map(([k, l]) => <button key={k} className={tab === k ? styles.on : ''} onClick={() => setTab(k)}>{l}</button>)}</div>
-      {tab === 'map' && <><MiniMap G={G} hud={hud} save={s} big /><p className={styles.muted}>🍕 pizza jobs · 🛒 gear · 👕 outfits · 🌭 food · 🚗 cars · 🏠 houses · 🏥 clinic · 🤖 Safety Bot HQ · 🛗 Glowspire Tower (the pink one, the tallest in town)</p></>}
+      {tab === 'map' && <><QuickTravel G={G} act={act} onClose={onClose} /><MiniMap G={G} hud={hud} save={s} big /><p className={styles.muted}>🍕 pizza jobs · 🛒 gear · 👕 outfits · 🌭 food · 🚗 cars · 🏠 houses · 🏥 clinic · 🤖 Safety Bot HQ · 🛗 Glowspire Tower (the pink one, the tallest in town)</p></>}
       {tab === 'jobs' && <div className={styles.list}>
         {Object.entries(JOBS).map(([k, J]) => <div key={k} className={styles.line}><span className={styles.big2}>{J.emoji}</span><div><b>{J.name}</b><small>{J.desc}</small></div><button onClick={() => { act('job', k); onClose() }}>{k === 'pizza' ? 'Go to Pizza Planet' : 'Start'}</button></div>)}
         <p className={styles.muted}>Pizza jobs start at Pizza Planet on Main Street (walk in and press E). Finished jobs: {s.stats.jobs}.</p>
@@ -311,6 +314,16 @@ function Phone({ save, act, G, onClose, onQuit, online, tab0 }) {
       </div>}
     </Modal>
   )
+}
+
+function QuickTravel({ G, act, onClose }) {
+  const list = G?.places() || []
+  const open = list.filter(p => p.open), locked = list.length - open.length
+  return <div className={styles.list}>
+    <h3>🚀 Quick travel</h3>
+    <div className={styles.travel}>{open.map(p => <button key={p.id} onClick={() => { act('travel', p.id); onClose() }}>{p.name}</button>)}</div>
+    {locked > 0 && <p className={styles.muted}>{locked} more place{locked > 1 ? 's' : ''} to discover. Go somewhere new and it gets added here.</p>}
+  </div>
 }
 
 function Talk({ ped, onPick, onClose }) {

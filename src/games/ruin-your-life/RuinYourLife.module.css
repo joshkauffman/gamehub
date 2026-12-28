@@ -145,3 +145,9 @@ kbd { background: var(--panel2); border: 1px solid var(--line); border-bottom-wi
 .photos img { width: 100%; display: block; image-rendering: pixelated; }
 .photos figcaption { font-size: 12px; color: var(--dim); padding: 4px 8px; }
 .num { width: 80px; min-width: 0 !important; flex: none !important; }
+
+/* quick travel */
+.travel { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 6px; }
+.travel button { text-align: left; }
+.whoosh { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(circle, #ffffff00 0%, #3af0ff88 60%, #0a0814 100%); animation: whoosh .45s ease-out forwards; z-index: 15; }
+@keyframes whoosh { from { opacity: 1 } to { opacity: 0 } }

@@ -391,6 +391,50 @@ export function createGame(mount, save, onEvent) {
     if (hit && !H.gates.g100.open) { openGate(H.gates.g100); say('💎 The crystal blazes with light. The door to the hall opens!') }
   }
   drawBeam()
+
+  // ── quick travel: jump to any place you've already been ──
+  const QUICK = []
+  {
+    const face = (x, z, tx, tz) => Math.atan2(-(tx - x), -(tz - z))
+    for (const d of C.doors) {
+      if (d.kind === 'home' || d.id === 'penthouse') continue
+      const name = { manhole: '⚫ The manhole in your alley', cave: '🕳️ The Deep Cave', haunted: '🏚️ The old house', lobby: '🛗 Glowspire Tower', tiny: '🛏️ Your tiny apartment', cozy: '🏡 Your cozy house' }[d.id] || d.label.replace(/\s*\(.*\)\s*$/, '')
+      QUICK.push({ id: d.id, name, x: d.x, z: d.z, y: d.y || 0, yaw: d.mesh ? face(d.x, d.z, d.mesh.position.x, d.mesh.position.z) : 0, house: d.kind === 'myhouse' })
+    }
+    QUICK.push(
+      { id: 'alley', name: '🗑️ The alley where you woke up', x: 2 * B + 22, z: 4 * B + 26, yaw: 0 },
+      { id: 'pier', name: '🎣 End of the pier', x: WATER_X + 34, z: 5 * B + 22, yaw: -Math.PI / 2 },
+      { id: 'island', name: '🗼 The lighthouse island', x: WATER_X + 120, z: 70, y: 1.2, yaw: 0 },
+      { id: 'lake', name: '🎣 Glow Lake', x: -96, z: 124, yaw: Math.PI / 2 },
+      { id: 'cabin', name: '🛖 The old cabin & farm', x: -72, z: 266, yaw: 0 },
+      { id: 'stable', name: '🐴 The stable', x: -86, z: 54, yaw: Math.PI / 2 },
+      { id: 'cliff', name: '⛰️ Top of Glider Cliff', x: -190, z: 300, y: 30, yaw: 0 },
+      { id: 'park', name: '🎹 Glow Park', x: B + 11, z: 5 * B + 15, yaw: 0 },
+      { id: 'tower', name: '🏙️ Top of Glowspire Tower', x: 4 * B + 16, z: 3 * B + 22, y: 120, yaw: 0 },
+      { id: 'streetRace', name: '🏁 Street race start', x: 5 * B + 30, z: 3 * B + 2, yaw: -Math.PI / 2 },
+      { id: 'forestRace', name: '🏁 Forest Run start', x: -30, z: 204, yaw: Math.PI / 2 },
+    )
+  }
+  save.visited ||= {}
+  save.visited.alley = true
+  function markVisited() {
+    if (P.ghost || region !== 'city') return
+    for (const q of QUICK) if (!save.visited[q.id] && Math.hypot(q.x - P.x, q.z - P.z) < 12 && Math.abs((q.y || 0) - P.y) < 4) { save.visited[q.id] = true; say(`🚀 You can now quick travel to ${q.name.replace(/^\S+\s/, '')} (📱 Map).`) }
+  }
+  function quickTravel(id) {
+    const q = QUICK.find(x => x.id === id); if (!q) return
+    if (!save.visited[id] && !(q.house && save.house === id)) { say('You have to go there yourself first.'); return }
+    if (P.ghost) { say('👻 Ghosts can\'t quick travel. Float back to your body first.'); return }
+    if (save.chaos > 0) { sfx.nope(); say('🚨 You can\'t quick travel while the Safety Bots are after you!'); return }
+    if (race) { race = null; ringMesh.visible = false; say('🏁 You left the race.') }
+    const hadCar = P.car && !P.car.ride ? P.car : null
+    if (P.car) exitCar()
+    goRegion('city', q.x, q.z, q.yaw, q.y || 0)
+    P.y = gnd(P.x, P.z, (q.y || 0) + 0.5)
+    // your own car comes with you
+    if (hadCar && hadCar.kind === 'mine') { const ox = q.x - Math.sin(q.yaw) * 0 + Math.cos(q.yaw) * 3.5, oz = q.z - Math.cos(q.yaw) * 0 - Math.sin(q.yaw) * 3.5; if (!C.blocked(ox, oz, 0, 1.4) && (q.y || 0) < 2) { hadCar.x = ox; hadCar.z = oz; hadCar.y = 0; hadCar.speed = 0; hadCar.mesh.position.set(ox, 0, oz) } }
+    sfx.whoosh(); emit({ type: 'travel', name: q.name })
+  }
   // ── races ──
   let race = null
   const ringMesh = new THREE.Mesh(new THREE.TorusGeometry(4, 0.35, 8, 24), new THREE.MeshBasicMaterial({ color: 0xffd23f, fog: false })); ringMesh.visible = false; scene.add(ringMesh)
@@ -857,7 +901,7 @@ export function createGame(mount, save, onEvent) {
     slowT -= dt
     if (slowT <= 0) {
       slowT = 1
-      checkRuin(); checkStory()
+      checkRuin(); checkStory(); markVisited()
       if (P.y > 118 && dist(P.x, P.z, 4 * B + 22, 3 * B + 22) < 20 && !save.stats.top) { save.stats.top = true; say('🏙️ You made it to the top of Glowspire Tower! The whole city is glowing below you.') }
       if (!P.ghost && P.hp < 100 && !P.car) P.hp = Math.min(100, P.hp + 0.5)
       save.hp = P.hp
@@ -1451,6 +1495,7 @@ export function createGame(mount, save, onEvent) {
       case 'take': { const { kind, id, n } = arg; if (!act('has', arg)) return false; if (kind === 'money') s.money -= n; else if (kind === 'parts') s.parts -= n; else s.bag[kind][id] -= n; return true }
       case 'receive': { const { kind, id, n } = arg; if (kind === 'money') s.money += n; else if (kind === 'parts') s.parts += n; else s.bag[kind][id] = (s.bag[kind][id] || 0) + n; sfx.coin(); return true }
       case 'emote': return emote(arg)
+      case 'travel': return quickTravel(arg)
       case 'cheat': {
         const code = String(arg).toUpperCase().replace(/\s/g, '')
         if (!CHEATS[code]) { sfx.nope(); say('📵 Nothing happened. Wrong code.'); return false }
@@ -1485,6 +1530,7 @@ export function createGame(mount, save, onEvent) {
   return {
     act, lock, writeSave,
     setPaused(p) { paused = p; if (p) { for (const k in K) K[k] = false; mouseDown = false } },
+    places() { return QUICK.map(q => ({ id: q.id, name: q.name, open: !!save.visited[q.id] || (q.house && save.house === q.id) })) },
     map() { return { KIND: C.KIND, doors: C.doors.filter(d => d.kind !== 'home').map(d => ({ id: d.id, x: d.x, z: d.z, label: d.label, kind: d.kind })), B, N } },
     debug: { P, peds, cars, bots, C, save, scene, windowMarks, others, get job() { return job } },
     setOthers, netState, emote, gotBonked,
