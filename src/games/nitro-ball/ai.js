@@ -3,7 +3,7 @@
 // goal, and who waits in the middle. Attackers line up behind the ball so they
 // hit it toward the other goal.
 import * as THREE from 'three'
-import { ARENA, BALL_R, carAxes } from './physics.js'
+import { ARENA, BALL_R, carAxes, MODE, HOOP } from './physics.js'
 
 export const LEVELS = {
   rookie: { name: 'Rookie', speed: 0.84, boost: 0.4, think: 0.3, flips: false, aim: 0.7 },
@@ -30,7 +30,7 @@ export function think(c, ball, dt, L) {
   c.ai ||= { t: 0, stuck: 0, jumpT: -1, aim: new THREE.Vector3() }
   const A = c.ai
   const { fwd, up, right } = carAxes(c)
-  const goalZ = c.team === 0 ? -ARENA.hz - 4 : ARENA.hz + 4, ownZ = -goalZ
+  const goalZ = (c.team === 0 ? -1 : 1) * (MODE === 'hoops' ? HOOP.z + 6 : ARENA.hz + 4), ownZ = -goalZ
   // land on your wheels after a jump
   if (!c.grounded) {
     I.throttle = 0; I.steer = 0; I.boost = false; I.drift = false
@@ -85,4 +85,39 @@ export function think(c, ball, dt, L) {
   // stuck against something? back up and turn
   if (I.throttle > 0 && speed < 1.5) A.stuck += dt; else A.stuck = Math.max(0, A.stuck - dt)
   if (A.stuck > 1) { I.throttle = -1; I.steer = -I.steer || 1; if (A.stuck > 2.2) A.stuck = 0 }
+}
+
+// Demolition: chase the nearest car on the other team and smash it
+export function thinkDemo(c, cars, dt, L) {
+  const I = c.input
+  const { fwd, right } = carAxes(c)
+  if (!c.grounded) { I.throttle = 0; I.steer = 0; I.boost = false; I.jump = false; I.pitch = Math.max(-1, Math.min(1, fwd.y * 3)); I.roll = Math.max(-1, Math.min(1, -right.y * 3)); I.yaw = 0; return }
+  let best = null, bd = 1e9
+  for (const o of cars) if (o.team !== c.team && o.demo <= 0) { const d = o.p.distanceTo(c.p); if (d < bd) { bd = d; best = o } }
+  I.pitch = 0; I.roll = 0; I.yaw = 0; I.jump = false
+  if (!best) { I.throttle = 0; I.steer = 0; I.boost = false; return }
+  aim.copy(best.p).addScaledVector(best.v, Math.min(0.8, bd / 40))
+  const ang = wrap(yawOf(aim.x - c.p.x, aim.z - c.p.z) - yawOf(fwd.x, fwd.z))
+  I.steer = Math.max(-1, Math.min(1, ang * 2.4)); I.throttle = 1
+  I.drift = Math.abs(ang) > 1.3 && c.v.length() > 9
+  I.boost = c.boost > 0 && Math.abs(ang) < 0.35 && Math.random() < L.boost
+  c.ai ||= { stuck: 0 }
+  if (c.v.length() < 1.5) c.ai.stuck = (c.ai.stuck || 0) + dt; else c.ai.stuck = 0
+  if (c.ai.stuck > 1) { I.throttle = -1; I.steer = 1 }
+}
+// Ring Race: head for the next ring, jump at high ones
+export function thinkRace(c, ring, dt, L) {
+  const I = c.input
+  const { fwd, right } = carAxes(c)
+  I.pitch = 0; I.roll = 0; I.yaw = 0
+  if (!c.grounded) { I.throttle = 0; I.steer = 0; I.jump = false; I.boost = ring.y > 4.5 && c.p.distanceTo(ring) < 10 && c.boost > 0; I.pitch = Math.max(-1, Math.min(1, fwd.y * 3)); I.roll = Math.max(-1, Math.min(1, -right.y * 3)); return }
+  const dx = ring.x - c.p.x, dz = ring.z - c.p.z, d = Math.hypot(dx, dz)
+  const ang = wrap(yawOf(dx, dz) - yawOf(fwd.x, fwd.z))
+  I.steer = Math.max(-1, Math.min(1, ang * 2.6)); I.throttle = 1
+  I.drift = Math.abs(ang) > 1.2 && c.v.length() > 10
+  I.boost = c.boost > 0 && Math.abs(ang) < 0.3 && Math.random() < L.boost
+  I.jump = ring.y > 4.5 && d < 9 && Math.abs(ring.x) < 20 && Math.abs(ang) < 0.3 && c.jumpT > 1
+  c.ai ||= { stuck: 0 }
+  if (c.v.length() < 1.5) c.ai.stuck = (c.ai.stuck || 0) + dt; else c.ai.stuck = 0
+  if (c.ai.stuck > 1) { I.throttle = -1; I.steer = 1 }
 }

@@ -11,6 +11,15 @@ export const GOAL = { hx: 9, hy: 4, depth: 9 } // goal mouth half-width, half-he
 export const BALL_R = 2.2
 export const CAR = { hx: 1.0, hy: 0.62, hz: 2.15, ride: 0.62 }
 const G = -26, BALL_G = -19
+// which car sport we're playing changes the arena a little
+export let MODE = 'soccer'
+export function setMode(m) { MODE = m }
+const hasGoals = () => MODE === 'soccer' || MODE === 'puck'
+// basketball hoops near each end wall, high up
+export const HOOP = { z: 50, y: 7.5, R: 6, tube: 0.35 }
+// the ring race course (in order)
+export const RINGS = [[0, 3.6, 20], [0, 5.6, -10], [0, 3.6, -40], [-28, 3.6, -46], [-34, 5.5, -10], [-30, 3.6, 30], [0, 3.6, 50], [30, 3.6, 30], [34, 5.5, 0], [30, 3.6, -30]]
+export const RING_R = 5
 
 // distance from p to the inside wall of a rounded box (positive = inside)
 function inBox(px, py, pz, cx, cy, cz, hx, hy, hz, r) {
@@ -24,7 +33,7 @@ export function arenaDist(x, y, z) {
   const z0 = ARENA.hz - ARENA.r - 1, z1 = ARENA.hz + GOAL.depth, gz = (z0 + z1) / 2, ghz = (z1 - z0) / 2
   const g1 = inBox(x, y, z, 0, GOAL.hy, gz, GOAL.hx, GOAL.hy, ghz, 1.2)
   const g2 = inBox(x, y, z, 0, GOAL.hy, -gz, GOAL.hx, GOAL.hy, ghz, 1.2)
-  return Math.max(a, g1, g2)
+  return hasGoals() ? Math.max(a, g1, g2) : a
 }
 // which way is "away from the wall" (into the arena)
 const _n = new THREE.Vector3()
@@ -63,7 +72,7 @@ export function stepCar(c, dt, opts = {}) {
   if (boosting) c.boost = Math.max(0, c.boost - dt * 33)
   if (c.grounded) {
     if (!wasGrounded) c.flips = 0
-    c.onWall = n.y < 0.7
+    c.onWall = n.y < 0.7; c.onCeiling = n.y < -0.6
     // turn so the wheels sit flat on the surface
     tmp.copy(up).lerp(n, Math.min(1, dt * 14)).normalize()
     qa.setFromUnitVectors(up, tmp); c.q.premultiply(qa)
@@ -93,7 +102,7 @@ export function stepCar(c, dt, opts = {}) {
     // jump
     if (I.jump && !c.jumpHeld) { c.v.addScaledVector(n, 10.5); c.grounded = false; c.jumpT = 0; c.flips = 1; c.p.addScaledVector(n, 0.2) }
   } else {
-    c.onWall = false
+    c.onWall = false; c.onCeiling = false
     c.v.y += G * dt
     if (boosting) c.v.addScaledVector(fwd, 30 * dt)
     // second jump: flip in the direction you're pressing, or a double jump
@@ -127,7 +136,8 @@ export function stepCar(c, dt, opts = {}) {
 }
 
 export function stepBall(b, dt) {
-  b.v.y += BALL_G * dt
+  if (MODE === 'puck') { b.v.y += -60 * dt; b.v.x *= 1 - 0.08 * dt; b.v.z *= 1 - 0.08 * dt }
+  else b.v.y += BALL_G * dt
   b.v.multiplyScalar(1 - 0.03 * dt)
   const sp = b.v.length(); if (sp > 60) b.v.multiplyScalar(60 / sp)
   b.p.addScaledVector(b.v, dt)
@@ -137,11 +147,24 @@ export function stepBall(b, dt) {
     b.p.addScaledVector(n, BALL_R - d)
     const vn = b.v.dot(n)
     if (vn < 0) {
-      b.v.addScaledVector(n, -vn * 1.6) // bounce, losing a little
+      b.v.addScaledVector(n, -vn * (MODE === 'puck' ? (n.y > 0.7 ? 1 : 1.85) : 1.6)) // bounce, losing a little (the puck doesn't bounce off the ice)
       tmp.copy(b.v).addScaledVector(n, -b.v.dot(n)); b.v.addScaledVector(tmp, -0.04) // a bit of rolling friction
       return -vn
     }
   }
+  if (MODE === 'hoops') for (const s of [1, -1]) {
+    // the rim is a ring the ball can bounce off
+    const dx = b.p.x, dz = b.p.z - s * HOOP.z, rh = Math.hypot(dx, dz) || 1e-4
+    tmp.set(dx / rh * HOOP.R, HOOP.y, s * HOOP.z + dz / rh * HOOP.R)
+    tmp2.copy(b.p).sub(tmp); const d2 = tmp2.length()
+    if (d2 < BALL_R + HOOP.tube) { tmp2.divideScalar(d2 || 1); b.p.copy(tmp).addScaledVector(tmp2, BALL_R + HOOP.tube); const vn2 = b.v.dot(tmp2); if (vn2 < 0) b.v.addScaledVector(tmp2, -vn2 * 1.5); return -vn2 }
+  }
+  return 0
+}
+// did the ball drop down through a hoop? (+1 = the hoop at +z)
+export function throughHoop(b, prevY) {
+  if (!(prevY > HOOP.y && b.p.y <= HOOP.y && b.v.y < 0)) return 0
+  for (const s of [1, -1]) if (Math.hypot(b.p.x, b.p.z - s * HOOP.z) < HOOP.R - 0.9) return s
   return 0
 }
 // a car touching the ball: the ball flies off the car's body
@@ -166,6 +189,8 @@ export function hitBall(c, b) {
   b.v.addScaledVector(fwd, s * 0.18)
   b.v.addScaledVector(n, Math.min(9, power * 0.12))
   c.v.addScaledVector(n, -power * 0.12)
+  if (MODE === 'puck') b.v.y = Math.min(b.v.y, 2)
+  if (MODE === 'hoops') b.v.y += 4 + power * 0.22 // hoops: hits pop the ball up
   b.lastTouch = c
   return power
 }
@@ -176,8 +201,9 @@ export function bumpCars(a, b2, onDemo) {
   if (d > 2.6 || d < 1e-4) return
   n.copy(tmp).divideScalar(d)
   if (a.team !== b2.team) {
-    if (a.supersonic && a.v.dot(n) > 18) { onDemo?.(b2, a); return }
-    if (b2.supersonic && -b2.v.dot(n) > 18) { onDemo?.(a, b2); return }
+    const fast = MODE === 'demo' ? (c) => c.v.length() > 19 : (c) => c.supersonic, push2 = MODE === 'demo' ? 9 : 18
+    if (fast(a) && a.v.dot(n) > push2) { onDemo?.(b2, a); return }
+    if (fast(b2) && -b2.v.dot(n) > push2) { onDemo?.(a, b2); return }
   }
   const push = (2.6 - d) / 2
   a.p.addScaledVector(n, -push); b2.p.addScaledVector(n, push)
