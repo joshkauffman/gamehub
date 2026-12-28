@@ -2,6 +2,7 @@
 // You walk around islands in first person. Games are arcade machines,
 // treasure chests and TV screens. Portals fly you between islands.
 import * as THREE from 'three'
+import { SECRETS } from './secrets.js'
 import { ISLANDS, islandById, lookOf } from './islands.js'
 
 const PIXEL = 3 // how chunky the pixels are
@@ -316,6 +317,27 @@ export function createWorld(canvas, opts) {
     const D = DECOR[isl.props] || DECOR.home
     const r = rngOf(hash(isl.id) * 7 + 3)
     if (D.landmark) { const lmk = P[D.landmark](); const lz = isl.id === 'home' ? -R * 0.5 : -R * 0.42; const lx = isl.id === 'pirate' ? R * 0.35 : 0; add(lmk, lx, lz, { castle: 6.5, spookyHouse: 3.5, rocket: 2, clam: 2, cake: 3.2, volcano: 7, ship: 5, igloo: 2.6, rainbow: 0, rock: 3.5 }[D.landmark] ?? 3, 0); if (D.landmark === 'rock') lmk.scale.setScalar(4); keep.push([lx, lz, 9]) }
+    // the secret way in
+    let entrance = null
+    if (SECRETS[isl.id]) {
+      const S = SECRETS[isl.id]
+      const LR = { castle: 6.5, spookyHouse: 3.5, rocket: 2, clam: 2, cake: 3.2, volcano: 7, ship: 5, igloo: 2.6, rainbow: 0, rock: 3.5 }
+      let ex = 0, ez = -R * 0.42
+      if (isl.id === 'home') { ex = 4.8; ez = -23.2 } else if (isl.id === 'secret') { ez = -R * 0.4 } else if (D.landmark) { ex = isl.id === 'pirate' ? R * 0.35 : 0; ez = -R * 0.42 + (LR[D.landmark] ?? 3) + 1.1 }
+      const door = new THREE.Group()
+      if (S.way === 'hatch') {
+        const lid = M(new THREE.CylinderGeometry(0.9, 0.9, 0.08, 12), isl.id === 'neon' ? 0x3a3a4a : 0x6a4a2a, { emissive: isl.id === 'neon' ? 0xff4af0 : 0x000000, emissiveIntensity: 0.25 }); lid.position.y = 0.05; door.add(lid)
+        for (let k = 0; k < 3; k++) door.add(at(M(new THREE.BoxGeometry(1.4, 0.1, 0.12), 0x3a2a1a), 0, 0.1, (k - 1) * 0.45))
+      } else {
+        door.add(at(M(new THREE.BoxGeometry(1.8, 2.5, 0.3), new THREE.Color(isl.cliff).getHex()), 0, 1.25, -0.2))
+        door.add(at(new THREE.Mesh(new THREE.PlaneGeometry(1.2, 2), new THREE.MeshBasicMaterial({ color: new THREE.Color(S.light).multiplyScalar(0.22) })), 0, 1.05, -0.04))
+      }
+      const glint = emojiSprite('✨', 0.5); glint.position.set(0.6, 2.6, 0); door.add(glint); door.userData.bob = glint
+      add(door, ex, ez, 0)
+      things.push({ kind: 'secret', id: isl.id, obj: door, x: ex, z: ez + 0.9, r: 0, name: S.name, where: S.where })
+      keep.push([ex, ez, 3])
+      entrance = { x: ex, z: ez + 2.2 }
+    }
     for (const name of D.sky || []) for (let i = 0; i < 3; i++) { const o = P[name]([0xd88a5a, 0x8ab8ff, 0xb87aff][i]); o.position.set((i - 1) * 10, 9 + i * 2, -R * 0.2 - i * 3); group.add(o) }
     for (const [name, n] of D.list) {
       for (let i = 0, tries = 0; i < n && tries < 200; tries++) {
@@ -330,7 +352,32 @@ export function createWorld(canvas, opts) {
       }
     }
     group.visible = false
-    return { isl, center, R, group, rad, solids, things, arrive, npcs: [] }
+    return { isl, center, R, group, rad, solids, things, arrive, npcs: [], entrance }
+  }
+  // a secret room: a round room with a treasure chest and a way back out
+  function buildRoom(id, k) {
+    const S = SECRETS[id], parent = places[id]
+    const center = new THREE.Vector3(0, 0, -900 - k * 80)
+    const group = new THREE.Group(); group.position.copy(center); scene.add(group)
+    const R = 9
+    const floor = new THREE.Mesh(new THREE.CircleGeometry(R + 0.6, 28), mat(S.floor)); floor.rotation.x = -Math.PI / 2; group.add(floor)
+    const wall = new THREE.Mesh(new THREE.CylinderGeometry(R + 0.6, R + 0.6, 7, 28, 1, true), new THREE.MeshLambertMaterial({ color: S.wall, side: THREE.BackSide, flatShading: true })); wall.position.y = 3.5; group.add(wall)
+    const ceil = new THREE.Mesh(new THREE.CircleGeometry(R + 0.6, 28), mat(new THREE.Color(S.wall).multiplyScalar(0.7).getHex())); ceil.rotation.x = Math.PI / 2; ceil.position.y = 7; group.add(ceil)
+    const lamp = new THREE.PointLight(S.light, 3.4, 34, 1.1); lamp.position.set(0, 5.5, 0); group.add(lamp)
+    const solids = [], things = []
+    const add = (o, x, z, r) => { o.position.x = x; o.position.z = z; group.add(o); if (r) solids.push({ x, z, r }); return o }
+    S.decor.forEach((name, i) => { for (const side of [-1, 1]) { const a = (i + 0.5) / S.decor.length * Math.PI * 0.8 + 0.2; const o = name === 'crystal' ? P.crystal(S.light) : P[name](); add(o, side * Math.sin(a) * 7, -Math.cos(a) * 7 + 1, 0.9) } })
+    // the treasure
+    const chest = gameModel({ id: 'secret-' + id, emoji: S.treasure.split(' ')[0] }, 'chest', '#' + new THREE.Color(S.light).getHexString())
+    add(chest, 0, -5.5, 1.4); chest.rotation.y = 0
+    things.push({ kind: 'secretChest', id, obj: chest, x: 0, z: -3.6, r: 0, name: S.name, treasure: S.treasure })
+    const title = labelSprite(`${S.emoji} ${S.name}`, '#ffe88a'); title.position.set(0, 5.2, -6); title.scale.set(7, 1.1, 1); group.add(title)
+    // the way out
+    const out = portalModel(0xffd23f, false); out.scale.setScalar(0.85); add(out, 0, 7.4, 0); out.rotation.y = Math.PI
+    things.push({ kind: 'secretExit', id, obj: out, x: 0, z: 6.2, r: 0 })
+    group.visible = false
+    const isl = { id: 'room-' + id, parent: id, name: S.name, emoji: S.emoji, sky: S.wall, fog: S.wall, sea: 0x000000, night: true, float: true, indoor: true, cliff: S.wall, accent: '#ffe88a' }
+    return { isl, center, R, group, rad: () => R - 0.8, solids, things, arrive: new THREE.Vector3(0, 0, 2), npcs: [], parent }
   }
   // islands sit in a big ring around Home; the secret one is far away
   function buildAll() {
@@ -341,6 +388,7 @@ export function createWorld(canvas, opts) {
       else if (isl.id !== 'home') { const k = ringIds.indexOf(isl.id), a = Math.PI / 2 + (k + 0.5) / ringIds.length * Math.PI * 2; center.set(Math.cos(a) * 120, 0, Math.sin(a) * 120) }
       places[isl.id] = buildIsland(isl, center, st.games[isl.id] || [])
     }
+    Object.keys(SECRETS).forEach((id, k) => { if (places[id]) places['room-' + id] = buildRoom(id, k) })
   }
   buildAll()
 
@@ -389,8 +437,8 @@ export function createWorld(canvas, opts) {
     here.group.visible = true
     islandLook(p.isl)
     weather.set(p.isl.weather || (['winter', 'xmas', 'nye'].includes(opts.getState().season) && !p.isl.night ? 'snow' : null))
-    scene.fog.near = p.isl.weather === 'fog' ? 8 : 40
-    fogFar = scene.fog.far = p.isl.weather === 'fog' ? 55 : 120
+    scene.fog.near = p.isl.indoor ? 12 : p.isl.weather === 'fog' ? 8 : 40
+    fogFar = scene.fog.far = p.isl.indoor ? 45 : p.isl.weather === 'fog' ? 55 : 120
     makeNpcs(p)
     if (!quiet) { pipT = 7; opts.onArrive?.(p.isl.id) }
   }
@@ -455,6 +503,18 @@ export function createWorld(canvas, opts) {
   resize(); window.addEventListener('resize', resize)
 
   function use(th) {
+    if (th.kind === 'secret') {
+      const room = places['room-' + th.id]; if (!room) return
+      enter(room, true); pos.copy(room.center).add(room.arrive); face = Math.PI; target = null; targetThing = null
+      opts.onSecret?.({ kind: 'enter', id: th.id })
+      return
+    }
+    if (th.kind === 'secretExit') {
+      const isl = places[th.id], e = isl.entrance
+      enter(isl, true); pos.copy(isl.center).add(new THREE.Vector3(e.x, 0, e.z)); face = 0; target = null; targetThing = null
+      return
+    }
+    if (th.kind === 'secretChest') { th.obj.userData.opened = true; opts.onSecret?.({ kind: 'chest', id: th.id }); return }
     if (th.kind === 'portal') {
       if (th.to !== 'home' && th.to !== 'secret' && !opts.getState().open[th.to]) { opts.onUse?.({ kind: 'locked', id: th.to }); return }
       go(th.to)
@@ -543,7 +603,7 @@ export function createWorld(canvas, opts) {
     colors.sky.lerp(want.sky, kk); colors.fog.lerp(want.fog, kk); colors.sea.lerp(want.sea, kk)
     scene.background.copy(colors.sky); scene.fog.color.copy(colors.fog); seaMat.color.copy(colors.sea)
     const n = here.isl.night ? 1 : nightAmount()
-    stars.material.opacity = Math.max(n, here.isl.id === 'space' ? 1 : 0)
+    stars.material.opacity = Math.max(n, here.isl.id === 'space' ? 1 : 0); stars.visible = !here.isl.indoor
     sun.intensity = 1.3 * (1 - n * 0.75); hemi.intensity = 1.1 * (1 - n * 0.5)
     // the sea follows the camera and waves
     sea.position.x = Math.round(cam.position.x / 7.5) * 7.5; sea.position.z = Math.round(cam.position.z / 7.5) * 7.5
@@ -588,6 +648,7 @@ export function createWorld(canvas, opts) {
       if (th.obj.userData.disc) th.obj.userData.disc.rotation.z = T * 2
       if (th.obj.userData.bob) th.obj.userData.bob.position.y = 1.9 + Math.sin(T * 3 + th.x) * 0.15 + (th.kind === 'building' ? 1.7 : 0)
       if (th.obj.userData.spin) th.obj.userData.spin.rotation.z = T
+      if (th.kind === 'secretChest' && (th.obj.userData.opened || st.secrets?.[th.id]) && th.obj.userData.bob) { th.obj.userData.bob.visible = false }
     }
     if (travel) best = null
     if (best !== near) { near = best; opts.onNear?.(near) }
@@ -610,7 +671,7 @@ export function createWorld(canvas, opts) {
     render,
     go,
     use: () => near && use(near),
-    where: () => ({ island: here.isl.id, pos: [pos.x - here.center.x, pos.z - here.center.z] }),
+    where: () => (here.isl.indoor ? { island: here.parent.isl.id, pos: [here.parent.entrance.x, here.parent.entrance.z] } : { island: here.isl.id, pos: [pos.x - here.center.x, pos.z - here.center.z] }),
     traveling: () => !!travel,
     dispose() {
       window.removeEventListener('keydown', kd); window.removeEventListener('keyup', ku); window.removeEventListener('resize', resize)

@@ -8,6 +8,8 @@ import styles from './HubWorld.module.css'
 import { createWorld } from './world3d.js'
 import { ISLANDS, islandById, sortGames, isOpen, islandOf, WORLD_KEY, blankWorld } from './islands.js'
 import { pkey } from '../profiles.js'
+import { SECRETS, SECRET_IDS, SECRET_COINS } from './secrets.js'
+import { earn } from '../coins.js'
 import { activePixelPet, petSprite } from '../pixelPet.js'
 
 const POS_KEY = 'hub-world-pos'
@@ -32,13 +34,14 @@ export default function HubWorld(props) {
   const [world, setWorld] = useState(loadWorld)
   const [failed, setFailed] = useState(false)
   const [search, setSearch] = useState(null) // the search box (null = closed)
+  const [found, setFound] = useState(null) // a secret you just found
   const byIsland = useMemo(() => sortGames(games, favorites, stats), [games, favorites, stats])
   const open = useMemo(() => Object.fromEntries(ISLANDS.map(i => [i.id, isOpen(i, tried, unlockAll)])), [tried, unlockAll])
   // the world reads these through a ref, so it doesn't have to be rebuilt
   const live = useRef({})
   live.current = { props, byIsland, open, world }
   const blockedRef = useRef(blocked)
-  blockedRef.current = blocked || menu || search != null
+  blockedRef.current = blocked || menu || search != null || !!found
 
   useEffect(() => {
     const cv = document.createElement('canvas')
@@ -48,13 +51,14 @@ export default function HubWorld(props) {
     let w
     try {
       w = createWorld(cv, {
-        getState: () => ({ games: live.current.byIsland, open: live.current.open, favorites: live.current.props.favorites, season: live.current.props.season, face: profile.avatar, color: colorFor(profile.id), petSprites: petId ? [petSprite(petId, 0), petSprite(petId, 1)] : null, petEmoji: petId ? null : petEmoji, gotwEmoji: gotw?.emoji }),
+        getState: () => ({ secrets: live.current.world.secrets || {}, games: live.current.byIsland, open: live.current.open, favorites: live.current.props.favorites, season: live.current.props.season, face: profile.avatar, color: colorFor(profile.id), petSprites: petId ? [petSprite(petId, 0), petSprite(petId, 1)] : null, petEmoji: petId ? null : petEmoji, gotwEmoji: gotw?.emoji }),
         start: loadPos() || { island: loadWorld().last },
         blocked: () => blockedRef.current,
         onNear: setNear,
         onUse: (th) => use(th),
         onTravel: (id) => { setFlying(islandById(id)); setNear(null) },
         onArrive: (id) => arrive(id),
+        onSecret: (e) => secret(e),
       })
     } catch (e) {
       console.warn('island world failed', e)
@@ -101,7 +105,7 @@ export default function HubWorld(props) {
     onIsland?.(id)
     setWelcome({ isl, id: Math.random() })
     setTimeout(() => setWelcome(w => (w?.isl === isl ? null : w)), 2800)
-    sayPip(isl.hello)
+    sayPip(SECRETS[id] && !live.current.world.secrets?.[id] && Math.random() < 0.45 ? SECRETS[id].hint : isl.hello)
     const wd = live.current.world
     if (!wd.visited[id]) {
       const next = { ...wd, visited: { ...wd.visited, [id]: new Date().toISOString().slice(0, 10) }, last: id }
@@ -109,6 +113,20 @@ export default function HubWorld(props) {
       saveWorld(next); setWorld(next)
       onPostcard?.(isl)
     } else { const next = { ...wd, last: id }; saveWorld(next); setWorld(next) }
+  }
+  // the secret rooms on every island
+  function secret(e) {
+    const S = SECRETS[e.id], wd = live.current.world
+    if (e.kind === 'enter') { sayPip(`${S.emoji} Whoa… ${S.name}! Nobody's been in here for ages.`); return }
+    if (e.kind === 'chest') {
+      if (wd.secrets?.[e.id]) { live.current.props.toast?.(`${S.treasure} is already yours. The chest is empty now.`); return }
+      const next = { ...wd, secrets: { ...(wd.secrets || {}), [e.id]: new Date().toISOString().slice(0, 10) } }
+      saveWorld(next); setWorld(next)
+      earn('hub-secret-' + e.id, SECRET_COINS)
+      const n = Object.keys(next.secrets).length
+      setFound({ S, n, id: Math.random() })
+      if (n === SECRET_IDS.length) earn('hub-secret-all', 50)
+    }
   }
   function play(game) {
     if (W.current) savePos(W.current.where())
@@ -168,7 +186,17 @@ export default function HubWorld(props) {
       })()}
       {near?.kind === 'x' && <div className={styles.card}><span className={styles.cardEmoji}>❌</span><div className={styles.cardBody}><b>A big red X on the sand!</b><p>X marks the spot. Is this where the treasure map leads?</p><div className={styles.cardRow}><button className={styles.play} onClick={() => onOpen('map')}>Look closer <kbd>E</kbd></button></div></div></div>}
 
-      {!near && !flying && <div className={styles.help}><kbd>W</kbd><kbd>S</kbd> walk · <kbd>A</kbd><kbd>D</kbd> step · drag or <kbd>←</kbd><kbd>→</kbd> to look · tap the ground to walk there · walk up to a game and press <kbd>E</kbd></div>}
+      {near?.kind === 'secret' && <div className={styles.card}><span className={styles.cardEmoji}>🔍</span><div className={styles.cardBody}><b>{world.secrets?.[near.id] ? SECRETS[near.id].name : 'Something is hidden here…'}</b><p>{near.where}</p><div className={styles.cardRow}><button className={styles.play} onClick={() => W.current?.use()}>Go in <kbd>E</kbd></button></div></div></div>}
+      {near?.kind === 'secretChest' && <div className={styles.card}><span className={styles.cardEmoji}>{world.secrets?.[near.id] ? '📭' : '🧰'}</span><div className={styles.cardBody}><b>{world.secrets?.[near.id] ? 'An empty treasure chest' : 'A treasure chest!'}</b><p>{world.secrets?.[near.id] ? `You already took ${near.treasure}.` : 'It looks like nobody has opened it in a very long time.'}</p><div className={styles.cardRow}><button className={styles.play} onClick={() => W.current?.use()}>{world.secrets?.[near.id] ? 'Look inside' : 'Open it'} <kbd>E</kbd></button></div></div></div>}
+      {near?.kind === 'secretExit' && <div className={styles.card}><span className={styles.cardEmoji}>🚪</span><div className={styles.cardBody}><b>The way back out</b><div className={styles.cardRow}><button className={styles.play} onClick={() => W.current?.use()}>Go outside <kbd>E</kbd></button></div></div></div>}
+      {found && <div className={styles.menuWrap} onClick={() => setFound(null)}><div className={styles.menu} onClick={e => e.stopPropagation()}>
+        <h2>{found.S.emoji} You found a secret!</h2>
+        <p><b>{found.S.name}</b></p>
+        <p>Inside the chest: <b>{found.S.treasure}</b> and 🪙 {SECRET_COINS} coins!</p>
+        <p>Secrets found: <b>{found.n} of {SECRET_IDS.length}</b>{found.n === SECRET_IDS.length ? ' · 🏆 You found EVERY secret! +50 bonus coins!' : '. Every island has one…'}</p>
+        <button className={styles.play} onClick={() => setFound(null)}>Awesome!</button>
+      </div></div>}
+      {!near && !flying && <div className={styles.help}><kbd>W</kbd><kbd>S</kbd> walk · <kbd>A</kbd><kbd>D</kbd> step · drag or <kbd>←</kbd><kbd>→</kbd> to look · tap the ground to walk there · walk up to a game and press <kbd>E</kbd> · 🗝️ secrets found {Object.keys(world.secrets || {}).length}/{SECRET_IDS.length}</div>}
 
       {search != null && <Finder q={search} setQ={setSearch} games={games} open={open} onPlay={(g) => { setSearch(null); play(g) }} onFly={(id) => { setSearch(null); W.current?.go(id) }} here={island} />}
       {menu && (
