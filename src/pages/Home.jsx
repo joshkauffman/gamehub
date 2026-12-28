@@ -78,6 +78,13 @@ export const CATEGORIES = [
     name: 'Knock Offs',
     games: [
       {
+        id: 'nitro-ball',
+        title: 'Nitro Ball',
+        description: "Car soccer in a neon stadium (designed by pdawg). Drive, boost, jump, flip and FLY into a giant ball, drive up the curved walls and across the ceiling, and smash the ball into the other team's goal. Go supersonic and demolish the other cars! 1v1, 2v2 or 3v3 with computer teammates and rivals (Rookie, Pro or All-Star), boost pads, kickoffs, overtime, ball cam, and controller support. Part 1: the stadium.",
+        emoji: '⚽',
+        path: '/nitro-ball',
+      },
+      {
         id: 'hollowish-night',
         title: 'Hollow-ish Night',
         description: "A tiny ant in a pointy CRACKED MASK explores a dark underground bug kingdom eaten by the shadow plague. Strike with your stinger (and bounce off things below you), dash, wall-climb, double jump, swing on silk hooks, throw Shadow Bolts and Down Blasts, and when your meter is full, TAKE OFF THE MASK and turn into a horrifying SHADOW SWARM. Glowing mushroom caves, spider webs in the dark, a drowned rainy city and the crystal mines, with the Sporeking, the Spider Queen, the City Guard, the Crystal Golem and the Shadow Plague itself. Badges, collectible masks, shopkeepers, secret walls, and your ghost waiting where you fell with your shells. Hard but fair.",
