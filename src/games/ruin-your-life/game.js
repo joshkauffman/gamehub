@@ -91,6 +91,8 @@ export function createGame(mount, save, onEvent) {
     else if (k === 'h' && P.car) horn()
     else if (k === 'tab' || k === 'p' || k === 'm') emit({ type: 'menu', menu: 'phone' })
     else if (k >= '1' && k <= '5') equip(HOTBAR[+k - 1])
+    else if (k >= '6' && k <= '9' || k === '0') emote(['heart', 'thumbs', 'wave', 'dance', 'laugh'][k === '0' ? 0 : +k - 5])
+    else if (k === 'o') emit({ type: 'photo' })
   }
   const ku = (e) => { K[e.key.toLowerCase()] = false }
   const mm = (e) => { if (paused || !locked) return; const s = 0.0022; if (P.car) P.look = clamp(P.look - e.movementX * s, -1.6, 1.6); else P.yaw -= e.movementX * s; P.pitch = clamp(P.pitch - e.movementY * s, -1.45, 1.45) }
@@ -480,6 +482,7 @@ export function createGame(mount, save, onEvent) {
     for (const p of peds) if (p.mesh.visible && p.state !== 'ride') test(p, p.x, p.z, p.y)
     for (const a of animals) test(a, a.x, a.z)
     for (const b of bots) test(b, b.x, b.z, b.y)
+    for (const [id, A] of others) if (A.root.visible && !A.inCar && !A.ghost) test({ friendId: id, x: A.x, z: A.z }, A.x, A.z, A.y)
     return out.sort((a, b) => a.d - b.d)
   }
   function attack() {
@@ -498,6 +501,7 @@ export function createGame(mount, save, onEvent) {
     if (hit) bonk(hit.o, I.dmg + Math.floor(lv('fight') / 3), I.push || 1)
   }
   function bonk(o, dmg, push = 1) {
+    if (o.friendId) { sfx.bonk(); emit({ type: 'bonkPlayer', id: o.friendId }); return }
     sfx.bonk(); addXP('fight', 2); save.stats.bonks++
     const kx = o.x - P.x, kz = o.z - P.z, kd = Math.hypot(kx, kz) || 1
     if (bots.includes(o)) { o.stun = 3; o.mesh.userData.stars.visible = true; addChaos(1, 'bonked a Safety Bot'); return }
@@ -647,6 +651,82 @@ export function createGame(mount, save, onEvent) {
     if (P.hp <= 0) { say(`💀 ${why || 'Ouch.'}`); becomeGhost() }
   }
 
+
+  // ══════ Part 3: friends online ══════
+  // Everyone runs their own city. We share where we are, what we look like,
+  // what we're driving and our emotes, and draw each other as people.
+  const others = new Map()
+  const EMOTES = { wave: '👋', dance: '💃', laugh: '😂', thumbs: '👍', heart: '❤️' }
+  const emojiTex = {}
+  function emojiMap(e) { if (emojiTex[e]) return emojiTex[e]; const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'); g.font = '52px serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(e, 32, 36); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return (emojiTex[e] = t) }
+  function nameTag(name) {
+    const c = document.createElement('canvas'); c.width = 256; c.height = 64; const g = c.getContext('2d')
+    g.fillStyle = '#0a0814cc'; g.fillRect(0, 8, 256, 48); g.font = 'bold 30px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#ffd23f'; g.fillText(String(name).slice(0, 14), 128, 33)
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: false })); s.scale.set(2, 0.5, 1); s.renderOrder = 20; return s
+  }
+  function setOthers(list) {
+    const seen = new Set()
+    for (const o of list) {
+      seen.add(o.id)
+      let A = others.get(o.id)
+      const look = (o.mask || '') + '|' + (o.jacket ?? '') + '|' + (o.car?.model || o.car?.color || '')
+      if (!A || A.look !== look) {
+        if (A) { scene.remove(A.root) }
+        const root = new THREE.Group(); scene.add(root)
+        const body = makePerson({ shirt: o.jacket ?? 0x6a6a72, mask: o.mask && o.mask !== '#00000000' ? o.mask : null }); root.add(body)
+        let car = null
+        if (o.car) { const m = o.car.model; car = m === 'horse' ? makeHorse() : m === 'hover' ? makeHover() : m === 'sub' ? makeSub() : makeCar(o.car.color ?? 0xd8323a, { big: CARS[m]?.big }); root.add(car) }
+        const tag = nameTag(o.name || 'Friend'); tag.position.y = car ? 3.6 : 2.6; root.add(tag)
+        const emo = new THREE.Sprite(new THREE.SpriteMaterial({ map: emojiMap('👋'), depthTest: false })); emo.scale.setScalar(0.8); emo.position.y = car ? 4.4 : 3.3; emo.visible = false; emo.renderOrder = 21; root.add(emo)
+        A = { root, body, car, tag, emo, look, x: o.x, y: o.y, z: o.z, yaw: o.yaw, anim: 0 }
+        if (car) { body.visible = false }
+        others.set(o.id, A)
+      }
+      Object.assign(A, { tx: o.x, ty: o.y, tz: o.z, tyaw: o.car ? o.car.yaw : o.yaw, region: o.region, ghost: o.ghost, emote: o.emote, name: o.name, inCar: !!o.car })
+    }
+    for (const [id, A] of others) if (!seen.has(id)) { scene.remove(A.root); others.delete(id) }
+  }
+  function updateOthers(dt) {
+    for (const A of others.values()) {
+      const ox = A.x, oz = A.z
+      A.x += (A.tx - A.x) * Math.min(1, dt * 8); A.y += (A.ty - A.y) * Math.min(1, dt * 8); A.z += (A.tz - A.z) * Math.min(1, dt * 8)
+      if (Math.hypot(A.tx - A.x, A.tz - A.z) > 30) { A.x = A.tx; A.z = A.tz; A.y = A.ty }
+      A.yaw += angDiff(A.tyaw, A.yaw) * Math.min(1, dt * 8)
+      A.root.visible = A.region === region
+      A.root.position.set(A.x, A.y, A.z)
+      if (A.car) A.car.rotation.y = A.yaw
+      else A.body.rotation.y = A.yaw + Math.PI
+      const sp = Math.hypot(A.x - ox, A.z - oz) / Math.max(dt, 0.001)
+      A.anim += dt * 6
+      if (!A.car) {
+        animatePerson(A.body, A.anim, sp)
+        const U = A.body.userData
+        if (A.emote === 'wave') U.arms[1].rotation.x = -2.6 + Math.sin(T * 10) * 0.4
+        if (A.emote === 'dance') { A.body.rotation.y += T % 1; U.hips.position.y = 0.9 + Math.abs(Math.sin(T * 8)) * 0.15; U.arms[0].rotation.x = -2.4; U.arms[1].rotation.x = -2.4 + Math.sin(T * 8) }
+        if (A.emote === 'thumbs' || A.emote === 'heart') U.arms[0].rotation.x = -1.5
+        if (A.emote === 'laugh') U.head.rotation.x = Math.sin(T * 14) * 0.25; else U.head.rotation.x = 0
+        A.body.traverse(m => { if (m.material && m.material.opacity !== undefined && m !== A.tag) { m.material.transparent = A.ghost; m.material.opacity = A.ghost ? 0.35 : 1 } })
+      }
+      A.emo.visible = !!A.emote
+      if (A.emote) { A.emo.material.map = emojiMap(EMOTES[A.emote] || '👋'); A.emo.position.y = (A.car ? 4.4 : 3.3) + Math.sin(T * 4) * 0.1 }
+    }
+  }
+  let myEmote = null, myEmoteT = 0
+  function emote(kind) { if (!EMOTES[kind]) return; myEmote = kind; myEmoteT = 3; sfx.happy(); emit({ type: 'emote', kind }) }
+  function netState() {
+    const O = OUTFITS
+    return { name: save.name, x: +P.x.toFixed(2), y: +P.y.toFixed(2), z: +P.z.toFixed(2), yaw: +P.yaw.toFixed(3), region, ghost: P.ghost,
+      mask: save.outfit.mask === 'none' ? null : O.mask[save.outfit.mask]?.color, jacket: O.jacket[save.outfit.jacket]?.color,
+      car: P.car ? { model: P.car.model, color: P.car.color, yaw: +P.car.yaw.toFixed(3) } : null, emote: myEmoteT > 0 ? myEmote : null }
+  }
+  function gotBonked(fx, fz) {
+    if (P.ghost || P.car) return
+    const dx = P.x - fx, dz = P.z - fz, d = Math.hypot(dx, dz) || 1
+    for (let k = 0; k < 6; k++) { const nx = P.x + dx / d * 0.3, nz = P.z + dz / d * 0.3; if (!blk(nx, nz, P.y, R)) { P.x = nx; P.z = nz } }
+    sfx.bonk(); hurt(4, 'Your friend bonked you a little too hard.'); emit({ type: 'shake' })
+  }
+
   // ── the main loop ──
   let stepT = 0, wasNight = isNight(), spawnT = 0
   function update(dt) {
@@ -683,7 +763,7 @@ export function createGame(mount, save, onEvent) {
     else if (P.car) drive(P.car, dt, fwd, side, gp)
     else walk(dt, fwd, side, gp)
 
-    updatePeds(dt); updateAnimals(dt); updateBots(dt); updateCars(dt); updateProjectiles(dt); updateJob(dt); updateRace(dt); updatePart2(dt); updateCash(dt)
+    updatePeds(dt); updateAnimals(dt); updateBots(dt); updateCars(dt); updateProjectiles(dt); updateJob(dt); updateRace(dt); updatePart2(dt); updateCash(dt); updateOthers(dt); myEmoteT = Math.max(0, myEmoteT - dt)
     // keep the town busy around you
     spawnT -= dt
     if (spawnT <= 0) {
@@ -1301,6 +1381,11 @@ export function createGame(mount, save, onEvent) {
         if (stranger) { stranger.state = 'leave'; stranger.timer = 30 }
         return
       }
+      // ── Part 3: trading with friends ──
+      case 'has': { const { kind, id, n } = arg; if (kind === 'money') return s.money >= n; if (kind === 'parts') return s.parts >= n; return (s.bag[kind]?.[id] || 0) >= n }
+      case 'take': { const { kind, id, n } = arg; if (!act('has', arg)) return false; if (kind === 'money') s.money -= n; else if (kind === 'parts') s.parts -= n; else s.bag[kind][id] -= n; return true }
+      case 'receive': { const { kind, id, n } = arg; if (kind === 'money') s.money += n; else if (kind === 'parts') s.parts += n; else s.bag[kind][id] = (s.bag[kind][id] || 0) + n; sfx.coin(); return true }
+      case 'emote': return emote(arg)
       case 'cheat': {
         const code = String(arg).toUpperCase().replace(/\s/g, '')
         if (!CHEATS[code]) { sfx.nope(); say('📵 Nothing happened. Wrong code.'); return false }
@@ -1336,7 +1421,9 @@ export function createGame(mount, save, onEvent) {
     act, lock, writeSave,
     setPaused(p) { paused = p; if (p) { for (const k in K) K[k] = false; mouseDown = false } },
     map() { return { KIND: C.KIND, doors: C.doors.filter(d => d.kind !== 'home').map(d => ({ id: d.id, x: d.x, z: d.z, label: d.label, kind: d.kind })), B, N } },
-    debug: { P, peds, cars, bots, C, save, scene, windowMarks, get job() { return job } },
+    debug: { P, peds, cars, bots, C, save, scene, windowMarks, others, get job() { return job } },
+    setOthers, netState, emote, gotBonked,
+    snapshot() { renderer.render(scene, cam); try { return cv.toDataURL('image/jpeg', 0.72) } catch { return null } },
     dispose() {
       cancelAnimationFrame(raf); engineOn(false); save.myCar = myCar?.model || save.myCar
       writeSave(); dead = true

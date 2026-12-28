@@ -7,6 +7,8 @@ import styles from './RuinYourLife.module.css'
 import { SAVE_KEY, newSave, ITEMS, HOTBAR, OUTFITS, CARS, HOUSES, FOOD, JOBS, STORY, RUIN, SKILLS, level, MACHINES, RECIPES, CROPS, fishInfo, INSURANCE } from './data.js'
 import { createGame } from './game.js'
 import { Fishing, Farm, Cook, Piano, Arcade, Keypad, Rocco, Memory, Reveal, Junk, SellList } from './Part2UI.jsx'
+import { OnlineTab, TradeMaker, TradeOffer, EMOTE_LIST, itemText } from './Part3UI.jsx'
+import { hostRoom, joinRoom } from './net.js'
 import { audio, sfx, setMuted, isMuted } from './sound.js'
 import { pkey } from '../../hub/profiles.js'
 import { earn } from '../../hub/coins.js'
@@ -36,10 +38,10 @@ export default function RuinYourLife() {
           <button className={styles.big} onClick={() => { audio(); const s = newSave(name.trim() || 'You'); store(s); setSave(s); setSure(false); setPlaying(true) }}>{save ? 'Yes, start over' : 'Wake up'}</button>
         </div> : <button className={styles.btn} onClick={() => setSure(true)}>New game</button>}
         <div className={styles.keys}>
-          {[['WASD', 'walk / drive'], ['Mouse', 'look (click to start)'], ['Shift', 'run'], ['Space', 'jump · handbrake'], ['Walk into a wall', 'climb it'], ['E', 'talk · doors · get in cars'], ['F / click', 'bonk · shoot'], ['1-5', 'pick gear'], ['Q', 'drop a trap'], ['H', 'horn'], ['Tab', 'your phone'], ['🎮', 'controllers work too']].map(([k, v]) => <div key={k}><kbd>{k}</kbd><span>{v}</span></div>)}
+          {[['WASD', 'walk / drive'], ['Mouse', 'look (click to start)'], ['Shift', 'run'], ['Space', 'jump · handbrake'], ['Walk into a wall', 'climb it'], ['E', 'talk · doors · get in cars'], ['F / click', 'bonk · shoot'], ['1-5', 'pick gear'], ['Q', 'drop a trap'], ['H', 'horn'], ['Tab', 'your phone'], ['6-0', 'emotes'], ['O', 'take a photo'], ['🎮', 'controllers work too']].map(([k, v]) => <div key={k}><kbd>{k}</kbd><span>{v}</span></div>)}
         </div>
         <div className={styles.row}><button className={styles.btn} onClick={() => { setMuted(!muted); setMute(!muted) }}>{muted ? '🔇 Sound off' : '🔊 Sound on'}</button><Link className={styles.btn} to="/">← GameHub</Link></div>
-        <p className={styles.small}>Parts 1 and 2: Glow City, the forest, the sea, the caves and the old house. Nobody really gets hurt: it's foam swords, goo and banana peels.</p>
+        <p className={styles.small}>All 3 parts: Glow City, the forest, the sea, the caves, the old house, and online with friends (📱 phone → 🌐 Online). Nobody really gets hurt: it's foam swords, goo and banana peels.</p>
       </div>
     </div>
   )
@@ -56,6 +58,77 @@ function Play({ save, onQuit }) {
   const [shake, setShake] = useState(false)
   const [, setTick] = useState(0)
   const menuRef = useRef(null)
+  // ── online ──
+  const net = useRef({ role: 'solo', link: null, code: null, peers: new Map(), photos: [], offers: new Map() })
+  const [, setNetV] = useState(0)
+  const bumpNet = () => setNetV(v => v + 1)
+  const [offer, setOffer] = useState(null) // an offer someone sent you
+  const [trading, setTrading] = useState(null) // who you're making an offer to
+  const myStats = () => ({ money: save.money, ruin: ruinPct(save), jobs: save.stats.jobs, street: save.best?.street || null, forest: save.best?.forest || null, ghosts: save.stats.ghosts })
+  const nameOf = (id) => net.current.peers.get(id)?.st?.name || 'A friend'
+  function onNet(m) {
+    const N = net.current, from = m.from
+    if (m.t === 'st') { const p = N.peers.get(from) || {}; const first = !p.st; p.st = m.s; p.last = Date.now(); N.peers.set(from, p); if (first) { toast(`🌐 ${m.s.name} is here!`); bumpNet() } return }
+    if (m.t === 'stats') { const p = N.peers.get(from) || {}; p.stats = m.s; N.peers.set(from, p); bumpNet(); return }
+    if (m.t === 'gone') { const p = N.peers.get(from); if (p?.st) toast(`👋 ${p.st.name} left.`); N.peers.delete(from); bumpNet(); return }
+    if (m.t === 'photo') { N.photos.push({ img: m.img, by: m.by }); if (N.photos.length > 30) N.photos.shift(); toast(`📸 ${m.by} shared a photo! (📱 Online → Photos)`); bumpNet(); return }
+    if (m.to && m.to !== N.link?.id) return
+    if (m.t === 'bonk') { G.current?.gotBonked(m.x, m.z); toast(`🥊 ${nameOf(from)} bonked you!`); return }
+    if (m.t === 'offer') { setOffer({ ...m.offer, from, fromName: nameOf(from) }); return }
+    if (m.t === 'accept') { // they said yes to my offer
+      const o = N.offers.get(m.id); if (!o) return; N.offers.delete(m.id)
+      if (!act('take', o.give)) { N.link.send({ t: 'tradefail', to: from, id: m.id }); toast('🔁 The trade fell through: you don\'t have that anymore.'); return }
+      if (o.want) act('receive', o.want)
+      N.link.send({ t: 'done', to: from, id: m.id, give: o.give, want: o.want }); toast(`🔁 Trade done with ${nameOf(from)}!`); return
+    }
+    if (m.t === 'done') { if (m.want) act('take', m.want); act('receive', m.give); toast(`🔁 Trade done! You got ${itemText(m.give)}.`); return }
+    if (m.t === 'decline') { net.current.offers.delete(m.id); toast(`🔁 ${nameOf(from)} said no thanks.`); return }
+    if (m.t === 'tradefail') { toast('🔁 The trade fell through.'); return }
+  }
+  function startNet(role, link, code) { net.current = { ...net.current, role, link, code, peers: new Map() }; bumpNet() }
+  function host() {
+    const link = hostRoom({ onReady: (code) => { net.current.code = code; bumpNet() }, onMessage: onNet, onError: () => { toast('🌐 Couldn\'t start a room. Check the internet and try again.'); leave() } })
+    startNet('host', link, null)
+  }
+  function join(code) {
+    const link = joinRoom(code, { onOpen: () => toast(`🌐 Joined room ${code}!`), onMessage: onNet, onClose: () => { toast('🌐 The room closed.'); leave() }, onError: () => { toast('🌐 Couldn\'t find that room. Check the code.'); leave() } })
+    startNet('guest', link, code)
+  }
+  function leave() { const N = net.current; N.link?.close(); net.current = { ...N, role: 'solo', link: null, code: null, peers: new Map() }; G.current?.setOthers([]); bumpNet() }
+  function takePhoto() {
+    const raw = G.current?.snapshot(); if (!raw) return
+    const img = new Image(); img.onload = () => {
+      const w = 480, h = Math.round(img.height * w / img.width), c = document.createElement('canvas'); c.width = w; c.height = h
+      const g = c.getContext('2d'); g.imageSmoothingEnabled = false; g.drawImage(img, 0, 0, w, h); g.fillStyle = '#0a0814aa'; g.fillRect(0, h - 22, w, 22); g.fillStyle = '#ffd23f'; g.font = 'bold 13px sans-serif'; g.fillText(`📸 ${save.name} · Glow City · Day ${save.day}`, 8, h - 7)
+      const url = c.toDataURL('image/jpeg', 0.7)
+      net.current.photos.push({ img: url, by: save.name + ' (you)' }); sfx.coin(); toast(net.current.link ? '📸 Photo taken and shared with your room!' : '📸 Photo taken! (📱 Online → Photos)')
+      net.current.link?.send({ t: 'photo', img: url, by: save.name }); bumpNet()
+    }
+    img.src = raw
+  }
+  function sendOffer(to, give, want) {
+    const id = Math.random().toString(36).slice(2, 8)
+    net.current.offers.set(id, { give, want })
+    net.current.link?.send({ t: 'offer', to, offer: { id, give, want } }); toast(`🔁 Offer sent to ${nameOf(to)}.`)
+  }
+  function answerOffer(yes) {
+    const o = offer; setOffer(null); if (!o) return
+    if (!yes) { net.current.link?.send({ t: 'decline', to: o.from, id: o.id }); return }
+    if (o.want && !act('has', o.want)) { toast(`🔁 You don't have ${itemText(o.want)}.`); net.current.link?.send({ t: 'decline', to: o.from, id: o.id }); return }
+    net.current.link?.send({ t: 'accept', to: o.from, id: o.id })
+  }
+  // send where you are 8 times a second, and your scores now and then
+  useEffect(() => {
+    let k = 0
+    const t = setInterval(() => {
+      const N = net.current, g = G.current; if (!N.link || !g) return
+      N.link.send({ t: 'st', s: g.netState() })
+      if (k++ % 32 === 0) N.link.send({ t: 'stats', s: myStats() })
+      const now = Date.now()
+      g.setOthers([...N.peers.entries()].filter(([, p]) => p.st && now - p.last < 6000).map(([id, p]) => ({ id, ...p.st })))
+    }, 125)
+    return () => { clearInterval(t); net.current.link?.close() }
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
   const toast = (text) => { const id = Math.random(); setToasts(t => [...t.slice(-3), { id, text }]); setTimeout(() => setToasts(t => t.filter(x => x.id !== id)), 4500) }
   function setMenu(m) {
     menuRef.current = m; setMenuS(m)
@@ -78,6 +151,9 @@ function Play({ save, onQuit }) {
       else if (e.type === 'ghost') { if (e.on) toast('👻 You became a ghost! Fly back to your body to come back to life. (Space to float up)'); else toast(`💫 You're alive again!${e.lost ? ` Your ghost dropped $${e.lost}.` : ''}`) }
       else if (e.type === 'caught') toast(`🤖 CAUGHT! The Safety Bots fined you $${e.fine} and dropped you at Safety Bot HQ. "Have a nice day!"`)
       else if (e.type === 'shake') { setShake(true); setTimeout(() => setShake(false), 250) }
+      else if (e.type === 'bonkPlayer') { const me = G.current?.netState(); net.current.link?.send({ t: 'bonk', to: e.id, x: me.x, z: me.z }) }
+      else if (e.type === 'emote') toast(`${EMOTE_LIST.find(x => x[0] === e.kind)?.[1]} You ${{ wave: 'waved', dance: 'danced', laugh: 'laughed', thumbs: 'gave a thumbs up', heart: 'sent a heart' }[e.kind]}!`)
+      else if (e.type === 'photo') takePhoto()
     })
     G.current = g
     if (import.meta.env?.DEV) window.__ryl = g
@@ -125,6 +201,7 @@ function Play({ save, onQuit }) {
           <div className={styles.slot} title="Traps (Q)"><small>Q</small>🍌{hud.traps.banana}<br />🕸️{hud.traps.net}</div>
         </div>}
         {hud.car && <div className={styles.speedo}><b>{hud.car.speed}</b><small>km/h</small><span>{hud.car.name}</span>{!hud.ride && <div className={styles.bar}><i style={{ width: `${hud.car.hp * 100}%`, background: hud.car.hp < 0.35 ? '#ff3a5a' : '#ffd23f' }} /><span>🔧 car</span></div>}</div>}
+        <div className={styles.emotes}>{EMOTE_LIST.map(([k, e, key]) => <button key={k} title={`${k} (key ${key})`} onClick={() => act('emote', k)}>{e}<small>{key}</small></button>)}{net.current.role !== 'solo' && <span className={styles.chip}>🌐 {net.current.code || '…'} · {[...net.current.peers.values()].filter(p => p.st).length + 1} here</span>}</div>
         <div className={styles.cross} />
         {prompt && !menu && <div className={styles.prompt}><kbd>E</kbd> {prompt}</div>}
       </>}
@@ -134,7 +211,9 @@ function Play({ save, onQuit }) {
       {story && <div className={styles.modalWrap}><div className={styles.story} onClick={() => { if (story.i + 1 < story.lines.length) setStory({ ...story, i: story.i + 1 }); else { setStory(null); G.current?.setPaused(!!menuRef.current); toast(`📖 ${story.goal}`) } }}>
         <p>{story.lines[story.i]}</p><small>click to continue ({story.i + 1}/{story.lines.length})</small>
       </div></div>}
-      {menu?.menu === 'phone' && <Phone save={save} act={act} G={G.current} onClose={close} onQuit={onQuit} />}
+      {menu?.menu === 'phone' && <Phone save={save} act={act} G={G.current} onClose={close} onQuit={onQuit} tab0={menu.tab}
+        online={<OnlineTab net={net.current} save={save} myStats={myStats()} onHost={host} onJoin={join} onLeave={leave} onPhoto={takePhoto}
+          onGift={(to, item) => sendOffer(to, item, null)} onTrade={(to) => setTrading(to)} />} />}
       {menu?.menu === 'talk' && <Talk ped={menu.ped} save={save} onPick={(opt) => { act('talk', { id: menu.ped.id, opt }); if (['friend', 'follow', 'stay', 'rude'].includes(opt) || opt === 'bye') close(); else setMenu({ ...menu, ped: { ...menu.ped, used: [...(menu.ped.used || []), opt] } }) }} onClose={close} />}
       {menu?.menu === 'shop' && <Shop shop={menu.shop} save={save} act={act} onClose={close} />}
       {menu?.menu === 'house' && <House save={save} act={act} onClose={close} onCook={() => setMenu({ menu: 'cook' })} />}
@@ -147,6 +226,8 @@ function Play({ save, onQuit }) {
       {menu?.menu === 'rocco' && <Rocco meals={menu.meals} act={act} onClose={close} />}
       {menu?.menu === 'memory' && <Memory memory={menu.memory} onClose={close} />}
       {menu?.menu === 'reveal' && <Reveal lines={menu.lines} act={act} onClose={close} />}
+      {trading && <TradeMaker save={save} toName={nameOf(trading)} onClose={() => setTrading(null)} onSend={(give, want) => { sendOffer(trading, give, want); setTrading(null) }} />}
+      {offer && <TradeOffer offer={offer} onAnswer={answerOffer} />}
     </div>
   )
 }
@@ -176,14 +257,14 @@ function MiniMap({ G, hud, save, big }) {
   )
 }
 
-function Phone({ save, act, G, onClose, onQuit }) {
-  const [tab, setTab] = useState('map')
+function Phone({ save, act, G, onClose, onQuit, online, tab0 }) {
+  const [tab, setTab] = useState(tab0 || 'map')
   const [code, setCode] = useState('')
   const [muted, setMute] = useState(isMuted())
   const [hud, setHud] = useState(null)
   useEffect(() => { G && setHud(G.debug ? { x: G.debug.P.x, z: G.debug.P.z, heading: G.debug.P.car ? G.debug.P.car.yaw : G.debug.P.yaw + Math.PI } : null) }, [G])
   const s = save
-  const TABS = [['map', '🗺️ Map'], ['jobs', '💼 Jobs'], ['bag', '🎒 Bag'], ['machines', '🔧 Machines'], ['friends', '🤝 Friends'], ['life', '📉 My life'], ['codes', '🕹️ Codes'], ['settings', '⚙️']]
+  const TABS = [['map', '🗺️ Map'], ['jobs', '💼 Jobs'], ['bag', '🎒 Bag'], ['machines', '🔧 Machines'], ['online', '🌐 Online'], ['friends', '🤝 Friends'], ['life', '📉 My life'], ['codes', '🕹️ Codes'], ['settings', '⚙️']]
   return (
     <Modal title="📱 Your phone" onClose={onClose} wide>
       <div className={styles.tabs}>{TABS.map(([k, l]) => <button key={k} className={tab === k ? styles.on : ''} onClick={() => setTab(k)}>{l}</button>)}</div>
@@ -193,6 +274,7 @@ function Phone({ save, act, G, onClose, onQuit }) {
         <p className={styles.muted}>Pizza jobs start at Pizza Planet on Main Street (walk in and press E). Finished jobs: {s.stats.jobs}.</p>
         <button className={styles.ghostBtn} onClick={() => { act('quitJob'); onClose() }}>🚪 Quit my current job</button>
       </div>}
+      {tab === 'online' && online}
       {tab === 'bag' && <div className={styles.list}>
         <p className={styles.muted}>🔩 {s.parts} parts · 🗝️ {s.keys}/5 keys · 🧠 {['haunted', 'ship', 'under'].filter(k => s.memories[k]).length}/3 memories · 🎟️ {s.tickets} tickets · 🍌 {s.traps.banana} · 🕸️ {s.traps.net}{s.items.rod ? ' · 🎣 rod' : ''}</p>
         <h3>🍲 Food you cooked</h3>
