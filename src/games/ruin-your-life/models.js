@@ -124,3 +124,68 @@ export function makeHeld(item, jacket) {
   g.position.set(0.32, -0.3, -0.45)
   return g
 }
+
+// ── Part 2 ──
+// a horse to ride
+export function makeHorse() {
+  const g = new THREE.Group(), c = 0x8a5a32, dark = 0x3a2414
+  const body = box(0.9, 0.9, 2.2, c); body.position.y = 1.5; g.add(body)
+  const neck = box(0.5, 1, 0.5, c); neck.position.set(0, 2.1, 1.05); neck.rotation.x = 0.5; g.add(neck)
+  const head = box(0.45, 0.45, 0.9, c); head.position.set(0, 2.55, 1.45); g.add(head)
+  const mane = box(0.12, 0.9, 0.5, dark); mane.position.set(0, 2.3, 0.9); mane.rotation.x = 0.5; g.add(mane)
+  const tail = box(0.15, 0.9, 0.15, dark); tail.position.set(0, 1.4, -1.2); tail.rotation.x = -0.5; g.add(tail)
+  const saddle = box(0.95, 0.15, 0.8, 0xd8323a); saddle.position.set(0, 2.0, -0.1); g.add(saddle)
+  const legs = []
+  for (const [x, z] of [[-0.3, 0.8], [0.3, 0.8], [-0.3, -0.8], [0.3, -0.8]]) { const l = new THREE.Group(); l.position.set(x, 1.1, z); const m = box(0.22, 1.1, 0.22, c); m.position.y = -0.55; l.add(m); g.add(l); legs.push(l) }
+  const smoke = new THREE.Group(); smoke.visible = false; g.add(smoke)
+  const dash = new THREE.Group(); dash.visible = false; g.add(dash)
+  const steer = new THREE.Group()
+  g.userData = { body, wheels: [], legs, smoke, dash, steer, paint: body.material, seat: new THREE.Vector3(0, 2.75, -0.1), horse: true }
+  return g
+}
+// the hoverboard you build at the junkyard
+export function makeHover() {
+  const g = new THREE.Group()
+  const deck = box(0.8, 0.12, 1.9, 0x1a1a2a); deck.position.y = 0.5; g.add(deck)
+  const glow = box(0.9, 0.05, 2, new THREE.MeshBasicMaterial({ color: 0x3af0ff })); glow.position.y = 0.42; g.add(glow)
+  const smoke = new THREE.Group(); smoke.visible = false; g.add(smoke)
+  const dash = new THREE.Group(); dash.visible = false; g.add(dash)
+  g.userData = { body: deck, wheels: [], smoke, dash, steer: new THREE.Group(), paint: deck.material, seat: new THREE.Vector3(0, 2.2, 0), hover: glow }
+  return g
+}
+// a little yellow submarine (of your own design)
+export function makeSub() {
+  const g = new THREE.Group()
+  const hull = new THREE.Mesh(new THREE.CapsuleGeometry(1.1, 2.6, 6, 12), lam(0xffd23f)); hull.rotation.x = Math.PI / 2; hull.position.y = 1.1; g.add(hull)
+  const tower = box(0.9, 0.8, 1.2, 0xffd23f); tower.position.set(0, 2.2, 0.2); g.add(tower)
+  const win = new THREE.Mesh(new THREE.CircleGeometry(0.45, 12), new THREE.MeshBasicMaterial({ color: 0x9af0ff })); win.position.set(0, 1.3, 2.35); g.add(win)
+  const prop = box(1.2, 0.15, 0.1, 0x3a3a3a); prop.position.set(0, 1.1, -2.4); g.add(prop)
+  const lamp = new THREE.PointLight(0xfff0c0, 4, 30, 1.2); lamp.position.set(0, 1.2, 3); g.add(lamp)
+  const smoke = new THREE.Group(); smoke.visible = false; g.add(smoke)
+  const dash = new THREE.Group(); dash.visible = false; g.add(dash)
+  g.userData = { body: hull, wheels: [], smoke, dash, steer: new THREE.Group(), paint: hull.material, seat: new THREE.Vector3(0, 1.4, 1.4), prop }
+  return g
+}
+// forest animals
+export function makeWild(kind) {
+  const g = new THREE.Group(), deer = kind === 'deer', c = deer ? 0xb87a4a : 0x4a3020, s = deer ? 1 : 1.5
+  const body = box(0.6 * s, 0.6 * s, 1.3 * s, c); body.position.y = (deer ? 1.1 : 0.8) * s; g.add(body)
+  const head = box(0.4 * s, 0.4 * s, 0.5 * s, c); head.position.set(0, (deer ? 1.6 : 1.05) * s, 0.8 * s); g.add(head)
+  if (deer) for (const x of [-0.15, 0.15]) { const a = box(0.05, 0.5, 0.05, 0xe8d8b0); a.position.set(x, 2.0, 0.7); a.rotation.z = x * 2; g.add(a) }
+  else for (const x of [-0.2, 0.2]) { const e = box(0.14, 0.14, 0.1, c); e.position.set(x * s, 1.35 * s, 0.7 * s); g.add(e) }
+  const legs = []
+  for (const [x, z] of [[-0.2, 0.45], [0.2, 0.45], [-0.2, -0.45], [0.2, -0.45]]) { const l = box(0.14 * s, (deer ? 0.85 : 0.55) * s, 0.14 * s, c); l.position.set(x * s, (deer ? 0.42 : 0.28) * s, z * s); g.add(l); legs.push(l) }
+  const stars = new THREE.Group(); stars.position.y = 2.2 * s; stars.visible = false; g.add(stars)
+  for (let k = 0; k < 3; k++) { const st = box(0.1, 0.1, 0.1, new THREE.MeshBasicMaterial({ color: 0xffe23a })); st.position.set(Math.cos(k * 2.1) * 0.35, 0, Math.sin(k * 2.1) * 0.35); stars.add(st) }
+  const goo = box(1.2 * s, 1.6 * s, 1.8 * s, new THREE.MeshBasicMaterial({ color: 0x5aff3a, transparent: true, opacity: 0.45 })); goo.position.y = 0.8 * s; goo.visible = false; g.add(goo)
+  g.userData = { legs, stars, goo }
+  return g
+}
+// Big Rocco, the boss of the rowdies (bigger than everyone)
+export function makeRocco() { const p = makePerson({ shirt: 0x8a1a1a, pants: 0x1a1a1a, hat: 'cap', hatColor: 0x1a1a1a, hairColor: 0x1a1a1a }); p.scale.setScalar(1.35); return p }
+// the glider you see above you when it's open
+export function makeGlider() {
+  const g = new THREE.Group()
+  const wing = new THREE.Mesh(new THREE.ConeGeometry(1.6, 0.4, 3), new THREE.MeshLambertMaterial({ color: 0xff3ad8, side: THREE.DoubleSide })); wing.rotation.x = Math.PI / 2; wing.scale.set(1.6, 1, 0.5); wing.position.set(0, 0.9, -0.6); g.add(wing)
+  return g
+}

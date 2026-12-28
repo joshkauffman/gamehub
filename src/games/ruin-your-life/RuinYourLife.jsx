@@ -4,8 +4,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import styles from './RuinYourLife.module.css'
-import { SAVE_KEY, newSave, ITEMS, HOTBAR, OUTFITS, CARS, HOUSES, FOOD, JOBS, STORY, RUIN, SKILLS, level } from './data.js'
+import { SAVE_KEY, newSave, ITEMS, HOTBAR, OUTFITS, CARS, HOUSES, FOOD, JOBS, STORY, RUIN, SKILLS, level, MACHINES, RECIPES, CROPS, fishInfo, INSURANCE } from './data.js'
 import { createGame } from './game.js'
+import { Fishing, Farm, Cook, Piano, Arcade, Keypad, Rocco, Memory, Reveal, Junk, SellList } from './Part2UI.jsx'
 import { audio, sfx, setMuted, isMuted } from './sound.js'
 import { pkey } from '../../hub/profiles.js'
 import { earn } from '../../hub/coins.js'
@@ -38,7 +39,7 @@ export default function RuinYourLife() {
           {[['WASD', 'walk / drive'], ['Mouse', 'look (click to start)'], ['Shift', 'run'], ['Space', 'jump · handbrake'], ['Walk into a wall', 'climb it'], ['E', 'talk · doors · get in cars'], ['F / click', 'bonk · shoot'], ['1-5', 'pick gear'], ['Q', 'drop a trap'], ['H', 'horn'], ['Tab', 'your phone'], ['🎮', 'controllers work too']].map(([k, v]) => <div key={k}><kbd>{k}</kbd><span>{v}</span></div>)}
         </div>
         <div className={styles.row}><button className={styles.btn} onClick={() => { setMuted(!muted); setMute(!muted) }}>{muted ? '🔇 Sound off' : '🔊 Sound on'}</button><Link className={styles.btn} to="/">← GameHub</Link></div>
-        <p className={styles.small}>Part 1 of 3: Glow City. Nobody really gets hurt: it's foam swords, goo and banana peels.</p>
+        <p className={styles.small}>Parts 1 and 2: Glow City, the forest, the sea, the caves and the old house. Nobody really gets hurt: it's foam swords, goo and banana peels.</p>
       </div>
     </div>
   )
@@ -68,7 +69,9 @@ function Play({ save, onQuit }) {
       else if (e.type === 'prompt') setPrompt(e.label)
       else if (e.type === 'lock') setLocked(e.locked)
       else if (e.type === 'menu') { if (!menuRef.current || e.menu === 'phone' && menuRef.current?.menu === 'phone') setMenu(menuRef.current?.menu === 'phone' && e.menu === 'phone' ? null : e) }
-      else if (e.type === 'story') { setStory({ lines: [...(e.first || []), ...e.lines], goal: e.goal, i: 0 }); G.current?.setPaused(true); document.exitPointerLock?.() }
+      else if (e.type === 'story') { const lines = [...(e.first || []), ...e.lines]; if (!lines.length) { toast(`📖 ${e.goal}`); return } setStory({ lines, goal: e.goal, i: 0 }); G.current?.setPaused(true); document.exitPointerLock?.() }
+      else if (e.type === 'memory') setMenu({ menu: 'memory', memory: e.memory })
+      else if (e.type === 'reveal') setMenu({ menu: 'reveal', lines: e.lines })
       else if (e.type === 'save') store(save)
       else if (e.type === 'job') { toast(e.text); if (!save.coinsEarned.job) { save.coinsEarned.job = true; earn('ruin-first-job', 5) } }
       else if (e.type === 'ruin') { const r = RUIN.find(x => x.id === e.id); toast(`${r.good ? '🌟' : '📉'} ${r.good ? 'Life goal' : 'Life ruined a little more'}: ${r.emoji} ${r.name}!`); earn('ruin-' + r.id, r.good ? 6 : 3) }
@@ -91,14 +94,16 @@ function Play({ save, onQuit }) {
   return (
     <div className={`${styles.play} ${shake ? styles.shake : ''}`}>
       <div ref={mount} className={styles.mount} />
-      <div className={styles.rim} style={{ '--mask': mask }} />
+      {save.outfit.mask !== 'none' && <div className={styles.rim} style={{ '--mask': mask }} />}
       {hud?.ghost && <div className={styles.ghostTint} />}
       {hud?.hurt && <div className={styles.hurt} />}
       {hud && <>
         <div className={styles.tl}>
           <div className={styles.money}>${hud.money.toLocaleString()}</div>
-          <div className={styles.clock}>{hud.raining ? '🌧️' : hud.night ? '🌙' : '☀️'} {clock(hud.time)} · Day {hud.day}</div>
+          <div className={styles.clock}>{hud.snowing ? '❄️' : hud.raining ? '🌧️' : hud.night ? '🌙' : '☀️'} {clock(hud.time)} · Day {hud.day} · {hud.seasonEmoji} {hud.season}</div>
+          <div className={styles.chips}>{hud.parts > 0 && <span>🔩 {hud.parts}</span>}{hud.keys > 0 && <span>🗝️ {hud.keys}/5</span>}{hud.memories > 0 && <span>🧠 {hud.memories}/3</span>}{hud.region !== 'city' && <span>{hud.region === 'under' ? '🕳️ The caves' : '🏚️ The old house'}</span>}</div>
           {goal && <div className={styles.goal}>📖 {goal}</div>}
+          {hud.insurance && <div className={styles.chips}><span>🛡️ {hud.insurance.name}</span></div>}
           {hud.following.length > 0 && <div className={styles.goal}>🤝 With you: {hud.following.join(', ')}</div>}
         </div>
         <div className={styles.tr}>
@@ -106,17 +111,20 @@ function Play({ save, onQuit }) {
           <MiniMap G={G.current} hud={hud} save={save} />
         </div>
         {hud.job && <div className={styles.job}><b>{JOBS[hud.job.type].emoji} {hud.job.type === 'taxi' ? (hud.job.stage === 'pickup' ? 'Pick up the passenger' : 'Drive them there') : hud.job.type === 'windows' ? `Windows left: ${hud.job.left}` : 'Deliver the pizza'}</b>{hud.job.timer != null && <span className={hud.job.timer < 15 ? styles.warn : ''}>⏱ {hud.job.timer}s</span>}<span>{hud.job.dist} m</span><i style={{ transform: `rotate(${-hud.job.arrow}rad)` }}>⬆</i></div>}
+        {hud.race && <div className={styles.job}><b>🏁 {hud.race.name}</b><span>Ring {hud.race.k + 1}/{hud.race.n}</span><span>⏱ {hud.race.t}s</span><i style={{ transform: `rotate(${-hud.race.arrow}rad)` }}>⬆</i></div>}
         {hud.ghost && <div className={styles.job}><b>👻 Float back to your body</b><span>{hud.ghost.dist} m</span><i style={{ transform: `rotate(${-hud.ghost.arrow}rad)` }}>⬆</i></div>}
         <div className={styles.bl}>
           <div className={styles.bar}><i style={{ width: `${hud.hp}%`, background: hud.hp < 30 ? '#ff3a5a' : '#5aff8a' }} /><span>❤️ {hud.hp}</span></div>
           <div className={styles.bar}><i style={{ width: `${Math.max(0, hud.stamina) * 100}%`, background: '#3af0ff' }} /><span>{hud.climbing ? '🧗 climbing' : '💨 stamina'}</span></div>
+          {hud.oxygen != null && <div className={styles.bar}><i style={{ width: `${hud.oxygen * 100}%`, background: hud.oxygen < 0.25 ? '#ff3a5a' : '#9af0ff' }} /><span>🫧 air</span></div>}
+          {hud.gliding && <small className={styles.alt}>🪂 gliding!</small>}
           {hud.height > 8 && <small className={styles.alt}>⬆ {hud.height} m up</small>}
         </div>
         {!hud.car && !hud.ghost && <div className={styles.hotbar}>
           {HOTBAR.map((id, k) => <div key={id} className={`${styles.slot} ${hud.equipped === id ? styles.sel : ''} ${save.items[id] ? '' : styles.locked}`}><small>{k + 1}</small>{ITEMS[id].emoji}</div>)}
           <div className={styles.slot} title="Traps (Q)"><small>Q</small>🍌{hud.traps.banana}<br />🕸️{hud.traps.net}</div>
         </div>}
-        {hud.car && <div className={styles.speedo}><b>{hud.car.speed}</b><small>km/h</small><span>{hud.car.name}</span><div className={styles.bar}><i style={{ width: `${hud.car.hp * 100}%`, background: hud.car.hp < 0.35 ? '#ff3a5a' : '#ffd23f' }} /><span>🔧 car</span></div></div>}
+        {hud.car && <div className={styles.speedo}><b>{hud.car.speed}</b><small>km/h</small><span>{hud.car.name}</span>{!hud.ride && <div className={styles.bar}><i style={{ width: `${hud.car.hp * 100}%`, background: hud.car.hp < 0.35 ? '#ff3a5a' : '#ffd23f' }} /><span>🔧 car</span></div>}</div>}
         <div className={styles.cross} />
         {prompt && !menu && <div className={styles.prompt}><kbd>E</kbd> {prompt}</div>}
       </>}
@@ -129,7 +137,16 @@ function Play({ save, onQuit }) {
       {menu?.menu === 'phone' && <Phone save={save} act={act} G={G.current} onClose={close} onQuit={onQuit} />}
       {menu?.menu === 'talk' && <Talk ped={menu.ped} save={save} onPick={(opt) => { act('talk', { id: menu.ped.id, opt }); if (['friend', 'follow', 'stay', 'rude'].includes(opt) || opt === 'bye') close(); else setMenu({ ...menu, ped: { ...menu.ped, used: [...(menu.ped.used || []), opt] } }) }} onClose={close} />}
       {menu?.menu === 'shop' && <Shop shop={menu.shop} save={save} act={act} onClose={close} />}
-      {menu?.menu === 'house' && <House save={save} act={act} onClose={close} />}
+      {menu?.menu === 'house' && <House save={save} act={act} onClose={close} onCook={() => setMenu({ menu: 'cook' })} />}
+      {menu?.menu === 'fish' && <Fishing where={menu.where} act={act} onClose={close} />}
+      {menu?.menu === 'farm' && <Farm save={save} act={act} onClose={close} />}
+      {menu?.menu === 'cook' && <Cook save={save} act={act} onClose={close} />}
+      {menu?.menu === 'piano' && <Piano act={act} onClose={close} />}
+      {menu?.menu === 'arcade' && <Arcade save={save} act={act} onClose={close} />}
+      {menu?.menu === 'keypad' && <Keypad act={act} onClose={close} />}
+      {menu?.menu === 'rocco' && <Rocco meals={menu.meals} act={act} onClose={close} />}
+      {menu?.menu === 'memory' && <Memory memory={menu.memory} onClose={close} />}
+      {menu?.menu === 'reveal' && <Reveal lines={menu.lines} act={act} onClose={close} />}
     </div>
   )
 }
@@ -140,14 +157,16 @@ function Modal({ title, children, onClose, wide }) {
 }
 
 function MiniMap({ G, hud, save, big }) {
-  const m = G?.map(); if (!m) return null
+  const m = G?.map(); if (!m || (hud && hud.region && hud.region !== 'city' && !big)) return null
   const S = m.B * m.N
   const col = (k) => (k === 'park' ? '#1e6a32' : k === 'homes' || k === 'laundry' || k === 'cozy' ? '#5a4a6a' : k === 'docks' || k === 'warehouse' ? '#4a3a30' : k?.startsWith('shop') ? '#3a2a5a' : k === 'tower' ? '#ff3ad8' : k === 'haunted' ? '#2a2420' : '#2a2a40')
-  const ICON = { pizza: '🍕', gear: '🛒', outfits: '👕', diner: '🌭', cars: '🚗', homes: '🏠', clinic: '🏥', bots: '🤖', arcade: '🕹️', haunted: '🏚️', lobby: '🛗', tiny: '🛏️', cozy: '🏡' }
-  const view = big ? `-20 -20 ${S + 80} ${S + 40}` : `${hud.x - 70} ${hud.z - 70} 140 140`
+  const ICON = { pizza: '🍕', gear: '🛒', outfits: '👕', diner: '🌭', cars: '🚗', homes: '🏠', clinic: '🏥', bots: '🤖', arcade: '🕹️', haunted: '🏚️', lobby: '🛗', tiny: '🛏️', cozy: '🏡', junk: '🔧', cave: '🕳️', manhole: '⚫' }
+  const view = big ? `-240 -20 ${S + 400} ${S + 40}` : `${hud.x - 70} ${hud.z - 70} 140 140`
   return (
     <svg className={big ? styles.bigMap : styles.minimap} viewBox={view}>
-      <rect x={-60} y={-40} width={S + 140} height={S + 80} fill="#1e4a2a" />
+      <rect x={-240} y={-40} width={S + 320} height={S + 80} fill="#1e4a2a" />
+      <circle cx={-120} cy={120} r={24} fill="#2a6ab8" /><text x={-83} y={258} fontSize="12" textAnchor="middle">🛖</text><text x={-90} y={44} fontSize="12" textAnchor="middle">🐴</text><text x={-190} y={300} fontSize="12" textAnchor="middle">⛰️</text>
+      <text x={S + 125} y={64} fontSize="12" textAnchor="middle">🗼</text><text x={S + 100} y={232} fontSize="12" textAnchor="middle">⚓</text>
       <rect x={S + 5} y={-40} width={200} height={S + 80} fill="#103a6a" />
       <rect x={-5} y={-5} width={S + 10} height={S + 10} fill="#18181e" />
       {Array.from({ length: m.N * m.N }, (_, n) => { const i = n % m.N, j = Math.floor(n / m.N); return <rect key={n} x={i * m.B + 5} y={j * m.B + 5} width={m.B - 10} height={m.B - 10} fill={col(m.KIND[i + ',' + j])} rx="2" /> })}
@@ -164,7 +183,7 @@ function Phone({ save, act, G, onClose, onQuit }) {
   const [hud, setHud] = useState(null)
   useEffect(() => { G && setHud(G.debug ? { x: G.debug.P.x, z: G.debug.P.z, heading: G.debug.P.car ? G.debug.P.car.yaw : G.debug.P.yaw + Math.PI } : null) }, [G])
   const s = save
-  const TABS = [['map', '🗺️ Map'], ['jobs', '💼 Jobs'], ['friends', '🤝 Friends'], ['life', '📉 My life'], ['codes', '🕹️ Codes'], ['settings', '⚙️']]
+  const TABS = [['map', '🗺️ Map'], ['jobs', '💼 Jobs'], ['bag', '🎒 Bag'], ['machines', '🔧 Machines'], ['friends', '🤝 Friends'], ['life', '📉 My life'], ['codes', '🕹️ Codes'], ['settings', '⚙️']]
   return (
     <Modal title="📱 Your phone" onClose={onClose} wide>
       <div className={styles.tabs}>{TABS.map(([k, l]) => <button key={k} className={tab === k ? styles.on : ''} onClick={() => setTab(k)}>{l}</button>)}</div>
@@ -173,6 +192,17 @@ function Phone({ save, act, G, onClose, onQuit }) {
         {Object.entries(JOBS).map(([k, J]) => <div key={k} className={styles.line}><span className={styles.big2}>{J.emoji}</span><div><b>{J.name}</b><small>{J.desc}</small></div><button onClick={() => { act('job', k); onClose() }}>{k === 'pizza' ? 'Go to Pizza Planet' : 'Start'}</button></div>)}
         <p className={styles.muted}>Pizza jobs start at Pizza Planet on Main Street (walk in and press E). Finished jobs: {s.stats.jobs}.</p>
         <button className={styles.ghostBtn} onClick={() => { act('quitJob'); onClose() }}>🚪 Quit my current job</button>
+      </div>}
+      {tab === 'bag' && <div className={styles.list}>
+        <p className={styles.muted}>🔩 {s.parts} parts · 🗝️ {s.keys}/5 keys · 🧠 {['haunted', 'ship', 'under'].filter(k => s.memories[k]).length}/3 memories · 🎟️ {s.tickets} tickets · 🍌 {s.traps.banana} · 🕸️ {s.traps.net}{s.items.rod ? ' · 🎣 rod' : ''}</p>
+        <h3>🍲 Food you cooked</h3>
+        {Object.entries(s.bag.meals).filter(([, n]) => n > 0).length ? Object.entries(s.bag.meals).filter(([, n]) => n > 0).map(([id, n]) => <div key={id} className={styles.line}><span className={styles.big2}>{RECIPES[id].emoji}</span><div><b>{RECIPES[id].name} ×{n}</b><small>Heals {RECIPES[id].heal}</small></div><button onClick={() => act('eatMeal', id)}>Eat</button></div>) : <p className={styles.muted}>Nothing yet. Cook at the campfire by the forest cabin, or in your house.</p>}
+        <h3>🐟 Fish and 🥕 crops</h3>
+        <p className={styles.muted}>{[...Object.entries(s.bag.fish).filter(([, n]) => n > 0).map(([id, n]) => `${fishInfo(id).emoji} ${fishInfo(id).name} ×${n}`), ...Object.entries(s.bag.crops).filter(([, n]) => n > 0).map(([id, n]) => `${CROPS[id].emoji} ${CROPS[id].name} ×${n}`)].join(' · ') || 'Empty.'}</p>
+      </div>}
+      {tab === 'machines' && <div className={styles.list}>
+        {Object.entries(MACHINES).map(([id, M]) => <div key={id} className={styles.line}><span className={styles.big2}>{M.emoji}</span><div><b>{M.name}</b><small>{s.machines[id] ? M.desc : `Not built yet. The Junkyard needs ${M.parts} parts.`}</small></div>{(id === 'hover' || id === 'sub') && s.machines[id] && <button onClick={() => { act('summon', id); onClose() }}>{id === 'sub' ? 'Send to the pier' : 'Call it'}</button>}</div>)}
+        <p className={styles.muted}>You have 🔩 {s.parts} parts. Find glowing blue bolts on rooftops, in the forest, on the sea floor, in the caves and in the old house.</p>
       </div>}
       {tab === 'friends' && <div className={styles.list}>
         {Object.entries(s.friends).length ? Object.entries(s.friends).map(([id, f]) => <div key={id} className={styles.line}><span className={styles.big2}>🙂</span><div><b>{f.name}</b><small>Your friend. Call them and they'll come and hang out (and help you in a fight).</small></div><button onClick={() => { act('callFriend', id); onClose() }}>📞 Call</button></div>) : <p className={styles.muted}>No friends yet. Walk up to people, press E, and be nice. Say hi, tell jokes, give them a few dollars. When they like you enough, ask to be friends.</p>}
@@ -219,6 +249,7 @@ function Shop({ shop, save, act, onClose }) {
   const s = save
   const [slot, setSlot] = useState('mask')
   if (shop === 'pizza') return <Modal title="🍕 Pizza Planet" onClose={onClose}><p className={styles.quote}>“You there, with the mask! Need work? Take this pizza to the house with the orange light. Hurry, before it gets cold!”</p><button className={styles.bigBtn} onClick={() => { act('job', 'pizza'); onClose() }}>🍕 Start a delivery</button><p className={styles.muted}>Faster deliveries get bigger tips. Taxi and window-cleaning jobs are on your phone.</p></Modal>
+  if (shop === 'junk') return <Junk save={s} act={act} onClose={onClose} />
   if (shop === 'gear') return <Modal title="🛒 Bonk & Blast" onClose={onClose}>
     <p className={styles.muted}>“All our gear is 100% soft. Bonk responsibly!”</p>
     <div className={styles.list}>{Object.entries(ITEMS).filter(([k]) => k !== 'fists').map(([k, I]) => <div key={k} className={styles.line}><span className={styles.big2}>{I.emoji}</span><div><b>{I.name}</b><small>{I.desc}{I.each ? ` You have ${s.traps[k]}.` : ''}</small></div><button onClick={() => act('buyItem', k)}>{!I.each && s.items[k] ? (s.equipped === k ? 'Holding' : 'Hold') : `$${I.price}`}</button></div>)}</div>
@@ -226,11 +257,12 @@ function Shop({ shop, save, act, onClose }) {
   if (shop === 'outfits') return <Modal title="👕 Masks & More" onClose={onClose}>
     <p className={styles.muted}>“Your mask won't come off? Let's at least make it look good.” (A new mask also makes the Safety Bots forget your face!)</p>
     <div className={styles.tabs}>{['mask', 'jacket', 'hat'].map(k => <button key={k} className={slot === k ? styles.on : ''} onClick={() => setSlot(k)}>{{ mask: '🎭 Masks', jacket: '🧥 Jackets', hat: '🎩 Hats' }[k]}</button>)}</div>
-    <div className={styles.grid}>{Object.entries(OUTFITS[slot]).map(([k, O]) => { const own = s.owned[slot + ':' + k], on = s.outfit[slot] === k; return <button key={k} className={`${styles.tile} ${on ? styles.on : ''}`} onClick={() => act('buyOutfit', { slot, id: k })}><i style={{ background: O.color ? (typeof O.color === 'number' ? '#' + O.color.toString(16).padStart(6, '0') : O.color) : '#444' }} /><b>{O.name}</b><small>{on ? 'Wearing' : own ? 'Wear' : `$${O.price}`}</small></button> })}</div>
+    <div className={styles.grid}>{Object.entries(OUTFITS[slot]).filter(([k, O]) => !O.hidden || s.owned[slot + ':' + k]).map(([k, O]) => { const own = s.owned[slot + ':' + k], on = s.outfit[slot] === k; return <button key={k} className={`${styles.tile} ${on ? styles.on : ''}`} onClick={() => act('buyOutfit', { slot, id: k })}><i style={{ background: O.color ? (typeof O.color === 'number' ? '#' + O.color.toString(16).padStart(6, '0') : O.color) : '#444' }} /><b>{O.name}</b><small>{on ? 'Wearing' : own ? 'Wear' : `$${O.price}`}</small></button> })}</div>
   </Modal>
   if (shop === 'diner') return <Modal title="🌭 Dog Gone Diner" onClose={onClose}>
     <div className={styles.list}>{Object.entries(FOOD).map(([k, F]) => <div key={k} className={styles.line}><span className={styles.big2}>{F.emoji}</span><div><b>{F.name}</b><small>Heals {F.heal}. {F.desc || ''}</small></div><button onClick={() => act('eat', k)}>${F.price}</button></div>)}</div>
     <p className={styles.muted}>Hot dogs eaten: {s.stats.hotdogs}. (The cook is starting to worry about you.)</p>
+    <SellList save={s} act={act} />
   </Modal>
   if (shop === 'cars') return <Modal title="🚗 Wheel Deals" onClose={onClose}>
     <div className={styles.list}>{Object.entries(CARS).map(([k, Cr]) => <div key={k} className={styles.line}><span className={styles.swatch} style={{ background: '#' + Cr.color.toString(16).padStart(6, '0') }} /><div><b>{Cr.name}</b><small>{Cr.desc} Top speed {Math.round(Cr.speed * 3.6)} km/h.</small></div><button onClick={() => { act('buyCar', k); onClose() }}>{s.cars.includes(k) ? 'Bring it here' : `$${Cr.price.toLocaleString()}`}</button></div>)}</div>
@@ -240,17 +272,25 @@ function Shop({ shop, save, act, onClose }) {
     <div className={styles.list}>{Object.entries(HOUSES).map(([k, H]) => <div key={k} className={styles.line}><span className={styles.big2}>{H.emoji}</span><div><b>{H.name}</b><small>{H.desc}</small></div><button disabled={s.house === k} onClick={() => act('buyHouse', k)}>{s.house === k ? 'Yours' : `$${H.price.toLocaleString()}`}</button></div>)}</div>
     <p className={styles.muted}>Your home is where you sleep (it saves the game and skips to morning), change clothes and keep your cars.</p>
   </Modal>
-  if (shop === 'clinic') return <Modal title="🏥 Glow Clinic" onClose={onClose}><p className={styles.quote}>“Bonked again? Have a seat.”</p><button className={styles.bigBtn} onClick={() => act('heal')}>❤️ Heal all the way ($10)</button><p className={styles.muted}>If you ever turn into a ghost, this is where you'll float out of. Find your body to come back.</p></Modal>
+  if (shop === 'clinic') { const pol = s.insurance ? INSURANCE[s.insurance.plan] : null; return <Modal title="🏥 Glow Clinic" onClose={onClose}>
+    <p className={styles.quote}>“Bonked again? Have a seat.”</p>
+    <button className={styles.bigBtn} onClick={() => act('heal')}>❤️ Heal all the way ($10)</button>
+    <h3>🛡️ Insurance: get hurt, get paid</h3>
+    {pol ? <p>You have the <b>{pol.emoji} {pol.name}</b>, forever. It has paid you ${s.stats.insPaid || 0} so far. You can switch to a different plan any time.</p> : <p className={styles.muted}>Falls, punches, bear hugs, car crashes: every time you get hurt, insurance pays you money.</p>}
+    <div className={styles.list}>{Object.entries(INSURANCE).map(([k, I]) => <div key={k} className={styles.line}><span className={styles.big2}>{I.emoji}</span><div><b>{I.name} · lasts forever</b><small>{I.desc} Pays up to ${I.cap} a day.</small></div><button disabled={s.insurance?.plan === k} onClick={() => act('insure', k)}>{s.insurance?.plan === k ? 'Yours ✓' : `$${I.price}`}</button></div>)}</div>
+    <p className={styles.muted}>If you ever turn into a ghost, this is where you'll float out of. Find your body to come back.</p>
+  </Modal> }
   if (shop === 'bots') return <Modal title="🤖 Safety Bot HQ" onClose={onClose}><p className={styles.quote}>“Hello, citizen! We keep Glow City safe and calm. Mostly calm.”</p><button className={styles.bigBtn} onClick={() => act('fine')}>Pay my fine (${15 * s.chaos})</button><p className={styles.muted}>Chaos stars go away if the bots lose you for a while, if you change your mask, if you sleep, or if you pay here.</p></Modal>
   return null
 }
 
-function House({ save, act, onClose }) {
+function House({ save, act, onClose, onCook }) {
   const H = HOUSES[save.house]
   return <Modal title={`${H.emoji} Your ${H.name}`} onClose={onClose}>
     <p className={styles.muted}>{H.desc}</p>
     <div className={styles.list}>
       <button className={styles.bigBtn} onClick={() => { act('sleep'); onClose() }}>😴 Sleep until morning (saves the game)</button>
+      <button onClick={() => onCook()}>🍳 Cook in the kitchen</button>
       <h3>🚗 Garage</h3>
       {save.cars.length ? <div className={styles.row}>{save.cars.map(k => <button key={k} onClick={() => { act('garage', k); onClose() }}>{CARS[k].name}</button>)}</div> : <p className={styles.muted}>No cars yet. Wheel Deals on Main Street sells them.</p>}
       <h3>🎭 Wardrobe</h3>

@@ -5,8 +5,9 @@
 // and you're a ghost until you float back to your body.
 import * as THREE from 'three'
 import { buildCity, B, N, SIZE, WATER_X } from './city.js'
-import { makePerson, animatePerson, makeCar, makeBot, makeAnimal, makeHeld, moodMap } from './models.js'
-import { ITEMS, HOTBAR, OUTFITS, CARS, TRAFFIC_COLORS, HOUSES, FOOD, JOBS, TALK, NAMES, STORY, RUIN, CHEATS, level, SKILLS } from './data.js'
+import { makePerson, animatePerson, makeCar, makeBot, makeAnimal, makeHeld, moodMap, makeHorse, makeHover, makeSub, makeWild, makeRocco, makeGlider } from './models.js'
+import { buildPart2, REGION, regionOf, MEMORIES } from './world2.js'
+import { ITEMS, HOTBAR, OUTFITS, CARS, TRAFFIC_COLORS, HOUSES, FOOD, JOBS, TALK, NAMES, STORY, RUIN, CHEATS, level, SKILLS, upgrade, seasonOf, FISH, fishInfo, CROPS, RECIPES, MACHINES, RIDES, REVEAL, PART_PRICE, PRIZES, INSURANCE } from './data.js'
 import { sfx, engineOn, engineSpeed, musicTick } from './sound.js'
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v))
@@ -32,7 +33,13 @@ export function createGame(mount, save, onEvent) {
   scene.fog = new THREE.Fog(0x8ad0ff, 70, 260)
   const hemi = new THREE.HemisphereLight(0xcfe0ff, 0x3a3040, 1); scene.add(hemi)
   const sun = new THREE.DirectionalLight(0xfff0d8, 1.2); sun.position.set(80, 140, 40); scene.add(sun)
+  upgrade(save)
   const C = buildCity(scene)
+  const W2 = buildPart2(scene, C)
+  for (const pk of W2.pickups) if (save.got[pk.id]) pk.mesh.visible = false
+  // a lantern you carry in dark places
+  const lantern = new THREE.PointLight(0xffd8a0, 0, 26, 1.3); cam.add(lantern)
+  const glider = makeGlider(); glider.visible = false; cam.add(glider)
   const stars = (() => { const g = new THREE.BufferGeometry(), p = new Float32Array(1200 * 3); for (let i = 0; i < 1200; i++) { const a = Math.random() * 6.28, u = Math.random() * 0.9 + 0.1, r = Math.sqrt(1 - u * u); p.set([Math.cos(a) * r * 600, u * 600, Math.sin(a) * r * 600], i * 3) } g.setAttribute('position', new THREE.BufferAttribute(p, 3)); const s = new THREE.Points(g, new THREE.PointsMaterial({ color: 0xffffff, size: 1.6, sizeAttenuation: false, fog: false, transparent: true })); scene.add(s); return s })()
   // rain
   const rain = (() => { const n = 900, g = new THREE.BufferGeometry(), p = new Float32Array(n * 6); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); const l = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: 0x9ab8ff, transparent: true, opacity: 0.5 })); l.visible = false; l.frustumCulled = false; scene.add(l); return { l, p, n } })()
@@ -41,8 +48,8 @@ export function createGame(mount, save, onEvent) {
 
   function isNight() { return save.time >= 20 || save.time < 6 }
   // ── you ──
-  const P = { x: 2 * B + 22, y: 0, z: 4 * B + 30, vy: 0, yaw: 0, pitch: 0, onGround: true, climbing: false, stamina: 60, ghost: false, car: null, boost: 0, cool: 0, fallY: 0, bob: 0, hurtT: 0, swing: 0, look: 0, caughtT: 0 }
-  if (save.pos && save.story > 0) { P.x = save.pos.x; P.z = save.pos.z; P.y = C.groundAt(P.x, P.z, save.pos.y ?? 0) }
+  const P = { oxygen: 100, gliding: false, x: 2 * B + 22, y: 0, z: 4 * B + 30, vy: 0, yaw: 0, pitch: 0, onGround: true, climbing: false, stamina: 60, ghost: false, car: null, boost: 0, cool: 0, fallY: 0, bob: 0, hurtT: 0, swing: 0, look: 0, caughtT: 0 }
+  if (save.pos && save.story > 0) { P.x = save.pos.x; P.z = save.pos.z; P.y = C.groundAt(P.x, P.z, (save.pos.y ?? 0) + 0.5) }
   P.yaw = save.story === 0 ? 0 : (save.pos?.yaw ?? 0)
   let held = null
   function setHeld() { if (held) cam.remove(held); held = P.car || P.ghost ? null : makeHeld(save.equipped, OUTFITS.jacket[save.outfit.jacket].color); if (held) cam.add(held) }
@@ -51,6 +58,26 @@ export function createGame(mount, save, onEvent) {
   function addXP(k, n) { const before = lv(k); save.xp[k] += n; if (lv(k) > before) { sfx.star(); say(`${SKILLS[k].emoji} ${SKILLS[k].name} went up to level ${lv(k)}!`) } }
   const maxStamina = () => 50 + lv('run') * 8 + lv('climb') * 4
 
+  // ── things that move (crates, gates) on top of the city's solid boxes ──
+  const dynBox = (d) => (d.push ? { x0: d.x - d.s, x1: d.x + d.s, z0: d.z - d.s, z1: d.z + d.s, y0: d.y0, y1: d.y1 } : d)
+  function dynHit(x, z, y, r, h = 1.7, skip) {
+    for (const d of W2.dyn) { if (d.open || d === skip) continue; const b = dynBox(d); if (x + r > b.x0 && x - r < b.x1 && z + r > b.z0 && z - r < b.z1 && b.y1 > y + 0.45 && b.y0 < y + h) return d }
+    return null
+  }
+  const blk = (x, z, y, r, h) => C.blocked(x, z, y, r, h) || dynHit(x, z, y, r, h)
+  function gnd(x, z, y) { let g = C.groundAt(x, z, y); for (const d of W2.dyn) { if (d.open) continue; const b = dynBox(d); if (x > b.x0 - 0.1 && x < b.x1 + 0.1 && z > b.z0 - 0.1 && z < b.z1 + 0.1 && b.y1 <= y + 0.45 && b.y1 > g) g = b.y1 } return g }
+  function pushCrate(d, dx, dz) {
+    const nx = d.x + dx, nz = d.z + dz
+    if (C.blocked(nx, nz, 0, d.s - 0.05, 1.5) || dynHit(nx, nz, 0, d.s - 0.05, 1.5, d)) return false
+    d.x = nx; d.z = nz; d.mesh.position.x = nx; d.mesh.position.z = nz; return true
+  }
+  function openGate(g) { if (!g || g.open) return; g.open = true; g.mesh.position.y = -20; sfx.door() }
+  let region = regionOf(P.z)
+  function goRegion(r, x, z, yaw, y = 0) {
+    if (P.car) exitCar()
+    P.x = x; P.z = z; P.y = y; P.vy = 0; P.fallY = y; P.yaw = yaw; P.pitch = 0; region = r; sfx.door()
+    if (r !== 'city') { for (const b of bots) scene.remove(b.mesh); bots.length = 0 }
+  }
   // ── input ──
   const K = {}; let locked = false, paused = false, mouseDown = false, raf = 0, last = performance.now(), T = 0, hudT = 0, slowT = 0
   const kd = (e) => {
@@ -101,14 +128,14 @@ export function createGame(mount, save, onEvent) {
     const night = isNight()
     const kind = o.kind || 'ped'
     const look = kind === 'sam' ? { shirt: 0x5a2a8a, pants: 0x1a1a24, hat: 'hood' } : kind === 'rowdy' ? { shirt: pick([0xd8323a, 0x2a2a30]), hat: 'cap', hatColor: 0x2a2a30 } : kind === 'stranger' ? { shirt: 0x1a1a22, pants: 0x14141a, hat: 'hood', skin: 0x8a8a90 } : o.look || {}
-    const mesh = makePerson(look); scene.add(mesh)
+    const mesh = kind === 'rocco' ? makeRocco() : makePerson(look); scene.add(mesh)
     if (kind === 'stranger') mesh.scale.setScalar(1.15)
     const rgs = ringNear(P.x, P.z).filter(r => r.kind !== 'park' || Math.random() < 0.5)
     const rg = o.ring || pick(rgs.length ? rgs : C.rings)
     let t = rnd(0, ringLen(rg))
     for (let k = 0; k < 6 && !o.at; k++) { const [px, pz] = ringPos(rg, t); if (dist(px, pz, P.x, P.z) > 30) break; t = rnd(0, ringLen(rg)) }
     const [x, z] = o.at || ringPos(rg, t)
-    const p = { id: NID++, kind, mesh, x, z, y: 0, yaw: 0, speed: kind === 'rowdy' ? 1.6 : rnd(1.1, 1.6), dir: Math.random() < 0.5 ? 1 : -1, ring: rg, t, state: o.state || 'walk', hp: kind === 'rowdy' ? 4 + save.smart.rowdy : kind === 'sam' ? 3 : 3, like: o.like ?? 0, timer: 0, anim: Math.random() * 6, punchT: 0, name: o.name || null, friend: o.friend || null, loot: 0, innocentHits: 0, night }
+    const p = { id: NID++, kind, mesh, x, z, y: 0, yaw: 0, speed: kind === 'rowdy' ? 1.6 : rnd(1.1, 1.6), dir: Math.random() < 0.5 ? 1 : -1, ring: rg, t, state: o.state || 'walk', hp: kind === 'rocco' ? 14 : kind === 'rowdy' ? 4 + save.smart.rowdy : 3, like: o.like ?? 0, timer: 0, anim: Math.random() * 6, punchT: 0, name: o.name || null, friend: o.friend || null, loot: 0, innocentHits: 0, night }
     if (kind === 'sam') { p.state = 'sneak'; p.speed = 2 + save.smart.sam * 0.35 }
     if (o.friend) { p.state = 'follow'; setMood(p, 'friend') }
     peds.push(p); return p
@@ -116,14 +143,17 @@ export function createGame(mount, save, onEvent) {
   function removePed(p) { scene.remove(p.mesh); peds.splice(peds.indexOf(p), 1) }
   function setMood(p, kind) { const m = p.mesh.userData.mood; if (!kind) { m.visible = false; return } m.material.map = moodMap(kind); m.material.needsUpdate = true; m.visible = true }
   // the stranger in the alley
-  let stranger = null
+  let stranger = null, rocco = null
   if (save.story === 0) { stranger = spawnPed({ kind: 'stranger', at: [P.x + 0.5, P.z - 1.8], state: 'idle' }); stranger.yaw = 0; stranger.mesh.rotation.y = 0 }
 
   function spawnAnimal(kind) {
-    const mesh = makeAnimal(kind); scene.add(mesh)
-    const rg = pick(ringNear(P.x, P.z)); const [x, z] = ringPos(rg, rnd(0, ringLen(rg)))
+    const wild = kind === 'deer' || kind === 'bear'
+    const mesh = wild ? makeWild(kind) : makeAnimal(kind); scene.add(mesh)
+    let x, z
+    if (wild) { const a = Math.random() * 6.28, d = rnd(30, 60); x = clamp(P.x + Math.cos(a) * d, -225, -20); z = clamp(P.z + Math.sin(a) * d, 8, SIZE - 8); if (C.blocked(x, z, 0, 0.6)) { scene.remove(mesh); return } }
+    else { const rg = pick(ringNear(P.x, P.z)); if (!rg) { scene.remove(mesh); return } [x, z] = ringPos(rg, rnd(0, ringLen(rg))) }
     if (dist(x, z, P.x, P.z) < 25) { scene.remove(mesh); return }
-    animals.push({ kind, mesh, x, z, yaw: 0, state: 'roam', timer: rnd(2, 6), hp: 2, tx: x, tz: z, anim: 0, smart: save.smart[kind] || 0 })
+    animals.push({ kind, mesh, x, z, yaw: 0, state: 'roam', timer: rnd(2, 6), hp: kind === 'bear' ? 5 : 2, tx: x, tz: z, anim: 0, smart: save.smart[kind] || 0 })
   }
   // ── Safety Bots ──
   function spawnBot() {
@@ -137,12 +167,12 @@ export function createGame(mount, save, onEvent) {
   }
   // ── cars ──
   function addCar(o) {
-    const M = o.model && CARS[o.model]
-    const color = M ? M.color : o.color ?? pick(TRAFFIC_COLORS)
-    const mesh = makeCar(color, { big: M?.big, van: o.model === 'van' || o.model === 'icecream', icecream: o.model === 'icecream', bot: o.kind === 'bot', glow: o.model === 'racer' ? 0x3af0ff : null })
+    const M = o.model && (CARS[o.model] || RIDES[o.model])
+    const color = M?.color ?? o.color ?? pick(TRAFFIC_COLORS)
+    const mesh = o.model === 'horse' ? makeHorse() : o.model === 'hover' ? makeHover() : o.model === 'sub' ? makeSub() : makeCar(color, { big: M?.big, van: o.model === 'van' || o.model === 'icecream', icecream: o.model === 'icecream', bot: o.kind === 'bot', glow: o.model === 'racer' ? 0x3af0ff : null })
     scene.add(mesh)
-    const c = { mesh, kind: o.kind, model: o.model || null, x: o.x, z: o.z, yaw: o.yaw || 0, speed: 0, hp: M?.hp || 70, maxHp: M?.hp || 70, top: M?.speed || 16, grip: M?.grip || 2.4, big: !!M?.big, lane: o.lane || null, color, driver: o.kind === 'traffic', crashT: 0, sinking: 0, catchT: 0 }
-    mesh.position.set(c.x, 0, c.z); mesh.rotation.y = c.yaw
+    const c = { mesh, kind: o.kind, model: o.model || null, ride: !!RIDES[o.model], y: o.y || 0, x: o.x, z: o.z, yaw: o.yaw || 0, speed: 0, hp: M?.hp || 70, maxHp: M?.hp || 70, top: M?.speed || 16, grip: M?.grip || 2.4, big: !!M?.big, lane: o.lane || null, color, driver: o.kind === 'traffic', crashT: 0, sinking: 0, catchT: 0 }
+    mesh.position.set(c.x, c.y, c.z); mesh.rotation.y = c.yaw
     cars.push(c); return c
   }
   function removeCar(c) { scene.remove(c.mesh); cars.splice(cars.indexOf(c), 1); if (P.car === c) P.car = null }
@@ -157,6 +187,16 @@ export function createGame(mount, save, onEvent) {
     if (dist(x, z, P.x, P.z) < (kind === 'bot' ? 45 : 40)) return null
     if (cars.some(c => dist(c.x, c.z, x, z) < 8)) return null
     return addCar({ kind, x, z, yaw: axis === 'z' ? (dir > 0 ? 0 : Math.PI) : (dir > 0 ? Math.PI / 2 : -Math.PI / 2), lane: ln })
+  }
+  // Clover the horse waits at the stable
+  const horse = addCar({ kind: 'ride', model: 'horse', x: -90, z: 46, yaw: Math.PI / 2 })
+  let ride = null // the hoverboard or the sub, when you call it
+  function summon(m) {
+    if (!save.machines[m]) { say(`You haven't built the ${MACHINES[m].name} yet. The Junkyard can build it.`); return }
+    if (region !== 'city') { say('Not down here!'); return }
+    if (ride) removeCar(ride)
+    if (m === 'sub') { if (dist(P.x, P.z, WATER_X + 30, 5 * B + 22) > 60 && !(P.x > WATER_X)) { say('🚤 Your submarine waits at the end of the pier. Go there first.'); return } ride = addCar({ kind: 'ride', model: 'sub', x: WATER_X + 30, z: 5 * B + 27, y: -1.6, yaw: Math.PI / 2 }); say('🚤 Your submarine is waiting next to the pier.') }
+    else { ride = addCar({ kind: 'ride', model: 'hover', x: P.x - Math.sin(P.yaw) * 2.5, z: P.z - Math.cos(P.yaw) * 2.5, y: P.y, yaw: P.yaw + Math.PI }); say('🛹 Your hoverboard zooms up beside you.') }
   }
   // your own car
   let myCar = null
@@ -217,12 +257,21 @@ export function createGame(mount, save, onEvent) {
   let prompt = null
   function findNear() {
     if (P.ghost) return null
-    if (P.car) return { kind: 'exitcar', label: 'Get out of the car' }
+    if (P.car) return { kind: 'exitcar', label: P.car.model === 'horse' ? 'Get off Clover' : P.car.model === 'hover' ? 'Step off the hoverboard' : P.car.model === 'sub' ? 'Get out of the submarine' : 'Get out of the car' }
     let best = null, bd = 2.6
     for (const d of C.doors) { if (Math.abs((d.y || 0) - P.y) > 1.5) continue; const dd = dist(d.x, d.z, P.x, P.z); if (dd < bd) { bd = dd; best = { kind: 'door', door: d, label: d.kind === 'home' ? (job?.type === 'pizza' && job.target === d ? '🍕 Deliver the pizza' : 'Knock on the door') : d.label } } }
     if (best) return best
+    for (const sp of W2.spots) {
+      if (!sp.label || Math.abs((sp.y || 0) - P.y) > 1.6) continue
+      if (dist(sp.x, sp.z, P.x, P.z) < sp.r) {
+        if (sp.kind === 'lighthouse' && !(save.story === 5 || save.story === 8)) continue
+        if (sp.kind === 'treasure' && (!W2.U.vault.open || save.stats.vault)) continue
+        if (sp.kind === 'vault' && W2.U.vault.open) continue
+        return { kind: 'spot', spot: sp, label: sp.kind === 'fish' && !save.items.rod ? '🎣 Fishing spot (you need a rod: Bonk & Blast sells them)' : sp.kind === 'vault' ? `🔐 The vault door (you have ${save.keys} of 5 keys)` : sp.kind === 'lighthouse' ? '🗼 Talk to the stranger' : sp.label }
+      }
+    }
     for (const p of peds) { if (p.state === 'dizzy' || p.state === 'ride' || !p.mesh.visible) continue; const dd = dist(p.x, p.z, P.x, P.z); if (dd < 2.4 && Math.abs(p.y - P.y) < 1.5) { if (dd < bd + 0.6) return { kind: 'ped', ped: p, label: p.kind === 'stranger' ? 'Talk to the stranger' : p.friend ? `Talk to ${p.name}` : 'Talk' } } }
-    for (const c of cars) { if (c.kind === 'bot' || c.sinking) continue; const dd = dist(c.x, c.z, P.x, P.z); if (dd < 3.2 && P.y < 2) return { kind: 'car', car: c, label: c.kind === 'mine' ? `Get in your ${CARS[c.model].name}` : 'Get in this car (it isn\'t yours…)' } }
+    for (const c of cars) { if (c.kind === 'bot' || c.sinking) continue; const dd = dist(c.x, c.z, P.x, P.z); if (dd < 3.2 && Math.abs(P.y - c.y) < 2.5) return { kind: 'car', car: c, label: c.model === 'horse' ? (save.horseFriend ? '🐴 Ride Clover' : '🥕 Give Clover a carrot') : c.model === 'hover' ? '🛹 Hop on the hoverboard' : c.model === 'sub' ? '🚤 Climb into the submarine' : c.kind === 'mine' ? `Get in your ${CARS[c.model].name}` : 'Get in this car (it isn\'t yours…)' } }
     return null
   }
   function interact() {
@@ -230,9 +279,11 @@ export function createGame(mount, save, onEvent) {
     const n = findNear(); if (!n) return
     if (n.kind === 'exitcar') return exitCar()
     if (n.kind === 'car') return enterCar(n.car)
+    if (n.kind === 'spot') return useSpot(n.spot)
     if (n.kind === 'ped') {
       const p = n.ped
-      if (p.kind === 'stranger') { if (save.story === 0) advanceStory(); return }
+      if (p.kind === 'stranger') { if (save.story === 0) advanceStory(); else if (save.story === 5) advanceStory(); else if (save.story === 8) emit({ type: 'reveal', lines: REVEAL }); else say('The stranger just nods at you.'); return }
+      if (p.kind === 'rocco') { if (save.stats.rocco) { say('Big Rocco: "Hey, buddy! Need anything?"'); return } emit({ type: 'menu', menu: 'rocco', meals: Object.values(save.bag.meals).reduce((a, b) => a + b, 0) }); return }
       if (p.state === 'mad' || p.kind === 'rowdy' || p.kind === 'sam') { say(p.kind === 'sam' ? '"Who, me? I\'m just standing here."' : '"You want trouble? You got it!"'); makeMad(p); return }
       sfx.talk(); p.talking = 2; p.yaw = Math.atan2(P.x - p.x, P.z - p.z)
       emit({ type: 'menu', menu: 'talk', ped: { id: p.id, name: p.name, like: p.like, friend: !!p.friend, line: p.line || (p.line = pick(TALK)) } })
@@ -242,7 +293,7 @@ export function createGame(mount, save, onEvent) {
       const d = n.door
       sfx.door()
       if (d.kind === 'home') {
-        if (job?.type === 'pizza' && job.target === d) { const pay = 18 + Math.round(job.timer * 0.5) + lv('drive'); addXP('drive', 6); addXP('run', 4); endJob(pay, `🍕 Delivered! "Still warm!" +$${pay}`); return }
+        if (job?.type === 'pizza' && job.target === d) { const pay = 45 + Math.round(job.timer * 1.2) + lv('drive') * 3; addXP('drive', 6); addXP('run', 4); endJob(pay, `🍕 Delivered! "Still warm!" +$${pay}`); return }
         say(pick(['Nobody answers.', '"Go away, we\'re watching TV!"', '"Is this the pizza? No? Then no."', 'A dog barks inside. Nobody comes.', '"Nice mask!" *door closes*']))
         return
       }
@@ -255,9 +306,88 @@ export function createGame(mount, save, onEvent) {
         say('🛗 "Residents only." The elevator won\'t open. (You could always climb it…)'); return
       }
       if (d.kind === 'clinic' || d.kind === 'bots') { emit({ type: 'menu', menu: 'shop', shop: d.kind }); return }
-      if (d.kind === 'arcade') { say('🕹️ "Closed for repairs. Grand opening in Part 2!"'); return }
-      if (d.kind === 'haunted') { say('🏚️ The door creaks open a little… then slams shut. Something inside whispers: "Not yet. Part 2."'); return }
+      if (d.kind === 'arcade') { emit({ type: 'menu', menu: 'arcade' }); return }
+      if (d.kind === 'haunted') { goRegion('haunted', 3, -1490, -Math.PI / 2); say('🏚️ The door slams shut behind you. A soft voice: "Welcome home…"'); return }
+      if (d.kind === 'cave' || d.kind === 'manhole') { save.underFrom = d.kind; goRegion('under', 6, -958, 0); say('🕳️ It is dark down here. Good thing you have a lantern.'); return }
     }
+  }
+  function useSpot(sp) {
+    const H = W2.H, U = W2.U
+    switch (sp.kind) {
+      case 'fish': if (!save.items.rod) { say('🎣 You need a fishing rod. Bonk & Blast on Main Street sells them.'); return } emit({ type: 'menu', menu: 'fish', where: sp.where }); return
+      case 'farm': emit({ type: 'menu', menu: 'farm' }); return
+      case 'cook': emit({ type: 'menu', menu: 'cook' }); return
+      case 'piano': emit({ type: 'menu', menu: 'piano' }); return
+      case 'race': return startRace(sp.race)
+      case 'ladderUp': if (save.underFrom === 'manhole') goRegion('city', 2 * B + 22, 4 * B + 34, 0); else goRegion('city', -201, 60, -Math.PI / 2); return
+      case 'hauntedOut': { const d = C.doors.find(x => x.id === 'haunted'); goRegion('city', d.x, d.z + 1, Math.PI); return }
+      case 'lever': { const L = H.levers[sp.idx]; L.on = !L.on; L.arm.rotation.x = L.on ? -0.8 : 0.8; L.arm.material.color.set(L.on ? 0x3aff6a : 0xff3a5a); sfx.click(); if (H.levers.every((l, k) => l.on === !!H.want[k]) && !H.gates.g40.open) { openGate(H.gates.g40); say('🚪 Click… a door opens somewhere.') } return }
+      case 'keypad': emit({ type: 'menu', menu: 'keypad' }); return
+      case 'mirror': { sp.m.o = sp.m.o === '/' ? '\\' : '/'; sfx.click(); drawBeam(); return }
+      case 'gran': say(save.memories.memHaunted ? '👻 "Pip waited for you every single night, you know. Go and find him, dear."' : '👻 "Oh! It is you. You don\'t remember this house, do you? Look around, dear. Something here is yours."'); return
+      case 'lighthouse':
+        if (save.story === 5) advanceStory()
+        else if (save.story === 8) emit({ type: 'reveal', lines: REVEAL })
+        return
+      case 'vault': if (save.keys >= 5) { openGate(U.vault); sfx.job(); say('🔓 All five keys turn at once. The vault door rolls open!') } else say(`🔐 Five keyholes. You have ${save.keys} key${save.keys === 1 ? '' : 's'}. They're hidden all over: the pier, the deep sea, the old house, these caves and a hollow tree.`); return
+      case 'treasure': save.money += 1000; save.owned['mask:gold'] = true; save.stats.vault = true; sfx.job(); say('💰 $1,000 and a GOLDEN MASK! (Wear it at your house or Masks & More.)'); return
+    }
+  }
+  // the light beam in the mirror room
+  function drawBeam() {
+    const H = W2.H, g = H.beam
+    while (g.children.length) g.remove(g.children[0])
+    let c = H.lamp.c, r = H.lamp.r, dc = 1, dr = 0, hit = false
+    const segs = [[c, r]]
+    for (let n = 0; n < 30; n++) {
+      c += dc; r += dr
+      if (c < 0 || c > 5 || r < 0 || r > 5) break
+      if (c === H.crystal.c && r === H.crystal.r) { hit = true; break }
+      const m = H.mirrors.find(x => x.c === c && x.r === r)
+      if (m) { segs.push([c, r]); if (m.o === '\\') [dc, dr] = [dr, dc]; else [dc, dr] = [-dr, -dc] }
+    }
+    segs.push([clamp(c, -0.4, 5.4), clamp(r, -0.4, 5.4)])
+    const mat = new THREE.MeshBasicMaterial({ color: hit ? 0xb84aff : 0xfff0a0, transparent: true, opacity: 0.8 })
+    for (let k = 0; k < segs.length - 1; k++) {
+      const [x1, z1] = H.cellPos(...segs[k]), [x2, z2] = H.cellPos(...segs[k + 1]), L = Math.hypot(x2 - x1, z2 - z1)
+      if (L < 0.1) continue
+      const m = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.12, L), mat); m.position.set((x1 + x2) / 2, 1.2, (z1 + z2) / 2); m.rotation.y = Math.atan2(x2 - x1, z2 - z1); g.add(m)
+    }
+    for (const m of H.mirrors) m.mesh.rotation.y = m.o === '/' ? Math.PI / 4 : -Math.PI / 4
+    H.crystalMesh.material.color.set(hit ? 0xff3ad8 : 0x5a3a8a)
+    if (hit && !H.gates.g100.open) { openGate(H.gates.g100); say('💎 The crystal blazes with light. The door to the hall opens!') }
+  }
+  drawBeam()
+  // ── races ──
+  let race = null
+  const ringMesh = new THREE.Mesh(new THREE.TorusGeometry(4, 0.35, 8, 24), new THREE.MeshBasicMaterial({ color: 0xffd23f, fog: false })); ringMesh.visible = false; scene.add(ringMesh)
+  function startRace(id) {
+    const R = W2.RACES[id]
+    if (race) { say('You are already racing!'); return }
+    if (R.car && !P.car) { say('🏁 You need a car for the street race.'); return }
+    if (job) { say('Finish your job first.'); return }
+    race = { id, k: 0, t: 0 }; sfx.star(); say(`🏁 3… 2… 1… GO! Go through all ${R.pts.length} gold rings. Gold medal: under ${R.gold} seconds.`)
+    setRing()
+  }
+  function setRing() { const R = W2.RACES[race.id], [x, z] = R.pts[race.k]; ringMesh.visible = true; ringMesh.position.set(x, 3.5, z); const nx = R.pts[race.k + 1] || R.pts[race.k]; ringMesh.rotation.y = Math.atan2(nx[0] - x, nx[1] - z) || 0 }
+  function updateRace(dt) {
+    if (!race) return
+    const R = W2.RACES[race.id]
+    race.t += dt
+    const [x, z] = R.pts[race.k]
+    if (dist(x, z, P.x, P.z) < (R.car ? 7 : 5)) {
+      race.k++; sfx.coin()
+      if (race.k >= R.pts.length) {
+        const t = race.t, medal = t < R.gold ? 'gold' : t < R.silver ? 'silver' : 'bronze', pay = R.pay[medal === 'gold' ? 0 : medal === 'silver' ? 1 : 2]
+        const prev = save.stats.races[race.id], rank = { gold: 3, silver: 2, bronze: 1 }
+        if (!prev || rank[medal] > rank[prev]) save.stats.races[race.id] = medal
+        const best = save.best[race.id]; if (!best || t < best) save.best[race.id] = Math.round(t * 10) / 10
+        save.money += pay; sfx.job(); emit({ type: 'job', pay, text: `🏁 Finished in ${t.toFixed(1)}s! ${medal === 'gold' ? '🥇 GOLD' : medal === 'silver' ? '🥈 Silver' : '🥉 Bronze'}. +$${pay}${best && t < best ? ' · new best time!' : ''}`, kind: 'race' })
+        race = null; ringMesh.visible = false; return
+      }
+      setRing()
+    }
+    if (race.t > 240) { say('🏁 Too slow! The race is over.'); race = null; ringMesh.visible = false }
   }
   function enterCar(c) {
     if (c.driver) {
@@ -265,20 +395,26 @@ export function createGame(mount, save, onEvent) {
       const p = spawnPed({ at: [c.x + Math.cos(c.yaw) * 2, c.z - Math.sin(c.yaw) * 2] }); p.like = -3; makeMad(p)
       say('😠 "HEY! That\'s MY car!"'); c.driver = false
     }
-    if (c.kind !== 'mine') { save.stats.borrowed++; addChaos(1, 'borrowed a car') }
-    c.kind = c.kind === 'mine' ? 'mine' : 'stolen'; c.lane = null
+    if (c.model === 'horse' && !save.horseFriend) {
+      if (save.bag.crops.carrot > 0) { save.bag.crops.carrot--; save.horseFriend = true; sfx.happy(); say('🥕 Clover munches the carrot happily. She\'ll let you ride her now!') } else say('🐴 Clover sniffs your pockets. She wants a carrot. (Grow some at the cabin farm.)')
+      return
+    }
+    if (c.kind !== 'mine' && c.kind !== 'ride') { save.stats.borrowed++; addChaos(1, 'borrowed a car') }
+    if (c.kind !== 'ride') c.kind = c.kind === 'mine' ? 'mine' : 'stolen'
+    c.lane = null
     P.car = c; P.look = 0; c.mesh.userData.dash.visible = true; engineOn(true); setHeld(); sfx.door()
   }
   function exitCar() {
     const c = P.car; if (!c) return
     c.mesh.userData.dash.visible = false; engineOn(false)
+    if (c.model === 'sub' && c.y < -1) { P.x = c.x; P.z = c.z; P.y = c.y + 1.5; P.car = null; c.speed = 0; setHeld(); return }
     // step out on the driver's side, or wherever there's room
     for (const side of [1, -1, 2]) {
       const ox = Math.cos(c.yaw) * 2.2 * (side === 2 ? 0 : side), oz = -Math.sin(c.yaw) * 2.2 * (side === 2 ? 0 : side), bz = side === 2 ? 3.4 : 0
       const x = c.x + ox - Math.sin(c.yaw) * bz, z = c.z + oz - Math.cos(c.yaw) * bz
       if (!C.blocked(x, z, 0, R)) { P.x = x; P.z = z; break }
     }
-    P.y = C.groundAt(P.x, P.z, 3); P.vy = 0; P.fallY = P.y; P.yaw = c.yaw + Math.PI; P.car = null; c.speed = 0; setHeld()
+    P.y = gnd(P.x, P.z, c.y + 3); P.vy = 0; P.fallY = P.y; P.yaw = c.yaw + Math.PI; P.car = null; c.speed = 0; setHeld()
     if (job?.type === 'taxi' && job.stage === 'ride') endJob(0, '🚕 You got out, so your passenger left. No pay.')
   }
   function horn() { sfx.horn(); for (const p of peds) if (dist(p.x, p.z, P.x, P.z) < 12 && p.state === 'walk') { p.state = 'flee'; p.timer = 2; p.from = [P.x, P.z] } }
@@ -304,6 +440,14 @@ export function createGame(mount, save, onEvent) {
       } else say(p.like > 0 ? '"Friends? We only just met. Talk to me some more."' : '"Friends? After that? No way."')
     } else if (opt === 'follow') { if (p.friend) { p.state = 'follow'; say(`${p.name}: "Lead the way!"`) } }
     else if (opt === 'stay') { if (p.friend) { p.state = 'walk'; p.t = nearestT(p.ring, p.x, p.z); say(`${p.name}: "See you around!"`) } }
+  }
+  function roccoFriend(p, how) {
+    p.hp = 14; p.state = 'follow'; p.like = 10; p.name = 'Big Rocco'; p.friend = 'rocco'
+    save.friends.rocco = { name: 'Big Rocco', shirt: 0x8a1a1a }; save.stats.rocco = true
+    for (const q of peds) if (q.guard) { q.state = 'return'; setMood(q, null) }
+    setMood(p, 'friend'); sfx.happy()
+    say(how === 'fight' ? 'Big Rocco: "OKAY! Okay! You win. Nobody has ever beaten me before. …Friends?" 🤝 Big Rocco is your friend now!' : 'Big Rocco: "Is this… homemade? Nobody ever cooked for me before." *sniff* 🤝 Big Rocco is your friend now!')
+    checkStory()
   }
   function makeMad(p) { if (p.kind === 'stranger') return; p.state = 'mad'; p.timer = 18; setMood(p, 'mad'); sfx.mad() }
 
@@ -364,6 +508,7 @@ export function createGame(mount, save, onEvent) {
     if (p.friend) { p.like -= 3; say(`${p.name}: "OW! What was that for?!"`); if (p.like < 0) { say(`💔 ${p.name} isn't your friend anymore.`); delete save.friends[p.friend]; p.friend = null; makeMad(p) } }
     p.hp -= dmg
     if (p.loot && p.hp <= 1) { save.money += p.loot; say(`💰 You got your $${p.loot} back!`); sfx.coin(); p.loot = 0; p.state = 'flee'; p.timer = 6; p.from = [P.x, P.z] }
+    if (p.kind === 'rocco' && p.hp <= 0) { roccoFriend(p, 'fight'); return }
     if (p.hp <= 0) { p.state = 'dizzy'; p.timer = 7; p.mesh.userData.stars.visible = true; p.like -= 2; if (p.kind === 'rowdy') save.smart.rowdy = Math.min(6, save.smart.rowdy + 0.3); if (p.kind === 'sam') save.smart.sam = Math.min(6, save.smart.sam + 0.3) }
     else if (innocent) { p.like -= 2; if (Math.random() < 0.5) makeMad(p); else { p.state = 'flee'; p.timer = 5; p.from = [P.x, P.z]; setMood(p, 'scared') } }
     if (innocent) { p.innocentHits++; hitInnocent++; if (hitInnocent >= 2) { hitInnocent = 0; addChaos(1, 'bonked people') } }
@@ -401,7 +546,7 @@ export function createGame(mount, save, onEvent) {
   }
 
   // ── time, weather ──
-  let raining = 0, lastHour = Math.floor(save.time), owl = -1
+  let raining = 0, lastHour = Math.floor(save.time), owl = -1, lastSeason = null, seasonT = 0, snowing = false
   const SKY = { day: new THREE.Color(0x8ad0ff), dusk: new THREE.Color(0xff8a7a), night: new THREE.Color(0x0c0a24), rainDay: new THREE.Color(0x6a7a8a), rainNight: new THREE.Color(0x080814) }
   const skyCol = new THREE.Color()
   function updateSky() {
@@ -414,6 +559,20 @@ export function createGame(mount, save, onEvent) {
     const hi = Math.max(0, P.y) * 2.5; scene.fog.near = 40 + day * 40 + hi; scene.fog.far = (raining ? 170 : 230) + day * 60 + hi * 2
     sun.intensity = 0.25 + day * 1.05; hemi.intensity = 0.6 + day * 0.5
     const glow = 0.15 + (1 - day) * 0.95
+    // seasons
+    const SE = seasonOf(save.day)
+    if (SE !== lastSeason) { lastSeason = SE; for (const m of [...C.leafMats, ...W2.leafMats]) m.color.set(SE.leaf); for (const m of C.grassMats) m.color.set(SE.grass); if (seasonT++ > 0) say(`${SE.emoji} It's ${SE.name.toLowerCase()} in Glow City!`) }
+    snowing = !!(SE.snow && raining)
+    rain.l.material.color.set(snowing ? 0xffffff : 0x9ab8ff)
+    // dark places and deep water
+    const underwater = region === 'city' && cam.position.y < -0.65 && cam.position.x > WATER_X
+    if (region !== 'city' || underwater) {
+      const c = underwater ? 0x0a3a6a : region === 'haunted' ? 0x140a1c : 0x05040a
+      scene.background = new THREE.Color(c); scene.fog.color.set(c); scene.fog.near = underwater ? 2 : 4; scene.fog.far = underwater ? 45 + (save.machines.scuba ? 15 : 0) : 46
+      hemi.intensity = underwater ? 0.7 : 0.55; sun.intensity = underwater ? 0.5 : 0
+    }
+    stars.visible = region === 'city' && !underwater
+    lantern.intensity = region !== 'city' ? 3.4 : underwater && cam.position.y < -10 ? 1.4 : 0
     for (const m of C.walls) m.emissiveIntensity = glow
     for (const m of C.houseWalls) m.emissiveIntensity = glow * 0.6
     C.lampMat.color.set(day > 0.6 ? 0x6a6a5a : 0xffe0a0)
@@ -435,24 +594,28 @@ export function createGame(mount, save, onEvent) {
     else if (s === 2 && save.stats.bought) advanceStory()
     else if (s === 3 && Object.keys(save.friends).length >= 1) advanceStory()
     else if (s === 4 && save.house) advanceStory()
+    else if (s === 6 && ['haunted', 'ship', 'under'].every(k => save.memories[k])) advanceStory()
+    else if (s === 7 && save.stats.rocco) advanceStory()
   }
   function checkRuin() {
     save.stats.maxMoney = Math.max(save.stats.maxMoney, save.money)
     for (const r of RUIN) if (!save.ruin[r.id] && r.test(save)) { save.ruin[r.id] = true; if (!r.good) sfx.ruin(); else sfx.job(); emit({ type: 'ruin', id: r.id }) }
   }
-  function writeSave() { save.pos = { x: P.ghost ? (ghostBody?.x ?? P.x) : P.x, z: P.ghost ? (ghostBody?.z ?? P.z) : P.z, y: 0, yaw: P.yaw }; emit({ type: 'save' }) }
+  function writeSave() { save.pos = { x: P.ghost ? (ghostBody?.x ?? P.x) : P.x, z: P.ghost ? (ghostBody?.z ?? P.z) : P.z, y: P.car ? 0 : Math.max(0, P.y), yaw: P.yaw }; emit({ type: 'save' }) }
 
   // ── ghost mode ──
   let ghostBody = null
   function becomeGhost() {
     if (P.car) exitCar()
     P.ghost = true; save.stats.ghosts++; sfx.ghost()
+    if (policy()) claim(policy().ghost)
     const body = makePerson({ mask: OUTFITS.mask[save.outfit.mask].color, shirt: OUTFITS.jacket[save.outfit.jacket].color })
     body.position.set(P.x, P.y, P.z); body.rotation.x = -Math.PI / 2; body.position.y = P.y + 0.25; scene.add(body)
     ghostBody = { mesh: body, x: P.x, z: P.z, y: P.y }
     save.chaos = 0; for (const b of bots) scene.remove(b.mesh)
     bots.length = 0
     if (job) endJob(0, '👻 You dropped your job when you became a ghost.')
+    if (region !== 'city') { ghostBody.x = region === 'haunted' ? C.doors.find(d => d.id === 'haunted').x : -201; ghostBody.z = region === 'haunted' ? C.doors.find(d => d.id === 'haunted').z + 2 : 60; ghostBody.y = 0; ghostBody.mesh.position.set(ghostBody.x, 0.25, ghostBody.z); region = 'city' }
     const cl = C.doors.find(d => d.id === 'clinic'); P.x = cl.x; P.z = cl.z + 7; P.y = 3; P.vy = 0; P.pitch = 0
     P.yaw = Math.atan2(-(ghostBody.x - P.x), -(ghostBody.z - P.z))
     setBeacon(ghostBody.x, ghostBody.z, ghostBody.y, 0xb8d8ff)
@@ -466,9 +629,21 @@ export function createGame(mount, save, onEvent) {
     sfx.alive(); setHeld(); emit({ type: 'ghost', on: false, lost })
   }
   P.hp = save.hp
+  // insurance pays out for every point of health you lose (up to a daily limit)
+  let insPending = 0, insT = 0
+  const policy = () => (save.insurance ? INSURANCE[save.insurance.plan] : null) // plans last forever
+  function claim(n) {
+    const pl = policy(); if (!pl || n <= 0) return
+    save.insurance.paidDay = save.insurance.paidDayFor === save.day ? save.insurance.paidDay || 0 : 0; save.insurance.paidDayFor = save.day
+    const amt = Math.min(Math.round(n), pl.cap - save.insurance.paidDay)
+    if (amt <= 0) { if (save.insurance.capSaid !== save.day) { save.insurance.capSaid = save.day; say(`🛡️ Your insurance hit today's limit ($${pl.cap}). It pays again tomorrow.`) } return }
+    save.insurance.paidDay += amt; save.money += amt; save.stats.insPaid = (save.stats.insPaid || 0) + amt; insPending += amt
+  }
   function hurt(n, why) {
     if (P.ghost || n <= 0) return
+    const lost = Math.min(n, P.hp)
     P.hp = Math.max(0, P.hp - n); P.hurtT = 0.4; emit({ type: 'hurt' })
+    if (policy()) claim(lost * policy().perHp)
     if (P.hp <= 0) { say(`💀 ${why || 'Ouch.'}`); becomeGhost() }
   }
 
@@ -476,10 +651,13 @@ export function createGame(mount, save, onEvent) {
   let stepT = 0, wasNight = isNight(), spawnT = 0
   function update(dt) {
     T += dt
+    region = P.ghost ? 'city' : regionOf(P.z)
     const gp = readPad()
     // time passes: one hour every 30 seconds
     save.time += dt / 30
     if (save.time >= 24) { save.time -= 24; save.day++ }
+    // tell you what insurance paid, once things calm down
+    insT -= dt; if (insPending > 0 && insT <= 0) { insT = 1.5; sfx.coin(); say(`🛡️ Insurance paid you $${insPending}!`); insPending = 0 }
     const hr = Math.floor(save.time)
     if (hr !== lastHour) {
       // awake from midnight right through to 6 a.m.?
@@ -487,7 +665,8 @@ export function createGame(mount, save, onEvent) {
       else if (hr <= 6 && owl === hr - 1) owl = hr
       if (owl >= 6) save.stats.nightOwl = 6
       lastHour = hr
-      if (!raining && Math.random() < 0.07) { raining = Math.floor(rnd(1, 3)); say('🌧️ It\'s starting to rain. The whole city shines.') } else if (raining) { raining--; if (!raining) say('☀️ The rain stopped.') }
+      const wint = !!seasonOf(save.day).snow
+      if (!raining && Math.random() < (wint ? 0.16 : 0.07)) { raining = Math.floor(rnd(1, 3)); say(wint ? '❄️ It\'s snowing!' : '🌧️ It\'s starting to rain. The whole city shines.') } else if (raining) { raining--; if (!raining) say(wint ? '❄️ The snow stopped.' : '☀️ The rain stopped.') }
     }
     if (isNight() !== wasNight) { wasNight = isNight(); say(wasNight ? '🌙 Night falls on Glow City. The neon comes on… and so do the troublemakers.' : '🌅 Good morning, Glow City.') }
     updateSky()
@@ -504,7 +683,7 @@ export function createGame(mount, save, onEvent) {
     else if (P.car) drive(P.car, dt, fwd, side, gp)
     else walk(dt, fwd, side, gp)
 
-    updatePeds(dt); updateAnimals(dt); updateBots(dt); updateCars(dt); updateProjectiles(dt); updateJob(dt)
+    updatePeds(dt); updateAnimals(dt); updateBots(dt); updateCars(dt); updateProjectiles(dt); updateJob(dt); updateRace(dt); updatePart2(dt); updateCash(dt)
     // keep the town busy around you
     spawnT -= dt
     if (spawnT <= 0) {
@@ -512,18 +691,27 @@ export function createGame(mount, save, onEvent) {
       const night = isNight()
       const wantPeds = night ? 22 : 34
       const normal = peds.filter(p => p.kind === 'ped' && !p.friend).length
+      if (region !== 'city') { spawnT = 1 } else {
       if (normal < wantPeds) spawnPed()
       if (night && peds.filter(p => p.kind === 'sam').length < 2 && Math.random() < 0.15) spawnPed({ kind: 'sam' })
       if (night && peds.filter(p => p.kind === 'rowdy').length < 3 && Math.random() < 0.08) { const rg = pick(ringNear(P.x, P.z)); for (let k = 0; k < 3; k++) spawnPed({ kind: 'rowdy', ring: rg }) }
-      if (animals.length < (night ? 5 : 2) && Math.random() < 0.2) spawnAnimal(night && Math.random() < 0.6 ? 'raccoon' : 'dog')
+      if (P.x < -20) { if (animals.length < 6 && Math.random() < 0.25) spawnAnimal(Math.random() < 0.65 ? 'deer' : 'bear') }
+      else if (animals.length < (night ? 5 : 2) && Math.random() < 0.2) spawnAnimal(night && Math.random() < 0.6 ? 'raccoon' : 'dog')
       if (cars.filter(c => c.kind === 'traffic').length < 16) spawnTraffic()
       const wantBots = save.chaos, wantBotCars = save.chaos >= 3 ? save.chaos - 2 : 0
       if (bots.length < wantBots && !P.ghost) spawnBot()
       if (cars.filter(c => c.kind === 'bot').length < wantBotCars && !P.ghost) spawnTraffic('bot')
-      for (const p of [...peds]) if (!p.friend && p !== stranger && p !== job?.pass && dist(p.x, p.z, P.x, P.z) > 110) removePed(p)
+      // the stranger waits at the lighthouse; Big Rocco waits at the docks
+      if (save.story >= 5 && save.story <= 8 && !stranger) { stranger = spawnPed({ kind: 'stranger', at: [WATER_X + 120, 66], state: 'idle' }) }
+      if (save.story === 7 && !rocco && !save.stats.rocco) { rocco = spawnPed({ kind: 'rocco', at: [WATER_X - 9, 3 * B + 22], state: 'idle' }); for (let k = 0; k < 2; k++) { const r2 = spawnPed({ kind: 'rowdy', at: [WATER_X - 9 + (k ? 2 : -2), 3 * B + 24], state: 'idle' }); r2.guard = true } }
+      }
+      for (const p of [...peds]) if (!p.friend && p !== stranger && p !== rocco && !p.guard && p !== job?.pass && dist(p.x, p.z, P.x, P.z) > (region === 'city' ? 110 : 1e9)) removePed(p)
       for (const a of [...animals]) if (dist(a.x, a.z, P.x, P.z) > 110) { scene.remove(a.mesh); animals.splice(animals.indexOf(a), 1) }
       for (const c of [...cars]) if ((c.kind === 'traffic' || c.kind === 'stolen' && c !== P.car) && dist(c.x, c.z, P.x, P.z) > 150) removeCar(c)
       while (bots.length > save.chaos) scene.remove(bots.pop().mesh)
+      // dropped money lying around town
+      if (region === 'city' && cash.length < 10 && Math.random() < 0.5) dropCash()
+      for (const m of [...cash]) if (dist(m.x, m.z, P.x, P.z) > 120 || region !== 'city') { scene.remove(m.mesh); cash.splice(cash.indexOf(m), 1) }
     }
     // chaos fades when the bots lose you
     if (save.chaos > 0) {
@@ -554,12 +742,75 @@ export function createGame(mount, save, onEvent) {
     if (hudT <= 0) { hudT = 0.15; emitHud() }
   }
 
+  // ── cash on the ground: walk over it to grab it ──
+  const cash = []
+  const cashMat = new THREE.MeshBasicMaterial({ color: 0x5aff8a }), cashGeo = new THREE.BoxGeometry(0.5, 0.06, 0.26)
+  function dropCash() {
+    const rg = pick(ringNear(P.x, P.z)); if (!rg) return
+    const [x, z] = ringPos(rg, rnd(0, ringLen(rg)))
+    const d = dist(x, z, P.x, P.z); if (d < 15 || d > 70) return
+    const big = Math.random() < 0.12
+    const mesh = new THREE.Group(); for (let k = 0; k < (big ? 4 : 2); k++) { const b = new THREE.Mesh(cashGeo, cashMat); b.position.set(rnd(-0.2, 0.2), k * 0.07, rnd(-0.2, 0.2)); b.rotation.y = rnd(0, 3); mesh.add(b) }
+    mesh.position.set(x, 0.1, z); scene.add(mesh)
+    cash.push({ mesh, x, z, n: big ? Math.floor(rnd(40, 80)) : Math.floor(rnd(8, 25)) })
+  }
+  function updateCash(dt) {
+    for (const m of [...cash]) {
+      m.mesh.rotation.y += dt * 1.5; m.mesh.position.y = 0.15 + Math.sin(T * 3 + m.x) * 0.08
+      if (!P.ghost && dist(m.x, m.z, P.x, P.z) < (P.car ? 2.6 : 1.5) && P.y < 3) { save.money += m.n; sfx.coin(); say(`💵 You found $${m.n} on the ground!`); scene.remove(m.mesh); cash.splice(cash.indexOf(m), 1) }
+    }
+  }
+  // ── Part 2: pickups, puzzles, ghosts, fish, the farm ──
+  let p2T = 0
+  function updatePart2(dt) {
+    const H = W2.H, U = W2.U
+    for (const pk of W2.pickups) if (pk.mesh.visible) { pk.mesh.rotation.y += dt * 2; pk.mesh.position.y = pk.y + 0.8 + Math.sin(T * 2 + pk.x) * 0.15 }
+    for (const f of W2.fish) { f.a += dt * f.s; f.g.position.x = f.cx + Math.cos(f.a) * f.r; f.g.position.z = f.cz + Math.sin(f.a) * f.r; f.g.rotation.y = -f.a }
+    // the hall ghosts sweep back and forth
+    for (const gh of W2.ghosts) {
+      const z = -1490 + Math.sin(T * gh.speed + gh.phase) * 3.6
+      gh.g.position.set(gh.x, Math.sin(T * 3 + gh.phase) * 0.15, z)
+      if (region === 'haunted' && !P.ghost && dist(gh.x, z, P.x, P.z) < 1.1) { P.x = 101.5; P.z = -1490; save.stats.scared++; sfx.ghost(); say('👻 BOO! A ghost sent you back to the start of the hall. Watch them and time it!') }
+    }
+    p2T -= dt
+    if (p2T > 0) return
+    p2T = 0.1
+    // pick things up
+    for (const pk of W2.pickups) {
+      if (save.got[pk.id] || P.ghost) continue
+      if (dist(pk.x, pk.z, P.x, P.z) < 1.6 && Math.abs(pk.y - P.y) < 2.2) {
+        save.got[pk.id] = true; pk.mesh.visible = false
+        if (pk.kind === 'part') { save.parts += pk.n; sfx.coin(); say(`🔩 +${pk.n} machine part${pk.n > 1 ? 's' : ''} (${save.parts} total). The Junkyard builds machines out of these.`) }
+        else if (pk.kind === 'key') { save.keys++; sfx.star(); say(`🗝️ A golden key! (${save.keys} of 5). There's a vault deep in the caves…`) }
+        else { const id = pk.id === 'memShip' ? 'ship' : pk.id === 'memUnder' ? 'under' : 'haunted'; save.memories[id] = true; save.memories[pk.id] = true; sfx.job(); emit({ type: 'memory', memory: MEMORIES[id] }) }
+      }
+    }
+    // crates on pressure plates open gates
+    if (!U.gate.open && dist(U.crate.x, U.crate.z, U.plate.x, U.plate.z) < 1.2) { openGate(U.gate); U.plate.mesh.material.color.set(0x3aff6a); say('⚙️ The crate sinks onto the plate. A gate grinds open!') }
+    if (!H.gates.g60.open && dist(H.crate.x, H.crate.z, H.plate.x, H.plate.z) < 1.2) { openGate(H.gates.g60); H.plate.mesh.material.color.set(0x3aff6a); say('⚙️ The old trunk clicks onto the plate. A door swings open!') }
+    // the farm grows
+    const now = save.day * 24 + save.time, farm = W2.spots.find(x => x.kind === 'farm')
+    farm.plots.forEach((pl, k) => {
+      const f = save.farm[k], cr = pl.crop
+      const want = f ? (Math.min(1, (now - f.at) / CROPS[f.crop].hours) >= 1 ? 'ready' : 'grow' + Math.floor(Math.min(1, (now - f.at) / CROPS[f.crop].hours) * 3)) + f.crop : ''
+      if (cr.userData.k === want) return
+      cr.userData.k = want
+      while (cr.children.length) cr.remove(cr.children[0])
+      if (!f) return
+      const ready = want.startsWith('ready'), g = ready ? 1 : (Number(want[4]) + 1) / 4
+      const col = { carrot: 0xff8a2a, tomato: 0xff3a3a, pumpkin: 0xff9a1a }[f.crop]
+      for (let n = 0; n < 4; n++) { const st = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.8 * g, 0.15), new THREE.MeshLambertMaterial({ color: 0x3aa84a })); st.position.set((n % 2 - 0.5) * 1.4, 0.4 * g, (Math.floor(n / 2) - 0.5) * 1.4); cr.add(st); if (ready) { const fr = new THREE.Mesh(f.crop === 'pumpkin' ? new THREE.SphereGeometry(0.4, 8, 6) : new THREE.SphereGeometry(0.18, 6, 5), new THREE.MeshLambertMaterial({ color: col, emissive: col, emissiveIntensity: 0.2 })); fr.position.set(st.position.x, 0.8, st.position.z); cr.add(fr) } }
+    })
+    const fire = W2.spots.find(x => x.kind === 'cook').fire; fire.scale.y = 1 + Math.sin(T * 9) * 0.15
+  }
   function walk(dt, fwd, side, gp) {
     const running = (K.shift || gp?.run) && P.stamina > 1 && fwd > 0
     const zoom = save.cheats.ZOOMZOOM ? 2 : 1
     const speed = (running ? 7 + lv('run') * 0.35 : 4 + lv('run') * 0.1) * (P.boost > 0 ? 1.35 : 1) * zoom
-    const inWater = P.x > WATER_X && P.y < 0
-    const sp = speed * (inWater ? 0.45 : 1) * dt
+    // in the sea: swim instead
+    if (region === 'city' && P.x > WATER_X && P.y < -0.25 && gnd(P.x, P.z, P.y) < -0.3) return swim(dt, fwd, side, gp)
+    P.oxygen = Math.min(maxAir(), P.oxygen + dt * 40)
+    const sp = speed * dt
     let dx = -Math.sin(P.yaw) * fwd + Math.cos(P.yaw) * side, dz = -Math.cos(P.yaw) * fwd - Math.sin(P.yaw) * side
     const l = Math.hypot(dx, dz); if (l > 1) { dx /= l; dz /= l }
     if (running) { P.stamina -= dt * 9; addXP('run', dt * 0.4) } else if (!P.climbing) P.stamina = Math.min(maxStamina(), P.stamina + dt * 12)
@@ -567,14 +818,14 @@ export function createGame(mount, save, onEvent) {
     let wall = null
     if (l > 0) {
       const ox = P.x, oz = P.z
-      const bx = C.blocked(P.x + dx * sp, P.z, P.y, R); if (!bx) P.x += dx * sp
-      const bz = C.blocked(P.x, P.z + dz * sp, P.y, R); if (!bz) P.z += dz * sp
+      const bx = blk(P.x + dx * sp, P.z, P.y, R); if (!bx) P.x += dx * sp; else if (bx.push && Math.abs(dx) > Math.abs(dz) && pushCrate(bx, dx * sp, 0)) P.x += dx * sp
+      const bz = blk(P.x, P.z + dz * sp, P.y, R); if (!bz) P.z += dz * sp; else if (bz.push && Math.abs(dz) >= Math.abs(dx) && pushCrate(bz, 0, dz * sp)) P.z += dz * sp
       wall = (bx || bz) && fwd > 0 ? (bx || bz) : null
       const moved = Math.hypot(P.x - ox, P.z - oz)
       if (P.onGround && moved > 0) { P.bob += moved * 2.2; stepT -= moved; if (stepT <= 0) { stepT = running ? 1.6 : 2; sfx.step() } }
     }
     const grav = save.cheats.MOONJUMP ? 5 : 22
-    if (wall && wall.y1 > P.y + 0.45 && P.stamina > 0.5 && !wall.tree) {
+    if (wall && !wall.push && !wall.mesh && wall.y1 > P.y + 0.45 && P.stamina > 0.5 && !wall.tree && region === 'city') {
       if (!P.climbing) { P.climbing = true }
       const cs = 1.6 + lv('climb') * 0.35
       P.y += cs * dt; P.vy = 0; P.fallY = P.y
@@ -582,8 +833,14 @@ export function createGame(mount, save, onEvent) {
       if (P.stamina <= 0.5) say('😵 Your arms are too tired! You let go…')
     } else {
       P.climbing = false
-      const g = C.groundAt(P.x, P.z, P.y)
-      if (P.onGround && (K[' '] || gp?.jump)) { P.vy = save.cheats.MOONJUMP ? 9 : 6.5; P.onGround = false; sfx.jump(); P.fallY = P.y }
+      const g = gnd(P.x, P.z, P.y)
+      const jumpKey = K[' '] || gp?.jump
+      if (P.onGround && jumpKey && !P.jumpHeld) { P.vy = save.cheats.MOONJUMP ? 9 : 6.5; P.onGround = false; sfx.jump(); P.fallY = P.y }
+      P.jumpHeld = jumpKey
+      // the glider: hold jump while falling
+      P.gliding = !!save.machines.glider && !P.onGround && P.vy < 0 && jumpKey && P.y > g + 1.2
+      if (P.gliding) { P.vy = Math.max(P.vy, -2.4); P.fallY = P.y; const gx = -Math.sin(P.yaw) * 9 * dt, gz = -Math.cos(P.yaw) * 9 * dt; if (!blk(P.x + gx, P.z + gz, P.y, R)) { P.x += gx; P.z += gz } }
+      glider.visible = P.gliding
       P.vy -= grav * dt; P.y += P.vy * dt
       if (P.y <= g) {
         if (!P.onGround) {
@@ -594,12 +851,32 @@ export function createGame(mount, save, onEvent) {
         P.y = g; P.vy = 0; P.onGround = true; P.fallY = g
       } else if (P.onGround && P.y > g + 0.5) { P.onGround = false; P.fallY = P.y }
       if (P.onGround) P.fallY = P.y
-      if (inWater) { P.y = Math.max(P.y, -0.4); P.onGround = true }
     }
-    P.x = clamp(P.x, -40, WATER_X + 200); P.z = clamp(P.z, -30, SIZE + 30)
-    cam.position.set(P.x, P.y + EYE + (P.onGround ? Math.sin(P.bob) * 0.05 : 0) - (inWater ? 0.9 : 0), P.z)
+    const RG = REGION[region]; P.x = clamp(P.x, RG.x0, RG.x1); P.z = clamp(P.z, RG.z0, RG.z1)
+    cam.position.set(P.x, P.y + EYE + (P.onGround ? Math.sin(P.bob) * 0.05 : 0), P.z)
     cam.rotation.set(P.pitch, P.yaw, 0)
     if (held) { held.position.set(0.32, -0.3 + Math.sin(P.bob) * 0.02, -0.45); held.rotation.x = P.swing > 0 ? -1.1 * Math.sin(P.swing / 0.25 * Math.PI) : 0 }
+  }
+  const maxAir = () => (save.machines.scuba ? 400 : 100)
+  function swim(dt, fwd, side, gp) {
+    P.onGround = false; P.climbing = false; P.gliding = false; glider.visible = false
+    const sp = ((K.shift || gp?.run) ? 4.2 : 2.6) * dt
+    const cp = Math.cos(P.pitch)
+    let dx = -Math.sin(P.yaw) * cp * fwd + Math.cos(P.yaw) * side, dz = -Math.cos(P.yaw) * cp * fwd - Math.sin(P.yaw) * side
+    let dy = Math.sin(P.pitch) * fwd + ((K[' '] || gp?.jump) ? 1 : 0) - (K.c || K.control ? 1 : 0)
+    const surface = -1.25
+    if (!fwd && !K.c && !K.control && !(K[' '] || gp?.jump)) dy = P.y < surface ? 0.35 : 0 // float up slowly
+    const bx = blk(P.x + dx * sp, P.z, P.y, R); if (!bx) P.x += dx * sp
+    const bz = blk(P.x, P.z + dz * sp, P.y, R); if (!bz) P.z += dz * sp
+    // climb out onto the pier or the island
+    const edge = (bx || bz); if (edge && fwd > 0 && edge.y1 <= 2 && edge.y1 > P.y && P.y > -2.5) { P.y = edge.y1; P.vy = 0; P.onGround = true; return }
+    P.y = clamp(P.y + dy * sp, gnd(P.x, P.z, P.y) + 0.1, surface)
+    const under = P.y + EYE < -0.75
+    if (under) { P.oxygen -= dt * 10; if (P.oxygen <= 0) { P.oxygen = 0; P.airT = (P.airT || 0) + dt; if (P.airT > 1) { P.airT = 0; if (P.hp <= 12) save.stats.drowned++; hurt(12, 'You ran out of air!') } } }
+    else P.oxygen = Math.min(maxAir(), P.oxygen + dt * 40)
+    const RG = REGION.city; P.x = clamp(P.x, RG.x0, RG.x1); P.z = clamp(P.z, RG.z0, RG.z1)
+    cam.position.set(P.x, P.y + EYE + Math.sin(T * 1.5) * 0.06, P.z); cam.rotation.set(P.pitch, P.yaw, 0)
+    if (held) held.position.set(0.32, -0.36, -0.45)
   }
   function ghostMove(dt, fwd, side, gp) {
     const sp = ((K.shift || gp?.run) ? 22 : 11) * dt
@@ -607,7 +884,7 @@ export function createGame(mount, save, onEvent) {
     P.x += (-Math.sin(P.yaw) * cp * fwd + Math.cos(P.yaw) * side) * sp
     P.z += (-Math.cos(P.yaw) * cp * fwd - Math.sin(P.yaw) * side) * sp
     P.y += (Math.sin(P.pitch) * fwd + ((K[' '] || gp?.jump) ? 1 : 0) - (K.control || K.c ? 1 : 0)) * sp
-    P.y = clamp(P.y, 0.3, 140)
+    P.y = clamp(P.y, -24, 140)
     cam.position.set(P.x, P.y + EYE, P.z); cam.rotation.set(P.pitch, P.yaw, 0)
     if (ghostBody && dist(P.x, P.z, ghostBody.x, ghostBody.z) < 2.6 && Math.abs(P.y - ghostBody.y) < 3) revive()
   }
@@ -623,13 +900,23 @@ export function createGame(mount, save, onEvent) {
     const steer = -side * (K[' '] ? 1.5 : 1)
     c.yaw += steer * clamp(Math.abs(c.speed) / 7, 0, 1) * (c.grip * 0.55 + lvl * 0.03) * dt * Math.sign(c.speed || 1)
     if (Math.abs(c.speed) > 3) addXP('drive', dt * 0.3)
+    if (c.model === 'sub') {
+      // the sub swims: look up or down to go up or down
+      if (!(c.x > WATER_X + 1)) { c.speed = Math.min(c.speed, 0) }
+      const ny = clamp(c.y + Math.sin(P.pitch) * c.speed * dt * 0.8 + (K[' '] ? 3 * dt : 0) - (K.c ? 3 * dt : 0), C.seabed(c.x) + 0.3, -1.6)
+      if (!blk(c.x, c.z, ny, 1.3, 2.2)) c.y = ny
+      c.mesh.userData.prop.rotation.z += c.speed * dt * 3
+    }
+    if (c.model === 'horse') { const L = c.mesh.userData.legs; for (let k = 0; k < 4; k++) L[k].rotation.x = Math.sin(T * 12 + k * 1.6) * Math.min(1, Math.abs(c.speed) / 6) * 0.7 }
+    if (c.model === 'hover') c.y = Math.max(gnd(c.x, c.z, c.y + 1), -0.6) + 0.1 + Math.sin(T * 4) * 0.06
     moveCar(c, dt)
+    c.mesh.position.y = c.y
     c.mesh.userData.steer.rotation.z = steer * 0.6
     P.look *= Math.pow(0.2, dt)
     const s = c.mesh.userData.seat.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), c.yaw)
-    cam.position.set(c.x + s.x, c.mesh.position.y + s.y, c.z + s.z)
-    cam.rotation.set(P.pitch * 0.6, c.yaw + Math.PI + P.look, 0)
-    P.x = c.x; P.z = c.z; P.y = 0
+    cam.position.set(c.x + s.x, c.y + s.y, c.z + s.z)
+    cam.rotation.set(c.model === 'sub' ? P.pitch : P.pitch * 0.6, c.yaw + Math.PI + P.look, 0)
+    P.x = c.x; P.z = c.z; P.y = c.y
     engineSpeed(c.speed)
     if (save.cheats.RAINBOWCAR) c.mesh.userData.paint.color.setHSL((T * 0.5) % 1, 0.9, 0.55)
     // ice cream truck: everyone waves
@@ -640,7 +927,7 @@ export function createGame(mount, save, onEvent) {
     const fx = Math.sin(c.yaw), fz = Math.cos(c.yaw)
     const nx = c.x + fx * c.speed * dt, nz = c.z + fz * c.speed * dt
     const r = c.big ? 1.6 : 1.25
-    const hits = (x, z) => { for (const k of [-1.4, 0, 1.4]) { const b = C.blocked(x + fx * k * (c.big ? 1.4 : 1), z + fz * k * (c.big ? 1.4 : 1), 0, r, 1.6, c.big); if (b && !(c.big && b.y1 < 3)) return b } return null }
+    const hits = (x, z) => { if (c.model === 'horse' && x > WATER_X - 1) return true; for (const k of [-1.4, 0, 1.4]) { const b = blk(x + fx * k * (c.big ? 1.4 : 1), z + fz * k * (c.big ? 1.4 : 1), c.y, r, 1.6); if (b && !(c.big && b.y1 < 3 && !b.mesh)) return b } return null }
     if (!hits(nx, nz)) { c.x = nx; c.z = nz } else if (Math.abs(c.speed) > 0.5) {
       const v = Math.abs(c.speed)
       c.speed = -c.speed * 0.3
@@ -673,18 +960,19 @@ export function createGame(mount, save, onEvent) {
     // the bot on foot
     if (c === P.car && Math.abs(c.speed) > 3) for (const b of bots) if (dist(b.x, b.z, c.x, c.z) < 1.8 && b.stun <= 0) { b.stun = 3; b.mesh.userData.stars.visible = true; addChaos(1, 'ran into a Safety Bot') }
     // into the sea!
-    if (c.x > WATER_X - 0.5 && !c.sinking) {
+    if (c.x > WATER_X - 0.5 && !c.sinking && !c.ride) {
       c.sinking = 1; c.speed = 0
       if (c === P.car) { save.stats.carSwim = true; say('🌊 SPLASH! Your car is sinking. Swim!'); exitCar(); P.x = c.x + 1; P.z = c.z + 2; P.y = -0.4 }
       if (myCar === c) myCar = null
     }
-    c.mesh.position.set(c.x, c.mesh.position.y, c.z); c.mesh.rotation.y = c.yaw
+    c.mesh.position.set(c.x, c.y, c.z); c.mesh.rotation.y = c.yaw
     for (const w of c.mesh.userData.wheels) w.rotation.x += c.speed * dt * 2
   }
   function crash(c, v) {
-    sfx.crash(); c.hp -= v * 1.6
+    sfx.crash(); if (!c.ride) c.hp -= v * 1.6
     if (c === P.car) {
       save.stats.crashes++; if (job?.type === 'taxi') job.crashes++
+      if (policy() && v > 9) claim(policy().crash)
       if (v > 14) hurt(Math.round((v - 14) * 1.5), 'You crashed too hard.')
       emit({ type: 'shake' })
     }
@@ -758,7 +1046,7 @@ export function createGame(mount, save, onEvent) {
       if (p.talking > 0) { p.talking -= dt; animatePerson(p.mesh, p.anim, 0); p.mesh.rotation.y = p.yaw; continue }
       const dP = dist(p.x, p.z, P.x, P.z)
       switch (p.state) {
-        case 'idle': if (p === stranger) { p.yaw = Math.atan2(P.x - p.x, P.z - p.z) } break
+        case 'idle': if (dP < 25) p.yaw = Math.atan2(P.x - p.x, P.z - p.z); break
         case 'leave': p.timer -= dt; walkTo(p, p.x, p.z - 30, 1.5, dt); moving = 1.5; if (p.timer <= 0 || dP > 14) { boom(p.x, 1, p.z, 0x2a2a3a); removePed(p); stranger = null; continue } break
         case 'walk': case 'sneakwalk': {
           const L = ringLen(p.ring)
@@ -842,11 +1130,13 @@ export function createGame(mount, save, onEvent) {
       else if (a.state === 'roam') {
         a.timer -= dt; if (a.timer <= 0) { a.timer = rnd(2, 5); a.tx = a.x + rnd(-8, 8); a.tz = a.z + rnd(-8, 8) }
         walkTo(a, a.tx, a.tz, 1.5, dt, 0.25); sp = 1.5
-        if (!P.ghost && !P.car && dP < 9 + a.smart && Math.random() < dt * (a.kind === 'dog' ? 0.6 : 0.3)) { a.state = 'chase'; a.timer = 10; if (a.kind === 'dog') sfx.bark() }
+        if (a.kind === 'deer' && dP < 12) { a.state = 'run'; a.timer = 4; a.tx = a.x + (a.x - P.x) * 3; a.tz = a.z + (a.z - P.z) * 3 }
+        else if (a.kind !== 'deer' && !P.ghost && !P.car && dP < 9 + a.smart && Math.random() < dt * (a.kind === 'dog' ? 0.6 : a.kind === 'bear' ? 0.4 : 0.3)) { a.state = 'chase'; a.timer = 10; if (a.kind === 'dog') sfx.bark(); if (a.kind === 'bear') { sfx.mad(); say('🐻 A bear! RUN! (or bonk it on the nose)') } }
       } else if (a.state === 'chase') {
-        a.timer -= dt; walkTo(a, P.x, P.z, 4.6 + a.smart * 0.3, dt, 0.25); sp = 4.6
+        a.timer -= dt; walkTo(a, P.x, P.z, (a.kind === 'bear' ? 3.8 : 4.6) + a.smart * 0.3, dt, 0.25); sp = 4.6
         if (dP < 1.1) {
           if (a.kind === 'dog') { hurt(4, 'A stray dog chased you down.'); sfx.bark() }
+          else if (a.kind === 'bear') { hurt(10, 'A bear gave you a big bear hug.'); sfx.mad() }
           else if (save.money > 0) { const n = Math.min(save.money, 2 + Math.floor(Math.random() * 4)); save.money -= n; say(`🦝 A raccoon grabbed $${n} and ran!`) }
           a.state = 'run'; a.timer = 6; a.tx = a.x + (a.x - P.x) * 10; a.tz = a.z + (a.z - P.z) * 10
         }
@@ -903,7 +1193,7 @@ export function createGame(mount, save, onEvent) {
   }
   function updateJob(dt) {
     if (!job) return
-    if (job.type === 'pizza') { job.timer -= dt; if (job.timer <= 0) endJob(4, '🍕 The pizza went cold. The customer paid $4 anyway, out of pity.') }
+    if (job.type === 'pizza') { job.timer -= dt; if (job.timer <= 0) endJob(15, '🍕 The pizza went cold. The customer paid $15 anyway, out of pity.') }
     else if (job.type === 'taxi') {
       const c = P.car
       if (job.stage === 'pickup') {
@@ -915,13 +1205,13 @@ export function createGame(mount, save, onEvent) {
         }
       } else if (job.stage === 'ride' && c && dist(c.x, c.z, job.dest.x, job.dest.z) < 9 && Math.abs(c.speed) < 2) {
         const d = dist(job.start[0], job.start[1], job.dest.x, job.dest.z)
-        const pay = Math.max(6, Math.round(14 + d * 0.13 - job.crashes * 5) + lv('drive'))
+        const pay = Math.max(20, Math.round(40 + d * 0.3 - job.crashes * 6) + lv('drive') * 3)
         job.pass.mesh.visible = true; job.pass.x = c.x + 2.5; job.pass.z = c.z; job.pass.state = 'return'; job.pass.like += 2
         addXP('drive', 10); endJob(pay, job.crashes ? `🚕 "We made it… barely." +$${pay}` : `🚕 "Smooth ride! Here's a tip." +$${pay}`)
       }
     } else if (job.type === 'windows') {
       for (const w of windowMarks) if (!w.done && dist(w.x, w.z, P.x, P.z) < 2 && Math.abs(P.y + EYE - w.y) < 2) { w.done = true; w.mesh.material.color.set(0x2a3a4a); w.mesh.material.opacity = 0.3; sfx.coin(); say('🧽 Squeak squeak! Window clean.') }
-      if (windowMarks.length && windowMarks.every(w => w.done)) { const pay = 40 + lv('climb') * 3; addXP('climb', 10); endJob(pay, `🪟 All three windows sparkle! +$${pay}`) }
+      if (windowMarks.length && windowMarks.every(w => w.done)) { const pay = 110 + lv('climb') * 8; addXP('climb', 10); endJob(pay, `🪟 All three windows sparkle! +$${pay}`) }
     }
   }
 
@@ -939,9 +1229,12 @@ export function createGame(mount, save, onEvent) {
     if (P.ghost && ghostBody) { const ang = Math.atan2(ghostBody.x - P.x, ghostBody.z - P.z); ghostInfo = { dist: Math.round(dist(ghostBody.x, ghostBody.z, P.x, P.z)), arrow: angDiff(ang, P.yaw + Math.PI) } }
     emit({ type: 'hud', hud: {
       money: save.money, hp: Math.round(P.hp), stamina: P.stamina / maxStamina(), chaos: save.chaos, time: save.time, day: save.day, night: isNight(), raining: !!raining,
-      equipped: save.equipped, traps: { ...save.traps }, car: P.car ? { name: P.car.model ? CARS[P.car.model].name : 'a borrowed car', speed: Math.round(Math.abs(P.car.speed) * 3.6), hp: P.car.hp / P.car.maxHp } : null,
-      job: jobInfo, ghost: ghostInfo, climbing: P.climbing, x: P.x, z: P.z, heading: P.car ? P.car.yaw : P.yaw + Math.PI, height: Math.round(P.y),
+      equipped: save.equipped, traps: { ...save.traps }, car: P.car ? { name: P.car.model ? (CARS[P.car.model] || RIDES[P.car.model]).name : 'a borrowed car', speed: Math.round(Math.abs(P.car.speed) * 3.6), hp: P.car.hp / P.car.maxHp } : null,
+      job: jobInfo, ghost: ghostInfo, ride: P.car?.ride ? P.car.model : null, climbing: P.climbing, x: P.x, z: P.z, heading: P.car ? P.car.yaw : P.yaw + Math.PI, height: Math.round(P.y),
       following: peds.filter(p => p.friend && p.state === 'follow').map(p => p.name), hurt: P.hurtT > 0,
+      insurance: policy() ? { plan: save.insurance.plan, name: policy().name } : null,
+      region, oxygen: P.oxygen < maxAir() ? P.oxygen / maxAir() : null, season: seasonOf(save.day).name, seasonEmoji: seasonOf(save.day).emoji, parts: save.parts, keys: save.keys, memories: ['haunted', 'ship', 'under'].filter(k => save.memories[k]).length, gliding: P.gliding, snowing,
+      race: race ? { name: W2.RACES[race.id].name, k: race.k, n: W2.RACES[race.id].pts.length, t: Math.floor(race.t), arrow: angDiff(Math.atan2(W2.RACES[race.id].pts[race.k][0] - P.x, W2.RACES[race.id].pts[race.k][1] - P.z), P.car ? P.car.yaw : P.yaw + Math.PI) } : null,
     } })
   }
 
@@ -960,15 +1253,53 @@ export function createGame(mount, save, onEvent) {
       case 'eat': { const F = FOOD[arg]; if (!pay(F.price)) return; P.hp = Math.min(100, P.hp + F.heal); s.stats.hotdogs += arg === 'hotdog' ? 1 : arg === 'feast' ? 5 : 0; if (F.boost) P.boost = F.boost; say(`${F.emoji} ${arg === 'feast' ? 'You ate the whole thing. You feel amazing and also terrible.' : 'Yum!'}`); return }
       case 'buyCar': { if (s.cars.includes(arg)) { const d = C.doors.find(x => x.id === 'cars'); bringCar(arg, d.carSpot); return } if (pay(CARS[arg].price)) { s.cars.push(arg); const d = C.doors.find(x => x.id === 'cars'); bringCar(arg, d.carSpot) } return }
       case 'buyHouse': { if (pay(HOUSES[arg].price)) { s.house = arg; say(`${HOUSES[arg].emoji} The ${HOUSES[arg].name} is yours! ${arg === 'penthouse' ? 'Take the Glowspire elevator up.' : 'Find it on your phone map.'}`); checkStory() } return }
-      case 'sleep': { owl = -1; s.time = 7; s.day++; P.hp = 100; s.chaos = 0; s.stats.nightOwl = 0; for (const b of bots) scene.remove(b.mesh); bots.length = 0; say('😴 You slept like a rock. Good morning!'); writeSave(); return }
+      case 'sleep': { owl = -1; s.time = 7; s.day++; { const n = Object.keys(s.friends).length * 10 + ({ tiny: 20, cozy: 60, penthouse: 150 }[s.house] || 0); if (n) { s.money += n; setTimeout(() => say(`💰 Overnight you earned $${n} (rent from your place, plus your friends chipped in).`), 600) } } P.hp = 100; s.chaos = 0; s.stats.nightOwl = 0; for (const b of bots) scene.remove(b.mesh); bots.length = 0; say('😴 You slept like a rock. Good morning!'); writeSave(); return }
       case 'garage': { const d = C.doors.find(x => x.id === s.house); bringCar(arg, d?.carSpot || { x: d.x + 4, z: d.z + 3 }); return }
       case 'heal': if (pay(10)) { P.hp = 100; say('🏥 All better!') } return
+      case 'insure': { const pl = INSURANCE[arg]; if (save.insurance?.plan === arg) { say('You already have that plan.'); return } if (!pay(pl.price)) return; save.insurance = { plan: arg, paidDay: save.insurance?.paidDay || 0, paidDayFor: save.day }; say(`🛡️ You bought the ${pl.name}! It lasts forever. Get hurt, get paid.`); return }
       case 'fine': { const n = 15 * s.chaos; if (!s.chaos) { say('🤖 "You have no fines. Have a nice day!"'); return } if (pay(n)) { s.chaos = 0; for (const b of bots) scene.remove(b.mesh); bots.length = 0; say('🤖 "Thank you for paying. Please cause less chaos."') } return }
       case 'callFriend': {
         const f = s.friends[arg]; if (!f) return
         let p = peds.find(q => q.friend === arg)
         if (!p) { p = spawnPed({ friend: arg, name: f.name, look: { shirt: f.shirt }, at: [P.x + 6, P.z + 6], like: 5 }) }
         p.state = 'follow'; p.mesh.visible = true; say(`📞 ${f.name}: "On my way!"`); return
+      }
+      // ── Part 2 ──
+      case 'catch': { const list = FISH[arg], f = list[Math.floor(Math.pow(Math.random(), 1.4) * list.length)]; const info = fishInfo(f[0]); if (info.id === 'chest') s.money += 60; else if (info.value > 0) { s.bag.fish[info.id] = (s.bag.fish[info.id] || 0) + 1; s.stats.fish++ } sfx.coin(); return info }
+      case 'plant': { const C2 = CROPS[arg.crop]; if (s.farm[arg.k]) return; if (!pay(C2.seed)) return; s.farm[arg.k] = { crop: arg.crop, at: s.day * 24 + s.time }; say(`🌱 Planted ${C2.name.toLowerCase()} seeds. Ready in ${C2.hours} hours.`); return }
+      case 'harvest': { const f = s.farm[arg]; if (!f) return; if (s.day * 24 + s.time - f.at < CROPS[f.crop].hours) { say('Not ready yet!'); return } const n = 2 + Math.floor(Math.random() * 2); s.bag.crops[f.crop] = (s.bag.crops[f.crop] || 0) + n; s.stats.harvest += n; s.farm[arg] = null; sfx.coin(); say(`${CROPS[f.crop].emoji} You picked ${n} ${CROPS[f.crop].name.toLowerCase()}s!`); return }
+      case 'cook': {
+        const R2 = RECIPES[arg.recipe]
+        const have = (k, n) => (k === 'fish' ? Object.values(s.bag.fish).reduce((a, b) => a + b, 0) : s.bag.crops[k] || 0) >= n
+        if (!Object.entries(R2.needs).every(([k, n]) => have(k, n))) { say('You don\'t have the ingredients.'); return false }
+        for (const [k, n] of Object.entries(R2.needs)) { if (k === 'fish') { for (let m = 0; m < n; m++) { const id = Object.keys(s.bag.fish).find(x => s.bag.fish[x] > 0); s.bag.fish[id]-- } } else s.bag.crops[k] -= n }
+        if (arg.burnt) { s.stats.burnt++; sfx.nope(); say(`🔥 You burnt the ${R2.name.toLowerCase()}. It's charcoal now.`); return false }
+        s.bag.meals[arg.recipe] = (s.bag.meals[arg.recipe] || 0) + 1; s.stats.cooked++; sfx.buy(); say(`${R2.emoji} ${R2.name}! Smells amazing.`); return true
+      }
+      case 'eatMeal': { if (!(s.bag.meals[arg] > 0)) return; s.bag.meals[arg]--; P.hp = Math.min(100, P.hp + RECIPES[arg].heal); sfx.happy(); say(`${RECIPES[arg].emoji} Delicious! +${RECIPES[arg].heal} health.`); return }
+      case 'sell': { const { type, id } = arg, bag = s.bag[type]; if (!(bag[id] > 0)) return; bag[id]--; const v = type === 'fish' ? fishInfo(id).value : type === 'crops' ? CROPS[id].value : RECIPES[id].value; s.money += v; sfx.coin(); return }
+      case 'tips': { const n = Math.max(0, Math.round(arg * 2)); s.money += n; s.stats.songs++; if (n) { sfx.coin(); say(`🎹 The crowd claps! They tossed you $${n} in tips.`) } else say('🎹 Somebody coughed. Nobody tipped.'); return }
+      case 'arcadePay': return pay(2)
+      case 'tickets': s.tickets += Math.max(0, Math.round(arg)); return
+      case 'prize': { const P2 = PRIZES[arg]; if (s.owned[arg]) { say('You already have that!'); return } if (s.tickets < P2.tickets) { say('Not enough tickets.'); return } s.tickets -= P2.tickets; s.owned[arg] = true; sfx.buy(); say(`🎟️ You won the ${P2.name}!`); return }
+      case 'bet': { const d = Math.round(arg); s.money += d; if (d < 0) s.stats.cardsLost += -d; return }
+      case 'buyPart': if (pay(PART_PRICE)) { s.parts++; say(`🔩 +1 part (${s.parts}).`) } return
+      case 'build': { const Mx = MACHINES[arg]; if (s.machines[arg]) return; if (s.parts < Mx.parts) { sfx.nope(); say(`You need ${Mx.parts} parts. You have ${s.parts}. Look for glowing bolts around the world!`); return } if (!pay(Mx.price)) return; s.parts -= Mx.parts; s.machines[arg] = true; sfx.job(); say(`${Mx.emoji} The ${Mx.name} is built! ${Mx.desc}`); return }
+      case 'summon': return summon(arg)
+      case 'keypad': { if (arg === '423') { openGate(W2.H.gates.g80); sfx.job(); say('🔓 4 windows, 2 candles, 3 pictures. The lock clicks open!'); return true } sfx.nope(); say('🔒 Wrong code. Count everything in the room.'); return false }
+      case 'rocco': {
+        const p = peds.find(q => q.kind === 'rocco'); if (!p) return
+        if (arg === 'fight') { makeMad(p); for (const q of peds) if (q.guard) makeMad(q); say('Big Rocco: "Alright, masky. Let\'s see what you\'ve got!"') }
+        else if (arg === 'meal') { const id = Object.keys(s.bag.meals).find(k => s.bag.meals[k] > 0); if (!id) { say('You don\'t have any cooked food.'); return } s.bag.meals[id]--; roccoFriend(p, 'meal') }
+        else say('Big Rocco: "Come back when you\'re ready."')
+        return
+      }
+      case 'choose': {
+        s.ending = arg
+        if (arg === 'off') { s.owned['mask:none'] = true; s.outfit.mask = 'none' }
+        sfx.job(); advanceStory(); say(arg === 'off' ? '🙂 The mask slides off. You remember everything. Pip hugs you so hard you can\'t breathe.' : '🎭 You keep the mask. Pip grins. "I knew you would. Glowmask is back."')
+        if (stranger) { stranger.state = 'leave'; stranger.timer = 30 }
+        return
       }
       case 'cheat': {
         const code = String(arg).toUpperCase().replace(/\s/g, '')
@@ -990,8 +1321,8 @@ export function createGame(mount, save, onEvent) {
     dt = Math.min(dt, 0.08)
     if (!paused) update(dt)
     // rain follows the camera
-    rain.l.visible = !!raining
-    if (raining) { const p = rain.p; for (let i = 0; i < rain.n; i++) { let y = p[i * 6 + 1] - dt * 40; if (y < cam.position.y - 15 || p[i * 6 + 1] === 0) { const x = cam.position.x + rnd(-30, 30), z = cam.position.z + rnd(-30, 30); y = cam.position.y + rnd(5, 25); p[i * 6] = x; p[i * 6 + 2] = z; p[i * 6 + 3] = x; p[i * 6 + 5] = z } p[i * 6 + 1] = y; p[i * 6 + 4] = y + 0.7 } rain.l.geometry.attributes.position.needsUpdate = true }
+    rain.l.visible = !!raining && region === 'city' && cam.position.y > -0.6
+    if (rain.l.visible) { const p = rain.p; for (let i = 0; i < rain.n; i++) { let y = p[i * 6 + 1] - dt * (snowing ? 5 : 40); if (y < cam.position.y - 15 || p[i * 6 + 1] === 0) { const x = cam.position.x + rnd(-30, 30), z = cam.position.z + rnd(-30, 30); y = cam.position.y + rnd(5, 25); p[i * 6] = x; p[i * 6 + 2] = z; p[i * 6 + 3] = x; p[i * 6 + 5] = z } p[i * 6 + 1] = y; p[i * 6 + 4] = y + (snowing ? 0.12 : 0.7) } rain.l.geometry.attributes.position.needsUpdate = true }
     beacon.rotation.y += dt
     renderer.render(scene, cam)
   }

@@ -10,7 +10,7 @@ export const SIZE = B * N
 export const WATER_X = SIZE + 5
 
 // ── textures ──
-function canvasTex(w, h, draw, rep) {
+export function canvasTex(w, h, draw, rep) {
   const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h)
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestFilter
   if (rep) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rep[0], rep[1]) } else { t.wrapS = t.wrapT = THREE.RepeatWrapping }
@@ -27,7 +27,7 @@ function windowTex(wall, lit, rate) {
     g.fillStyle = wall; g.fillRect(0, 0, 1, 1)
   })
 }
-function signTex(text, color, bg = '#0a0814') {
+export function signTex(text, color, bg = '#0a0814') {
   return canvasTex(256, 64, (g) => {
     g.fillStyle = bg; g.fillRect(0, 0, 256, 64)
     g.strokeStyle = color; g.lineWidth = 4; g.strokeRect(4, 4, 248, 56)
@@ -45,7 +45,7 @@ function scaleUV(geo, w, h, d) {
 }
 
 export function buildCity(scene) {
-  const boxes = [], doors = [], glow = [], signs = [], trees = [], ponds = [], homes = [], rings = []
+  const grassMats = [], leafMats = [], boxes = [], doors = [], glow = [], signs = [], trees = [], ponds = [], homes = [], rings = []
   const CELL = 11, grid = new Map()
   const key = (cx, cz) => cx * 1000 + cz
   function addBox(b) {
@@ -105,7 +105,7 @@ export function buildCity(scene) {
   ground.rotation.x = -Math.PI / 2; ground.position.set(SIZE / 2, 0, SIZE / 2); scene.add(ground)
   groundTex.offset.set(0.5, 0.5) // road lines fall on x = 0, 44, 88…
   // the planes beyond the city
-  const grass = new THREE.Mesh(new THREE.PlaneGeometry(900, 900), new THREE.MeshLambertMaterial({ color: 0x1e4a2a })); grass.rotation.x = -Math.PI / 2; grass.position.set(SIZE / 2, -0.05, SIZE / 2); scene.add(grass)
+  const grass = new THREE.Mesh(new THREE.PlaneGeometry(900, 900), new THREE.MeshLambertMaterial({ color: 0x1e4a2a })); grassMats.push(grass.material); grass.rotation.x = -Math.PI / 2; grass.position.set(SIZE / 2, -0.05, SIZE / 2); scene.add(grass)
   const sea = new THREE.Mesh(new THREE.PlaneGeometry(400, 900), new THREE.MeshLambertMaterial({ color: 0x103a6a, emissive: 0x0a2040, transparent: true, opacity: 0.92 })); sea.rotation.x = -Math.PI / 2; sea.position.set(WATER_X + 200, -0.6, SIZE / 2); scene.add(sea)
   const quay = new THREE.Mesh(new THREE.BoxGeometry(3, 1.4, SIZE + 60), new THREE.MeshLambertMaterial({ color: 0x4a4a52 })); quay.position.set(WATER_X - 1.5, -0.7, SIZE / 2); scene.add(quay)
 
@@ -164,7 +164,7 @@ export function buildCity(scene) {
       for (let n = 0; n < 4; n++) { const bin = new THREE.Mesh(new THREE.BoxGeometry(1.2, 1.2, 1.6), new THREE.MeshLambertMaterial({ color: [0x2a5a3a, 0x3a3a4a][n % 2] })); bin.position.set(cx + (n % 2 ? 1.2 : -1.2), 0.6, L.z0 + 6 + n * 7); scene.add(bin); addBox({ x0: bin.position.x - 0.6, x1: bin.position.x + 0.6, z0: bin.position.z - 0.8, z1: bin.position.z + 0.8, y0: 0, y1: 1.2 }) }
       sign('NO PARKING', 0xff3ad8, cx - 1.9, 4, cz, Math.PI / 2, 5)
     } else if (k === 'park' || k === 'cozy' || k === 'homes' || k === 'laundry' || k === 'haunted') {
-      const gp = new THREE.Mesh(new THREE.PlaneGeometry(L.x1 - L.x0, L.z1 - L.z0), new THREE.MeshLambertMaterial({ color: k === 'haunted' ? 0x2a2a20 : 0x2a7a3a })); gp.rotation.x = -Math.PI / 2; gp.position.set(cx, 0.02, cz); scene.add(gp)
+      const gp = new THREE.Mesh(new THREE.PlaneGeometry(L.x1 - L.x0, L.z1 - L.z0), new THREE.MeshLambertMaterial({ color: k === 'haunted' ? 0x2a2a20 : 0x2a7a3a })); gp.rotation.x = -Math.PI / 2; gp.position.set(cx, 0.02, cz); scene.add(gp); if (k !== 'haunted') grassMats.push(gp.material)
       if (k === 'park') {
         const pond = new THREE.Mesh(new THREE.CircleGeometry(7, 20), new THREE.MeshLambertMaterial({ color: 0x2a6ab8, emissive: 0x0a2a5a })); pond.rotation.x = -Math.PI / 2; pond.position.set(cx, 0.04, cz); scene.add(pond); ponds.push({ x: cx, z: cz, r: 7 })
         for (let n = 0; n < 12; n++) { const a = n / 12 * 6.28 + Math.random() * 0.3, r = rnd(9, 13); trees.push([cx + Math.cos(a) * r, cz + Math.sin(a) * r]) }
@@ -228,13 +228,14 @@ export function buildCity(scene) {
       m.makeTranslation(x, 1.5, z); trunks.setMatrixAt(n, m); m.makeTranslation(x, 5, z); leaves.setMatrixAt(n, m)
       addBox({ x0: x - 0.4, x1: x + 0.4, z0: z - 0.4, z1: z + 0.4, y0: 0, y1: 4, tree: true })
     })
-    scene.add(trunks); scene.add(leaves)
+    scene.add(trunks); scene.add(leaves); leafMats.push(leaves.material)
   }
   // the edges of town
-  sign('FOREST: COMING IN PART 2', 0x5aff8a, -6, 4, SIZE / 2, Math.PI / 2, 12)
-  addBox({ x0: -14, x1: -12, z0: -40, z1: SIZE + 40, y0: 0, y1: 3 })
-  { const f = new THREE.Mesh(new THREE.BoxGeometry(0.3, 2, SIZE + 80), new THREE.MeshLambertMaterial({ color: 0x5a4a3a })); f.position.set(-13, 1, SIZE / 2); scene.add(f) }
-  for (const z of [-6, SIZE + 6]) { addBox({ x0: -14, x1: WATER_X, z0: z - 1, z1: z + 1, y0: 0, y1: 2 }); const bar = new THREE.Mesh(new THREE.BoxGeometry(WATER_X + 14, 1.2, 0.6), new THREE.MeshLambertMaterial({ color: 0xff8a2a, emissive: 0x5a2a00 })); bar.position.set(WATER_X / 2 - 7, 0.9, z); scene.add(bar) }
+  sign('GLOW FOREST', 0x5aff8a, -6, 4, SIZE / 2, Math.PI / 2, 10)
+  // the edge of the world: barriers north and south, a cliff wall far west
+  for (const z of [-6, SIZE + 6]) { addBox({ x0: -234, x1: WATER_X, z0: z - 1, z1: z + 1, y0: 0, y1: 2 }); const bar = new THREE.Mesh(new THREE.BoxGeometry(WATER_X + 234, 1.2, 0.6), new THREE.MeshLambertMaterial({ color: 0xff8a2a, emissive: 0x5a2a00 })); bar.position.set((WATER_X - 234) / 2, 0.9, z); scene.add(bar) }
+  addBox({ x0: -240, x1: -232, z0: -10, z1: SIZE + 10, y0: 0, y1: 40 })
+  { const cl = new THREE.Mesh(new THREE.BoxGeometry(8, 40, SIZE + 20), new THREE.MeshLambertMaterial({ color: 0x5a5048 })); cl.position.set(-236, 20, SIZE / 2); scene.add(cl) }
   // street lamps (they light up at night)
   const lampG = new THREE.SphereGeometry(0.35, 6, 5), postG = new THREE.CylinderGeometry(0.08, 0.1, 5, 5)
   const lampMat = new THREE.MeshBasicMaterial({ color: 0xffe0a0 })
@@ -250,11 +251,12 @@ export function buildCity(scene) {
     }
     return null
   }
+  const seabed = (x) => Math.max(-25, -1.5 - (x - WATER_X) * 0.3)
   function groundAt(x, z, y) {
-    let g = x > WATER_X ? -0.6 : 0
+    let g = x > WATER_X && z > -200 ? seabed(x) : 0
     for (const b of near(x, z)) if (x > b.x0 - 0.1 && x < b.x1 + 0.1 && z > b.z0 - 0.1 && z < b.z1 + 0.1 && b.y1 <= y + 0.45 && b.y1 > g) g = b.y1
     return g
   }
   const tallest = boxes.reduce((a, b) => (b.y1 > a.y1 ? b : a), boxes[0])
-  return { boxes, blocked, groundAt, doors, homes, rings, ponds, walls, houseWalls, lampMat, signs, glow, KIND, tallest, sea, SHOPS }
+  return { addBox, seabed, leafMats, grassMats, canvasTex, signTex, boxes, blocked, groundAt, doors, homes, rings, ponds, walls, houseWalls, lampMat, signs, glow, KIND, tallest, sea, SHOPS }
 }
