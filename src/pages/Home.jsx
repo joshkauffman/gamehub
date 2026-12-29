@@ -461,6 +461,13 @@ export const CATEGORIES = [
     name: 'Cards, Puzzles & Party Games',
     games: [
       {
+        id: 'board-games',
+        title: 'Board Game Night',
+        description: "A whole shelf of classic board games! Chess (with castling, en passant and checkmate), Checkers, Four in a Row, Reversi, Five in a Row, Mancala, Dots & Boxes, Snakes & Ladders, Ludo, Backgammon, Yacht Dice (roll five dice, fill your scorecard), Money Town (buy streets, collect rent, build houses), Sea Battle, Code Breaker, card games (Crazy Eights, Go Fish, Solitaire, War and Rainbow Stables, a unicorn-collecting magic card game), Memory Match, Bingo, Who Is It?, Chinese Checkers (2 to 6 players), Nine Men's Morris, Dominoes, Go, Mystery Mansion (a detective game), Capture the Flag (hidden armies), Conquer the Map (dice battles for the world), Sweet Trail (a candy race for little kids) and Word Tiles (spell words on the board). Play the computer on easy, medium or hard, or play a friend on the same computer. The dice games work for 2 to 4 players. Undo, new game, and GameHub coins for beating the computer.",
+        emoji: '♟️',
+        path: '/board-games',
+      },
+      {
         id: 'dream-machine',
         title: 'Dream Machine',
         description: "Build crazy chain-reaction machines in a 3D workshop! Dominoes, ramps, seesaws, springs, fans and conveyor belts, plus rubber ducks, bowling balls, a sneezing cat and a toast-launching toaster. Blow stuff up with TNT, rockets, cannons and fireworks, or go sci-fi with portals, magnets, lasers and gravity switches. 14 puzzles and silly jobs (make breakfast, feed the doggo, wake up Grandpa, brush a dinosaur's teeth), stars for using fewer parts, new parts to unlock, slow motion, Free Build, and share codes so friends can play your machines.",

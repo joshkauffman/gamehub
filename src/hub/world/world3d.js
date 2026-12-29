@@ -65,6 +65,19 @@ const P = {
   flower: () => { const g = new THREE.Group(); g.add(at(M(new THREE.CylinderGeometry(0.04, 0.04, 0.5, 4), 0x3a9a3a), 0, 0.25, 0)); g.add(at(M(new THREE.OctahedronGeometry(0.2), [0xff6ab8, 0xffe14a, 0xffffff, 0xb87aff][Math.floor(Math.random() * 4)]), 0, 0.55, 0)); return g },
   dead: () => { const g = new THREE.Group(); g.add(at(M(new THREE.CylinderGeometry(0.15, 0.3, 3, 5), 0x3a2a2a), 0, 1.5, 0)); for (const s of [-1, 1]) { const b = M(new THREE.CylinderGeometry(0.06, 0.1, 1.4, 4), 0x3a2a2a); b.position.set(s * 0.5, 2.4, 0); b.rotation.z = -s * 0.9; g.add(b) } return g },
   grave: () => { const g = new THREE.Group(); g.add(at(M(new THREE.BoxGeometry(0.9, 1.2, 0.25), 0x8a8a9a), 0, 0.6, 0)); const top = at(M(new THREE.CylinderGeometry(0.45, 0.45, 0.25, 8, 1, false, 0, Math.PI), 0x8a8a9a), 0, 1.2, 0); top.rotation.set(Math.PI / 2, 0, Math.PI / 2); g.add(top); return g },
+  // a big wrapped present (the lid comes off when you open it)
+  gift: (opened) => {
+    const g = new THREE.Group(), red = 0xd8202a, gold = 0xffd23f
+    g.add(at(M(new THREE.BoxGeometry(1.1, 0.8, 1.1), red), 0, 0.4, 0))
+    g.add(at(new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.82, 1.12), new THREE.MeshBasicMaterial({ color: gold })), 0, 0.4, 0)); g.add(at(new THREE.Mesh(new THREE.BoxGeometry(1.12, 0.82, 0.18), new THREE.MeshBasicMaterial({ color: gold })), 0, 0.4, 0))
+    const lid = new THREE.Group(); lid.position.y = 0.85; g.add(lid)
+    lid.add(at(M(new THREE.BoxGeometry(1.25, 0.22, 1.25), red), 0, 0, 0)); lid.add(at(new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.24, 1.27), new THREE.MeshBasicMaterial({ color: gold })), 0, 0, 0)); lid.add(at(new THREE.Mesh(new THREE.BoxGeometry(1.27, 0.24, 0.2), new THREE.MeshBasicMaterial({ color: gold })), 0, 0, 0))
+    for (const r of [0.7, -0.7]) { const bow = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.07, 5, 8), new THREE.MeshBasicMaterial({ color: gold })); bow.position.set(r * 0.25, 0.28, 0); bow.rotation.y = Math.PI / 2; bow.rotation.x = r; lid.add(bow) }
+    const glow = new THREE.Mesh(new THREE.SphereGeometry(0.35, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffe88a, transparent: true, opacity: 0.85 })); glow.position.y = 0.75; glow.visible = false; g.add(glow)
+    g.userData.lid = lid; g.userData.glow = glow
+    if (opened) { lid.position.set(0.9, 0.12, 0.4); lid.rotation.z = 0.5 }
+    return g
+  },
   pumpkin: () => { const g = new THREE.Group(); const p = M(new THREE.SphereGeometry(0.5, 8, 6), 0xff8a1a); p.scale.y = 0.75; p.position.y = 0.38; g.add(p); g.add(at(M(new THREE.CylinderGeometry(0.06, 0.08, 0.25, 5), 0x3a6a2a), 0, 0.8, 0)); g.add(at(new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.12, 0.05), new THREE.MeshBasicMaterial({ color: 0xffe14a })), 0, 0.35, 0.48)); return g },
   spookyHouse: () => { const g = new THREE.Group(); g.add(at(M(new THREE.BoxGeometry(5, 4, 4), 0x3a2a3a), 0, 2, 0)); const r = M(new THREE.ConeGeometry(4, 3, 4), 0x1a1a2a); r.position.y = 5.5; r.rotation.y = Math.PI / 4; g.add(r); g.add(at(M(new THREE.BoxGeometry(1.4, 4, 1.4), 0x3a2a3a), 2, 4, 1)); for (const x of [-1.2, 1.2]) g.add(at(new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.9, 0.05), new THREE.MeshBasicMaterial({ color: 0xffd23f })), x, 2.6, 2.03)); return g },
   crystal: (c = 0x8ad8ff) => { const g = new THREE.Group(); for (let i = 0; i < 3; i++) { const k = M(new THREE.OctahedronGeometry(0.5 + i * 0.15), c, { emissive: c, emissiveIntensity: 0.35 }); k.scale.y = 2; k.position.set((i - 1) * 0.5, 0.9, (i % 2) * 0.3); k.rotation.z = (i - 1) * 0.3; g.add(k) } return g },
@@ -287,7 +300,12 @@ export function createWorld(canvas, opts) {
         things.push({ kind: 'building', id, obj: b, x: fx, z: fz, r: 0, name: BUILDINGS[id].name, emoji: BUILDINGS[id].emoji })
         keep.push([x, z, 5])
       })
-      if (st.season === 'winter' || st.season === 'xmas' || st.season === 'nye') { add(P.xmasTree(), 4, -5, 1.4); keep.push([4, -5, 2]) }
+      if (st.season === 'winter' || st.season === 'xmas' || st.season === 'nye') {
+        add(P.xmasTree(), 4, -5, 1.4); keep.push([4, -5, 2])
+        // a present from the creators under the tree
+        const gift = add(P.gift(opts.giftOpened?.()), 5.2, -3.7, 0.6); gift.rotation.y = -0.4
+        things.push({ kind: 'gift', obj: gift, x: 5.4, z: -2.6, r: 0, name: 'A present' })
+      }
       if (st.season === 'birthday') for (let i = 0; i < 6; i++) add(P.balloon(), -3 + i, -4, 0)
     } else {
       // a portal back home, and a welcome sign
@@ -515,6 +533,11 @@ export function createWorld(canvas, opts) {
       return
     }
     if (th.kind === 'secretChest') { th.obj.userData.opened = true; opts.onSecret?.({ kind: 'chest', id: th.id }); return }
+    if (th.kind === 'gift') {
+      const lid = th.obj.userData.lid
+      if (lid && lid.position.x === 0) { lid.position.set(0.9, 0.12, 0.4); lid.rotation.z = 0.5; const gl = th.obj.userData.glow; if (gl) { gl.visible = true; setTimeout(() => { gl.visible = false }, 1500) } }
+      opts.onUse?.(th); return
+    }
     if (th.kind === 'portal') {
       if (th.to !== 'home' && th.to !== 'secret' && !opts.getState().open[th.to]) { opts.onUse?.({ kind: 'locked', id: th.to }); return }
       go(th.to)

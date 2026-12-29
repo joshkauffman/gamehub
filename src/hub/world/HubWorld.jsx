@@ -9,7 +9,7 @@ import { createWorld } from './world3d.js'
 import { ISLANDS, islandById, sortGames, isOpen, islandOf, WORLD_KEY, blankWorld } from './islands.js'
 import { pkey } from '../profiles.js'
 import { SECRETS, SECRET_IDS, SECRET_COINS } from './secrets.js'
-import { earn } from '../coins.js'
+import { earn, loadWallet } from '../coins.js'
 import { activePixelPet, petSprite } from '../pixelPet.js'
 
 const POS_KEY = 'hub-world-pos'
@@ -35,6 +35,8 @@ export default function HubWorld(props) {
   const [failed, setFailed] = useState(false)
   const [search, setSearch] = useState(null) // the search box (null = closed)
   const [found, setFound] = useState(null) // a secret you just found
+  const [gift, setGift] = useState(false) // the present from the creators, just opened
+  const GIFT_KEY = 'creators-gift-100000'
   const byIsland = useMemo(() => sortGames(games, favorites, stats), [games, favorites, stats])
   const open = useMemo(() => Object.fromEntries(ISLANDS.map(i => [i.id, isOpen(i, tried, unlockAll)])), [tried, unlockAll])
   // the world reads these through a ref, so it doesn't have to be rebuilt
@@ -59,6 +61,7 @@ export default function HubWorld(props) {
         onTravel: (id) => { setFlying(islandById(id)); setNear(null) },
         onArrive: (id) => arrive(id),
         onSecret: (e) => secret(e),
+        giftOpened: () => !!loadWallet().earned[GIFT_KEY],
       })
     } catch (e) {
       console.warn('island world failed', e)
@@ -139,6 +142,7 @@ export default function HubWorld(props) {
     if (th.kind === 'game') play(th.game)
     else if (th.kind === 'building') p.onOpen(th.id)
     else if (th.kind === 'x') p.onOpen('map')
+    else if (th.kind === 'gift') { if (earn(GIFT_KEY, 100000)) setGift(true); else p.toast?.('🎁 You already opened your present from the creators. Enjoy the coins!') }
     else if (th.kind === 'locked') { const isl = islandById(th.id); p.toast?.(`🔒 ${isl.name} opens when you've tried ${isl.need} different games. You've tried ${p.tried}!`) }
   }
 
@@ -189,6 +193,14 @@ export default function HubWorld(props) {
       {near?.kind === 'secret' && <div className={styles.card}><span className={styles.cardEmoji}>🔍</span><div className={styles.cardBody}><b>{world.secrets?.[near.id] ? SECRETS[near.id].name : 'Something is hidden here…'}</b><p>{near.where}</p><div className={styles.cardRow}><button className={styles.play} onClick={() => W.current?.use()}>Go in <kbd>E</kbd></button></div></div></div>}
       {near?.kind === 'secretChest' && <div className={styles.card}><span className={styles.cardEmoji}>{world.secrets?.[near.id] ? '📭' : '🧰'}</span><div className={styles.cardBody}><b>{world.secrets?.[near.id] ? 'An empty treasure chest' : 'A treasure chest!'}</b><p>{world.secrets?.[near.id] ? `You already took ${near.treasure}.` : 'It looks like nobody has opened it in a very long time.'}</p><div className={styles.cardRow}><button className={styles.play} onClick={() => W.current?.use()}>{world.secrets?.[near.id] ? 'Look inside' : 'Open it'} <kbd>E</kbd></button></div></div></div>}
       {near?.kind === 'secretExit' && <div className={styles.card}><span className={styles.cardEmoji}>🚪</span><div className={styles.cardBody}><b>The way back out</b><div className={styles.cardRow}><button className={styles.play} onClick={() => W.current?.use()}>Go outside <kbd>E</kbd></button></div></div></div>}
+      {near?.kind === 'gift' && <div className={styles.card}><span className={styles.cardEmoji}>🎁</span><div className={styles.cardBody}><b>{loadWallet().earned[GIFT_KEY] ? 'Your opened present' : 'A present under the tree!'}</b><p>{loadWallet().earned[GIFT_KEY] ? 'You already opened it. Thanks for playing GameHub!' : 'The tag says: "To you, from the creators of GameHub." 🎄'}</p><div className={styles.cardRow}><button className={styles.play} onClick={() => W.current?.use()}>Open it <kbd>E</kbd></button></div></div></div>}
+      {gift && <div className={styles.menuWrap} onClick={() => setGift(false)}><div className={styles.menu} onClick={e => e.stopPropagation()}>
+        <h2>🎁 A gift from the creators!</h2>
+        <p style={{ fontSize: 40, margin: '6px 0' }}>🪙🎉🪙</p>
+        <p><b>100,000 GameHub coins!</b></p>
+        <p>Thank you for playing GameHub. Happy holidays from the creators! 🎄</p>
+        <button className={styles.play} onClick={() => setGift(false)}>Thank you!</button>
+      </div></div>}
       {found && <div className={styles.menuWrap} onClick={() => setFound(null)}><div className={styles.menu} onClick={e => e.stopPropagation()}>
         <h2>{found.S.emoji} You found a secret!</h2>
         <p><b>{found.S.name}</b></p>
