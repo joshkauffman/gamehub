@@ -76,6 +76,13 @@ export const DECOR = {
   bookshelf: { name: 'Bookshelf', emoji: '📚', cost: 150, w: 1.2, d: 0.4, score: 1, lvl: 1, home: true },
   pooltable: { name: 'Pool table', emoji: '🎱', cost: 600, w: 2.4, d: 1.4, score: 3, lvl: 1, home: true },
   bathtub: { name: 'Bathtub', emoji: '🛁', cost: 400, w: 1.7, d: 0.8, score: 0, lvl: 1, home: true },
+  bunkbed: { name: 'Bunk bed', emoji: '🛏️', cost: 400, w: 1.1, d: 2.1, score: 0, lvl: 1, home: true },
+  beanbag: { name: 'Beanbag', emoji: '🫘', cost: 80, w: 0.9, d: 0.9, score: 0, lvl: 1, home: true },
+  nightstand: { name: 'Nightstand lamp', emoji: '🛋️', cost: 90, w: 0.5, d: 0.45, score: 0, lvl: 1, home: true },
+  toybox: { name: 'Toy box', emoji: '🧸', cost: 120, w: 0.9, d: 0.55, score: 0, lvl: 1, home: true },
+  wardrobe: { name: 'Wardrobe', emoji: '🚪', cost: 250, w: 1.2, d: 0.6, score: 0, lvl: 1, home: true },
+  poster: { name: 'Poster', emoji: '🖼️', cost: 40, w: 0.8, d: 0.3, score: 0, lvl: 1, home: true },
+  plushies: { name: 'Plushie pile', emoji: '🧸', cost: 100, w: 0.8, d: 0.7, score: 0, lvl: 1, home: true },
   gamingpc: { name: 'Gaming computer', emoji: '🖥️', cost: 700, w: 1.2, d: 1.2, score: 1, lvl: 1, home: true },
 }
 export const WALLS = [
@@ -156,5 +163,26 @@ export const UPGRADES = {
   parking: { name: 'Parking spots', emoji: '🅿️', cost: 1200, lvl: 2, does: 'Street parking out front, so lots more customers drive in.' },
   bike: { name: 'Delivery bike', emoji: '🛵', cost: 400, lvl: 2, does: 'Online orders! Hire a delivery rider (in Staff) to bring them to people.' },
   garden: { name: 'Rooftop garden', emoji: '🌻', cost: 2500, lvl: 4, does: 'Grow apples, flowers and plants on the roof, then sell them. Take the elevator up.' },
+  pool: { name: 'Rooftop pool', emoji: '🏊', cost: 3000, lvl: 5, needs: 'garden', does: 'A swimming pool on the roof, with lounge chairs and an umbrella. Walk in to swim!' },
 }
 export const SHOP2 = { cost: 5000, lvl: 5, types: { bakery: { name: 'Bakery', emoji: '🧁', color: '#ff9ab8' }, toys: { name: 'Toy Store', emoji: '🧸', color: '#ffd23f' }, pets: { name: 'Pet Shop', emoji: '🐾', color: '#5aff6a' }, cafe: { name: 'Café', emoji: '☕', color: '#f2d8a0' } }, upCost: (l) => 2000 * l, income: (l) => 120 * l + 40 }
+
+// Part 3: home life and surprises
+export const PET_TYPES = { dog: { name: 'Dog', emoji: '🐶', item: 'puppy', cost: 200 }, cat: { name: 'Cat', emoji: '🐱', item: 'kitten', cost: 200 } }
+export const MY_CARS = [
+  { model: 'hatch', name: 'Little hatchback', cost: 2000 }, { model: 'gt', name: 'Sports car', cost: 4500 }, { model: 'muscle', name: 'Muscle car', cost: 6000 },
+  { model: 'truck', name: 'Pickup truck', cost: 7000 }, { model: 'super', name: 'Supercar', cost: 10000 }, { model: 'hyper', name: 'Hypercar', cost: 15000 },
+]
+export const CAR_PAINTS = [0xd8202a, 0x2a5ad8, 0xffd23f, 0x2a2a30, 0xf4f4f4, 0x3aa84a, 0xff6ab8, 0xff8a2a]
+export const BLANKETS = [0x3a6ab8, 0xd8202a, 0xff9ab8, 0x3aa84a, 0x8a5ad8, 0xffd23f, 0x2a2a30, 0x3ad8d8]
+export const POSTERS = ['🚀', '🦖', '🐉', '⚽', '🎮', '🦄', '🏎️', '🌈', '👾', '🦈']
+export const COOK = {
+  pancakes: { name: 'Pancakes', emoji: '🥞', steps: ['🥚 Crack the eggs', '🌾 Add flour', '🥛 Pour in milk', '🥄 Stir it up', '🍳 Fry and flip'] },
+  spaghetti: { name: 'Spaghetti', emoji: '🍝', steps: ['💧 Boil water', '🍝 Add the pasta', '🍅 Make the sauce', '🧀 Sprinkle cheese'] },
+  pizza: { name: 'Pizza', emoji: '🍕', steps: ['🫓 Roll the dough', '🍅 Spread the sauce', '🧀 Add cheese', '🍄 Add toppings', '🔥 Bake it'] },
+  cookies: { name: 'Cookies', emoji: '🍪', steps: ['🧈 Mix butter and sugar', '🥚 Add an egg', '🌾 Add flour', '🍫 Add chocolate chips', '🔥 Bake them'] },
+  tacos: { name: 'Tacos', emoji: '🌮', steps: ['🥩 Cook the meat', '🌮 Warm the shells', '🥬 Add lettuce', '🧀 Add cheese', '🍅 Add salsa'] },
+}
+export const FAMOUS = [{ name: 'Starla Nova', what: 'pop star' }, { name: 'Max Blaze', what: 'movie star' }, { name: 'DJ Sparkle', what: 'DJ' }, { name: 'Captain Comet', what: 'astronaut' }, { name: 'Pixel Pete', what: 'famous streamer' }, { name: 'Coach Thunder', what: 'soccer champion' }]
+export const HOLIDAYS = { valentine: { name: "Valentine's Day", emoji: '💖', wants: ['flowers', 'candy', 'teddy', 'necklace', 'ring'] }, halloween: { name: 'Halloween', emoji: '🎃', wants: ['candy', 'chips', 'soda', 'cupcake'] }, winter: { name: 'Winter Holiday', emoji: '🎄', wants: ['teddy', 'dino', 'toycar', 'console', 'game', 'robot', 'yoyo'] } }
+export const WEATHER = { sun: { name: 'Sunny', emoji: '☀️' }, cloud: { name: 'Cloudy', emoji: '⛅' }, rain: { name: 'Rainy', emoji: '🌧️' }, snow: { name: 'Snowy', emoji: '❄️' } }

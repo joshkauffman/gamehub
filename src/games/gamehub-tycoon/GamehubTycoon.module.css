@@ -130,3 +130,9 @@ kbd { font: 800 12px 'Nunito', sans-serif; background: #fff; border: 1px solid #
 .coneShape { width: 0; height: 0; border-left: 34px solid transparent; border-right: 34px solid transparent; border-top: 80px solid #d8a85a; }
 .cupShape { width: 76px; height: 44px; background: #ff9ab8; border-radius: 0 0 22px 22px; }
 .noCone { height: 40px; }
+
+.dayBanner { position: absolute; left: 50%; top: 52px; transform: translateX(-50%); background: #fbf5eaE6; padding: 5px 14px; border-radius: 999px; font-weight: 800; font-size: 14px; box-shadow: 0 3px 10px #0004; pointer-events: none; white-space: nowrap; }
+.powerOut { position: absolute; left: 50%; top: 90px; transform: translateX(-50%); background: #c8452f; color: #fff; padding: 8px 16px; border-radius: 12px; font-weight: 900; pointer-events: none; animation: pop .6s ease-in-out infinite alternate; white-space: nowrap; }
+.buff { position: absolute; right: 12px; top: 140px; background: #ffe9a8; padding: 6px 12px; border-radius: 12px; font-weight: 800; font-size: 13px; pointer-events: none; }
+.swimTint { position: absolute; inset: 0; background: linear-gradient(180deg, #3ab8ff22, #1a6ab855); pointer-events: none; }
+.darkTint { position: absolute; inset: 0; background: #0008; pointer-events: none; }

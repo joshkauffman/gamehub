@@ -11,6 +11,8 @@ const box = (w, h, d, m) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, 
 const at = (o, x, y, z) => { o.position.set(x, y, z); return o }
 function cv(w, h, fn) { const c = document.createElement('canvas'); c.width = w; c.height = h; fn(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t }
 const rep = (t, x, y) => { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(x, y); return t }
+// bedroom choices (set by the game from your save)
+export const LOOK = { blanket: 0x3a6ab8, poster: '🚀' }
 let seed = 7; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647 }
 
 // ── textures for floors and walls ──
@@ -418,6 +420,14 @@ export function buildShop(save) {
   }
   spots.FH = FH
   // ── Part 2 upgrades ──
+  // the breaker box on the back wall (for when the power goes out)
+  { const bx = new THREE.Group(); bx.position.set(W / 2 - 0.6, 0, D - 0.06); bx.rotation.y = Math.PI; g.add(bx)
+    bx.add(at(box(0.5, 0.7, 0.12, std(0x8a8e96, { metalness: 0.6, roughness: 0.4 })), 0, 1.5, 0))
+    const lev = box(0.06, 0.2, 0.06, std(0xd8202a)); lev.position.set(0, 1.5, 0.08); bx.add(lev)
+    const t = cv(128, 48, (c) => { c.fillStyle = '#f2b636'; c.fillRect(0, 0, 128, 48); c.fillStyle = '#000'; c.font = 'bold 26px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('⚡ POWER', 64, 26) })
+    const lb = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.16), new THREE.MeshStandardMaterial({ map: t })); lb.position.set(0, 1.95, 0.065); bx.add(lb)
+    bx.traverse(o => { if (o.isMesh) o.userData.act = 'breaker' })
+    hits.breakerLever = lev }
   const ex = {}
   if (save.drive) {
     // a little window by the counter that cars pull up to
@@ -441,6 +451,20 @@ export function buildShop(save) {
   if (save.bike) {
     const b = makeBike(); b.position.set(-6.5, 0, -1.0); b.rotation.y = Math.PI / 2; g.add(b); b.traverse(o => { o.userData.act = 'bike' }); ex.bike = b
   }
+  if (save.garden && save.pool) {
+    // the rooftop pool
+    const y = 3 * FH, x0 = 5.4, x1 = 9.5, z0 = 0.9, z1 = D - 0.9, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, pw = x1 - x0, pd = z1 - z0
+    const tile = cv(128, 128, (c) => { c.fillStyle = '#4ab8e8'; c.fillRect(0, 0, 128, 128); c.strokeStyle = 'rgba(255,255,255,.35)'; c.lineWidth = 3; for (let k = 0; k <= 4; k++) { c.beginPath(); c.moveTo(k * 32, 0); c.lineTo(k * 32, 128); c.stroke(); c.beginPath(); c.moveTo(0, k * 32); c.lineTo(128, k * 32); c.stroke() } })
+    tile.wrapS = tile.wrapT = THREE.RepeatWrapping; tile.repeat.set(pw, pd)
+    const bottom = new THREE.Mesh(new THREE.PlaneGeometry(pw, pd), new THREE.MeshStandardMaterial({ map: tile, roughness: 0.3 })); bottom.rotation.x = -Math.PI / 2; bottom.position.set(cx, y + 0.03, cz); g.add(bottom)
+    const water = new THREE.Mesh(new THREE.PlaneGeometry(pw, pd), new THREE.MeshStandardMaterial({ color: 0x3ab8ff, roughness: 0.05, metalness: 0.2, transparent: true, opacity: 0.55, depthWrite: false })); water.rotation.x = -Math.PI / 2; water.position.set(cx, y + 0.42, cz); water.userData.glass = true; g.add(water); ex.water = water
+    const cope = std(0xf4f0e8, { roughness: 0.5 })
+    for (const [w2, d2, x, z] of [[pw + 0.3, 0.15, cx, z0], [pw + 0.3, 0.15, cx, z1], [0.15, pd, x0, cz], [0.15, pd, x1, cz]]) g.add(at(box(w2, 0.45, d2, cope), x, y + 0.22, z))
+    for (const sx of [-0.15, 0.15]) g.add(at(new THREE.Mesh(new THREE.TorusGeometry(0.15, 0.02, 6, 12, Math.PI), std(0xd8dce4, { metalness: 0.9 })), x0 + 0.2, y + 0.6, z0 + 0.6 + sx))
+    for (const z of [z0 + 1.2, z0 + 2.6]) { const ch = new THREE.Group(); ch.position.set(x0 - 1.0, y, z); g.add(ch); ch.add(at(box(0.6, 0.08, 1.6, std(0xffffff, { roughness: 0.6 })), 0, 0.35, 0)); const back = box(0.6, 0.08, 0.7, std(0xffffff, { roughness: 0.6 })); back.position.set(0, 0.6, -0.7); back.rotation.x = 0.8; ch.add(back); ch.add(at(box(0.56, 0.06, 1.5, std(0x3ab8d8, { roughness: 1 })), 0, 0.42, 0.05)) }
+    const um = new THREE.Group(); um.position.set(x0 - 1.0, y, z0 + 1.9); g.add(um); um.add(at(new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 2.2), std(0xf4f0e8)), 0, 1.1, 0)); um.add(at(new THREE.Mesh(new THREE.ConeGeometry(1.2, 0.4, 8, 1, true), std(0xff6a4a, { side: THREE.DoubleSide, roughness: 0.8 })), 0, 2.2, 0))
+    ex.pool = { x0, x1, z0, z1, y }
+  }
   if (save.garden) {
     // the rooftop garden: a deck, railings, planter boxes, a bench and string lights
     const y = 3 * FH
@@ -453,7 +477,7 @@ export function buildShop(save) {
     const cand = []
     for (const z of [D * 0.32, D * 0.68]) for (const x of [-6, -3, 0, 3, 6]) cand.push([x, z])
     const el = save.elev
-    ex.plots = cand.filter(([x, z]) => !el || Math.abs(x - el.x) > 2 || Math.abs(z - el.z) > 1.8).slice(0, 6).map(([x, z], k) => {
+    ex.plots = cand.filter(([x, z]) => (!el || Math.abs(x - el.x) > 2 || Math.abs(z - el.z) > 1.8) && !(save.pool && x > 4.5)).slice(0, 6).map(([x, z], k) => {
       const pb = new THREE.Group(); pb.position.set(x, y, z); g.add(pb)
       pb.add(at(box(2.0, 0.5, 1.0, std(0x8a5a32, { roughness: 0.8 })), 0, 0.25, 0))
       const soil = box(1.84, 0.05, 0.84, std(0x4a3020, { roughness: 1 })); soil.position.y = 0.48; pb.add(soil)
@@ -589,7 +613,7 @@ const HOME_MAKERS = {
   bed(g) {
     const wood = std(0x8a5a32, { roughness: 0.6 })
     g.add(at(box(1.6, 0.35, 2.2, wood), 0, 0.18, 0)); g.add(at(box(1.5, 0.22, 2.05, std(0xf4f0e8, { roughness: 1 })), 0, 0.46, 0.03))
-    g.add(at(box(1.52, 0.1, 1.35, std(0x3a6ab8, { roughness: 1 })), 0, 0.6, 0.38)); g.add(at(box(1.6, 1.0, 0.08, wood), 0, 0.55, -1.08))
+    g.add(at(box(1.52, 0.1, 1.35, std(LOOK.blanket, { roughness: 1 })), 0, 0.6, 0.38)); g.add(at(box(1.6, 1.0, 0.08, wood), 0, 0.55, -1.08))
     for (const x of [-0.38, 0.38]) g.add(at(box(0.6, 0.14, 0.38, std(0xffffff, { roughness: 1 })), x, 0.64, -0.78))
   },
   couch(g) {
@@ -736,4 +760,43 @@ HOME_MAKERS.checkout = (g) => {
   g.add(at(box(0.05, 1.3, 0.05, std(0xb8b8c0, { metalness: 0.8 })), -1.05, 1.6, -0.3))
   const t = cv(128, 128, (c) => { c.fillStyle = '#2f7a52'; c.fillRect(0, 0, 128, 128); c.fillStyle = '#fff'; c.font = '74px serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('🧾', 64, 70) })
   const lt = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.4, 0.06), new THREE.MeshStandardMaterial({ map: t, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 0.4 })); lt.position.set(-1.05, 2.35, -0.3); g.add(lt)
+}
+
+// ── more home stuff for your bedroom ──
+HOME_MAKERS.beanbag = (g) => { const m = new THREE.Mesh(new THREE.SphereGeometry(0.45, 16, 12), std(0xff6ab8, { roughness: 1 })); m.scale.set(1, 0.6, 1); m.position.y = 0.27; g.add(m) }
+HOME_MAKERS.nightstand = (g) => { const w = std(0x8a5a32, { roughness: 0.6 }); g.add(at(box(0.5, 0.55, 0.45, w), 0, 0.28, 0)); g.add(at(box(0.12, 0.03, 0.03, std(0xd8b04a, { metalness: 0.9 })), 0, 0.4, 0.23)); g.add(at(new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 0.25, 12), std(0xf4f0e8)), 0, 0.68, 0)); g.add(at(new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.16, 0.18, 14, 1, true), new THREE.MeshStandardMaterial({ color: 0xfff0d0, emissive: 0xffc870, emissiveIntensity: 0.6, side: THREE.DoubleSide })), 0, 0.88, 0)) }
+HOME_MAKERS.toybox = (g) => { g.add(at(box(0.9, 0.5, 0.55, std(0x3a8ad8, { roughness: 0.6 })), 0, 0.25, 0)); g.add(at(box(0.92, 0.06, 0.57, std(0xffd23f)), 0, 0.53, 0)); for (let k = 0; k < 4; k++) g.add(at(new THREE.Mesh(new THREE.SphereGeometry(0.08, 10, 8), std([0xff4a4a, 0x5aff6a, 0xff8a2a, 0xb84aff][k])), -0.3 + k * 0.2, 0.62, 0)) }
+HOME_MAKERS.wardrobe = (g) => { const w = std(0xe8e0d0, { roughness: 0.5 }); g.add(at(box(1.2, 2.0, 0.6, w), 0, 1.0, 0)); g.add(at(box(0.01, 1.9, 0.02, std(0x8a8a90)), 0, 1.0, 0.3)); for (const x of [-0.08, 0.08]) g.add(at(box(0.03, 0.2, 0.04, std(0xd8b04a, { metalness: 0.9 })), x, 1.1, 0.32)) }
+HOME_MAKERS.poster = (g) => {
+  g.add(at(box(0.05, 1.4, 0.05, std(0x2a2a30)), 0, 0.7, -0.05))
+  const t = cv(256, 320, (c) => { const gr = c.createLinearGradient(0, 0, 0, 320); gr.addColorStop(0, '#2a2a7a'); gr.addColorStop(1, '#ff6ab8'); c.fillStyle = gr; c.fillRect(0, 0, 256, 320); c.font = '170px serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(LOOK.poster, 128, 160); c.strokeStyle = '#fff'; c.lineWidth = 10; c.strokeRect(5, 5, 246, 310) })
+  const m = new THREE.Mesh(new THREE.BoxGeometry(0.8, 1.0, 0.03), [std(0xffffff), std(0xffffff), std(0xffffff), std(0xffffff), new THREE.MeshStandardMaterial({ map: t, roughness: 0.6 }), std(0xffffff)]); m.position.set(0, 1.55, 0); g.add(m)
+}
+HOME_MAKERS.plushies = (g) => { [[0xa8703a, 0, 0], [0xff9ab8, 0.25, 0.1], [0xf4f4f4, -0.22, 0.12], [0x5ab83a, 0.05, 0.25]].forEach(([c, x, z], k) => { const b = new THREE.Mesh(new THREE.SphereGeometry(0.15 + (k === 0 ? 0.05 : 0), 12, 10), std(c, { roughness: 1 })); b.position.set(x, 0.15 + (k === 0 ? 0.05 : 0), z); g.add(b); const h = new THREE.Mesh(new THREE.SphereGeometry(0.1, 10, 8), std(c, { roughness: 1 })); h.position.set(x, 0.38 + (k === 0 ? 0.08 : 0), z); g.add(h) }) }
+HOME_MAKERS.bunkbed = (g) => { const w = std(0x8a5a32, { roughness: 0.6 }); for (const y of [0, 1.1]) { g.add(at(box(1.0, 0.15, 2.0, w), 0, 0.3 + y, 0)); g.add(at(box(0.92, 0.15, 1.85, std(0xf4f0e8, { roughness: 1 })), 0, 0.45 + y, 0)); g.add(at(box(0.92, 0.06, 1.2, std(LOOK.blanket, { roughness: 1 })), 0, 0.55 + y, 0.3)) } for (const [x, z] of [[-0.48, -0.98], [0.48, -0.98], [-0.48, 0.98], [0.48, 0.98]]) g.add(at(box(0.08, 2.0, 0.08, w), x, 1.0, z)); for (let k = 0; k < 4; k++) g.add(at(box(0.06, 0.04, 0.4, w), 0.52, 0.5 + k * 0.3, 0.7)) }
+// holiday decorations out front
+export function makeHolidayProps(type, W) {
+  const g = new THREE.Group()
+  if (type === 'halloween') {
+    for (const x of [-1.4, 1.4, -3, 3.2]) { const p = new THREE.Mesh(new THREE.SphereGeometry(0.28, 14, 10), new THREE.MeshStandardMaterial({ color: 0xff7a1a, roughness: 0.6, emissive: 0x401800 })); p.scale.y = 0.8; p.position.set(x, 0.22, -0.6); g.add(p); const face = new THREE.Mesh(new THREE.CircleGeometry(0.1, 3), new THREE.MeshBasicMaterial({ color: 0xffe08a })); face.position.set(x, 0.25, -0.88); face.rotation.y = Math.PI; g.add(face); const st = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.1), std(0x3a6a2a)); st.position.set(x, 0.46, -0.6); g.add(st) }
+    for (let k = 0; k < 10; k++) { const b = new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 6), new THREE.MeshBasicMaterial({ color: k % 2 ? 0xff7a1a : 0xa84aff })); b.position.set(-W / 2 + 0.5 + k * (W - 1) / 9, 3.05 - Math.sin(k / 9 * Math.PI) * 0.3, -0.35); g.add(b) }
+  } else if (type === 'winter') {
+    for (let k = 0; k < 16; k++) { const b = new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 6), new THREE.MeshBasicMaterial({ color: [0xff3a3a, 0x3aff6a, 0xffd23f, 0x3ad8ff][k % 4] })); b.position.set(-W / 2 + 0.5 + k * (W - 1) / 15, 3.05 - Math.sin(k / 15 * Math.PI) * 0.35, -0.35); g.add(b) }
+    for (const x of [-2.2, 2.2]) { const t = new THREE.Mesh(new THREE.ConeGeometry(0.45, 1.4, 10), std(0x2a7a3a, { roughness: 0.8 })); t.position.set(x, 0.7, -0.7); g.add(t); const st = new THREE.Mesh(new THREE.OctahedronGeometry(0.12), new THREE.MeshBasicMaterial({ color: 0xffe14a })); st.position.set(x, 1.5, -0.7); g.add(st) }
+    const wr = new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.08, 8, 20), std(0x2a7a3a, { roughness: 0.8 })); wr.position.set(0, 2.4, -0.2); g.add(wr); const bow = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.1, 0.05), std(0xd8202a)); bow.position.set(0, 2.15, -0.25); g.add(bow)
+  } else if (type === 'valentine') {
+    for (const x of [-2.8, -1.4, 1.4, 2.8]) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: cv(64, 64, (c) => { c.font = '52px serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('💖', 32, 36) }) })); sp.position.set(x, 2.2, -0.15); sp.scale.setScalar(0.6); g.add(sp) }
+    for (let k = 0; k < 10; k++) { const b = new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 6), new THREE.MeshBasicMaterial({ color: k % 2 ? 0xff4a8a : 0xffffff })); b.position.set(-W / 2 + 0.5 + k * (W - 1) / 9, 3.05 - Math.sin(k / 9 * Math.PI) * 0.3, -0.35); g.add(b) }
+  } else if (type === 'sale') {
+    const t = cv(512, 160, (c) => { c.fillStyle = '#d8202a'; c.fillRect(0, 0, 512, 160); c.fillStyle = '#ffe14a'; c.font = 'bold 86px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('BIG SALE!', 256, 84) })
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 0.7), new THREE.MeshStandardMaterial({ map: t, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 0.4, side: THREE.DoubleSide })); m.position.set(-W / 4 - 0.4, 2.3, -0.05); g.add(m); const m2 = m.clone(); m2.position.x = W / 4 + 0.4; g.add(m2)
+  }
+  return g
+}
+// a birthday cake
+export function makeCake() {
+  const g = new THREE.Group()
+  g.add(at(new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.16, 20), std(0xfff4e8, { roughness: 0.6 })), 0, 0.08, 0)); g.add(at(new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.12, 20), std(0xff9ab8, { roughness: 0.6 })), 0, 0.22, 0))
+  for (let k = 0; k < 5; k++) { const a = k * 1.256; g.add(at(new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.08), std([0xff4a4a, 0x3ad8ff, 0xffd23f, 0x5aff6a, 0xb84aff][k])), Math.cos(a) * 0.1, 0.32, Math.sin(a) * 0.1)); g.add(at(new THREE.Mesh(new THREE.SphereGeometry(0.012, 6, 4), new THREE.MeshBasicMaterial({ color: 0xffd23f })), Math.cos(a) * 0.1, 0.37, Math.sin(a) * 0.1)) }
+  return g
 }

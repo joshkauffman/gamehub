@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import styles from './GamehubTycoon.module.css'
 import { createGame, unlocked, priceOf } from './game.js'
-import { PRODUCTS, PROD, FURNITURE, DECOR, WALLS, FLOORS, SIGN_COLORS, SIZES, STAFF, UPPER, FLOOR_TYPES, RECIPES, SEEDS, FLAVORS, CONES, UPGRADES, SHOP2, GOAL, RAISE, MAX_RAISES, TITLES, WHERE, ROBOT, TRAIN_COST, UNIFORMS, WOTM_DAYS, wageOf, newSave, money } from './data.js'
+import { PRODUCTS, PROD, FURNITURE, DECOR, WALLS, FLOORS, SIGN_COLORS, SIZES, STAFF, UPPER, FLOOR_TYPES, RECIPES, SEEDS, FLAVORS, CONES, UPGRADES, SHOP2, PET_TYPES, MY_CARS, CAR_PAINTS, BLANKETS, POSTERS, COOK, HOLIDAYS, WEATHER, GOAL, RAISE, MAX_RAISES, TITLES, WHERE, ROBOT, TRAIN_COST, UNIFORMS, WOTM_DAYS, wageOf, newSave, money } from './data.js'
 import { audio, sfx, setMuted } from './sound.js'
 import { pkey } from '../../hub/profiles.js'
 import { earn } from '../../hub/coins.js'
@@ -104,8 +104,14 @@ function Play({ save, onExit }) {
           <div className={styles.rep} title="Reputation: happy customers make it go up">{[1, 2, 3, 4, 5].map(k => <span key={k} className={h.rep >= k - 0.25 ? styles.starOn : ''}>★</span>)}</div>
           <button className={styles.phoneBtn} onClick={() => open('phone')}>📱 Phone <kbd>Tab</kbd></button>
         </div>
-        {!busy && <div className={`${styles.cross} ${h.crosshair ? styles.crossOn : ''}`} />}
-        {!busy && h.prompt && <div className={styles.prompt}>{h.prompt}</div>}
+        {h.ev && <div className={styles.dayBanner}>{WEATHER[h.ev.weather]?.emoji} {WEATHER[h.ev.weather]?.name}{h.ev.holiday ? ` · ${HOLIDAYS[h.ev.holiday].emoji} ${HOLIDAYS[h.ev.holiday].name}` : ''}{h.ev.sale ? ' · 🛍️ BIG SALE DAY' : ''}{h.party ? ' · 🎂 Birthday party!' : ''}{h.friends ? ' · 🧑‍🤝‍🧑 Friends over' : ''}</div>}
+        {!h.power && <div className={styles.powerOut}>⚡ POWER OUT! Flip the breaker box on the back wall</div>}
+        {h.buff > 0 && <div className={styles.buff}>😋 Full belly: super speedy for {h.buff}s</div>}
+        {h.driving !== null && h.driving !== undefined && <div className={styles.buildBar}>🚗 {h.driving} km/h · <kbd>W</kbd><kbd>S</kbd> drive · <kbd>A</kbd><kbd>D</kbd> steer · <kbd>H</kbd> honk · <kbd>E</kbd> get out</div>}
+        {h.swim && <div className={styles.swimTint} />}
+        {!h.power && h.floor === 0 && <div className={styles.darkTint} />}
+        {!busy && h.driving == null && <div className={`${styles.cross} ${h.crosshair ? styles.crossOn : ''}`} />}
+        {!busy && h.driving == null && h.prompt && <div className={styles.prompt}>{h.prompt}</div>}
         {h.carry && !busy && <div className={styles.carry}>📦 Carrying {PROD[h.carry.p].emoji} {PROD[h.carry.p].name} × {h.carry.n} · <kbd>G</kbd> put down</div>}
         {h.build && !busy && <div className={styles.buildBar}>{h.build.mode === 'place' ? <>🛠️ {h.build.moving ? 'Moving' : 'Placing'} {(FURNITURE[h.build.type] || DECOR[h.build.type]).name} · {h.build.ok ? '✅ click to put it here' : '❌ not here'} · <kbd>R</kbd> turn · <kbd>Esc</kbd> cancel</> : h.build.mode === 'move' ? <>✋ Look at something in your shop and click to move it · <kbd>Esc</kbd> cancel</> : <>💲 Look at something and click to sell it for half price · <kbd>Esc</kbd> cancel</>}</div>}
         {h.tut < TUT.length && !busy && <div className={styles.tut}><b>To do</b>{TUT[h.tut]}</div>}
@@ -119,6 +125,7 @@ function Play({ save, onExit }) {
       {panel === 'elevator' && <Elevator S={S} game={game} close={close} />}
       {panel === 'oven' && <Oven S={S} game={game} close={close} id={panelArg?.id} />}
       {panel === 'scoop' && <Scoop game={game} close={close} />}
+      {panel === 'cook' && <Cook game={game} close={close} />}
       {panel === 'garden' && <Garden S={S} game={game} close={close} plot={panelArg?.plot} />}
       {panel === 'computer' && <Computer S={S} game={game} close={close} />}
       {panel === 'phone' && <Phone S={S} game={game} close={close} hud={h} onExit={onExit} openReport={() => { setPanel(null); setReport({ today: { ...S.today }, rent: game.current.rent(), wages: game.current.wages(), day: S.day, early: true }) }} />}
@@ -216,7 +223,7 @@ function Phone({ S, game, close, hud, onExit, openReport }) {
   return (
     <div className={styles.wrap}><div className={`${styles.panel} ${styles.phone}`}>
       <div className={styles.panelHead}><h2>📱 {S.shop}</h2><button className={styles.x} onClick={close}>✕</button></div>
-      <div className={styles.tabs}>{[['build', '🛠️ Build'], ['staff', '🧑‍🤝‍🧑 Staff'], ['look', '🎨 Look'], ['grow', '📐 Upgrades'], ['order', '🛒 Order'], ['more', '⚙️ More']].map(([k, l]) => <button key={k} className={tab === k ? styles.on : ''} onClick={() => setTab(k)}>{l}</button>)}</div>
+      <div className={styles.tabs}>{[['build', '🛠️ Build'], ['staff', '🧑‍🤝‍🧑 Staff'], ['home', '🏠 Home'], ['look', '🎨 Look'], ['grow', '📐 Upgrades'], ['order', '🛒 Order'], ['more', '⚙️ More']].map(([k, l]) => <button key={k} className={tab === k ? styles.on : ''} onClick={() => setTab(k)}>{l}</button>)}</div>
       {UNLOCK_ALL && <p className={styles.dev}>🔓 Everything here is free on localhost</p>}
       {tab === 'build' && <>
         <h3>Shelves and storage <small>(📦 the stock shelf holds anything, but customers don't shop from it)</small></h3>
@@ -231,6 +238,7 @@ function Phone({ S, game, close, hud, onExit, openReport }) {
         <div className={styles.row2}><button className={styles.ghost} onClick={() => { game.current.startBuild({ mode: 'move' }); close() }}>✋ Move something</button><button className={styles.ghost} onClick={() => { game.current.startBuild({ mode: 'sell' }); close() }}>💲 Sell something</button></div>
       </>}
       {tab === 'staff' && <Staff S={S} game={game} />}
+      {tab === 'home' && <Home S={S} game={game} close={close} />}
       {tab === 'look' && <>
         {(S.upper || []).length > 0 && <div className={styles.tabs}>{[0, ...S.upper.map((_, k) => k + 1)].map(k => <button key={k} className={lookLv === k ? styles.on : ''} onClick={() => setLookLv(k)}>{k ? `${FLOOR_TYPES[S.upper[k - 1].type].emoji} Floor ${k + 1}` : '🏪 Shop'}</button>)}</div>}
         <h3>Wall paint</h3>
@@ -408,6 +416,57 @@ function Garden({ S, game, close, plot }) {
       <div className={styles.list}>{SEEDS.map((Sd, k) => <button key={Sd.p} className={styles.elevBtn} onClick={() => { const r = game.current.plant(plot, k); if (r.ok) close(); else setMsg(r.why) }}><b>{PROD[Sd.p].emoji}</b>{PROD[Sd.p].name} · makes {Sd.n} · {priceOf(Sd.cost) ? money(Sd.cost) : 'free'} · {Sd.time}s</button>)}</div>
       {msg && <p className={styles.warn}>{msg}</p>}
       <p className={styles.small}>You have {money(S.money)}.</p>
+    </div></div>
+  )
+}
+
+// ── home life: pets, bedroom, your car, friends, parties ──
+function Home({ S, game, close }) {
+  const [, f] = useState(0)
+  const [msg, setMsg] = useState('')
+  const [petName, setPetName] = useState('')
+  const [paint, setPaint] = useState(S.car?.color ?? CAR_PAINTS[0])
+  const r = (x, good) => { setMsg(x.ok ? good || '' : x.why); f(n => n + 1) }
+  const hasHome = (S.upper || []).some(u => u.type === 'home')
+  return (<>
+    <h3>🐾 Pets <small>(they follow you everywhere, and customers love them)</small></h3>
+    {(S.pets || []).length > 0 && <div className={styles.list}>{S.pets.map(p => <div key={p.id} className={styles.row}><span className={styles.em}>{PET_TYPES[p.type].emoji}</span><div className={styles.grow}><b>{p.name}</b><small>Your {PET_TYPES[p.type].name.toLowerCase()} · look at them and press E for a pat</small></div></div>)}</div>}
+    {(S.pets || []).length < 2 && <div className={styles.row2}><input id="ty-pet" className={styles.input} maxLength={12} placeholder="Pet's name" value={petName} onChange={e => setPetName(e.target.value)} />{Object.entries(PET_TYPES).map(([k, T]) => <button key={k} onClick={() => { r(game.current.adopt(k, petName), `${T.emoji} Welcome home!`); setPetName('') }}>{T.emoji} Adopt a {T.name.toLowerCase()} {priceOf(T.cost) ? `(${money(T.cost)})` : ''}</button>)}</div>}
+    <h3>🛏️ Your bedroom</h3>
+    <p className={styles.small}>Blanket color (for every bed):</p>
+    <div className={styles.swatches}>{BLANKETS.map(c => <button key={c} className={(S.blanket ?? BLANKETS[0]) === c ? styles.on : ''} onClick={() => { game.current.setBlanket(c); f(n => n + 1) }}><i style={{ background: '#' + c.toString(16).padStart(6, '0') }} /></button>)}</div>
+    <p className={styles.small}>Poster picture (buy posters in 🛠️ Build → Home stuff):</p>
+    <div className={styles.swatches}>{POSTERS.map(e => <button key={e} className={(S.poster || '🚀') === e ? styles.on : ''} onClick={() => { game.current.setPoster(e); f(n => n + 1) }}><span style={{ fontSize: 26 }}>{e}</span></button>)}</div>
+    <p className={styles.small}>Want more? Build → 🏠 Home stuff has bunk beds, beanbags, a toy box, a wardrobe, plushies and more.</p>
+    <h3>🚗 Your car</h3>
+    {S.car && <p className={styles.small}>Your {MY_CARS.find(m => m.model === S.car.model)?.name.toLowerCase()} is parked on the street. Walk up and press E to drive!</p>}
+    <div className={styles.swatches}>{CAR_PAINTS.map(c => <button key={c} className={paint === c ? styles.on : ''} onClick={() => { setPaint(c); if (S.car) { game.current.paintCar(c); f(n => n + 1) } }}><i style={{ background: '#' + c.toString(16).padStart(6, '0') }} /></button>)}</div>
+    <div className={styles.cards}>{MY_CARS.map(M => <button key={M.model} className={`${styles.card} ${S.car?.model === M.model ? styles.on : ''}`} onClick={() => r(game.current.buyCar(M.model, paint), '🚗 Enjoy your new ride!')}><span className={styles.em}>🚗</span><b>{M.name}</b><small>{S.car?.model === M.model ? 'yours!' : priceOf(M.cost) ? money(M.cost) : 'free'}</small></button>)}</div>
+    <h3>🧑‍🤝‍🧑 Friends</h3>
+    <div className={styles.row2}><button disabled={!hasHome} onClick={() => r(game.current.inviteFriends(), '📞 They\'re on their way!')}>📞 Invite friends over</button><button onClick={() => { game.current.byeFriends(); f(n => n + 1) }}>👋 Say bye</button>{!hasHome && <small>Needs a 🏠 home floor (Upgrades → More floors)</small>}</div>
+    <h3>🎂 Birthday parties</h3>
+    <div className={styles.row2}><button onClick={() => { const x = game.current.hostParty(); r(x, '🎈 The party is on its way!'); if (x.ok) close() }}>🎈 Host a birthday party in the shop</button><small>Kids come and celebrate, and the parents pay $275!</small></div>
+    {msg && <p className={styles.small}>{msg}</p>}
+  </>)
+}
+// ── cooking: do the steps in the right order ──
+function Cook({ game, close }) {
+  const [dish, setDish] = useState(null)
+  const [done, setDone] = useState(0)
+  const [oops, setOops] = useState('')
+  const [order] = useState(() => Object.fromEntries(Object.entries(COOK).map(([k, R]) => [k, [...R.steps].sort(() => Math.random() - 0.5)])))
+  const R = dish && COOK[dish]
+  return (
+    <div className={styles.wrap}><div className={`${styles.panel} ${styles.change}`}>
+      <div className={styles.panelHead}><h2>🍳 Let's cook!</h2><button className={styles.x} onClick={close}>✕</button></div>
+      {!R ? <><p className={styles.bigLine}>What do you want to make?</p>
+        <div className={styles.coins}>{Object.entries(COOK).map(([k, C]) => <button key={k} onClick={() => { setDish(k); setDone(0); setOops('') }}><span>{C.emoji}</span>{C.name}</button>)}</div></>
+      : done >= R.steps.length ? <><p className={styles.bigLine} style={{ fontSize: 60 }}>{R.emoji}</p><p className={styles.bigLine}>You made {R.name.toLowerCase()}!</p><button className={styles.big} onClick={() => { game.current.ate(dish); close() }}>😋 Eat it!</button></>
+      : <><p className={styles.bigLine}>{R.emoji} {R.name}: step {done + 1} of {R.steps.length}</p>
+        <div className={styles.tray}>{R.steps.slice(0, done).map(s2 => <span key={s2}>✅ {s2}</span>)}</div>
+        <p className={styles.small}>What comes next?</p>
+        <div className={styles.list}>{order[dish].filter(s2 => !R.steps.slice(0, done).includes(s2)).map(s2 => <button key={s2} className={styles.elevBtn} onClick={() => { if (s2 === R.steps[done]) { setDone(done + 1); setOops('') } else setOops(`Hmm, not yet! Think about what comes before "${s2.slice(2).trim()}".`) }}>{s2}</button>)}</div>
+        {oops && <p className={styles.warn}>{oops}</p>}</>}
     </div></div>
   )
 }
