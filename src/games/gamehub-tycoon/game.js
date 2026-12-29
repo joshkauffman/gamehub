@@ -1,8 +1,8 @@
 // ── GameHub Tycoon (designed by pdawg): the shop engine. First person: walk, carry boxes, stock shelves, serve customers. ──
 import * as THREE from 'three'
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
-import { ROBOT, TRAIN_COST, WOTM_DAYS, WHERE, UPPER, FLOOR_TYPES, PROD, PRODUCTS, FURNITURE, DECOR, SIZES, STAFF, GOAL, MAX_RAISES, wageOf, xpFor, DAY_LEN, money } from './data.js'
-import { buildCity, buildShop, makeFurniture, makeDecor, makeItem, makeBox, makeElevator, makeRobot, itemSpot, slotAt, slotInfo } from './world.js'
+import { FLAVORS, RECIPES, SEEDS, UPGRADES, SHOP2, ROBOT, TRAIN_COST, WOTM_DAYS, WHERE, UPPER, FLOOR_TYPES, PROD, PRODUCTS, FURNITURE, DECOR, SIZES, STAFF, GOAL, MAX_RAISES, wageOf, xpFor, DAY_LEN, money } from './data.js'
+import { buildCity, buildShop, makeFurniture, makeDecor, makeItem, makeBox, makeElevator, makeRobot, signTexture, itemSpot, slotAt, slotInfo } from './world.js'
 import { poseWheels } from '../redline/models.js'
 import { makePerson, animatePerson, makeRealCar } from '../ruin-your-life/models.js'
 import { sfx } from './sound.js'
@@ -25,6 +25,16 @@ export const unlocked = (save, thing) => UNLOCK_ALL || (thing.lvl || 1) <= save.
 export const priceOf = (cost) => (UNLOCK_ALL ? 0 : cost)
 
 export function createGame(mount, save, emit) {
+  // ── fix old saves: new things to sell need prices, and any money that turned into NaN gets repaired ──
+  save.prices ||= {}
+  for (const p of PRODUCTS) if (!(save.prices[p.id] > 0)) save.prices[p.id] = p.price
+  const fin = (v) => typeof v === 'number' && Number.isFinite(v)
+  let repairedMoney = false
+  if (!fin(save.money)) { save.money = fin(save.lastMoney) ? save.lastMoney : 300 * (save.lvl || 1) + 500; repairedMoney = true }
+  if (!fin(save.xp)) save.xp = (save.lvl || 1) > 1 ? xpFor(save.lvl - 1) : 0
+  if (!fin(save.rep)) save.rep = 3
+  for (const o of [save.today || {}, save.stats || {}]) for (const k of Object.keys(o)) if (typeof o[k] !== 'number' || !Number.isFinite(o[k])) o[k] = 0
+  let goodMoney = save.money
   // ── renderer, camera, sky ──
   const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' })
   let pixelRatio = Math.min(window.devicePixelRatio || 1, 1.25); renderer.setPixelRatio(pixelRatio)
@@ -212,7 +222,7 @@ export function createGame(mount, save, emit) {
       if (u.cust) return { kind: 'cust', c: custs.find(c => c.id === u.cust) }
       if (u.worker) return { kind: 'worker', w: workers.find(w => w.s.id === u.worker) }
       if (u.mess) return { kind: 'mess', m: u.mess }
-      if (u.act) return { kind: u.act }
+      if (u.act) return { kind: u.act, plot: u.plot }
       if (u.floor) return { kind: 'floor', point: h.point }
       return null
     }
@@ -231,13 +241,16 @@ export function createGame(mount, save, emit) {
     }
     if (a.kind === 'scan') return 'Click to scan it'
     if (a.kind === 'computer') return 'E / click: use the computer (order stock, set prices)'
-    if (a.kind === 'register' || a.kind === 'card') return front()?.state === 'counter' ? 'Click the items on the counter to scan them' : 'The register'
+    if (a.kind === 'register' || a.kind === 'card') return queue.some(q => q.state === 'counter') ? 'Click the items on the counter to scan them' : 'The register'
     if (a.kind === 'openSign') return `E / click: flip the sign to ${save.open ? 'CLOSED' : 'OPEN'}`
     if (a.kind === 'mess') return 'E / click: clean it up 🧽'
     if (a.kind === 'cust') return a.c?.state === 'sneak' ? '🦹 They didn\'t pay! E / click: STOP them!' : 'E / click: say hi 👋'
     if (a.kind === 'worker' && a.w) return `${a.w.s.name} the ${a.w.s.role} · E / click: say hi 👋`
     if (a.kind === 'elevator') return '🛗 E / click: ride the elevator'
-    if (a.kind === 'decor') { const t = a.D.d.type; return ({ bed: '🛏️ E: go to sleep (after 8 PM)', couch: '🛋️ E: sit and relax', tv: `📺 E: turn the TV ${a.D.mesh.userData.on ? 'off' : 'on'}`, gamingpc: '🎮 E: play a game', kitchen: '🍳 E: cook a snack', bathtub: '🛁 E: take a bath', pooltable: '🎱 E: play pool', arcade: '🕹️ E: play the arcade' })[t] || DECOR[t].name }
+    if (a.kind === 'drive') return dcar?.state === 'waiting' ? `🚗 They want: ${dcar.order.map(p => PROD[p].emoji).join(' ')} · E: hand it through the window` : '🚗 The drive-thru window (cars pull up outside)'
+    if (a.kind === 'bike') return online.length ? `🛵 ${online.length} online order${online.length > 1 ? 's' : ''} waiting · E: deliver ${has('courier') ? '(or let your rider do it)' : 'it yourself'}` : '🛵 Your delivery bike'
+    if (a.kind === 'plot') { const pl = save.garden?.plots?.[a.plot]; if (!pl) return '🌱 E: plant seeds'; const S2 = SEEDS.find(q => q.p === pl.p); return pl.t > 0 ? `${PROD[pl.p].emoji} Growing… ${Math.round((1 - pl.t / S2.time) * 100)}%` : `${PROD[pl.p].emoji} Ready! E: pick them` }
+    if (a.kind === 'decor') { const t = a.D.d.type; if (t === 'oven') { const b = a.D.d.bake; return b ? `🧁 Baking ${PROD[b.p].name}… ${Math.ceil(b.t)}s` : '🧁 E: bake something' } if (t === 'scoop') return scoopQ.some(c => c.state === 'waitScoop') ? '🍦 E: make an ice cream!' : '🍦 Scoop counter'; return ({ checkout: '🧾 Checkout counter (customers line up here)', cafe: '☕ Café corner', bed: '🛏️ E: go to sleep (after 8 PM)', couch: '🛋️ E: sit and relax', tv: `📺 E: turn the TV ${a.D.mesh.userData.on ? 'off' : 'on'}`, gamingpc: '🎮 E: play a game', kitchen: '🍳 E: cook a snack', bathtub: '🛁 E: take a bath', pooltable: '🎱 E: play pool', arcade: '🕹️ E: play the arcade' })[t] || DECOR[t].name }
     return null
   }
   function act(isClick) {
@@ -254,6 +267,9 @@ export function createGame(mount, save, emit) {
     else if (a.kind === 'worker' && a.w) { bubble(a.w, pick(['👋', '😄', '👍', '💪'])); sfx.happy() }
     else if (a.kind === 'mess') cleanMess(a.m)
     else if (a.kind === 'elevator') emit({ type: 'panel', panel: 'elevator' })
+    else if (a.kind === 'drive') { if (dcar?.state === 'waiting') serveDrive(); else say('🚗 No car at the window right now.') }
+    else if (a.kind === 'bike') { if (online.length) deliverMyself(); else say('🛵 No online orders right now.') }
+    else if (a.kind === 'plot') usePlot(a.plot)
     else if (a.kind === 'decor') useDecor(a.D)
     else if (a.kind === 'cust' && a.c?.state === 'sneak') catchThief(a.c)
     else if (a.kind === 'cust' && a.c) { bubble(a.c, pick(['😊', '👋', '🙂', '😄'])); if (!a.c.greeted) { a.c.greeted = true; a.c.patience += 15; save.rep = clamp(save.rep + 0.01, 1, 5) } sfx.happy() }
@@ -318,12 +334,12 @@ export function createGame(mount, save, emit) {
     return c
   }
   function bubble(c, e, t = 2.4) { c.bub.material.map = emojiMap(e); c.bub.material.needsUpdate = true; c.bub.visible = true; c.bubT = t }
-  function removeCust(c) { custRoot.remove(c.mesh); custs.splice(custs.indexOf(c), 1); const q = queue.indexOf(c); if (q >= 0) queue.splice(q, 1) }
+  function removeCust(c) { if (c.car) c.car.state = 'leaving'; if (c.seat) c.seat.used = false; custRoot.remove(c.mesh); custs.splice(custs.indexOf(c), 1); const q = queue.indexOf(c); if (q >= 0) queue.splice(q, 1) }
   const openNow = () => save.open && hourNow() < 20
   const shoppersInside = () => custs.filter(c => c.kind === 'shopper' && c.state !== 'walk' && c.state !== 'gone' && c.state !== 'outside').length
-  function spawnShopper() {
-    const thief = save.lvl >= 2 && Math.random() < 0.07
-    const s = Math.random() < 0.5 ? -1 : 1, c = spawnPerson('shopper', s * (30 + Math.random() * 25), -1.4 - Math.random() * 1.6, thief ? { hat: 'hood', shirt: 0x2a2a30 } : null); c.thief = thief
+  function spawnShopper(car) {
+    const thief = !car && save.lvl >= 2 && Math.random() < 0.07
+    const s = car ? Math.sign(car.spot) || 1 : Math.random() < 0.5 ? -1 : 1, c = spawnPerson('shopper', car ? car.spot : s * (30 + Math.random() * 25), car ? -3.3 : -1.4 - Math.random() * 1.6, thief ? { hat: 'hood', shirt: 0x2a2a30 } : null); c.thief = thief; c.car = car || null
     // what they'd like to buy: mostly things you have on your shelves
     const onShelf = [...new Set(save.furn.filter(f => FURNITURE[f.type].holds !== 'any' && !lvOf(f)).flatMap(f => f.slots.filter(s2 => s2 && s2.n > 0).map(s2 => s2.p)))]
     const avail = PRODUCTS.filter(p => unlocked(save, p)).map(p => p.id)
@@ -331,6 +347,10 @@ export function createGame(mount, save, emit) {
     for (let k = 0; k < n; k++) c.wants.push(onShelf.length && Math.random() < 0.8 ? pick(onShelf) : pick(avail))
     c.wants = [...new Set(c.wants)]
     c.path = [new THREE.Vector3(s * 3, 0, -1.3), new THREE.Vector3(0, 0, -1.1), new THREE.Vector3(0, 0, 0.8)]; c.state = 'toDoor'
+    if (car) c.path.unshift(new THREE.Vector3(car.spot, 0, -2.2))
+    const sc = [...decor.values()].find(d => d.d.type === 'scoop' && !lvOf(d.d))
+    if (sc && Math.random() < 0.35) c.cone = { cone: Math.random() < 0.7 ? 'cone' : 'cup', scoops: Array.from({ length: 1 + Math.floor(Math.random() * 3) }, () => pick(FLAVORS).id) }
+    return c
   }
   function spawnWalker() {
     const s = Math.random() < 0.5 ? -1 : 1, far = Math.random() < 0.45, z = far ? -18 + (Math.random() - 0.5) * 2 : -2 - Math.random() * 1.4
@@ -356,25 +376,49 @@ export function createGame(mount, save, emit) {
       if (Math.random() < 0.5) say(`😕 Someone wanted ${PROD[p].emoji} ${PROD[p].name} but you didn't have any`)
     }
     if (c.basket.length && c.thief) { c.state = 'sneak'; c.path = [...findPath(here(c), new THREE.Vector3(0, 0, 0.9)), new THREE.Vector3(0, 0, -1.3), new THREE.Vector3((Math.random() < 0.5 ? -1 : 1) * 60, 0, -2)]; bubble(c, '🤫', 4); c.speed *= 1.25; return }
-    if (c.basket.length) { queue.push(c); c.state = 'queue'; c.qi = -1 } else leave(c, false)
+    if (c.basket.length) { c.lane = pickLane(); queue.push(c); c.state = 'queue'; c.qi = -1 } else leave(c, false)
   }
   function leave(c, mad) {
-    c.state = 'leaving'; c.path = [...findPath(here(c), new THREE.Vector3(0, 0, 0.9)), new THREE.Vector3(0, 0, -1.2), new THREE.Vector3((Math.random() < 0.5 ? -1 : 1) * 60, 0, -1.4 - Math.random() * 1.6)]
+    c.state = 'leaving'; c.path = [...findPath(here(c), new THREE.Vector3(0, 0, 0.9)), new THREE.Vector3(0, 0, -1.2), c.car ? new THREE.Vector3(c.car.spot, 0, -3.3) : new THREE.Vector3((Math.random() < 0.5 ? -1 : 1) * 60, 0, -1.4 - Math.random() * 1.6)]
+    if (c.seat) { c.seat.used = false; c.seat = null }
+    { const si = scoopQ.indexOf(c); if (si >= 0) scoopQ.splice(si, 1) }
     const q = queue.indexOf(c); if (q >= 0) queue.splice(q, 1)
     if (mad) { bubble(c, '💢', 3); sfx.mad(); save.today.mad++; save.rep = clamp(save.rep - 0.12, 1, 5) }
     // anything they were holding goes back on the shelf
     for (const it of c.basket) { const F = furn.get(it.from?.fid), s = F?.f.slots[it.from.k]; if (F && (!s || s.p === it.p) && (!s || s.n < FURNITURE[F.f.type].per)) { if (!s) F.f.slots[it.from.k] = { p: it.p, n: 1 }; else s.n++; fillItems(F) } }
     c.basket = []; c.basketMesh.visible = false; clearCounter(c)
   }
-  const qSpot = (i) => new THREE.Vector3(shop.spots.customer.x, 0, shop.spots.customer.z + i * 0.85)
-  const front = () => queue[0]
+  // checkout lanes: lane 0 is the main counter, then one for every extra checkout counter you place
+  function lanes() {
+    const sp = shop.spots
+    const L = [{ id: 0, spot: (i) => new THREE.Vector3(sp.customer.x, 0, sp.customer.z + i * 0.85), face: Math.PI / 2, behind: sp.behind.clone(), cashYaw: -Math.PI / 2, place: (k) => new THREE.Vector3(sp.counterTop.x - 0.05 + (k % 2) * 0.16, 1.0, 2.0 + Math.floor(k / 2) * 0.22 + (k % 2) * 0.06) }]
+    for (const { d } of decor.values()) if (d.type === 'checkout' && !lvOf(d)) {
+      const cr = Math.cos(d.r || 0), sr = Math.sin(d.r || 0), W2 = (lx, lz, y = 0) => new THREE.Vector3(d.x + lx * cr + lz * sr, y, d.z - lx * sr + lz * cr)
+      L.push({ id: d.id, spot: (i) => W2(0, 0.95 + i * 0.85), face: (d.r || 0) + Math.PI, behind: W2(0, -0.85), cashYaw: d.r || 0, place: (k) => W2(-0.35 + (k % 3) * 0.22, 0.12 - Math.floor(k / 3) * 0.2, 1.0) })
+    }
+    return L
+  }
+  const laneOf = (c) => lanes().find(l => l.id === c.lane) || lanes()[0]
+  const lineOf = (lane) => queue.filter(q => (q.lane || 0) === lane.id)
+  const front = (lane) => lane ? lineOf(lane)[0] : queue.find(q => q.state === 'counter') || queue[0]
+  function pickLane() {
+    const L = lanes(); let best = L[0], bestN = 1e9
+    for (const l of L) { const n = lineOf(l).length - (cashierFor(l) ? 0.5 : 0); if (n < bestN) { bestN = n; best = l } }
+    return best.id
+  }
+  // which cashier works which lane (in the order you hired them)
+  function cashierFor(lane) {
+    const cs = workers.filter(w => w.s.role === 'cashier').sort((a, b) => a.s.id - b.s.id), L = lanes()
+    const w = cs[L.findIndex(l => l.id === lane.id)]
+    return w && w.ready && !w.brk ? w : null
+  }
   // items on the counter waiting to be scanned
   const onCounter = []
   function putOnCounter(c) {
     clearCounter(c)
     c.basket.forEach((it, k) => {
       const m = makeItem(it.p), sc = { c, k }
-      m.position.set(shop.spots.counterTop.x - 0.05 + (k % 2) * 0.16, 1.0, 2.0 + Math.floor(k / 2) * 0.22 + (k % 2) * 0.06)
+      m.position.copy(laneOf(c).place(k))
       m.traverse(o => { o.userData.scan = sc }); m.userData.scan = sc
       const hit = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.32, 0.22), new THREE.MeshBasicMaterial({ visible: false })); hit.position.y = 0.14; hit.userData.scan = sc; m.add(hit)
       counterRoot.add(m); onCounter.push({ m, sc, c }); it.scanned = false
@@ -403,7 +447,8 @@ export function createGame(mount, save, emit) {
     addXp(Math.round(t) + 3)
     if (save.tut === 4) tutDone(4)
     clearCounter(c); c.basket = []; c.basketMesh.visible = false
-    leave(c, false); emit({ type: 'save' })
+    if (!goCafe(c)) leave(c, false)
+    emit({ type: 'save' })
   }
   function addXp(n) {
     save.xp += n
@@ -419,6 +464,7 @@ export function createGame(mount, save, emit) {
 
   function stepCust(c, dt) {
     c.t += dt
+    if (c.kind === 'walker' && save.shop2 && city.nextDoor && !c.nd && Math.abs(c.x - city.nextDoor.x) < 0.7 && c.z > -4) { c.nd = true; if (Math.random() < 0.3) c.path = [new THREE.Vector3(city.nextDoor.x, 0, -0.5)] }
     if (c.state === 'sneak' && c.z < -0.6 && !c.gotAway) { c.gotAway = true; const n = c.basket.length; c.basket = []; c.basketMesh.visible = false; save.rep = clamp(save.rep - 0.02, 1, 5); say(`🦹 Someone sneaked out with ${n} thing${n > 1 ? 's' : ''} without paying! A security guard would have caught them.`) }
     if (c.bubT > 0) { c.bubT -= dt; if (c.bubT <= 0) c.bub.visible = false }
     // walking along the path
@@ -437,9 +483,14 @@ export function createGame(mount, save, emit) {
     if (c.path.length) return
     // arrived somewhere
     if (c.state === 'walk' || c.state === 'leaving' || c.state === 'sneak') { removeCust(c); return }
+    if (c.state === 'toCafe') { c.state = 'sipping'; c.wait = 7 + Math.random() * 4; c.x = c.seat.p.x; c.z = c.seat.p.z; c.yaw = c.seat.yaw; bubble(c, '☕', 3); const U = c.mesh.userData; U.hips.position.y = 0.55; U.legs.forEach(l => { l.rotation.x = -1.45 }); return }
+    if (c.state === 'sipping') { const U = c.mesh.userData; U.hips.position.y = 0.55; U.legs.forEach(l => { l.rotation.x = -1.45 }); U.arms[1].rotation.x = -1.2 + Math.sin(c.t * 2) * 0.3; c.mesh.position.set(c.x, 0, c.z); c.mesh.rotation.y = c.yaw; c.wait -= dt; if (c.wait <= 0) { addSale(3.5, 1, c); bubble(c, '😋', 2); leave(c, false) } return }
+    if (c.state === 'toScoop') { c.state = 'waitScoop'; c.wait = 0; bubble(c, '🍦', 99); const sc = [...decor.values()].find(d => d.d.type === 'scoop'); if (sc) c.yaw = Math.atan2(sc.mesh.position.x - c.x, sc.mesh.position.z - c.z); if (!scoopQ.includes(c)) scoopQ.push(c); say(`🍦 Someone wants ice cream: ${c.cone.scoops.map(f => FLAVORS.find(q => q.id === f).emoji).join('')} in a ${c.cone.cone}! Go to the scoop counter.`); return }
+    if (c.state === 'waitScoop') { c.wait += dt; if (c.wait > 75) { scoopQ.splice(scoopQ.indexOf(c), 1); c.cone = null; say('💢 Someone waited too long for ice cream'); leave(c, true) } return }
     if (c.state === 'toDoor') {
       if (!openNow()) { bubble(c, save.open ? '🌙' : '🔒'); c.state = 'leaving'; c.path = [new THREE.Vector3((Math.random() < 0.5 ? -1 : 1) * 60, 0, -1.6)]; return }
       sfx.bell(); c.state = 'thinking'; c.wait = 0.4
+      if (c.cone) { const sc = [...decor.values()].find(d => d.d.type === 'scoop' && !lvOf(d.d)); if (sc) { c.state = 'toScoop'; c.path = findPath(here(c), frontOf(sc, 0.9)) } }
       const gr = workers.find(w => w.s.role === 'greeter'); if (gr) { gr.wave = 1.5; bubble(gr, '👋', 1.5); did(gr); if (!c.greeted) { c.greeted = true; c.patience += 20 + lvlOf('greeter') * 8 } setTimeout(() => bubble(c, '😊', 1.5), 600) }
       return
     }
@@ -463,19 +514,25 @@ export function createGame(mount, save, emit) {
     }
   }
   function stepQueue(dt) {
+    const L = lanes()
     for (const c of [...queue]) {
-      const i = queue.indexOf(c); if (i < 0) continue
+      if (queue.indexOf(c) < 0) continue
+      // the counter they were lining up at got moved or sold: join the main line
+      if (!L.some(l => l.id === (c.lane || 0))) { c.lane = 0; c.qi = -1; if (c.state === 'counter') { clearCounter(c); c.state = 'queue' } }
+      const lane = laneOf(c), i = lineOf(lane).indexOf(c)
+      // a shorter line opened up? hop over to it (only if they're still waiting)
+      if (c.state === 'queue' && i > 1 && Math.random() < dt * 0.5) { const nl = L.find(l => l.id !== lane.id && lineOf(l).length < i - 1); if (nl) { c.lane = nl.id; c.qi = -1; continue } }
       if (c.state === 'queue') {
         c.wait += dt
-        if (c.qi !== i) { c.qi = i; c.path = findPath(here(c), qSpot(i)); if (!c.path.length) c.path = [qSpot(i)] }
+        if (c.qi !== i) { c.qi = i; const t = lane.spot(i); c.path = [...findPath(here(c), t), t] }
         if (!c.path.length) {
-          c.yaw = Math.atan2(1, 0) // face the counter
+          c.yaw = lane.face // face the counter
           if (i === 0) { c.state = 'counter'; putOnCounter(c); c.wait = 0 }
         }
         if (c.wait > c.patience) leave(c, true)
       } else if (c.state === 'counter') {
-        c.yaw = Math.PI / 2; c.wait += dt
-        const cashier = workers.find(w => w.s.role === 'cashier' && w.ready && !w.brk)
+        c.yaw = lane.face; c.wait += dt
+        const cashier = cashierFor(lane)
         if (cashier) { c.scanT = (c.scanT || 0) + dt; if (c.scanT > 0.75 / fast(cashier)) { c.scanT = 0; const o = onCounter.find(q => q.c === c && !c.basket[q.sc.k]?.scanned); if (o) { scan(o.sc); cashier.reach = 0.3; did(cashier) } } }
         if (c.wait > c.patience + 20 && !c.basket.some(i2 => i2.scanned)) { say('💢 A customer got tired of waiting at the counter'); leave(c, true) }
       } else if (c.state === 'paying') {
@@ -483,7 +540,7 @@ export function createGame(mount, save, emit) {
         if (c.wait <= 0 && !c.payStarted) {
           c.payStarted = true
           if (!c.cash) { sfx.card(); finishSale(c) }
-          else if (save.easyChange || workers.some(w => w.s.role === 'cashier' && w.ready && !w.brk)) { sfx.cash(); finishSale(c) }
+          else if (save.easyChange || cashierFor(laneOf(c))) { sfx.cash(); finishSale(c) }
           else { changeFor = c; emit({ type: 'change', total: c.total, given: c.given }) }
         }
       }
@@ -698,10 +755,12 @@ export function createGame(mount, save, emit) {
   }
   function hire(role, robot) {
     const R = STAFF[role]; if (!R) return { ok: false, why: '?' }
+    if (role === 'courier' && !save.bike) return { ok: false, why: 'Buy a delivery bike first (📐 Upgrades)' }
     if (robot && !unlocked(save, ROBOT)) return { ok: false, why: `Robot workers unlock at level ${ROBOT.lvl}` }
     if (robot && save.money < priceOf(ROBOT.cost)) return { ok: false, why: `A robot costs ${money(ROBOT.cost)} to build` }
     if (!unlocked(save, R)) return { ok: false, why: `You need level ${R.lvl} to hire a ${R.name.toLowerCase()}` }
-    if (save.staff.filter(w => w.role === role).length >= R.max) return { ok: false, why: R.max === 1 ? `You already have a ${R.name.toLowerCase()}` : `${R.max} is the most you need` }
+    const maxN = role === 'cashier' ? 1 + save.decor.filter(d => d.type === 'checkout' && !lvOf(d)).length : R.max
+    if (save.staff.filter(w => w.role === role).length >= maxN) return { ok: false, why: role === 'cashier' ? `One cashier per checkout counter. Add another checkout counter (Build → Stations) to hire more.` : R.max === 1 ? `You already have a ${R.name.toLowerCase()}` : `${R.max} is the most you need` }
     const used = new Set(save.staff.map(w => w.name)), name = pick((robot ? ['Bolt-3000', 'Beep', 'Zap', 'Clank', 'Gizmo', 'Sparky', 'Unit-7', 'Chip'] : STAFF_NAMES).filter(n => !used.has(n)))
     if (robot) save.money -= priceOf(ROBOT.cost)
     const st = { id: save.nextId++, role, name, robot: !!robot, energy: 100 }
@@ -753,9 +812,9 @@ export function createGame(mount, save, emit) {
     workerRoot.remove(w.mesh); workers.splice(workers.indexOf(w), 1); save.staff = save.staff.filter(q => q.id !== id)
     say(`👋 ${w.s.name} said goodbye. Thanks for the help!`); emit({ type: 'save' })
   }
-  function dropAt(c, x, z) {
-    const b = { id: save.nextId++, p: c.p, n: c.n, x, z, y: 0, r: Math.random() * 0.5 }
-    for (const o of save.boxes) if (Math.hypot(o.x - b.x, o.z - b.z) < 0.4) b.y = Math.max(b.y, (o.y || 0) + 0.38)
+  function dropAt(c, x, z, lv = 0) {
+    const b = { id: save.nextId++, p: c.p, n: c.n, x, z, y: 0, r: Math.random() * 0.5, lv }
+    for (const o of save.boxes) if (lvOf(o) === lv && Math.hypot(o.x - b.x, o.z - b.z) < 0.4) b.y = Math.max(b.y, (o.y || 0) + 0.38)
     save.boxes.push(b); addBox(b)
   }
   // the best spot for this product: one that already has some (and has room), or an empty one
@@ -871,7 +930,8 @@ export function createGame(mount, save, emit) {
 
 
   // ── what each kind of worker does ──
-  function stationOf(role) {
+  function stationOf(role, w) {
+    if (role === 'cashier' && w) { const cs = workers.filter(q => q.s.role === 'cashier').sort((a, b) => a.s.id - b.s.id), L = lanes(), l = L[cs.indexOf(w)] || L[0]; return { p: l.behind.clone(), yaw: l.cashYaw } }
     const W2 = shop.spots.W, D2 = shop.spots.D
     if (role === 'cashier') return { p: shop.spots.behind.clone(), yaw: -Math.PI / 2 }
     if (role === 'greeter') return { p: V3(1.5, 1.0), yaw: Math.PI }
@@ -879,6 +939,7 @@ export function createGame(mount, save, emit) {
     if (role === 'musician') return { p: V3(-W2 / 2 + 0.8, D2 - 0.8), yaw: Math.PI * 0.75 }
     if (role === 'spinner') return { p: V3(-4, -2.4), yaw: Math.PI }
     if (role === 'manager') return { p: V3(W2 / 2 - 0.8, 4.7), yaw: -Math.PI / 2 }
+    if (role === 'courier') return { p: V3(-2.6, 1.2), yaw: Math.PI }
     return { p: V3(W2 / 2 - 2, D2 - 1.3), yaw: Math.PI }
   }
   const has = (role) => workers.some(w => w.s.role === role)
@@ -928,7 +989,8 @@ export function createGame(mount, save, emit) {
   }
   let mgrT = 20
   function roleStep(w, dt, moving) {
-    const role = w.s.role, st = stationOf(role), U = w.mesh.userData
+    const role = w.s.role, st = stationOf(role, w), U = w.mesh.userData
+    if (role === 'courier' && courierStep(w, dt, moving)) return
     if (role === 'cleaner') {
       if (moving) { if (w.mop) w.mop.rotation.z = Math.sin(w.t * 6) * 0.15; return }
       if (w.mess) {
@@ -943,7 +1005,7 @@ export function createGame(mount, save, emit) {
       return
     }
     // everyone else has a spot to stand at
-    if (!moving && Math.hypot(w.x - st.p.x, w.z - st.p.z) > 0.3) { w.path = route(V3(w.x, w.z), st.p); return }
+    if (!moving && Math.hypot(w.x - st.p.x, w.z - st.p.z) > 0.3) { w.path = [...route(V3(w.x, w.z), st.p), st.p.clone()]; return }
     if (moving) return
     let dy = st.yaw - w.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); w.yaw += dy * Math.min(1, dt * 5)
     if (role === 'greeter' && w.wave > 0) { w.wave -= dt; U.arms[1].rotation.x = -2.6; U.arms[1].rotation.z = Math.sin(w.t * 12) * 0.4 } else if (role === 'greeter') U.arms[1].rotation.z = 0
@@ -963,13 +1025,13 @@ export function createGame(mount, save, emit) {
 
   // ── upstairs ──
   function goFloor(n) {
-    if (!save.elev || n > (save.upper || []).length) return
+    if (!save.elev || (n > (save.upper || []).length && !(n === 3 && save.garden))) return
     const e = save.elev, fx = Math.sin(e.r || 0), fz = Math.cos(e.r || 0)
     P.lv = n; P.x = e.x + fx * 1.4; P.z = e.z + fz * 1.4; P.yaw = (e.r || 0) + Math.PI; P.pitch = 0
     COL = colliders(); collide(P); sfx.bell()
     for (const l of shop.lights) l.position.y = n * FH + (n ? FH - 0.5 : shop.spots.H - 0.4)
     emit({ type: 'fade' })
-    say(n === 0 ? '🏪 Floor 1: your shop' : `${FLOOR_TYPES[save.upper[n - 1].type].emoji} Floor ${n + 1}: ${FLOOR_TYPES[save.upper[n - 1].type].name}`)
+    say(n === 0 ? '🏪 Floor 1: your shop' : n === 3 ? '🌻 The rooftop garden' : `${FLOOR_TYPES[save.upper[n - 1].type].emoji} Floor ${n + 1}: ${FLOOR_TYPES[save.upper[n - 1].type].name}`)
   }
   function autoPlace(kind, type, lv, prefs, extra2) {
     const W = shop.spots.W, D = shop.spots.D, tries = [...(prefs || [])]
@@ -1018,11 +1080,220 @@ export function createGame(mount, save, emit) {
   }
   function useDecor(D) {
     const t = D.d.type, m = D.mesh
+    if (t === 'oven') { emit({ type: 'panel', panel: 'oven', id: D.d.id }); return }
+    if (t === 'scoop') { if (scoopQ.some(c => c.state === 'waitScoop')) emit({ type: 'panel', panel: 'scoop' }); else say('🍦 Nobody is waiting for ice cream right now.'); return }
+    if (t === 'cafe') { say('☕ Your café sells coffee and pastries to customers all by itself!'); return }
     if (t === 'bed') { if (hourNow() >= 20) emit({ type: 'sleep' }); else say('😴 Not sleepy yet. You can go to bed after 8 PM.'); return }
     if (t === 'tv' || t === 'gamingpc') { m.userData.on = !m.userData.on; sfx.click(); if (t === 'gamingpc' && m.userData.on) say(pick(['🎮 You beat a level!', '🎮 New high score!', '🎮 You won the race!'])); return }
     const lines = { couch: ['😌 Ahh, comfy.', '😌 A nice little break.'], kitchen: ['🍳 You made pancakes!', '🍕 You made a pizza!', '🥪 You made a sandwich!', '🍪 You baked cookies!'], bathtub: ['🛁 Splish splash!', '🦆 Rubber ducky!'], pooltable: ['🎱 Nice shot!', '🎱 You sank the 8 ball!'], arcade: ['🕹️ High score!', '🕹️ Game over… one more try!'], fishtank: ['🐠 The fish wave at you.'] }
     if (lines[t]) { say(pick(lines[t])); sfx.happy() }
   }
+
+
+  // ════════ Part 2: café, oven, scoops, drive-thru, parking, bike, garden, second shop ════════
+  function addSale(total, n, c) {
+    save.money += total; save.today.sales += total; save.today.customers++; save.today.happy++; save.stats.sold += n; save.stats.earned += total; save.stats.customers++; save.stats.happy++
+    save.rep = clamp(save.rep + 0.04, 1, 5); sfx.cash(); floatText(`+${money(total)}`); addXp(Math.round(total) + 2); void c
+  }
+  const frontOf = (D, dist) => { D.mesh.updateMatrixWorld(); return D.mesh.localToWorld(new THREE.Vector3(0, 0, D.d.type === 'cafe' ? 1.6 : dist)).setY(0) }
+  function stockedList() { const L = []; for (const F of furn.values()) if (!lvOf(F.f) && FURNITURE[F.f.type].holds !== 'any') for (const s2 of F.f.slots) if (s2 && s2.n > 0) L.push(s2.p); return [...new Set(L)] }
+  function takeOne(p) { const at = findStock(p); if (!at) return false; const s2 = at.F.f.slots[at.k]; s2.n--; if (s2.n <= 0) at.F.f.slots[at.k] = null; fillItems(at.F); return true }
+  // café: after paying, some people sit down for a coffee
+  const seats = new Map()
+  function goCafe(c) {
+    const cafe = [...decor.values()].find(d => d.d.type === 'cafe' && !lvOf(d.d)); if (!cafe || Math.random() > 0.4) return false
+    if (!seats.has(cafe.d.id)) seats.set(cafe.d.id, [-0.8, 0.8].map(x => ({ x, used: false })))
+    const seat = seats.get(cafe.d.id).find(q => !q.used); if (!seat) return false
+    cafe.mesh.updateMatrixWorld()
+    seat.used = true; seat.p = cafe.mesh.localToWorld(new THREE.Vector3(seat.x, 0, 0.95)).setY(0); seat.yaw = cafe.d.r + Math.PI
+    c.seat = seat; c.state = 'toCafe'; c.path = findPath(here(c), seat.p); return true
+  }
+  // bakery oven
+  function bake(id, k) {
+    const D = decor.get(id), R = RECIPES[k]; if (!D || !R) return { ok: false }
+    if (D.d.bake) return { ok: false, why: 'The oven is busy!' }
+    const cost = priceOf(R.cost); if (save.money < cost) return { ok: false, why: "You don't have enough money for the ingredients" }
+    save.money -= cost; save.today.spent += cost; D.d.bake = { p: R.p, n: R.n, t: R.time }; sfx.click(); emit({ type: 'save' })
+    say(`🧁 Baking ${R.n} ${PROD[R.p].name.toLowerCase()}… ready in ${R.time} seconds.`); return { ok: true }
+  }
+  // scoop counter
+  const scoopQ = []
+  function serveCone(made) {
+    const c = scoopQ.find(q => q.state === 'waitScoop'); if (!c) return { ok: false }
+    const want = c.cone
+    if (made.cone !== want.cone || made.scoops.length !== want.scoops.length || made.scoops.some((f, i) => f !== want.scoops[i])) { sfx.no(); return { ok: false, why: "Oops! That's not what they asked for." } }
+    scoopQ.splice(scoopQ.indexOf(c), 1); c.cone = null
+    addSale(4 + want.scoops.length, 1, c); bubble(c, '🤩', 2.5); c.patience += 20
+    c.state = 'thinking'; c.wait = 0.3; return { ok: true }
+  }
+  // the drive-thru
+  let dcar = null, driveT = 15
+  const CAR_COLORS = [0xb8323a, 0x2a4ab8, 0xe8e8ec, 0x2a2a30, 0x3a8a4a, 0xd8b03f, 0x8a8a90, 0xff8a2a]
+  function carBubble(m) { const b = new THREE.Sprite(new THREE.SpriteMaterial({ depthTest: false, transparent: true })); b.scale.setScalar(0.9); b.position.y = 2.6; b.renderOrder = 10; b.visible = false; m.add(b); return b }
+  function stepDrive(dt) {
+    if (!save.drive || shop.ex.driveX === undefined) return
+    const X = shop.ex.driveX
+    if (!dcar) {
+      driveT -= dt
+      if (driveT <= 0 && openNow() && !truck) { driveT = 35 + Math.random() * 40; const st = stockedList(); if (st.length) { const m = makeRealCar(pick(CAR_COLORS)); m.rotation.y = Math.PI / 2; scene.add(m); dcar = { m, x: -110, z: -7, v: 12, state: 'coming', order: Array.from({ length: 1 + Math.floor(Math.random() * 3) }, () => pick(st)), wait: 0, bub: carBubble(m) } } }
+      return
+    }
+    const C = dcar
+    if (C.state === 'coming') { const d = X - C.x; C.v = Math.min(12, Math.max(1.5, d * 0.8)); C.x += C.v * dt; if (d < 9) C.z += (-5.4 - C.z) * Math.min(1, dt * 2); if (d < 0.1) { C.state = 'waiting'; sfx.horn(); C.bub.material.map = emojiMap(PROD[C.order[0]].emoji); C.bub.material.needsUpdate = true; C.bub.visible = true; say(`🚗 A car is at the drive-thru! They want ${C.order.map(p => PROD[p].emoji + ' ' + PROD[p].name).join(', ')}.`) } }
+    else if (C.state === 'waiting') {
+      C.wait += dt
+      const cashier = workers.find(w => w.s.role === 'cashier' && !w.brk)
+      if (cashier && C.wait > 6 && !queue.some(q => q.state === 'counter' && (q.lane || 0) === 0)) { serveDrive(cashier.s.name); bubble(cashier, '🚗', 1.5) }
+      else if (C.wait > 55) { C.state = 'leaving'; C.bub.material.map = emojiMap('💢'); sfx.horn(); save.rep = clamp(save.rep - 0.08, 1, 5); say('💢 The drive-thru car got tired of waiting and drove off.') }
+    } else { C.v = Math.min(14, C.v + dt * 6); C.x += C.v * dt; C.z += (-7 - C.z) * Math.min(1, dt); if (C.x > 115) { scene.remove(C.m); dcar = null } }
+    if (dcar) dcar.m.position.set(dcar.x, 0, dcar.z)
+  }
+  function serveDrive(by) {
+    const C = dcar; if (!C || C.state !== 'waiting') return
+    let total = 0, n = 0
+    for (const p of C.order) if (takeOne(p)) { total += save.prices[p]; n++ }
+    if (!n) { say("😕 You didn't have what they wanted. They drove off."); C.bub.material.map = emojiMap('😕') }
+    else { addSale(total, n, null); C.bub.material.map = emojiMap('💛'); say(`${by ? '🧾 ' + by + ' served' : '🚗 You served'} the drive-thru car: ${money(total)}${n < C.order.length ? ' (some things were sold out)' : ''}`) }
+    C.bub.material.needsUpdate = true; C.state = 'leaving'
+  }
+  // parking: customers drive in, park, shop, and drive away
+  const parked = []
+  let parkT = 12
+  function stepParking(dt) {
+    if (!save.parking || !shop.ex.spots) return
+    parkT -= dt
+    if (parkT <= 0 && openNow() && stockedList().length) {
+      parkT = (22 / (1 + save.lvl * 0.15)) * (0.7 + Math.random() * 0.6)
+      const used = new Set(parked.map(c => c.spot)), free = shop.ex.spots.filter(x => !used.has(x))
+      if (free.length && shoppersInside() < 4 + save.lvl) { const spot = pick(free), m = makeRealCar(pick(CAR_COLORS)); m.rotation.y = Math.PI / 2; scene.add(m); parked.push({ m, x: -110, z: -7, v: 12, spot, state: 'coming' }) }
+    }
+    for (const C of [...parked]) {
+      if (C.state === 'coming') { const d = C.spot - C.x; C.v = Math.min(12, Math.max(1.2, d * 0.7)); C.x += C.v * dt; if (d < 10) C.z += (-5.2 - C.z) * Math.min(1, dt * 2); if (d < 0.1) { C.x = C.spot; C.state = 'parked'; spawnShopper(C) } }
+      else if (C.state === 'leaving') { C.v = Math.min(14, (C.v || 0) + dt * 5); C.x += C.v * dt; C.z += (-7 - C.z) * Math.min(1, dt * 1.5); if (C.x > 115) { scene.remove(C.m); parked.splice(parked.indexOf(C), 1); continue } }
+      C.m.position.set(C.x, 0, C.z)
+    }
+  }
+  // online orders and the delivery bike
+  const online = []
+  let onlineT = 25
+  function stepOnline(dt) {
+    if (!save.bike) return
+    onlineT -= dt
+    if (onlineT <= 0 && openNow()) {
+      onlineT = 45 + Math.random() * 40
+      const st = stockedList()
+      if (st.length && online.length < 3) { const o = { items: Array.from({ length: 1 + Math.floor(Math.random() * 3) }, () => pick(st)), t: 0, street: pick(['Oak St', 'Pine Ave', 'Elm Rd', 'Birch Ln', 'Cedar Ct']), num: 10 + Math.floor(Math.random() * 90) }; online.push(o); sfx.click(); say(`📱 Online order for ${o.num} ${o.street}: ${o.items.map(p => PROD[p].emoji).join(' ')}${has('courier') ? '' : ' (hire a delivery rider, or deliver it yourself on the bike!)'}`) }
+    }
+    for (const o of [...online]) { o.t += dt; if (o.t > 200 && !o.taken) { online.splice(online.indexOf(o), 1); say('😕 An online order got cancelled because nobody delivered it.') } }
+  }
+  function packOrder(o) { let total = 0, n = 0; for (const p of o.items) if (takeOne(p)) { total += save.prices[p]; n++ } return { total, n } }
+  function deliverMyself() {
+    const o = online.shift(); if (!o) return
+    const r = packOrder(o)
+    if (!r.n) { say('😕 You had none of the things in that order, so it got cancelled.'); return }
+    const tip = Math.round(r.total * 0.15 + 1)
+    emit({ type: 'fade' }); addSale(r.total + tip, r.n, null); say(`🛵 You rode to ${o.num} ${o.street} and delivered it! +${money(r.total)} and a ${money(tip)} tip`)
+  }
+  function courierStep(w, dt, moving) {
+    const bike = shop.ex.bike, D = w.del
+    if (!D) {
+      if (moving || !online.length || !bike || w.brk) return false
+      const o = online.shift(); o.taken = true
+      const r = packOrder(o); if (!r.n) { say(`😕 ${w.s.name} couldn't find anything for an online order, so it got cancelled.`); return false }
+      w.del = { o, r, phase: 'toBike' }; w.path = route(V3(w.x, w.z), V3(-6.5, -1.8)); bubble(w, '📦', 2); return true
+    }
+    const U = w.mesh.userData
+    if (D.phase === 'toBike') { if (moving) return true; D.phase = 'out'; D.x = -6.5; D.v = 0; bubble(w, '🛵', 2); return true }
+    if (D.phase === 'out' || D.phase === 'back') {
+      D.v = Math.min(9, D.v + dt * 4); D.x += D.v * dt * (D.phase === 'out' ? 1 : 1)
+      if (D.phase === 'out' && D.x > 110) { D.phase = 'away'; D.t = 10 + Math.random() * 8; w.mesh.visible = false; if (bike) bike.visible = false }
+      if (D.phase === 'back' && D.x >= -6.5) { D.phase = 'home'; if (bike) { bike.position.set(-6.5, 0, -1.0); bike.rotation.y = Math.PI / 2 } const tip = Math.round(D.r.total * 0.15 + 1); addSale(D.r.total + tip, D.r.n, null); did(w); bubble(w, '💰', 2); say(`🛵 ${w.s.name} delivered to ${D.o.num} ${D.o.street}! +${money(D.r.total)} and a ${money(tip)} tip`); w.x = -6.5; w.z = -1.8; w.path = route(V3(w.x, w.z), stationOf('courier').p); w.del = null; return true }
+      const z = -4.6
+      w.x = D.x; w.z = z; w.yaw = Math.PI / 2; w.mesh.position.set(D.x, 0.45, z); w.mesh.rotation.y = Math.PI / 2; U.legs.forEach((l, i) => { l.rotation.x = -1.2 + Math.sin(w.t * 10 + i * 3) * 0.5 }); U.arms.forEach(a => { a.rotation.x = -1.0 })
+      if (bike) { bike.position.set(D.x, 0, z); bike.rotation.y = 0 }
+      return true
+    }
+    if (D.phase === 'away') { D.t -= dt; if (D.t <= 0) { D.phase = 'back'; D.x = -110; D.v = 9; w.mesh.visible = true; if (bike) bike.visible = true } return true }
+    return false
+  }
+  // the rooftop garden
+  const plantRoot = new THREE.Group(); scene.add(plantRoot)
+  function plantMesh(p) {
+    const g = new THREE.Group(), leaf = new THREE.MeshStandardMaterial({ color: 0x3a9a3a, roughness: 0.8 })
+    for (let k = 0; k < 6; k++) {
+      const x = -0.65 + (k % 3) * 0.65, z = k < 3 ? -0.2 : 0.2, pl = new THREE.Group(); pl.position.set(x, 0, z); g.add(pl)
+      if (p === 'apples') { const t = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.05, 0.5), new THREE.MeshStandardMaterial({ color: 0x6a4428 })); t.position.y = 0.25; pl.add(t); const c = new THREE.Mesh(new THREE.SphereGeometry(0.22, 10, 8), leaf); c.position.y = 0.6; pl.add(c); for (let q = 0; q < 4; q++) { const a = new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 6), new THREE.MeshStandardMaterial({ color: 0xd8202a, roughness: 0.3 })); a.position.set(Math.cos(q * 1.6) * 0.18, 0.55 + (q % 2) * 0.12, Math.sin(q * 1.6) * 0.18); a.userData.fruit = true; pl.add(a) } }
+      else if (p === 'flowers') { const st = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.01, 0.4), leaf); st.position.y = 0.2; pl.add(st); const f = new THREE.Mesh(new THREE.SphereGeometry(0.08, 10, 8), new THREE.MeshStandardMaterial({ color: [0xff4a8a, 0xffd23f, 0xff8a2a, 0xb84aff][k % 4], roughness: 0.7 })); f.position.y = 0.42; f.userData.fruit = true; pl.add(f) }
+      else { for (let q = 0; q < 4; q++) { const l = new THREE.Mesh(new THREE.SphereGeometry(0.1, 8, 6), leaf); l.position.set(Math.cos(q * 1.6) * 0.06, 0.12 + q * 0.05, Math.sin(q * 1.6) * 0.06); pl.add(l) } }
+    }
+    return g
+  }
+  const plantMeshes = []
+  function showPlants() {
+    plantRoot.clear(); plantMeshes.length = 0
+    if (!save.garden || !shop.ex.plots) return
+    shop.ex.plots.forEach((P2, k) => { const pl = save.garden.plots[k]; if (!pl) { plantMeshes[k] = null; return } const m = plantMesh(pl.p); m.position.set(P2.x, P2.y, P2.z); plantRoot.add(m); plantMeshes[k] = m })
+  }
+  function plant(k, i) {
+    const S2 = SEEDS[i]; if (!save.garden || save.garden.plots[k]) return { ok: false }
+    const cost = priceOf(S2.cost); if (save.money < cost) return { ok: false, why: "You don't have enough money for seeds" }
+    save.money -= cost; save.garden.plots[k] = { p: S2.p, t: S2.time }; showPlants(); sfx.place(); emit({ type: 'save' }); return { ok: true }
+  }
+  function usePlot(k) {
+    const pl = save.garden?.plots?.[k]
+    if (!pl) { emit({ type: 'panel', panel: 'garden', plot: k }); return }
+    if (pl.t > 0) { say(`🌱 Still growing. Come back soon!`); return }
+    const S2 = SEEDS.find(q => q.p === pl.p), P2 = shop.ex.plots[k]
+    save.garden.plots[k] = null; showPlants(); sfx.pick()
+    if (!carry) { carry = { p: S2.p, n: S2.n }; showCarry() } else dropAt({ p: S2.p, n: S2.n }, P2.x, P2.z - 0.9, 3)
+    say(`🧺 You picked ${S2.n} ${PROD[S2.p].name.toLowerCase()}! Take them down in the elevator to sell them.`); emit({ type: 'save' })
+  }
+  // a second shop next door, run by its own manager
+  function updateNextDoor() {
+    const nd = city.nextDoor; if (!nd || !save.shop2) return
+    const T2 = SHOP2.types[save.shop2.type]
+    nd.sg.material.map = signTexture(save.shop2.name, T2.color); nd.sg.material.emissive = new THREE.Color(0xffffff); nd.sg.material.emissiveMap = nd.sg.material.map; nd.sg.material.emissiveIntensity = 0.5; nd.sg.material.needsUpdate = true
+    nd.win.material.emissiveIntensity = 0.5
+  }
+  function buyShop2(type) {
+    if (save.shop2) return { ok: false }
+    if (!unlocked(save, SHOP2)) return { ok: false, why: `You need level ${SHOP2.lvl}` }
+    const cost = priceOf(SHOP2.cost); if (save.money < cost) return { ok: false, why: "You don't have enough money" }
+    save.money -= cost; save.shop2 = { type, lvl: 1, name: `${save.name}'s ${SHOP2.types[type].name}` }; updateNextDoor(); sfx.level(); emit({ type: 'save' })
+    say(`🏬 You opened ${save.shop2.name} next door! It has its own manager and makes money every day.`); return { ok: true }
+  }
+  function upShop2() {
+    const S2 = save.shop2; if (!S2 || S2.lvl >= 5) return { ok: false }
+    const cost = priceOf(SHOP2.upCost(S2.lvl)); if (save.money < cost) return { ok: false, why: "You don't have enough money" }
+    save.money -= cost; S2.lvl++; sfx.level(); emit({ type: 'save' }); return { ok: true }
+  }
+  function buyUpgrade(key) {
+    const U2 = UPGRADES[key]; if (!U2 || save[key]) return { ok: false }
+    if (!unlocked(save, U2)) return { ok: false, why: `You need level ${U2.lvl}` }
+    const cost = priceOf(U2.cost); if (save.money < cost) return { ok: false, why: "You don't have enough money" }
+    if (key === 'garden' && !save.elev) { const W = shop.spots.W, D = shop.spots.D; if (!autoPlace('elev', 'elev', 0, [[-W / 2 + 1.0, D - 1.0, Math.PI / 2], [W / 2 - 1.0, D - 1.0, -Math.PI / 2], [-W / 2 + 1.0, 2.6, Math.PI / 2]])) return { ok: false, why: 'There\'s no room for an elevator to get to the roof. Move something and try again.' } }
+    save.money -= cost; save[key] = key === 'garden' ? { plots: [] } : true
+    rebuildShop(); COL = colliders(); showPlants(); sfx.level(); emit({ type: 'save' })
+    say(`${U2.emoji} ${U2.name} is ready! ${U2.does}`); return { ok: true }
+  }
+  function stepPart2(dt) {
+    stepDrive(dt); stepParking(dt); stepOnline(dt)
+    for (const { d, mesh } of decor.values()) if (d.type === 'oven') {
+      const door = mesh.userData.ovenDoor
+      if (d.bake) { d.bake.t -= dt; if (door) door.material.emissiveIntensity = 0.6 + Math.sin(performance.now() / 300) * 0.15; if (d.bake.t <= 0) { mesh.updateMatrixWorld(); const p = mesh.localToWorld(new THREE.Vector3(0, 0, 1.0)); dropAt({ p: d.bake.p, n: d.bake.n }, p.x, p.z, lvOf(d)); sfx.bell(); say(`🧁 Ding! ${d.bake.n} fresh ${PROD[d.bake.p].name.toLowerCase()} are ready next to the oven.`); d.bake = null } }
+      else if (door) door.material.emissiveIntensity = 0.05
+    }
+    if (save.garden) save.garden.plots.forEach((pl, k) => {
+      if (!pl) return
+      const S2 = SEEDS.find(q => q.p === pl.p); if (pl.t > 0) pl.t = Math.max(0, pl.t - dt)
+      const m = plantMeshes[k]; if (!m) return
+      const prog = 1 - pl.t / S2.time; m.scale.setScalar(0.2 + prog * 0.8); m.traverse(o => { if (o.userData.fruit) o.visible = pl.t <= 0 })
+      if (pl.t <= 0 && !pl.told) { pl.told = true; say(`🌻 Your ${PROD[pl.p].name.toLowerCase()} on the roof are ready to pick!`) }
+    })
+    for (const b of shop.ex.bulbs || []) b.material.color.setHSL((performance.now() / 4000 + b.position.x * 0.05) % 1, 0.8, hourNow() > 18 ? 0.6 : 0.35)
+  }
+  showPlants(); updateNextDoor()
+  if (repairedMoney) setTimeout(() => say(`🔧 Oops, your money got mixed up (it said NaN). It's fixed: you have ${money(save.money)}. Sorry, boss!`), 2500)
 
   // ── a new day ──
   let reported = false
@@ -1059,6 +1330,7 @@ export function createGame(mount, save, emit) {
       reported = true
       if (save.rentPaid !== save.day) { save.money -= bills(); save.rentPaid = save.day } const t = save.today
       save.stats.bestDay = Math.max(save.stats.bestDay || 0, t.sales - t.spent)
+      if (save.shop2 && !t.shop2) { t.shop2 = Math.round(SHOP2.income(save.shop2.lvl) * (0.8 + Math.random() * 0.4)); save.money += t.shop2 }
       emit({ type: 'report', today: { ...t }, rent: rent(), wages: wages(), day: save.day }); emit({ type: 'save' })
     }
     // customers
@@ -1070,7 +1342,7 @@ export function createGame(mount, save, emit) {
     walkerT -= dt; if (walkerT <= 0) { walkerT = 2.5 + Math.random() * 3; if (custs.filter(c => c.kind === 'walker').length < 10) spawnWalker() }
     for (const c of [...custs]) stepCust(c, dt)
     stepQueue(dt)
-    stepTruck(dt); stepCars(dt); stepWorkers(dt)
+    stepTruck(dt); stepCars(dt); stepWorkers(dt); stepPart2(dt)
     if (messes.length) save.rep = clamp(save.rep - 0.0005 * messes.length * dt, 1, 5)
     // the door swings open when someone's near
     const near = [...(P.lv ? [] : [P]), ...custs].some(o => Math.abs(o.x) < 1.2 && Math.abs(o.z) < 1.3)
@@ -1084,7 +1356,7 @@ export function createGame(mount, save, emit) {
     stepBuild()
     // pets in their pens hop, wag and turn around
     for (const F of furn.values()) if (F.f.type === 'pen') for (const m of F.items.children) { const ph = T * 2 + m.userData.ph; m.position.y = m.userData.by + (m.userData.pet === 'bunny' ? Math.max(0, Math.sin(ph * 2)) * 0.06 : Math.abs(Math.sin(ph * 1.5)) * 0.015); m.rotation.y = Math.sin(ph * 0.4) * 1.4 }
-    for (const [k, e] of (shop.elevs || []).entries()) { const open = P.lv === k && save.elev && Math.hypot(P.x - save.elev.x, P.z - save.elev.z) < 2.6; e.userData.o = (e.userData.o || 0) + ((open ? 1 : 0) - (e.userData.o || 0)) * Math.min(1, dt * 5); e.userData.doors.forEach((d, i) => { d.position.x = (i ? 1 : -1) * (0.425 + e.userData.o * 0.7) }) }
+    for (const e of shop.elevs || []) { const open = P.lv === e.userData.lv && save.elev && Math.hypot(P.x - save.elev.x, P.z - save.elev.z) < 2.6; e.userData.o = (e.userData.o || 0) + ((open ? 1 : 0) - (e.userData.o || 0)) * Math.min(1, dt * 5); e.userData.doors.forEach((d, i) => { d.position.x = (i ? 1 : -1) * (0.425 + e.userData.o * 0.7) }) }
     for (const { mesh } of decor.values()) { const sc = mesh.userData.tvScreen; if (sc) sc.material.color.setHSL(mesh.userData.on ? (T * 0.1) % 1 : 0.6, mesh.userData.on ? 0.6 : 0.2, mesh.userData.on ? 0.45 + Math.sin(T * 3) * 0.1 : 0.06) }
     if (mouseDown && locked && carry) { holdT -= dt; if (holdT <= 0) { holdT = 0.12; const a = aim(); if (a?.kind === 'slot') stockOne(a) } }
   }
@@ -1108,9 +1380,12 @@ export function createGame(mount, save, emit) {
         lvl: save.lvl, xp: save.xp, xpNext: xpFor(save.lvl), xpPrev: save.lvl > 1 ? xpFor(save.lvl - 1) : 0, rep: save.rep, prompt: promptFor(a), crosshair: !!a,
         carry: carry ? { ...carry } : null, tut: save.tut, queue: queue.length, inside: shoppersInside(), today: { ...save.today }, locked,
         build: build ? { mode: build.mode, type: build.type, kind: build.kind, ok: build.ok, moving: !!build.moving } : null,
-        truck: truck ? truck.state : null, night: h >= 20, floor: P.lv, floorName: P.lv ? FLOOR_TYPES[save.upper[P.lv - 1].type].emoji + ' ' + FLOOR_TYPES[save.upper[P.lv - 1].type].name : null,
+        truck: truck ? truck.state : null, night: h >= 20, floor: P.lv, floorName: P.lv === 3 ? '🌻 Rooftop garden' : P.lv ? FLOOR_TYPES[save.upper[P.lv - 1].type].emoji + ' ' + FLOOR_TYPES[save.upper[P.lv - 1].type].name : null, online: online.length, drive: dcar?.state === 'waiting',
       } })
     }
+    // never let money turn into NaN again
+    if (fin(save.money)) { goodMoney = save.money; save.lastMoney = goodMoney } else save.money = goodMoney
+    if (!fin(save.xp)) save.xp = xpFor(Math.max(1, save.lvl - 1))
     saveT -= dt; if (saveT <= 0) { saveT = 6; emit({ type: 'save' }) }
   }
   function resize() { const w = mount.clientWidth || 900, h = mount.clientHeight || 600; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix() }
@@ -1123,9 +1398,9 @@ export function createGame(mount, save, emit) {
     order, startBuild, cancelBuild,
     finishChange(ok) { const c = changeFor; changeFor = null; if (!c) return; if (ok) finishSale(c); else { c.payStarted = false; c.wait = 0.2 } },
     giveUpChange() { const c = changeFor; changeFor = null; if (c) finishSale(c) },
-    redecorate() { rebuildShop(); COL = colliders(); updatePlaque(); for (const w of workers) if (w.s.role === 'cashier') { w.x = shop.spots.behind.x; w.z = shop.spots.behind.z; w.path = [] } },
-    nextDay, rent, wages, bills, hire, fire, raise, train, uniform, wotm, goFloor, buyFloor, floor: () => P.lv,
-    debug: { messes, addMess, workers, P, save, custs, queue, furn, boxes, get carry() { return carry }, set carry(v) { carry = v; showCarry() }, aim, act, scan, spawnShopper, stockOne, onCounter, get truck() { return truck } },
+    redecorate() { rebuildShop(); COL = colliders(); updatePlaque(); showPlants(); for (const w of workers) if (w.s.role === 'cashier') { w.x = shop.spots.behind.x; w.z = shop.spots.behind.z; w.path = [] } },
+    nextDay, rent, wages, bills, hire, fire, raise, train, uniform, wotm, buyUpgrade, buyShop2, upShop2, bake, plant, serveCone, scoopOrder: () => scoopQ.find(c => c.state === 'waitScoop')?.cone || null, goFloor, buyFloor, floor: () => P.lv,
+    debug: { online, get dcar() { return dcar }, parked, scoopQ, messes, addMess, workers, P, save, custs, queue, furn, boxes, get carry() { return carry }, set carry(v) { carry = v; showCarry() }, aim, act, scan, spawnShopper, stockOne, onCounter, get truck() { return truck } },
     dispose() {
       cancelAnimationFrame(raf)
       window.removeEventListener('keydown', kd); window.removeEventListener('keyup', ku); document.removeEventListener('pointerlockchange', onLock)

@@ -61,6 +61,10 @@ export const DECOR = {
   arcade: { name: 'Arcade machine', emoji: '🕹️', cost: 500, w: 0.9, d: 0.8, score: 10, lvl: 5 },
   gumball: { name: 'Gumball machine', emoji: '🍬', cost: 120, w: 0.5, d: 0.5, score: 4, lvl: 2 },
   statue: { name: 'Gold statue', emoji: '🗿', cost: 1500, w: 1, d: 1, score: 20, lvl: 8 },
+  checkout: { name: 'Checkout counter', emoji: '🧾', cost: 500, w: 2.2, d: 0.9, score: 0, lvl: 1, station: true },
+  cafe: { name: 'Café corner', emoji: '☕', cost: 800, w: 2.8, d: 2.4, score: 4, lvl: 3, station: true },
+  oven: { name: 'Bakery oven', emoji: '🧁', cost: 600, w: 1.4, d: 0.9, score: 1, lvl: 2, station: true },
+  scoop: { name: 'Scoop counter', emoji: '🍦', cost: 700, w: 2.2, d: 0.8, score: 2, lvl: 3, station: true },
   breakroom: { name: 'Break room corner', emoji: '☕', cost: 300, w: 2.2, d: 1.4, score: 0, lvl: 1, worker: true },
   tree: { name: 'Little tree', emoji: '🌳', cost: 200, w: 0.9, d: 0.9, score: 6, lvl: 4 },
   // for your home (best upstairs)
@@ -119,11 +123,12 @@ export const STAFF = {
   spinner: { name: 'Sign spinner', emoji: '🪧', wage: 30, max: 1, lvl: 2, shirt: 0xff6a2a, hat: 'cap', does: 'Twirls a big sign on the sidewalk so lots more people come in.' },
   guard: { name: 'Security guard', emoji: '🛡️', wage: 45, max: 1, lvl: 3, shirt: 0x22252e, hat: 'cap', does: 'Watches the door and catches sneaky people who try to leave without paying.' },
   musician: { name: 'Musician', emoji: '🎸', wage: 40, max: 1, lvl: 4, shirt: 0xc8452f, does: 'Plays music in the corner. Everyone shops longer and smiles more.' },
+  courier: { name: 'Delivery rider', emoji: '🛵', wage: 40, max: 1, lvl: 2, shirt: 0xf2b636, hat: 'cap', does: 'Rides the delivery bike to bring online orders to people\'s homes. Needs a delivery bike.' },
   manager: { name: 'Manager', emoji: '📋', wage: 80, max: 1, lvl: 5, shirt: 0x3a3a48, does: 'Fixes prices that are way too high and orders more stock when you run low.' },
 }
 
 // a good day's work for each job (do this much and they're a star worker today)
-export const GOAL = { cashier: [20, 'things scanned'], stocker: [40, 'things put on shelves'], cleaner: [4, 'messes cleaned'], greeter: [10, 'customers greeted'], spinner: [10, 'customers brought in'], guard: [1, 'sneaky people caught'], musician: [15, 'songs played'], manager: [3, 'jobs done (prices fixed, stock ordered)'] }
+export const GOAL = { cashier: [20, 'things scanned'], stocker: [40, 'things put on shelves'], cleaner: [4, 'messes cleaned'], greeter: [10, 'customers greeted'], spinner: [10, 'customers brought in'], guard: [1, 'sneaky people caught'], musician: [15, 'songs played'], manager: [3, 'jobs done (prices fixed, stock ordered)'], courier: [4, 'deliveries'] }
 export const RAISE = 10, MAX_RAISES = 3
 export const TITLES = ['New', 'Good', 'Great', 'Superstar']
 export const wageOf = (w) => Math.round((STAFF[w.role]?.wage || 0) * (w.robot ? 0.5 : 1)) + (w.raises || 0) * RAISE
@@ -140,3 +145,16 @@ export const FLOOR_TYPES = {
   storage: { name: 'Storage room', emoji: '📦', does: 'Lots of room for extra stock, with two stock shelves to start.' },
   fun: { name: 'Game room', emoji: '🎮', does: 'A pool table, arcade machines and a big TV.' },
 }
+
+// Part 2: baking, scooping, growing, and the upgrades you can buy
+export const RECIPES = [{ p: 'cupcake', n: 12, cost: 4, time: 25 }, { p: 'bread', n: 8, cost: 3, time: 30 }, { p: 'pizza', n: 6, cost: 6, time: 35 }]
+export const SEEDS = [{ p: 'apples', n: 20, cost: 2, time: 60 }, { p: 'flowers', n: 6, cost: 4, time: 70 }, { p: 'plant', n: 6, cost: 3, time: 80 }]
+export const FLAVORS = [{ id: 'vanilla', name: 'Vanilla', color: 0xf4ecd0, emoji: '🤍' }, { id: 'chocolate', name: 'Chocolate', color: 0x6a3a1a, emoji: '🤎' }, { id: 'strawberry', name: 'Strawberry', color: 0xff9ab8, emoji: '🩷' }, { id: 'mint', name: 'Mint', color: 0xa8f0c8, emoji: '💚' }]
+export const CONES = [{ id: 'cone', name: 'Cone', emoji: '🍦' }, { id: 'cup', name: 'Cup', emoji: '🥣' }]
+export const UPGRADES = {
+  drive: { name: 'Drive-thru window', emoji: '🚗', cost: 1500, lvl: 3, does: 'Cars pull up in front and order through a window by your counter. Your cashier helps too.' },
+  parking: { name: 'Parking spots', emoji: '🅿️', cost: 1200, lvl: 2, does: 'Street parking out front, so lots more customers drive in.' },
+  bike: { name: 'Delivery bike', emoji: '🛵', cost: 400, lvl: 2, does: 'Online orders! Hire a delivery rider (in Staff) to bring them to people.' },
+  garden: { name: 'Rooftop garden', emoji: '🌻', cost: 2500, lvl: 4, does: 'Grow apples, flowers and plants on the roof, then sell them. Take the elevator up.' },
+}
+export const SHOP2 = { cost: 5000, lvl: 5, types: { bakery: { name: 'Bakery', emoji: '🧁', color: '#ff9ab8' }, toys: { name: 'Toy Store', emoji: '🧸', color: '#ffd23f' }, pets: { name: 'Pet Shop', emoji: '🐾', color: '#5aff6a' }, cafe: { name: 'Café', emoji: '☕', color: '#f2d8a0' } }, upCost: (l) => 2000 * l, income: (l) => 120 * l + 40 }

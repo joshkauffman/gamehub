@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import styles from './GamehubTycoon.module.css'
 import { createGame, unlocked, priceOf } from './game.js'
-import { PRODUCTS, PROD, FURNITURE, DECOR, WALLS, FLOORS, SIGN_COLORS, SIZES, STAFF, UPPER, FLOOR_TYPES, GOAL, RAISE, MAX_RAISES, TITLES, WHERE, ROBOT, TRAIN_COST, UNIFORMS, WOTM_DAYS, wageOf, newSave, money } from './data.js'
+import { PRODUCTS, PROD, FURNITURE, DECOR, WALLS, FLOORS, SIGN_COLORS, SIZES, STAFF, UPPER, FLOOR_TYPES, RECIPES, SEEDS, FLAVORS, CONES, UPGRADES, SHOP2, GOAL, RAISE, MAX_RAISES, TITLES, WHERE, ROBOT, TRAIN_COST, UNIFORMS, WOTM_DAYS, wageOf, newSave, money } from './data.js'
 import { audio, sfx, setMuted } from './sound.js'
 import { pkey } from '../../hub/profiles.js'
 import { earn } from '../../hub/coins.js'
@@ -60,6 +60,7 @@ function Play({ save, onExit }) {
   const [report, setReport] = useState(null)
   const [level, setLevel] = useState(null)
   const [fade, setFade] = useState(false)
+  const [panelArg, setPanelArg] = useState(null)
   const [, force] = useState(0)
   const S = save
   useEffect(() => {
@@ -69,7 +70,7 @@ function Play({ save, onExit }) {
       else if (e.type === 'save') store(S)
       else if (e.type === 'msg') { const id = Math.random(); setMsgs(m => [...m.slice(-3), { id, text: e.text }]); setTimeout(() => setMsgs(m => m.filter(x => x.id !== id)), 5000) }
       else if (e.type === 'float') { const id = Math.random(); setFloaty(f => [...f, { id, text: e.text }]); setTimeout(() => setFloaty(f => f.filter(x => x.id !== id)), 1400); if (earn('gamehub-tycoon-first-sale', 5)) setMsgs(m => [...m, { id: 'c', text: '🪙 +5 GameHub coins for your first sale!' }]) }
-      else if (e.type === 'panel') open(e.panel)
+      else if (e.type === 'panel') { setPanelArg(e); open(e.panel) }
       else if (e.type === 'fade') { setFade(true); setTimeout(() => setFade(false), 450) }
       else if (e.type === 'sleep') { g.setPanel(true); setReport({ today: { ...S.today }, rent: g.rent(), wages: g.wages(), day: S.day, early: true }) }
       else if (e.type === 'change') { g.setPanel(true); setChange({ total: e.total, given: e.given, back: [], wrong: null, hint: false }) }
@@ -116,6 +117,9 @@ function Play({ save, onExit }) {
       {level && <div className={styles.level}><b>⭐ Level {level.lvl}!</b>{level.news.length ? <span>New: {level.news.join(' · ')}</span> : <span>More customers will come to your shop.</span>}</div>}
       {fade && <div className={styles.fade} />}
       {panel === 'elevator' && <Elevator S={S} game={game} close={close} />}
+      {panel === 'oven' && <Oven S={S} game={game} close={close} id={panelArg?.id} />}
+      {panel === 'scoop' && <Scoop game={game} close={close} />}
+      {panel === 'garden' && <Garden S={S} game={game} close={close} plot={panelArg?.plot} />}
       {panel === 'computer' && <Computer S={S} game={game} close={close} />}
       {panel === 'phone' && <Phone S={S} game={game} close={close} hud={h} onExit={onExit} openReport={() => { setPanel(null); setReport({ today: { ...S.today }, rent: game.current.rent(), wages: game.current.wages(), day: S.day, early: true }) }} />}
       {change && <Change c={change} set={setChange} done={(ok) => { if (ok) { setChange(null); game.current.finishChange(true); game.current.setPanel(false); game.current.lock() } }} />}
@@ -212,13 +216,15 @@ function Phone({ S, game, close, hud, onExit, openReport }) {
   return (
     <div className={styles.wrap}><div className={`${styles.panel} ${styles.phone}`}>
       <div className={styles.panelHead}><h2>📱 {S.shop}</h2><button className={styles.x} onClick={close}>✕</button></div>
-      <div className={styles.tabs}>{[['build', '🛠️ Build'], ['staff', '🧑‍🤝‍🧑 Staff'], ['look', '🎨 Look'], ['grow', '📐 Bigger shop'], ['order', '🛒 Order'], ['more', '⚙️ More']].map(([k, l]) => <button key={k} className={tab === k ? styles.on : ''} onClick={() => setTab(k)}>{l}</button>)}</div>
+      <div className={styles.tabs}>{[['build', '🛠️ Build'], ['staff', '🧑‍🤝‍🧑 Staff'], ['look', '🎨 Look'], ['grow', '📐 Upgrades'], ['order', '🛒 Order'], ['more', '⚙️ More']].map(([k, l]) => <button key={k} className={tab === k ? styles.on : ''} onClick={() => setTab(k)}>{l}</button>)}</div>
       {UNLOCK_ALL && <p className={styles.dev}>🔓 Everything here is free on localhost</p>}
       {tab === 'build' && <>
         <h3>Shelves and storage <small>(📦 the stock shelf holds anything, but customers don't shop from it)</small></h3>
         <div className={styles.cards}>{Object.entries(FURNITURE).map(([k, d]) => placeBtn('furn', k, d))}</div>
         <h3>Decorations <small>(in the shop they bring more customers, and people wait longer)</small></h3>
-        <div className={styles.cards}>{Object.entries(DECOR).filter(([, d]) => !d.home).map(([k, d]) => placeBtn('decor', k, d))}</div>
+        <div className={styles.cards}>{Object.entries(DECOR).filter(([, d]) => !d.home && !d.station).map(([k, d]) => placeBtn('decor', k, d))}</div>
+        <h3>⭐ Stations <small>(extra checkout counters, café, bakery oven and scoop counter)</small></h3>
+        <div className={styles.cards}>{Object.entries(DECOR).filter(([, d]) => d.station).map(([k, d]) => placeBtn('decor', k, d))}</div>
         <h3>🏠 Home stuff <small>(for upstairs, but you can put it anywhere)</small></h3>
         <div className={styles.cards}>{Object.entries(DECOR).filter(([, d]) => d.home).map(([k, d]) => placeBtn('decor', k, d))}</div>
         <p className={styles.small}>Things go on the floor you're standing on.</p>
@@ -239,6 +245,12 @@ function Phone({ S, game, close, hud, onExit, openReport }) {
       {tab === 'grow' && <>
         <p className={styles.small}>A bigger shop fits more shelves, more decorations and more customers at once.</p>
         <div className={styles.cards}>{SIZES.map((z, k) => <button key={k} disabled={k !== S.size + 1} className={`${styles.card} ${k === S.size ? styles.on : ''}`} onClick={() => pay(z.cost, () => { S.size = k })}><span className={styles.em}>{['🏪', '🏬', '🏢'][k]}</span><b>{z.w} × {z.d} m</b><small>{k <= S.size ? (k === S.size ? 'your shop now' : 'done') : priceOf(z.cost) ? money(z.cost) : 'free'}</small></button>)}</div>
+        <h3>🛠️ Shop upgrades</h3>
+        <div className={styles.cards}>{Object.entries(UPGRADES).map(([k, U]) => { const ok = unlocked(S, U), have = !!S[k]; return <button key={k} disabled={have || !ok} className={`${styles.card} ${have ? styles.on : ''}`} onClick={() => { const r = game.current.buyUpgrade(k); if (r.ok) { sfx.buy(); setMsg('') } else setMsg(r.why); f(n => n + 1) }}><span className={styles.em}>{U.emoji}</span><b>{U.name}</b><small>{have ? '✅ yours' : !ok ? `🔒 Level ${U.lvl}` : priceOf(U.cost) ? money(U.cost) : 'free'}</small><small className={styles.cardDesc}>{U.does}</small></button> })}</div>
+        <h3>🏬 A second shop</h3>
+        {!S.shop2 ? <><p className={styles.small}>Open another shop next door. It has its own manager and makes money every day, even while you're busy. {unlocked(S, SHOP2) ? `Costs ${priceOf(SHOP2.cost) ? money(SHOP2.cost) : 'nothing (localhost)'}.` : `🔒 Level ${SHOP2.lvl}`}</p>
+          <div className={styles.cards}>{Object.entries(SHOP2.types).map(([k, T]) => <button key={k} disabled={!unlocked(S, SHOP2)} className={styles.card} onClick={() => { const r = game.current.buyShop2(k); setMsg(r.ok ? '' : r.why); if (r.ok) sfx.buy(); f(n => n + 1) }}><span className={styles.em}>{T.emoji}</span><b>{T.name}</b></button>)}</div></>
+          : <div className={styles.row}><span className={styles.em}>{SHOP2.types[S.shop2.type].emoji}</span><div className={styles.grow}><b>{S.shop2.name}</b><small>Level {S.shop2.lvl} · makes about {money(SHOP2.income(S.shop2.lvl))} a day</small></div>{S.shop2.lvl < 5 ? <button onClick={() => { const r = game.current.upShop2(); setMsg(r.ok ? '🎉 Your second shop got bigger!' : r.why); f(n => n + 1) }}>⬆️ Upgrade {priceOf(SHOP2.upCost(S.shop2.lvl)) ? `(${money(SHOP2.upCost(S.shop2.lvl))})` : ''}</button> : <small>🌟 Max level</small>}</div>}
         <h3>⬆️ More floors</h3>
         <p className={styles.small}>Build on top of your shop. An elevator 🛗 takes you up and down. Customers and workers stay downstairs.</p>
         {(S.upper || []).map((u, k) => <div key={k} className={styles.row}><span className={styles.em}>{FLOOR_TYPES[u.type].emoji}</span><div className={styles.grow}><b>Floor {k + 2}: {FLOOR_TYPES[u.type].name}</b><small>Built!</small></div></div>)}
@@ -286,7 +298,7 @@ function Change({ c, set, done }) {
 }
 
 function Report({ r, S, close, sleep }) {
-  const t = r.today, profit = t.sales - t.spent - r.rent - (r.wages || 0)
+  const t = r.today, profit = t.sales - t.spent - r.rent - (r.wages || 0) + (t.shop2 || 0)
   return (
     <div className={styles.wrap}><div className={`${styles.panel} ${styles.report}`}>
       <h2>🌙 End of day {r.day}</h2>
@@ -295,6 +307,7 @@ function Report({ r, S, close, sleep }) {
         <div><b>−{money(t.spent)}</b><small>spent on stock</small></div>
         <div><b>−{money(r.rent)}</b><small>rent and lights</small></div>
         {r.wages > 0 && <div><b>−{money(r.wages)}</b><small>paying your staff</small></div>}
+        {t.shop2 > 0 && <div><b className={styles.good}>+{money(t.shop2)}</b><small>from your second shop</small></div>}
         <div><b className={profit >= 0 ? styles.good : styles.bad}>{profit >= 0 ? '+' : '−'}{money(Math.abs(profit))}</b><small>profit today</small></div>
         <div><b>{t.customers}</b><small>happy customers served</small></div>
         <div><b>{t.mad}</b><small>got grumpy and left</small></div>
@@ -318,8 +331,9 @@ function Staff({ S, game }) {
     <p className={styles.small}>Workers get paid at the end of every day. They get tired as they work (⚡), so a ☕ break room corner (in Build) helps them rest. Robots never get tired.</p>
     <div className={styles.row2}><button className={!robot ? styles.on : ''} onClick={() => setRobot(false)}>🧑 Hire people</button><button disabled={!robotOk} className={robot ? styles.on : ''} onClick={() => setRobot(true)}>🤖 Hire robots {robotOk ? `(${priceOf(ROBOT.cost) ? money(ROBOT.cost) + ' each, half pay' : 'free'})` : `(🔒 level ${ROBOT.lvl})`}</button></div>
     <div className={styles.cards}>{Object.entries(STAFF).map(([role, R]) => {
-      const n = staff.filter(w => w.role === role).length, ok = unlocked(S, R), full = n >= R.max
-      return <button key={role} disabled={full || !ok} className={styles.card} onClick={() => { const r = game.current.hire(role, robot); setMsg(r.ok ? `🎉 You hired ${r.name}!` : r.why); f(q => q + 1) }}><span className={styles.em}>{robot ? '🤖' : R.emoji}</span><b>{robot ? 'Robot ' + R.name.toLowerCase() : R.name}</b><small>{!ok ? `🔒 Level ${R.lvl}` : full ? (R.max > 1 ? `you have ${n}` : 'hired!') : priceOf(R.wage) ? `${money(R.wage)} a day` : 'free'}</small><small className={styles.cardDesc}>{R.does}</small></button>
+      const max = role === 'cashier' ? 1 + S.decor.filter(d => d.type === 'checkout' && !d.lv).length : R.max
+      const n = staff.filter(w => w.role === role).length, ok = unlocked(S, R), full = n >= max
+      return <button key={role} disabled={full || !ok} className={styles.card} onClick={() => { const r = game.current.hire(role, robot); setMsg(r.ok ? `🎉 You hired ${r.name}!` : r.why); f(q => q + 1) }}><span className={styles.em}>{robot ? '🤖' : R.emoji}</span><b>{robot ? 'Robot ' + R.name.toLowerCase() : R.name}</b><small>{!ok ? `🔒 Level ${R.lvl}` : full ? (max > 1 ? `you have ${n}` : 'hired!') : priceOf(R.wage) ? `${money(R.wage)} a day` : 'free'}</small><small className={styles.cardDesc}>{R.does}</small></button>
     })}</div>
     {staff.length > 0 && <><h3>Your team</h3><div className={styles.list}>{staff.map(w => { const [goal, what] = GOAL[w.role], today = w.today || 0, r = w.raises || 0, great = today >= goal
       const en = w.robot ? 100 : Math.round(w.energy ?? 100), sk = w.skill || 0, star = S.wotm === w.id
@@ -346,7 +360,54 @@ function Elevator({ S, game, close }) {
   return (
     <div className={styles.wrap}><div className={`${styles.panel} ${styles.elev}`}>
       <div className={styles.panelHead}><h2>🛗 Elevator</h2><button className={styles.x} onClick={close}>✕</button></div>
-      <div className={styles.list}>{[...(S.upper || [])].map((u, k) => ({ k: k + 1, label: `${FLOOR_TYPES[u.type].emoji} ${FLOOR_TYPES[u.type].name}` })).reverse().concat([{ k: 0, label: `🏪 ${S.shop}` }]).map(F => <button key={F.k} disabled={F.k === here} className={styles.elevBtn} onClick={() => { game.current.goFloor(F.k); close() }}><b>{F.k + 1}</b>{F.label}{F.k === here ? ' (you are here)' : ''}</button>)}</div>
+      <div className={styles.list}>{[...(S.garden ? [{ k: 3, label: '🌻 Rooftop garden', n: 'R' }] : []), ...[...(S.upper || [])].map((u, k) => ({ k: k + 1, label: `${FLOOR_TYPES[u.type].emoji} ${FLOOR_TYPES[u.type].name}` })).reverse(), { k: 0, label: `🏪 ${S.shop}` }].map(F => <button key={F.k} disabled={F.k === here} className={styles.elevBtn} onClick={() => { game.current.goFloor(F.k); close() }}><b>{F.n || F.k + 1}</b>{F.label}{F.k === here ? ' (you are here)' : ''}</button>)}</div>
+    </div></div>
+  )
+}
+
+function Oven({ S, game, close, id }) {
+  const [msg, setMsg] = useState('')
+  const d = S.decor.find(q => q.id === id)
+  return (
+    <div className={styles.wrap}><div className={`${styles.panel} ${styles.elev}`}>
+      <div className={styles.panelHead}><h2>🧁 Bakery oven</h2><button className={styles.x} onClick={close}>✕</button></div>
+      {d?.bake ? <p className={styles.bigLine}>Baking {PROD[d.bake.p].emoji} {PROD[d.bake.p].name}… {Math.ceil(d.bake.t)} seconds left</p> : <>
+        <p className={styles.small}>Baking is cheaper than ordering! When it's done, a box appears next to the oven (stockers will carry it to the shelves).</p>
+        <div className={styles.list}>{RECIPES.map((R, k) => <button key={R.p} className={styles.elevBtn} onClick={() => { const r = game.current.bake(id, k); if (r.ok) close(); else setMsg(r.why) }}><b>{PROD[R.p].emoji}</b>{R.n} {PROD[R.p].name.toLowerCase()} · {priceOf(R.cost) ? money(R.cost) : 'free'} · {R.time}s</button>)}</div></>}
+      {msg && <p className={styles.warn}>{msg}</p>}
+    </div></div>
+  )
+}
+function Scoop({ game, close }) {
+  const want = game.current?.scoopOrder()
+  const [cone, setCone] = useState(null)
+  const [scoops, setScoops] = useState([])
+  const [msg, setMsg] = useState('')
+  if (!want) return <div className={styles.wrap}><div className={styles.panel}><p>Nobody's waiting.</p><button onClick={close}>OK</button></div></div>
+  const fl = (id) => FLAVORS.find(q => q.id === id)
+  return (
+    <div className={styles.wrap}><div className={`${styles.panel} ${styles.change}`}>
+      <div className={styles.panelHead}><h2>🍦 Make the ice cream!</h2><button className={styles.x} onClick={close}>✕</button></div>
+      <p className={styles.bigLine}>They want: {want.scoops.map((f, i) => <span key={i}>{fl(f).emoji} {fl(f).name}{i < want.scoops.length - 1 ? ', then ' : ''}</span>)} in a <b>{want.cone}</b></p>
+      <div className={styles.coneShow}>{[...scoops].reverse().map((f, i) => <div key={i} className={styles.scoopBall} style={{ background: '#' + fl(f).color.toString(16).padStart(6, '0') }} />)}<div className={cone === 'cup' ? styles.cupShape : cone ? styles.coneShape : styles.noCone} /></div>
+      <h3>1. Cone or cup</h3>
+      <div className={styles.coins}>{CONES.map(C => <button key={C.id} className={cone === C.id ? styles.on : ''} onClick={() => { setCone(C.id); setMsg('') }}><span>{C.emoji}</span>{C.name}</button>)}</div>
+      <h3>2. Add scoops (bottom first)</h3>
+      <div className={styles.coins}>{FLAVORS.map(F => <button key={F.id} disabled={!cone || scoops.length >= 3} onClick={() => { setScoops([...scoops, F.id]); setMsg('') }}><span>{F.emoji}</span>{F.name}</button>)}</div>
+      {msg && <p className={styles.warn}>{msg}</p>}
+      <div className={styles.row2}><button className={styles.ghost} onClick={() => { setScoops([]); setCone(null) }}>🗑️ Start over</button><button className={styles.big} disabled={!cone || !scoops.length} onClick={() => { const r = game.current.serveCone({ cone, scoops }); if (r.ok) close(); else setMsg(r.why) }}>🤝 Hand it over</button></div>
+    </div></div>
+  )
+}
+function Garden({ S, game, close, plot }) {
+  const [msg, setMsg] = useState('')
+  return (
+    <div className={styles.wrap}><div className={`${styles.panel} ${styles.elev}`}>
+      <div className={styles.panelHead}><h2>🌱 Plant seeds</h2><button className={styles.x} onClick={close}>✕</button></div>
+      <p className={styles.small}>Seeds grow while time passes. Pick them when they're ready and sell them in your shop!</p>
+      <div className={styles.list}>{SEEDS.map((Sd, k) => <button key={Sd.p} className={styles.elevBtn} onClick={() => { const r = game.current.plant(plot, k); if (r.ok) close(); else setMsg(r.why) }}><b>{PROD[Sd.p].emoji}</b>{PROD[Sd.p].name} · makes {Sd.n} · {priceOf(Sd.cost) ? money(Sd.cost) : 'free'} · {Sd.time}s</button>)}</div>
+      {msg && <p className={styles.warn}>{msg}</p>}
+      <p className={styles.small}>You have {money(S.money)}.</p>
     </div></div>
   )
 }
