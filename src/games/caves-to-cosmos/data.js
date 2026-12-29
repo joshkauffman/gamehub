@@ -57,6 +57,10 @@ export const BUILDINGS = {
   launchpad: { name: 'Rocket Launchpad', emoji: '🚀', age: 8, cost: { stone: 3000, gold: 3000 }, jobs: 4, need: 'rockets', desc: 'Launch rockets to colonize other planets! (Open 🪐 Planets.)' },
   spaceport: { name: 'Space Port', emoji: '🛰️', age: 8, cost: { stone: 3000, gold: 4000 }, jobs: 4, makes: { gold: 800 }, uses: { energy: 60 }, need: 'warp', desc: 'Trade with your colonies across space.' },
   starlab: { name: 'Star Lab', emoji: '🔭', age: 8, cost: { stone: 3000, gold: 5000 }, jobs: 3, makes: { ideas: 900 }, uses: { energy: 60 }, need: 'stars', desc: 'Study the stars. Enormous 💡 ideas.' },
+  // ── Defense: for battles with other nations (they get stronger every age) ──
+  barracks: { name: 'Barracks', emoji: '🛡️', age: 1, cost: { wood: 60, stone: 40 }, jobs: 4, army: 10, desc: 'Trains your army. Every age, your soldiers get better gear!' },
+  tower: { name: 'Defense Tower', emoji: '🗼', age: 2, cost: { stone: 120, gold: 40 }, defense: 40, desc: 'Protects your town if another nation attacks.' },
+  firehouse: { name: 'Fire Brigade', emoji: '🚒', age: 2, cost: { wood: 60, stone: 60 }, jobs: 2, desc: 'Puts out fires nearby by itself.' },
   // ── Wonders: one of each, giant, with big bonuses ──
   pyramid: { name: 'Great Pyramid', emoji: '🔺', age: 1, wonder: true, size: 2, cost: { stone: 300, gold: 100 }, happy: 12, boost: { food: 0.2 }, desc: 'WONDER: +20% food and everyone is proud.' },
   colossus: { name: 'Giant Statue', emoji: '🗽', age: 2, wonder: true, size: 2, cost: { stone: 500, gold: 300 }, happy: 12, boost: { gold: 0.25 }, desc: 'WONDER: +25% gold.' },
@@ -132,3 +136,11 @@ export const PLANETS = [
   { id: 'crystal', name: 'Crystal World', e: '💎', color: 0xb88aff, cost: { stone: 25000, gold: 25000, food: 20000 }, time: 110, gives: { ideas: 3000, gold: 2000 }, dist: 180 },
   { id: 'ocean', name: 'Ocean World', e: '🌊', color: 0x3a8ad8, cost: { stone: 40000, gold: 40000, food: 30000 }, time: 130, gives: { food: 6000, gold: 4000 }, dist: 210 },
 ]
+
+// the other nations across the sea
+export const NATIONS = [
+  { id: 'sea', name: 'Sunny Seafolk', e: '🐬', leader: 'Queen Coral', color: 0x3a8ad8, likes: 'food', angle: 0.4 },
+  { id: 'mountain', name: 'Mountain Mighty', e: '⛰️', leader: 'King Boulder', color: 0xd8452f, likes: 'stone', angle: 2.5 },
+  { id: 'forest', name: 'Forest Friends', e: '🦊', leader: 'Chief Fern', color: 0x3aa84a, likes: 'wood', angle: 4.4 },
+]
+export const MOOD = (m) => (m >= 75 ? { name: 'Best friends', e: '💛' } : m >= 40 ? { name: 'Friends', e: '🙂' } : m >= -20 ? { name: 'Not sure about you', e: '😐' } : m >= -60 ? { name: 'Grumpy', e: '😠' } : { name: 'Very angry', e: '🤬' })

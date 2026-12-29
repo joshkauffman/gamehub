@@ -187,3 +187,29 @@ export function makePlanet(P) {
   if (P.rings) { const r = new THREE.Mesh(new THREE.RingGeometry(8, 11, 32), new THREE.MeshBasicMaterial({ color: 0xf0d8a0, side: THREE.DoubleSide, transparent: true, opacity: 0.8 })); r.rotation.x = 1.2; g.add(r) }
   return g
 }
+
+// ── defense buildings: gear changes with the age ──
+EXTRA.barracks = (age) => {
+  const g = new THREE.Group(), wallC = age >= 6 ? 0xc8d0e0 : age >= 4 ? 0x8a8a70 : 0x9a7a5a
+  g.add(at(box(1.6, 0.8, 1.2, wallC), 0, 0.4, -0.2)); g.add(at(box(1.7, 0.1, 1.3, age >= 6 ? 0x3af0ff : 0x5a3a24), 0, 0.85, -0.2))
+  const flag = box(0.5, 0.3, 0.03, 0x3a6ad8); flag.position.set(0.25, 1.65, -0.6); g.add(flag); g.add(at(cyl(0.03, 0.03, 1.2, 0x2a2a30), 0, 1.3, -0.6))
+  for (let k = 0; k < 3; k++) { const s = new THREE.Group(); s.position.set(-0.5 + k * 0.5, 0, 0.6); g.add(s); s.add(at(cyl(0.1, 0.13, 0.4, age >= 6 ? 0xb8c8d8 : 0x6a7a5a, 6), 0, 0.3, 0)); s.add(at(new THREE.Mesh(new THREE.SphereGeometry(0.1, 6, 5), M(age >= 6 ? 0x3af0ff : 0xf0c8a0, age >= 6 ? { emissive: 0x1a6a8a } : {})), 0, 0.6, 0)); s.add(at(box(0.04, 0.5, 0.04, age >= 5 ? 0x2a2a30 : 0x8a8a90), 0.15, 0.4, 0)) }
+  return g
+}
+EXTRA.tower = (age) => { const g = new THREE.Group(); if (age >= 6) { g.add(at(cyl(0.3, 0.45, 2.4, 0xc8d0e0, 10, { metalness: 0.5 }), 0, 1.2, 0)); g.add(at(new THREE.Mesh(new THREE.SphereGeometry(0.35, 10, 8), M(0x3af0ff, { emissive: 0x3af0ff, emissiveIntensity: 0.8 })), 0, 2.6, 0)) } else { g.add(at(cyl(0.5, 0.6, 2.2, 0xa8a090, 8), 0, 1.1, 0)); for (let k = 0; k < 6; k++) g.add(at(box(0.22, 0.25, 0.22, 0xa8a090), Math.cos(k * 1.05) * 0.5, 2.3, Math.sin(k * 1.05) * 0.5)) } return g }
+EXTRA.firehouse = () => { const g = new THREE.Group(); g.add(at(box(1.5, 1.0, 1.2, 0xc8202a), 0, 0.5, 0)); g.add(at(box(1.0, 0.7, 0.05, 0xe8e8e8), 0, 0.35, 0.61)); g.add(at(box(0.3, 1.5, 0.3, 0xc8202a), 0.55, 0.75, -0.4)); g.add(at(new THREE.Mesh(new THREE.SphereGeometry(0.08, 6, 4), M(0xffe14a, { emissive: 0xffa800 })), 0.55, 1.55, -0.4)); return g }
+// ── a nation's island across the sea, with a little town in their age ──
+export function nationIsland(nation, age, rnd) {
+  const g = new THREE.Group()
+  g.add(at(new THREE.Mesh(new THREE.CylinderGeometry(15, 17, 1.2, 18), M(0xe8d8a0)), 0, -0.3, 0))
+  g.add(at(new THREE.Mesh(new THREE.CylinderGeometry(13, 14, 1.0, 18), M(0x6ab84a)), 0, 0.1, 0))
+  const n = 6 + age * 2
+  for (let k = 0; k < n; k++) { const h = buildingModel('house', age); const a = k * 2.4, r = 3 + (k % 5) * 1.8; h.position.set(Math.cos(a) * r, 0.6, Math.sin(a) * r); h.rotation.y = rnd() * 6; g.add(h) }
+  const land = buildingModel(age >= 8 ? 'stargate' : age >= 5 ? 'megatower' : age >= 3 ? 'castle' : age >= 1 ? 'pyramid' : 'campfire', age); land.position.y = 0.6; g.add(land)
+  for (let k = 0; k < 8; k++) { const t = new THREE.Group(); t.add(at(cyl(0.12, 0.16, 0.8, 0x6a4428, 5), 0, 0.4, 0)); t.add(at(cone(0.6, 1.4, 0x2a7a3a, 6), 0, 1.4, 0)); const a = k * 0.8 + 0.3; t.position.set(Math.cos(a) * 11, 0.6, Math.sin(a) * 11); g.add(t) }
+  const pole = cyl(0.08, 0.08, 6, 0x2a2a30); pole.position.set(9, 3.6, 0); g.add(pole)
+  const flag = new THREE.Mesh(new THREE.PlaneGeometry(3, 1.8), M(nation.color, { side: THREE.DoubleSide })); flag.position.set(10.5, 5.8, 0); g.add(flag); g.userData.flag = flag
+  return g
+}
+// flames for a building that's on fire
+export function fireFx() { const g = new THREE.Group(); for (let k = 0; k < 6; k++) { const f = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.8, 6), M(k % 2 ? 0xffd23f : 0xff6a1a, { emissive: k % 2 ? 0xffa800 : 0xff4a00, emissiveIntensity: 1.3 })); f.position.set(Math.cos(k) * 0.4, 1.2 + (k % 3) * 0.2, Math.sin(k) * 0.4); f.userData.k = k; g.add(f) } return g }
