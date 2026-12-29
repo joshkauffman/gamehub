@@ -536,6 +536,13 @@ export const CATEGORIES = [
     name: 'Exploration',
     games: [
       {
+        id: 'gamehub-tycoon',
+        title: 'GameHub Tycoon',
+        description: "Run your own shop (designed by pdawg)! A cozy first-person shop game on Maple Street. Order stock on the counter computer and the delivery truck drops boxes at your door. Carry them in, fill the shelves, fridges and freezers, set your prices, flip the sign to OPEN and ring up customers at the register (count their change!). Make monaaayyy to level up and unlock 20 things to sell, from chips and soda to teddy bears, video games and phones. Paint the walls, pick a floor, name your shop, decorate with plants, fish tanks and arcade machines, and make your shop bigger. Days go from morning to a cozy night.",
+        emoji: '🏪',
+        path: '/gamehub-tycoon',
+      },
+      {
         id: 'ruin-your-life',
         title: 'Ruin Your Life',
         description: "The game where you ruin your life (designed by pdawg). Wake up in an alley in neon Glow City with a mask stuck to your face and no memory. Walk, run, jump and CLIMB any building, drive (or borrow…) any car, work pizza, taxi and window-cleaning jobs, buy foam swords, goo blasters, outfits, cars and a penthouse, make friends or make enemies. Cause too much chaos and the very polite Safety Bots chase you. Run out of health and you're a ghost until you float back to your body. Day and night, rain, sneaky pickpockets, rowdies, stray dogs, raccoons, cheat codes, and 29 ways to ruin (or fix) your life. Part 2 adds the forest (fishing lake, a farm, Clover the horse, Glider Cliff), swimming and diving under the sea to a sunken ship, the caves underground, the haunted house with 5 puzzle rooms, cooking, races, the arcade, a piano, building a glider, hoverboard, scuba tank and submarine, seasons with snow, 5 hidden keys and a vault, Big Rocco, and the truth about the mask. Part 3: play online with friends using a room code: see each other in the city, wave and dance, trade, foam-bonk each other, share photos and compare scores on the room leaderboard.",

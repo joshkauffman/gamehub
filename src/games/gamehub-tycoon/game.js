@@ -1,0 +1,1139 @@
+// ── GameHub Tycoon (designed by pdawg): the shop engine. First person: walk, carry boxes, stock shelves, serve customers. ──
+import * as THREE from 'three'
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
+import { ROBOT, TRAIN_COST, WOTM_DAYS, WHERE, UPPER, FLOOR_TYPES, PROD, PRODUCTS, FURNITURE, DECOR, SIZES, STAFF, GOAL, MAX_RAISES, wageOf, xpFor, DAY_LEN, money } from './data.js'
+import { buildCity, buildShop, makeFurniture, makeDecor, makeItem, makeBox, makeElevator, makeRobot, itemSpot, slotAt, slotInfo } from './world.js'
+import { poseWheels } from '../redline/models.js'
+import { makePerson, animatePerson, makeRealCar } from '../ruin-your-life/models.js'
+import { sfx } from './sound.js'
+import { UNLOCK_ALL } from '../../shared/devUnlock.js'
+
+const pick = (a) => a[Math.floor(Math.random() * a.length)]
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v))
+const NIGHT_END = DAY_LEN * 16 / 12 // midnight
+const FH = 3.8 // how tall each floor is
+const lvOf = (o) => o.lv || 0
+const emojiTex = {}
+function emojiMap(e) {
+  if (emojiTex[e]) return emojiTex[e]
+  const c = document.createElement('canvas'); c.width = c.height = 96; const g = c.getContext('2d')
+  g.fillStyle = 'rgba(255,255,255,0.92)'; g.beginPath(); g.arc(48, 44, 40, 0, Math.PI * 2); g.fill(); g.beginPath(); g.moveTo(38, 80); g.lineTo(48, 94); g.lineTo(58, 80); g.fill()
+  g.font = '52px serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(e, 48, 47)
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return (emojiTex[e] = t)
+}
+export const unlocked = (save, thing) => UNLOCK_ALL || (thing.lvl || 1) <= save.lvl
+export const priceOf = (cost) => (UNLOCK_ALL ? 0 : cost)
+
+export function createGame(mount, save, emit) {
+  // ── renderer, camera, sky ──
+  const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' })
+  let pixelRatio = Math.min(window.devicePixelRatio || 1, 1.25); renderer.setPixelRatio(pixelRatio)
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.shadowMap.autoUpdate = false
+  renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1
+  renderer.outputColorSpace = THREE.SRGBColorSpace
+  const cv = renderer.domElement; cv.style.display = 'block'; cv.style.width = '100%'; cv.style.height = '100%'; mount.appendChild(cv)
+  const scene = new THREE.Scene()
+  const pmrem = new THREE.PMREMGenerator(renderer)
+  scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture
+  scene.environmentIntensity = 0.45
+  const camera = new THREE.PerspectiveCamera(70, 1, 0.05, 420); camera.rotation.order = 'YXZ'; scene.add(camera)
+  const skyU = { top: { value: new THREE.Color() }, bottom: { value: new THREE.Color() }, sunDir: { value: new THREE.Vector3(0, 1, 0) }, sunCol: { value: new THREE.Color() } }
+  const sky = new THREE.Mesh(new THREE.SphereGeometry(380, 32, 16), new THREE.ShaderMaterial({
+    side: THREE.BackSide, depthWrite: false, uniforms: skyU,
+    vertexShader: 'varying vec3 vP; void main(){ vP = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
+    fragmentShader: 'uniform vec3 top; uniform vec3 bottom; uniform vec3 sunDir; uniform vec3 sunCol; varying vec3 vP; void main(){ float h = clamp(vP.y*1.6, 0.0, 1.0); vec3 c = mix(bottom, top, pow(h, 0.7)); float s = max(dot(vP, sunDir), 0.0); c += sunCol * (pow(s, 400.0) * 2.0 + pow(s, 8.0) * 0.25); gl_FragColor = vec4(c, 1.0); }',
+  }))
+  sky.renderOrder = -1; scene.add(sky)
+  // stars at night
+  const starPos = new Float32Array(900 * 3); for (let k = 0; k < 900; k++) { const v = new THREE.Vector3().randomDirection(); v.y = Math.abs(v.y) + 0.05; v.normalize().multiplyScalar(360); starPos.set([v.x, v.y, v.z], k * 3) }
+  const stars = new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(starPos, 3)), new THREE.PointsMaterial({ color: 0xffffff, size: 1.6, sizeAttenuation: false, transparent: true, opacity: 0 })); scene.add(stars)
+  scene.fog = new THREE.Fog(0xbcd8f0, 80, 260)
+  const sun = new THREE.DirectionalLight(0xfff0d8, 3); sun.castShadow = true
+  sun.shadow.mapSize.set(1024, 1024); Object.assign(sun.shadow.camera, { left: -30, right: 30, top: 30, bottom: -30, near: 1, far: 160 }); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.03
+  scene.add(sun, sun.target)
+  const hemi = new THREE.HemisphereLight(0xcfe0ff, 0x4a4038, 0.6); scene.add(hemi)
+
+  // ── the world ──
+  const city = buildCity(scene)
+  let shop = null
+  const furnRoot = new THREE.Group(), decorRoot = new THREE.Group(), boxRoot = new THREE.Group(), custRoot = new THREE.Group(), counterRoot = new THREE.Group()
+  scene.add(furnRoot, decorRoot, boxRoot, custRoot, counterRoot)
+  const furn = new Map(), decor = new Map(), boxes = new Map()
+  const P = { x: 0, z: -2.6, yaw: Math.PI, pitch: -0.05, bob: 0, lv: 0 }
+  let gridDirty = true
+  function rebuildShop() {
+    if (shop) { scene.remove(shop.g); shop.g.traverse(o => { o.geometry?.dispose?.() }) }
+    shop = buildShop(save); scene.add(shop.g)
+    if (typeof P !== 'undefined' && P.lv) for (const l of shop.lights) l.position.y = P.lv * FH + FH - 0.5
+    shop.g.traverse(o => { if (o.isMesh && o.material?.transparent && o.material.opacity < 0.5) o.userData.glass = true })
+    gridDirty = true
+  }
+  rebuildShop()
+  const footprint = (type, x, z, r, def) => { const D2 = def || FURNITURE[type] || DECOR[type] || { w: 1.7, d: 1.7 }, q = Math.abs(Math.sin(r)) > 0.5; const w = q ? D2.d : D2.w, d = q ? D2.w : D2.d; return [x - w / 2, x + w / 2, z - d / 2, z + d / 2] }
+  function addFurn(f) {
+    const mesh = makeFurniture(f.type); mesh.position.set(f.x, lvOf(f) * FH, f.z); mesh.rotation.y = f.r; furnRoot.add(mesh)
+    mesh.traverse(o => { o.userData.furn = f.id })
+    const F = FURNITURE[f.type]; while (f.slots.length < F.slots) f.slots.push(null)
+    const o = { f, mesh, items: new THREE.Group() }; mesh.add(o.items); furn.set(f.id, o); fillItems(o); gridDirty = true
+    return o
+  }
+  function fillItems(o) {
+    o.items.clear()
+    o.f.slots.forEach((s, k) => { if (!s) return; for (let i = 0; i < s.n; i++) { const m = makeItem(s.p); m.position.copy(itemSpot(o.f.type, k, i)); m.userData.by = m.position.y; m.userData.ph = Math.random() * 6; m.traverse(q => { q.userData.furn = o.f.id }); m.userData.pet = PROD[s.p].where === 'pen' ? PROD[s.p].shape[1] : null; o.items.add(m) } })
+  }
+  function addDecor(d) {
+    const mesh = makeDecor(d.type); mesh.position.set(d.x, lvOf(d) * FH, d.z); mesh.rotation.y = d.r; decorRoot.add(mesh)
+    mesh.traverse(o => { o.userData.decor = d.id }); decor.set(d.id, { d, mesh }); gridDirty = true
+  }
+  function addBox(b) {
+    const mesh = makeBox(b.p); mesh.position.set(b.x, lvOf(b) * FH + (b.y || 0) + 0.19, b.z); mesh.rotation.y = b.r || 0; boxRoot.add(mesh)
+    mesh.userData.box = b.id; boxes.set(b.id, { b, mesh })
+  }
+  save.furn.forEach(addFurn); save.decor.forEach(addDecor); save.boxes.forEach(addBox)
+  const decorScore = () => save.decor.reduce((s, d) => s + (lvOf(d) ? 0 : DECOR[d.type]?.score || 0), 0) + (has('musician') ? 10 + lvlOf('musician') * 4 : 0)
+
+  // ── colliders ──
+  function colliders(lv = P.lv) {
+    const L = lv ? [...(shop.colLv[lv] || [])] : [...city.col, ...shop.col]
+    for (const { f } of furn.values()) if (lvOf(f) === lv) L.push(footprint(f.type, f.x, f.z, f.r))
+    for (const { d } of decor.values()) if (lvOf(d) === lv && !DECOR[d.type].flat) L.push(footprint(d.type, d.x, d.z, d.r))
+    return L
+  }
+  let COL = colliders()
+  function collide(p, r = 0.3) {
+    for (const [x0, x1, z0, z1] of COL) {
+      const cx = clamp(p.x, x0, x1), cz = clamp(p.z, z0, z1), dx = p.x - cx, dz = p.z - cz, d2 = dx * dx + dz * dz
+      if (d2 < r * r) {
+        if (d2 > 1e-8) { const d = Math.sqrt(d2); p.x = cx + dx / d * r; p.z = cz + dz / d * r }
+        else { const o = [p.x - x0, x1 - p.x, p.z - z0, z1 - p.z], m = Math.min(...o); if (m === o[0]) p.x = x0 - r; else if (m === o[1]) p.x = x1 + r; else if (m === o[2]) p.z = z0 - r; else p.z = z1 + r }
+      }
+    }
+  }
+
+  // ── the walking grid inside the shop (for customers) ──
+  const CELL = 0.5
+  let G = null
+  function buildGrid() {
+    const W = shop.spots.W, D = shop.spots.D, nx = Math.round(W / CELL), nz = Math.round(D / CELL)
+    const blk = new Uint8Array(nx * nz)
+    const mark = ([x0, x1, z0, z1], pad) => { for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) { const x = -W / 2 + (i + 0.5) * CELL, z = (j + 0.5) * CELL; if (x > x0 - pad && x < x1 + pad && z > z0 - pad && z < z1 + pad) blk[i + j * nx] = 1 } }
+    for (const { f } of furn.values()) if (!lvOf(f)) mark(footprint(f.type, f.x, f.z, f.r), 0.2)
+    for (const { d } of decor.values()) if (!lvOf(d) && !DECOR[d.type].flat) mark(footprint(d.type, d.x, d.z, d.r), 0.15)
+    if (save.elev) mark(footprint('elev', save.elev.x, save.elev.z, 0), 0.2)
+    mark([W / 2 - 2.65, W, 1.15, 3.65], 0.2) // the counter and behind it
+    for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) { const x = -W / 2 + (i + 0.5) * CELL, z = (j + 0.5) * CELL; if (x < -W / 2 + 0.3 || x > W / 2 - 0.3 || z > D - 0.3) blk[i + j * nx] = 1 }
+    G = { W, D, nx, nz, blk }; gridDirty = false; COL = colliders(P.lv)
+  }
+  const cellOf = (x, z) => [clamp(Math.floor((x + G.W / 2) / CELL), 0, G.nx - 1), clamp(Math.floor(z / CELL), 0, G.nz - 1)]
+  const cellPos = (i, j) => new THREE.Vector3(-G.W / 2 + (i + 0.5) * CELL, 0, (j + 0.5) * CELL)
+  const free = (i, j) => i >= 0 && j >= 0 && i < G.nx && j < G.nz && !G.blk[i + j * G.nx]
+  function nearestFree(i, j) { if (free(i, j)) return [i, j]; for (let r = 1; r < 8; r++) for (let a = -r; a <= r; a++) for (const [di, dj] of [[a, -r], [a, r], [-r, a], [r, a]]) if (free(i + di, j + dj)) return [i + di, j + dj]; return [i, j] }
+  function lineFree(a, b) { const n = Math.ceil(a.distanceTo(b) / 0.2); for (let k = 1; k < n; k++) { const x = a.x + (b.x - a.x) * k / n, z = a.z + (b.z - a.z) * k / n, [i, j] = cellOf(x, z); if (!free(i, j)) return false } return true }
+  function findPath(from, to) {
+    if (gridDirty) buildGrid()
+    const [si, sj] = nearestFree(...cellOf(from.x, from.z)), [ti, tj] = nearestFree(...cellOf(to.x, to.z))
+    const prev = new Int32Array(G.nx * G.nz).fill(-1), q = [si + sj * G.nx]; prev[q[0]] = q[0]
+    let found = false
+    for (let h = 0; h < q.length; h++) {
+      const c = q[h], i = c % G.nx, j = (c - i) / G.nx
+      if (i === ti && j === tj) { found = true; break }
+      for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]) {
+        const ni = i + di, nj = j + dj; if (!free(ni, nj)) continue
+        if (di && dj && (!free(i + di, j) || !free(i, j + dj))) continue
+        const n = ni + nj * G.nx; if (prev[n] >= 0) continue; prev[n] = c; q.push(n)
+      }
+    }
+    if (!found) return [to.clone()]
+    const cells = []; let c = ti + tj * G.nx; while (c !== prev[c]) { cells.push(c); c = prev[c] } cells.reverse()
+    const pts = cells.map(c2 => cellPos(c2 % G.nx, (c2 - c2 % G.nx) / G.nx))
+    const out = []; let cur = from.clone()
+    for (let k = 0; k < pts.length; k++) { if (k === pts.length - 1 || !lineFree(cur, pts[k + 1])) { out.push(pts[k]); cur = pts[k] } }
+    if (free(...cellOf(to.x, to.z))) out.push(to.clone())
+    return out
+  }
+
+  // ── you ──
+  let carry = save.carry || null
+  const carryMesh = new THREE.Group(); camera.add(carryMesh); carryMesh.position.set(0.32, -0.42, -0.75); carryMesh.rotation.set(0.15, -0.25, 0)
+  function showCarry() { carryMesh.clear(); if (carry) { const b = makeBox(carry.p); b.castShadow = false; carryMesh.add(b) } save.carry = carry }
+  showCarry()
+
+  // ── input ──
+  const K = {}
+  let locked = false, panelOpen = false, mouseDown = false, holdT = 0, dragging = null
+  const kd = (e) => {
+    if (e.target?.tagName === 'INPUT' || e.target?.tagName === 'TEXTAREA') return
+    K[e.code] = true
+    if (['Space', 'Tab', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault()
+    if (e.repeat || panelOpen) return
+    if (e.code === 'KeyE' || e.code === 'KeyF') act(false)
+    if (e.code === 'KeyG') dropBox()
+    if (e.code === 'KeyR' && build) { build.r = (build.r + Math.PI / 2) % (Math.PI * 2); sfx.click() }
+    if (e.code === 'Escape' && build) cancelBuild()
+    if (e.code === 'Tab' || e.code === 'KeyQ') emit({ type: 'panel', panel: 'phone' })
+  }
+  const ku = (e) => { K[e.code] = false }
+  const onLock = () => { locked = document.pointerLockElement === cv; emit({ type: 'lock', locked }) }
+  const mm = (e) => {
+    if (panelOpen) return
+    if (locked) { P.yaw -= e.movementX * 0.0022; P.pitch -= e.movementY * 0.0022 }
+    else if (dragging) { const dx = e.clientX - dragging.x, dy = e.clientY - dragging.y; if (Math.abs(dx) + Math.abs(dy) > 3) dragging.moved = true; P.yaw -= dx * 0.005; P.pitch -= dy * 0.005; dragging.x = e.clientX; dragging.y = e.clientY }
+    P.pitch = clamp(P.pitch, -1.45, 1.45)
+  }
+  const md = (e) => {
+    if (panelOpen) return
+    if (e.button === 2 && build) { cancelBuild(); return }
+    if (e.button !== 0) return
+    if (!locked) { dragging = { x: e.clientX, y: e.clientY, moved: false }; return }
+    mouseDown = true; holdT = 0.28; act(true)
+  }
+  const mu = (e) => {
+    if (e.button !== 0) return
+    mouseDown = false
+    if (dragging && !dragging.moved && !locked) { try { cv.requestPointerLock?.()?.catch?.(() => {}) } catch { /* no pointer lock here: drag to look, click to use */ } act(true) }
+    dragging = null
+  }
+  window.addEventListener('keydown', kd); window.addEventListener('keyup', ku); document.addEventListener('pointerlockchange', onLock)
+  window.addEventListener('mousemove', mm); cv.addEventListener('mousedown', md); window.addEventListener('mouseup', mu); cv.addEventListener('contextmenu', (e) => e.preventDefault())
+
+  // ── looking at things ──
+  const ray = new THREE.Raycaster(); ray.far = 3.3
+  const center = new THREE.Vector2(0, 0)
+  function aim() {
+    ray.setFromCamera(center, camera)
+    const hits = ray.intersectObjects([shop.g, furnRoot, decorRoot, boxRoot, custRoot, counterRoot, workerRoot, messRoot], true)
+    for (const h of hits) {
+      const o = h.object, u = o.userData
+      if (u.glass || o.isSprite || o.isPoints) continue
+      if (u.scan) return { kind: 'scan', it: u.scan }
+      if (u.box) return { kind: 'box', b: boxes.get(u.box) }
+      if (u.furn) { const F = furn.get(u.furn); if (!F) continue; const local = F.mesh.worldToLocal(h.point.clone()); return { kind: 'slot', F, slot: slotAt(F.f.type, local) } }
+      if (u.decor) return { kind: 'decor', D: decor.get(u.decor) }
+      if (u.cust) return { kind: 'cust', c: custs.find(c => c.id === u.cust) }
+      if (u.worker) return { kind: 'worker', w: workers.find(w => w.s.id === u.worker) }
+      if (u.mess) return { kind: 'mess', m: u.mess }
+      if (u.act) return { kind: u.act }
+      if (u.floor) return { kind: 'floor', point: h.point }
+      return null
+    }
+    return null
+  }
+  let lastAim = null
+  function promptFor(a) {
+    if (build) return null
+    if (!a) return carry ? `📦 ${PROD[carry.p].name} × ${carry.n} · G to put the box down` : null
+    if (a.kind === 'box') return carry ? 'Your hands are full (G puts your box down)' : `E / click: pick up ${PROD[a.b.b.p].emoji} ${PROD[a.b.b.p].name} × ${a.b.b.n}`
+    if (a.kind === 'slot') {
+      const s = a.F.f.slots[a.slot], F = FURNITURE[a.F.f.type]
+      if (carry) { const p = PROD[carry.p]; if (!(F.holds === 'any' || p.where === F.holds)) return `${p.emoji} ${p.name} goes ${WHERE[p.where]}`; if (s && s.p !== carry.p) return `That spot has ${PROD[s.p].name}. Try another spot`; if (s && s.n >= F.per) return 'This spot is full'; return `Click (hold) to stock ${p.emoji} ${p.name} · ${carry.n} left in the box` }
+      if (F.holds === 'any') return s ? `${PROD[s.p].emoji} ${PROD[s.p].name} × ${s.n} in storage · E / click: take them` : 'Empty spot on the stock shelf (anything fits here)'
+      return s ? `${PROD[s.p].emoji} ${PROD[s.p].name} × ${s.n} · selling for ${money(save.prices[s.p])}` : `Empty spot on the ${F.name.toLowerCase()}`
+    }
+    if (a.kind === 'scan') return 'Click to scan it'
+    if (a.kind === 'computer') return 'E / click: use the computer (order stock, set prices)'
+    if (a.kind === 'register' || a.kind === 'card') return front()?.state === 'counter' ? 'Click the items on the counter to scan them' : 'The register'
+    if (a.kind === 'openSign') return `E / click: flip the sign to ${save.open ? 'CLOSED' : 'OPEN'}`
+    if (a.kind === 'mess') return 'E / click: clean it up 🧽'
+    if (a.kind === 'cust') return a.c?.state === 'sneak' ? '🦹 They didn\'t pay! E / click: STOP them!' : 'E / click: say hi 👋'
+    if (a.kind === 'worker' && a.w) return `${a.w.s.name} the ${a.w.s.role} · E / click: say hi 👋`
+    if (a.kind === 'elevator') return '🛗 E / click: ride the elevator'
+    if (a.kind === 'decor') { const t = a.D.d.type; return ({ bed: '🛏️ E: go to sleep (after 8 PM)', couch: '🛋️ E: sit and relax', tv: `📺 E: turn the TV ${a.D.mesh.userData.on ? 'off' : 'on'}`, gamingpc: '🎮 E: play a game', kitchen: '🍳 E: cook a snack', bathtub: '🛁 E: take a bath', pooltable: '🎱 E: play pool', arcade: '🕹️ E: play the arcade' })[t] || DECOR[t].name }
+    return null
+  }
+  function act(isClick) {
+    if (build) { buildClick(); return }
+    const a = lastAim = aim()
+    if (!a) return
+    if (a.kind === 'box' && !carry) {
+      carry = { p: a.b.b.p, n: a.b.b.n }; boxRoot.remove(a.b.mesh); boxes.delete(a.b.b.id); save.boxes = save.boxes.filter(b => b !== a.b.b)
+      showCarry(); sfx.pick(); if (save.tut === 1) tutDone(1)
+    } else if (a.kind === 'slot' && carry) stockOne(a)
+    else if (a.kind === 'scan') scan(a.it)
+    else if (a.kind === 'computer') emit({ type: 'panel', panel: 'computer' })
+    else if (a.kind === 'openSign') { save.open = !save.open; shop.openSign.material.map = shop.openTex[save.open ? 1 : 0]; shop.openSign.material.needsUpdate = true; sfx.bell(); if (save.open && save.tut === 3) tutDone(3); if (save.open && hourNow() >= 20) say('🌙 It\'s after 8 PM, so nobody is shopping. Customers come back in the morning.') }
+    else if (a.kind === 'worker' && a.w) { bubble(a.w, pick(['👋', '😄', '👍', '💪'])); sfx.happy() }
+    else if (a.kind === 'mess') cleanMess(a.m)
+    else if (a.kind === 'elevator') emit({ type: 'panel', panel: 'elevator' })
+    else if (a.kind === 'decor') useDecor(a.D)
+    else if (a.kind === 'cust' && a.c?.state === 'sneak') catchThief(a.c)
+    else if (a.kind === 'cust' && a.c) { bubble(a.c, pick(['😊', '👋', '🙂', '😄'])); if (!a.c.greeted) { a.c.greeted = true; a.c.patience += 15; save.rep = clamp(save.rep + 0.01, 1, 5) } sfx.happy() }
+    else if (a.kind === 'slot' && !carry && FURNITURE[a.F.f.type].holds === 'any' && a.F.f.slots[a.slot]) { const s = a.F.f.slots[a.slot]; carry = { p: s.p, n: s.n }; a.F.f.slots[a.slot] = null; fillItems(a.F); showCarry(); sfx.pick() }
+  }
+  function stockOne(a) {
+    const F = FURNITURE[a.F.f.type], p = PROD[carry.p], s = a.F.f.slots[a.slot]
+    if (!(F.holds === 'any' || p.where === F.holds) || (s && s.p !== carry.p) || (s && s.n >= F.per)) { if (holdT > 0.2 || !mouseDown) sfx.no(); return false }
+    if (!s) a.F.f.slots[a.slot] = { p: carry.p, n: 1 }; else s.n++
+    carry.n--; fillItems(a.F); sfx.place(); (save.stockedKinds ||= {})[carry.p] = 1
+    save.stocked = (save.stocked || 0) + 1; if (save.tut === 2 && save.stocked >= 6) tutDone(2)
+    if (carry.n <= 0) { carry = null; say('📦 Box empty! It goes in the recycling.') }
+    showCarry(); return true
+  }
+  function dropBox() {
+    if (!carry || build) return
+    const fx = -Math.sin(P.yaw), fz = -Math.cos(P.yaw)
+    const b = { id: save.nextId++, p: carry.p, n: carry.n, x: P.x + fx * 0.75, z: P.z + fz * 0.75, y: 0, r: P.yaw, lv: P.lv }
+    // stack on a box that's already there
+    for (const o of save.boxes) if (lvOf(o) === P.lv && Math.hypot(o.x - b.x, o.z - b.z) < 0.4) b.y = Math.max(b.y, (o.y || 0) + 0.38)
+    save.boxes.push(b); addBox(b); carry = null; showCarry(); sfx.drop()
+  }
+
+  // ── time and light ──
+  const hourNow = () => 8 + Math.min(save.clock, NIGHT_END) / DAY_LEN * 12
+  const C3 = (h) => new THREE.Color(h)
+  const SKY = { day: [C3(0x3a78d0), C3(0xc4dcf0)], dusk: [C3(0x2a3a7a), C3(0xf0a070)], night: [C3(0x03060f), C3(0x0e1424)], dawn: [C3(0x5a8ad0), C3(0xf0d0b0)] }
+  const cTop = new THREE.Color(), cBot = new THREE.Color()
+  function light() {
+    const h = hourNow(), ang = (h - 6) / 14 * Math.PI, el = Math.sin(ang)
+    const dir = new THREE.Vector3(Math.cos(ang) * 0.8, Math.max(-0.3, el), -0.45).normalize()
+    sun.position.set(P.x + dir.x * 80, dir.y * 80, P.z + dir.z * 80); sun.target.position.set(P.x, 0, P.z)
+    const dusk = clamp(1 - Math.abs(h - 19) / 1.6, 0, 1), night = clamp((h - 19.6) / 1.2, 0, 1), dawn = clamp(1 - (h - 8) / 1.2, 0, 1)
+    cTop.copy(SKY.day[0]).lerp(SKY.dawn[0], dawn * 0.5).lerp(SKY.dusk[0], dusk).lerp(SKY.night[0], night)
+    cBot.copy(SKY.day[1]).lerp(SKY.dawn[1], dawn * 0.6).lerp(SKY.dusk[1], dusk).lerp(SKY.night[1], night)
+    skyU.top.value.copy(cTop); skyU.bottom.value.copy(cBot); skyU.sunDir.value.copy(dir); skyU.sunCol.value.setRGB(1, 0.85 - dusk * 0.3, 0.6 - dusk * 0.3).multiplyScalar(1 - night)
+    scene.fog.color.copy(cBot)
+    sun.intensity = Math.max(0, el) * 3.2 * (1 - night); sun.color.setRGB(1, 0.92 - dusk * 0.3, 0.82 - dusk * 0.4)
+    hemi.intensity = 0.15 + 0.55 * (1 - night); hemi.color.copy(cTop).lerp(C3(0xffffff), 0.4)
+    scene.environmentIntensity = 0.2 + 0.3 * (1 - night)
+    stars.material.opacity = night
+    const lampsOn = h > 18.6 ? 1 : 0
+    if (city.lampLights[0]) city.lampLights[0].material.opacity = lampsOn
+    for (const m of city.lampHeads) m.material.emissiveIntensity = lampsOn * 3
+    for (const w of city.windows) { if (w.isMesh) w.material.emissiveIntensity = 0.05 + night * 0.9; else w.emissiveIntensity = night * 1.1 }
+    for (const w of shop.flats || []) w.material.emissiveIntensity = w.userData.night ? night * 1.2 : 0
+    for (const w of shop.upLights || []) w.material.opacity = night * 0.55
+    renderer.toneMappingExposure = 1 - night * 0.15
+  }
+
+  // ── customers ──
+  const custs = []
+  let cid = 1, spawnT = 4, walkerT = 0
+  const queue = []
+  function spawnPerson(kind, x, z, o) {
+    const kid = !o && Math.random() < 0.25
+    const mesh = makePerson(o || { hat: Math.random() < 0.15 ? 'cap' : undefined }); if (kid) mesh.scale.setScalar(0.72)
+    const basket = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.2, 0.24), new THREE.MeshStandardMaterial({ color: 0xd8202a, roughness: 0.5 })); basket.position.set(0.36, 0.62, 0.12); basket.visible = false; mesh.add(basket)
+    const bub = new THREE.Sprite(new THREE.SpriteMaterial({ depthTest: false, transparent: true })); bub.scale.setScalar(0.5); bub.position.y = 2.35 / (kid ? 0.72 : 1) * (kid ? 0.85 : 1); bub.visible = false; bub.renderOrder = 10; mesh.add(bub)
+    const c = { id: cid++, kind, mesh, x, z, yaw: 0, speed: (kid ? 1.5 : 1.25) + Math.random() * 0.3, state: 'walk', path: [], wants: [], basket: [], basketMesh: basket, bub, bubT: 0, t: 0, wait: 0, patience: 55 + decorScore() * 1.5 + Math.random() * 20, step: 0, kid }
+    mesh.position.set(x, 0, z); mesh.traverse(o => { o.userData.cust = c.id }); custRoot.add(mesh); custs.push(c)
+    return c
+  }
+  function bubble(c, e, t = 2.4) { c.bub.material.map = emojiMap(e); c.bub.material.needsUpdate = true; c.bub.visible = true; c.bubT = t }
+  function removeCust(c) { custRoot.remove(c.mesh); custs.splice(custs.indexOf(c), 1); const q = queue.indexOf(c); if (q >= 0) queue.splice(q, 1) }
+  const openNow = () => save.open && hourNow() < 20
+  const shoppersInside = () => custs.filter(c => c.kind === 'shopper' && c.state !== 'walk' && c.state !== 'gone' && c.state !== 'outside').length
+  function spawnShopper() {
+    const thief = save.lvl >= 2 && Math.random() < 0.07
+    const s = Math.random() < 0.5 ? -1 : 1, c = spawnPerson('shopper', s * (30 + Math.random() * 25), -1.4 - Math.random() * 1.6, thief ? { hat: 'hood', shirt: 0x2a2a30 } : null); c.thief = thief
+    // what they'd like to buy: mostly things you have on your shelves
+    const onShelf = [...new Set(save.furn.filter(f => FURNITURE[f.type].holds !== 'any' && !lvOf(f)).flatMap(f => f.slots.filter(s2 => s2 && s2.n > 0).map(s2 => s2.p)))]
+    const avail = PRODUCTS.filter(p => unlocked(save, p)).map(p => p.id)
+    const n = 1 + (Math.random() < 0.55 ? 1 : 0) + (Math.random() < 0.25 ? 1 : 0)
+    for (let k = 0; k < n; k++) c.wants.push(onShelf.length && Math.random() < 0.8 ? pick(onShelf) : pick(avail))
+    c.wants = [...new Set(c.wants)]
+    c.path = [new THREE.Vector3(s * 3, 0, -1.3), new THREE.Vector3(0, 0, -1.1), new THREE.Vector3(0, 0, 0.8)]; c.state = 'toDoor'
+  }
+  function spawnWalker() {
+    const s = Math.random() < 0.5 ? -1 : 1, far = Math.random() < 0.45, z = far ? -18 + (Math.random() - 0.5) * 2 : -2 - Math.random() * 1.4
+    const c = spawnPerson('walker', s * (60 + Math.random() * 30), z)
+    c.path = [new THREE.Vector3(-s * 95, 0, z)]; c.state = 'walk'
+  }
+  function standSpot(F, k) {
+    const D2 = FURNITURE[F.f.type], L = slotInfo(F.f.type), col = F.f.type === 'freezer' ? k : k % L.cols, sw = (D2.w - 0.16) / L.cols
+    F.mesh.updateMatrixWorld()
+    return F.mesh.localToWorld(new THREE.Vector3(-D2.w / 2 + 0.08 + sw * (col + 0.5), 0, D2.d / 2 + 0.55)).setY(0)
+  }
+  function findStock(p) {
+    const opts = []
+    for (const F of furn.values()) if (FURNITURE[F.f.type].holds !== 'any' && !lvOf(F.f)) F.f.slots.forEach((s, k) => { if (s && s.p === p && s.n > 0) opts.push({ F, k }) })
+    return opts.length ? pick(opts) : null
+  }
+  const here = (c) => new THREE.Vector3(c.x, 0, c.z)
+  function nextWant(c) {
+    while (c.wants.length) {
+      const p = c.wants.shift(), at = findStock(p)
+      if (at) { c.target = { fid: at.F.f.id, k: at.k, p }; c.path = findPath(here(c), standSpot(at.F, at.k)); c.state = 'toSlot'; return }
+      bubble(c, '😕'); c.sadNoStock = (c.sadNoStock || 0) + 1; save.rep = clamp(save.rep - 0.02, 1, 5)
+      if (Math.random() < 0.5) say(`😕 Someone wanted ${PROD[p].emoji} ${PROD[p].name} but you didn't have any`)
+    }
+    if (c.basket.length && c.thief) { c.state = 'sneak'; c.path = [...findPath(here(c), new THREE.Vector3(0, 0, 0.9)), new THREE.Vector3(0, 0, -1.3), new THREE.Vector3((Math.random() < 0.5 ? -1 : 1) * 60, 0, -2)]; bubble(c, '🤫', 4); c.speed *= 1.25; return }
+    if (c.basket.length) { queue.push(c); c.state = 'queue'; c.qi = -1 } else leave(c, false)
+  }
+  function leave(c, mad) {
+    c.state = 'leaving'; c.path = [...findPath(here(c), new THREE.Vector3(0, 0, 0.9)), new THREE.Vector3(0, 0, -1.2), new THREE.Vector3((Math.random() < 0.5 ? -1 : 1) * 60, 0, -1.4 - Math.random() * 1.6)]
+    const q = queue.indexOf(c); if (q >= 0) queue.splice(q, 1)
+    if (mad) { bubble(c, '💢', 3); sfx.mad(); save.today.mad++; save.rep = clamp(save.rep - 0.12, 1, 5) }
+    // anything they were holding goes back on the shelf
+    for (const it of c.basket) { const F = furn.get(it.from?.fid), s = F?.f.slots[it.from.k]; if (F && (!s || s.p === it.p) && (!s || s.n < FURNITURE[F.f.type].per)) { if (!s) F.f.slots[it.from.k] = { p: it.p, n: 1 }; else s.n++; fillItems(F) } }
+    c.basket = []; c.basketMesh.visible = false; clearCounter(c)
+  }
+  const qSpot = (i) => new THREE.Vector3(shop.spots.customer.x, 0, shop.spots.customer.z + i * 0.85)
+  const front = () => queue[0]
+  // items on the counter waiting to be scanned
+  const onCounter = []
+  function putOnCounter(c) {
+    clearCounter(c)
+    c.basket.forEach((it, k) => {
+      const m = makeItem(it.p), sc = { c, k }
+      m.position.set(shop.spots.counterTop.x - 0.05 + (k % 2) * 0.16, 1.0, 2.0 + Math.floor(k / 2) * 0.22 + (k % 2) * 0.06)
+      m.traverse(o => { o.userData.scan = sc }); m.userData.scan = sc
+      const hit = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.32, 0.22), new THREE.MeshBasicMaterial({ visible: false })); hit.position.y = 0.14; hit.userData.scan = sc; m.add(hit)
+      counterRoot.add(m); onCounter.push({ m, sc, c }); it.scanned = false
+    })
+  }
+  function clearCounter(c) { for (const o of [...onCounter]) if (o.c === c) { counterRoot.remove(o.m); onCounter.splice(onCounter.indexOf(o), 1) } }
+  function scan(sc) {
+    const c = sc.c, it = c.basket[sc.k]; if (!it || it.scanned || c.state !== 'counter') return
+    it.scanned = true; sfx.scan()
+    const o = onCounter.find(q => q.sc === sc); if (o) { o.m.position.z += 0; o.m.position.x -= 0.45; o.flyT = 0.25 }
+    if (c.basket.every(i => i.scanned)) {
+      c.total = Math.round(c.basket.reduce((s, i) => s + i.price, 0) * 100) / 100
+      c.state = 'paying'; c.wait = 1.0
+      c.cash = Math.random() < 0.4
+      if (c.cash) { const bills = [1, 5, 10, 20, 50, 100]; c.given = bills.find(b => b >= c.total + (Math.random() < 0.5 ? 0.01 : 0)) || Math.ceil(c.total / 20) * 20; if (c.given === c.total && Math.random() < 0.5) c.given = bills.find(b => b > c.total) || c.given }
+      say(`🧾 Total: ${money(c.total)}${c.cash ? ' (paying with cash)' : ' (paying by card)'}`)
+    }
+  }
+  let changeFor = null
+  function finishSale(c) {
+    const t = c.total
+    save.money += t; save.today.sales += t; save.today.customers++; save.today.happy++; save.stats.sold += c.basket.length; save.stats.earned += t; save.stats.customers++; save.stats.happy++
+    const bargain = c.basket.some(i => i.bargain)
+    save.rep = clamp(save.rep + 0.05 + (bargain ? 0.03 : 0) + (c.greeted ? 0.02 : 0), 1, 5)
+    sfx.cash(); bubble(c, bargain ? '🤩' : '💛', 2.5); floatText(`+${money(t)}`)
+    addXp(Math.round(t) + 3)
+    if (save.tut === 4) tutDone(4)
+    clearCounter(c); c.basket = []; c.basketMesh.visible = false
+    leave(c, false); emit({ type: 'save' })
+  }
+  function addXp(n) {
+    save.xp += n
+    while (save.xp >= xpFor(save.lvl)) {
+      save.lvl++; sfx.level()
+      const news = [...PRODUCTS.filter(p => p.lvl === save.lvl).map(p => `${p.emoji} ${p.name}`), ...Object.values(FURNITURE).filter(f => f.lvl === save.lvl).map(f => `${f.emoji} ${f.name}`), ...Object.values(DECOR).filter(d => d.lvl === save.lvl).map(d => `${d.emoji} ${d.name}`)]
+      emit({ type: 'level', lvl: save.lvl, news })
+    }
+  }
+  function floatText(t) { emit({ type: 'float', text: t }) }
+  function say(text) { emit({ type: 'msg', text }) }
+  function tutDone(k) { if (save.tut === k) { save.tut = k + 1; sfx.happy(); emit({ type: 'save' }) } }
+
+  function stepCust(c, dt) {
+    c.t += dt
+    if (c.state === 'sneak' && c.z < -0.6 && !c.gotAway) { c.gotAway = true; const n = c.basket.length; c.basket = []; c.basketMesh.visible = false; save.rep = clamp(save.rep - 0.02, 1, 5); say(`🦹 Someone sneaked out with ${n} thing${n > 1 ? 's' : ''} without paying! A security guard would have caught them.`) }
+    if (c.bubT > 0) { c.bubT -= dt; if (c.bubT <= 0) c.bub.visible = false }
+    // walking along the path
+    let moving = false
+    if (c.path.length) {
+      const tgt = c.path[0], dx = tgt.x - c.x, dz = tgt.z - c.z, d = Math.hypot(dx, dz)
+      const sp = c.speed * (c.state === 'walk' ? 1 : c.state === 'toDoor' || c.state === 'leaving' ? 1.05 : 0.9)
+      if (d < 0.08) c.path.shift()
+      else { const s = Math.min(d, sp * dt); c.x += dx / d * s; c.z += dz / d * s; const ty = Math.atan2(dx, dz); let dy = ty - c.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); c.yaw += dy * Math.min(1, dt * 10); moving = true }
+      // gently push away from you so they don't walk through you
+      const px = c.x - P.x, pz = c.z - P.z, pd = P.lv ? 9 : Math.hypot(px, pz); if (pd < 0.5 && pd > 0.001) { c.x += px / pd * (0.5 - pd) * 0.5; c.z += pz / pd * (0.5 - pd) * 0.5 }
+    }
+    c.step += dt * (moving ? c.speed * 5.2 : 0)
+    animatePerson(c.mesh, c.step, moving ? c.speed * 1.6 : 0)
+    c.mesh.position.set(c.x, 0, c.z); c.mesh.rotation.y = c.yaw
+    if (c.path.length) return
+    // arrived somewhere
+    if (c.state === 'walk' || c.state === 'leaving' || c.state === 'sneak') { removeCust(c); return }
+    if (c.state === 'toDoor') {
+      if (!openNow()) { bubble(c, save.open ? '🌙' : '🔒'); c.state = 'leaving'; c.path = [new THREE.Vector3((Math.random() < 0.5 ? -1 : 1) * 60, 0, -1.6)]; return }
+      sfx.bell(); c.state = 'thinking'; c.wait = 0.4
+      const gr = workers.find(w => w.s.role === 'greeter'); if (gr) { gr.wave = 1.5; bubble(gr, '👋', 1.5); did(gr); if (!c.greeted) { c.greeted = true; c.patience += 20 + lvlOf('greeter') * 8 } setTimeout(() => bubble(c, '😊', 1.5), 600) }
+      return
+    }
+    if (c.state === 'thinking') { c.wait -= dt; if (c.wait <= 0) nextWant(c); return }
+    if (c.state === 'toSlot') { c.state = 'picking'; c.wait = 1.1 + Math.random() * 0.8; const F = furn.get(c.target.fid); if (F) c.yaw = Math.atan2(F.mesh.position.x - c.x, F.mesh.position.z - c.z); return }
+    if (c.state === 'picking') {
+      c.wait -= dt; if (c.wait > 0) return
+      const F = furn.get(c.target.fid), s = F?.f.slots[c.target.k], p = c.target.p
+      if (!s || s.p !== p || s.n <= 0) { c.wants.unshift(p); const alt = findStock(p); if (!alt) c.wants.shift(); if (!alt) bubble(c, '😕'); c.state = 'thinking'; c.wait = 0.3; return }
+      const base = PROD[p].price, price = save.prices[p], f = price / base
+      const willing = 1.12 + Math.random() * 0.4 + save.rep * 0.03
+      if (f > willing) { bubble(c, '💸'); c.tooPricey = true; if (Math.random() < 0.6) say(`💸 "${PROD[p].name} for ${money(price)}? Too expensive!"`); save.rep = clamp(save.rep - 0.03, 1, 5) }
+      else {
+        const bargain = f <= 0.85, n = Math.min(s.n, bargain || Math.random() < 0.25 ? 2 : 1)
+        s.n -= n; if (s.n <= 0) F.f.slots[c.target.k] = null; fillItems(F)
+        for (let k = 0; k < n; k++) c.basket.push({ p, price, from: { fid: F.f.id, k: c.target.k }, bargain })
+        c.basketMesh.visible = true; if (bargain) bubble(c, '😍')
+        if (Math.random() < 0.07) addMess(c.x + (Math.random() - 0.5) * 0.6, c.z + 0.3 + Math.random() * 0.4)
+      }
+      c.state = 'thinking'; c.wait = 0.4; return
+    }
+  }
+  function stepQueue(dt) {
+    for (const c of [...queue]) {
+      const i = queue.indexOf(c); if (i < 0) continue
+      if (c.state === 'queue') {
+        c.wait += dt
+        if (c.qi !== i) { c.qi = i; c.path = findPath(here(c), qSpot(i)); if (!c.path.length) c.path = [qSpot(i)] }
+        if (!c.path.length) {
+          c.yaw = Math.atan2(1, 0) // face the counter
+          if (i === 0) { c.state = 'counter'; putOnCounter(c); c.wait = 0 }
+        }
+        if (c.wait > c.patience) leave(c, true)
+      } else if (c.state === 'counter') {
+        c.yaw = Math.PI / 2; c.wait += dt
+        const cashier = workers.find(w => w.s.role === 'cashier' && w.ready && !w.brk)
+        if (cashier) { c.scanT = (c.scanT || 0) + dt; if (c.scanT > 0.75 / fast(cashier)) { c.scanT = 0; const o = onCounter.find(q => q.c === c && !c.basket[q.sc.k]?.scanned); if (o) { scan(o.sc); cashier.reach = 0.3; did(cashier) } } }
+        if (c.wait > c.patience + 20 && !c.basket.some(i2 => i2.scanned)) { say('💢 A customer got tired of waiting at the counter'); leave(c, true) }
+      } else if (c.state === 'paying') {
+        c.wait -= dt
+        if (c.wait <= 0 && !c.payStarted) {
+          c.payStarted = true
+          if (!c.cash) { sfx.card(); finishSale(c) }
+          else if (save.easyChange || workers.some(w => w.s.role === 'cashier' && w.ready && !w.brk)) { sfx.cash(); finishSale(c) }
+          else { changeFor = c; emit({ type: 'change', total: c.total, given: c.given }) }
+        }
+      }
+    }
+  }
+
+  // ── cars and the delivery truck ──
+  const cars = []
+  for (let k = 0; k < 7; k++) {
+    const dir = k % 2 ? 1 : -1, lane = dir > 0 ? -7 : -13
+    const m = makeRealCar(pick([0xb8323a, 0x2a4ab8, 0xe8e8ec, 0x2a2a30, 0x3a8a4a, 0xd8b03f, 0x8a8a90]))
+    m.rotation.y = dir > 0 ? Math.PI / 2 : -Math.PI / 2; scene.add(m)
+    cars.push({ m, x: -100 + Math.random() * 200, z: lane, dir, v: 9, max: 8 + Math.random() * 4 })
+  }
+  function makeTruck() {
+    const g = new THREE.Group()
+    const lab = document.createElement('canvas'); lab.width = 512; lab.height = 256; const c = lab.getContext('2d')
+    c.fillStyle = '#f4f4f0'; c.fillRect(0, 0, 512, 256); c.fillStyle = '#2a6a4a'; c.fillRect(0, 180, 512, 40); c.font = 'bold 54px sans-serif'; c.fillStyle = '#2a6a4a'; c.textAlign = 'center'; c.fillText('📦 MAPLE WHOLESALE', 256, 110); c.font = '30px sans-serif'; c.fillText('Fast delivery for your shop!', 256, 160)
+    const t = new THREE.CanvasTexture(lab); t.colorSpace = THREE.SRGBColorSpace
+    const side = new THREE.MeshStandardMaterial({ map: t, roughness: 0.6 }), white = new THREE.MeshStandardMaterial({ color: 0xf4f4f0, roughness: 0.6 })
+    const cargo = new THREE.Mesh(new THREE.BoxGeometry(2.4, 2.6, 4.8), [side, side, white, white, white, white]); cargo.position.set(0, 1.75, -0.9); cargo.castShadow = true; g.add(cargo)
+    const cab = new THREE.Mesh(new THREE.BoxGeometry(2.3, 2.0, 1.8), new THREE.MeshStandardMaterial({ color: 0x2a6a4a, roughness: 0.3, metalness: 0.2 })); cab.position.set(0, 1.45, 2.45); cab.castShadow = true; g.add(cab)
+    const wind = new THREE.Mesh(new THREE.PlaneGeometry(2.0, 0.8), new THREE.MeshStandardMaterial({ color: 0x1a2430, metalness: 0.8, roughness: 0.1 })); wind.position.set(0, 1.9, 3.36); g.add(wind)
+    for (const [x, z] of [[-1.1, 2.4], [1.1, 2.4], [-1.1, -2.2], [1.1, -2.2], [-1.1, -0.9], [1.1, -0.9]]) { const w = new THREE.Mesh(new THREE.CylinderGeometry(0.48, 0.48, 0.35, 18), new THREE.MeshStandardMaterial({ color: 0x18181a, roughness: 0.8 })); w.rotation.z = Math.PI / 2; w.position.set(x, 0.48, z); g.add(w) }
+    for (const x of [-0.8, 0.8]) { const h = new THREE.Mesh(new THREE.CircleGeometry(0.14, 12), new THREE.MeshBasicMaterial({ color: 0xfff4d0 })); h.position.set(x, 1.0, 3.36); g.add(h) }
+    g.rotation.y = Math.PI / 2; return g
+  }
+  let truck = null
+  const pendingOrders = []
+  function order(cart, by) {
+    let cost = 0; const list = []
+    for (const [p, n] of Object.entries(cart)) if (n > 0) { cost += n * PROD[p].box * PROD[p].cost; for (let k = 0; k < n; k++) list.push(p) }
+    if (!list.length) return { ok: false, why: 'Pick something to order' }
+    if (cost > save.money) return { ok: false, why: "You don't have enough money" }
+    save.money -= cost; save.today.spent += cost
+    pendingOrders.push(...list); if (save.tut === 0 && !by) tutDone(0)
+    if (!truck) { truck = { m: makeTruck(), x: -110, v: 14, state: 'coming', t: 0 }; truck.m.position.set(truck.x, 0, -6.6); scene.add(truck.m) }
+    emit({ type: 'save' }); say(by ? `🧑‍🔧 ${by} ordered ${list.map(q => PROD[q].emoji + ' ' + PROD[q].name).join(', ')} for ${money(cost)}` : `🚚 Ordered ${list.length} box${list.length > 1 ? 'es' : ''} for ${money(cost)}. The truck is on its way!`)
+    return { ok: true, cost }
+  }
+  function stepTruck(dt) {
+    if (!truck) return
+    const T = truck
+    if (T.state === 'coming') { const d = 3 - T.x; T.v = Math.min(14, Math.max(2, d * 0.9)); T.x += T.v * dt; if (d < 0.1) { T.state = 'unload'; T.t = 0; sfx.horn() } }
+    else if (T.state === 'unload') {
+      T.t -= dt
+      if (T.t <= 0) {
+        if (pendingOrders.length) { const p = pendingOrders.shift(), i = save.boxes.filter(b => b.x > 1 && b.x < 4.5 && b.z < -0.2 && b.z > -3.6).length; const b = { id: save.nextId++, p, n: PROD[p].box, x: 1.6 + (i % 3) * 0.62, z: -0.9 - (Math.floor(i / 3) % 3) * 0.5, y: Math.floor(i / 9) * 0.38, r: 0 }; save.boxes.push(b); addBox(b); sfx.drop(); T.t = 0.35 }
+        else { T.state = 'going'; emit({ type: 'save' }); say('📦 Your delivery is outside the front door!') }
+      }
+    } else { T.v = Math.min(16, T.v + dt * 5); T.x += T.v * dt; if (T.x > 115) { scene.remove(T.m); truck = null; if (pendingOrders.length) { truck = { m: makeTruck(), x: -110, v: 14, state: 'coming' }; truck.m.position.set(-110, 0, -6.6); scene.add(truck.m) } } }
+    if (truck) truck.m.position.x = T.x
+  }
+  function stepCars(dt) {
+    for (const c of cars) {
+      let target = c.max
+      const blockers = [...cars.filter(o => o !== c && o.dir === c.dir).map(o => o.x), ...(truck && c.dir > 0 ? [truck.x] : [])]
+      for (const bx of blockers) { const ahead = (bx - c.x) * c.dir; if (ahead > 0 && ahead < 9) target = Math.min(target, (ahead - 6) * 2) }
+      const pa = (P.x - c.x) * c.dir; if (!P.lv && Math.abs(P.z - c.z) < 2.2 && pa > 0 && pa < 10) target = Math.min(target, (pa - 4) * 1.5)
+      c.v += clamp(target - c.v, -14 * dt, 5 * dt); c.v = Math.max(0, c.v)
+      c.x += c.v * c.dir * dt; if (c.x > 110) c.x = -110; if (c.x < -110) c.x = 110
+      c.m.position.set(c.x, 0, c.z)
+      c.rot = (c.rot || 0) + c.v * dt / 0.34; const body = c.m.children[0]; if (body?.userData?.wheels) poseWheels(body, 0, c.rot)
+    }
+  }
+
+  // ── build mode: put furniture and decorations wherever you like ──
+  let build = null
+  const ghostMat = new THREE.MeshStandardMaterial({ color: 0x5aff6a, transparent: true, opacity: 0.45, depthWrite: false })
+  const badMat = new THREE.MeshStandardMaterial({ color: 0xff4a4a, transparent: true, opacity: 0.45, depthWrite: false })
+  function setGhostMat(g, ok) { g.traverse(o => { if (o.isMesh) o.material = ok ? ghostMat : badMat }) }
+  function startBuild(o) {
+    cancelBuild(true)
+    build = { ...o, r: 0, ok: false }
+    if (o.mode === 'place') { build.ghost = o.kind === 'elev' ? makeElevator(0) : o.kind === 'furn' ? makeFurniture(o.type) : makeDecor(o.type); build.ghost.traverse(q => { if (q.isLight) q.intensity = 0 }); scene.add(build.ghost) }
+  }
+  function cancelBuild(quiet) {
+    if (!build) return
+    if (build.ghost) scene.remove(build.ghost)
+    if (build.moving) { const m = build.moving; if (m.kind === 'furn') { save.furn.push(m.data); addFurn(m.data) } else { save.decor.push(m.data); addDecor(m.data) } }
+    build = null; COL = colliders(); gridDirty = true
+    if (!quiet) emit({ type: 'build', build: null })
+  }
+  function placeOk(type, x, z, r, isDecor, lv = P.lv, ignorePlayer) {
+    const W = shop.spots.W, D = shop.spots.D, fp = footprint(type, x, z, r)
+    if (fp[0] < -W / 2 + 0.05 || fp[1] > W / 2 - 0.05 || fp[2] < 0.25 || fp[3] > D - 0.05) return false
+    const hit = (a) => fp[0] < a[1] && fp[1] > a[0] && fp[2] < a[3] && fp[3] > a[2]
+    const flat = isDecor && DECOR[type]?.flat
+    if (type === 'elev') { for (let k = 0; k <= (save.upper || []).length; k++) if (!placeOk('elevTest', x, z, r, false, k, ignorePlayer)) return false; return true }
+    const fpE = type === 'elevTest' ? fp : null; void fpE
+    if (lv === 0 && hit([-1.3, 1.3, 0, 1.6])) return false // the doorway
+    if (save.elev && !flat && hit(footprint('elev', save.elev.x, save.elev.z, 0))) return false
+    if (!flat) {
+      if (lv === 0 && hit([W / 2 - 3.7, W / 2 - 2.6, 1.6, 6.9])) return false // where the line for the register forms
+      if (lv === 0 && hit([W / 2 - 2.75, W / 2, 0.9, 3.9])) return false // the counter
+      for (const { f } of furn.values()) if (lvOf(f) === lv && hit(footprint(f.type, f.x, f.z, f.r))) return false
+      for (const { d } of decor.values()) if (lvOf(d) === lv && !DECOR[d.type].flat && hit(footprint(d.type, d.x, d.z, d.r))) return false
+    }
+    if (ignorePlayer || lv !== P.lv) return true
+    if (Math.hypot(P.x - x, P.z - z) < 0.6 && !flat) return false
+    return true
+  }
+  const floorRay = new THREE.Raycaster(), floorPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0)
+  function stepBuild() {
+    if (!build || build.mode !== 'place') return
+    floorRay.setFromCamera(center, camera)
+    floorPlane.constant = -P.lv * FH
+    const p = new THREE.Vector3(); if (!floorRay.ray.intersectPlane(floorPlane, p) || p.distanceTo(camera.position) > 9) { const f = new THREE.Vector3(); camera.getWorldDirection(f); p.copy(camera.position).addScaledVector(f.setY(0).normalize(), 2.5).setY(P.lv * FH) }
+    p.x = Math.round(p.x * 4) / 4; p.z = Math.round(p.z * 4) / 4
+    build.x = p.x; build.z = p.z
+    build.ok = build.kind === 'elev' ? P.lv === 0 && placeOk('elev', p.x, p.z, build.r, false) : placeOk(build.type, p.x, p.z, build.r, build.kind === 'decor')
+    build.ghost.position.set(p.x, P.lv * FH, p.z); build.ghost.rotation.y = build.r; setGhostMat(build.ghost, build.ok)
+  }
+  function buildClick() {
+    if (build.mode === 'place') {
+      if (!build.ok) { sfx.no(); say("❌ Can't put it there"); return }
+      if (build.kind === 'elev') { save.elev = { x: build.x, z: build.z, r: build.r }; scene.remove(build.ghost); build = null; rebuildShop(); COL = colliders(); sfx.bell(); emit({ type: 'build', build: null }); emit({ type: 'save' }); say('🛗 Elevator ready! Step up to it and press E to go upstairs.'); return }
+      const def = build.kind === 'furn' ? FURNITURE[build.type] : DECOR[build.type]
+      if (build.moving) {
+        const m = build.moving; m.data.x = build.x; m.data.z = build.z; m.data.r = build.r; m.data.lv = P.lv
+        if (m.kind === 'furn') { save.furn.push(m.data); addFurn(m.data) } else { save.decor.push(m.data); addDecor(m.data) }
+        build.moving = null
+      } else {
+        const cost = priceOf(def.cost); if (save.money < cost) { sfx.no(); say("💸 You don't have enough money"); return }
+        save.money -= cost
+        const data = build.kind === 'furn' ? { id: save.nextId++, type: build.type, x: build.x, z: build.z, r: build.r, lv: P.lv, slots: [] } : { id: save.nextId++, type: build.type, x: build.x, z: build.z, r: build.r, lv: P.lv }
+        if (build.kind === 'furn') { save.furn.push(data); addFurn(data) } else { save.decor.push(data); addDecor(data) }
+      }
+      sfx.buy(); scene.remove(build.ghost); build = null; COL = colliders(); gridDirty = true; emit({ type: 'build', build: null }); emit({ type: 'save' })
+      return
+    }
+    const a = aim()
+    const target = a?.kind === 'slot' ? { kind: 'furn', data: a.F.f, mesh: a.F.mesh, map: furn, root: furnRoot } : a?.kind === 'decor' ? { kind: 'decor', data: a.D.d, mesh: a.D.mesh, map: decor, root: decorRoot } : null
+    if (!target) { sfx.no(); return }
+    if (target.kind === 'furn' && custs.some(c => c.target?.fid === target.data.id && (c.state === 'toSlot' || c.state === 'picking'))) { say('🙋 Someone is shopping there right now. Try again in a moment'); return }
+    if (build.mode === 'sell') {
+      if (target.kind === 'furn' && target.data.slots.some(s => s && s.n > 0)) { sfx.no(); say('🗄️ Take everything off it first… or keep it! (Customers buy from it.)'); return }
+      if (target.kind === 'furn' && save.furn.length <= 1) { sfx.no(); say('You need at least one shelf'); return }
+      const def = target.kind === 'furn' ? FURNITURE[target.data.type] : DECOR[target.data.type]
+      save.money += Math.round(priceOf(def.cost) / 2)
+      target.root.remove(target.mesh); target.map.delete(target.data.id)
+      if (target.kind === 'furn') save.furn = save.furn.filter(f => f !== target.data); else save.decor = save.decor.filter(d => d !== target.data)
+      sfx.buy(); COL = colliders(); gridDirty = true; build = null; emit({ type: 'build', build: null }); emit({ type: 'save' }); say(`Sold for ${money(Math.round(priceOf(def.cost) / 2))}`)
+    } else if (build.mode === 'move') {
+      target.root.remove(target.mesh); target.map.delete(target.data.id)
+      if (target.kind === 'furn') save.furn = save.furn.filter(f => f !== target.data); else save.decor = save.decor.filter(d => d !== target.data)
+      build = { mode: 'place', kind: target.kind, type: target.data.type, r: target.data.r, moving: { kind: target.kind, data: target.data } }
+      build.ghost = target.kind === 'furn' ? makeFurniture(target.data.type) : makeDecor(target.data.type); build.ghost.traverse(q => { if (q.isLight) q.intensity = 0 }); scene.add(build.ghost)
+      COL = colliders(); gridDirty = true; emit({ type: 'build', build: { mode: 'place', type: build.type, kind: build.kind, moving: true } })
+    }
+  }
+
+
+  // ── staff: a cashier rings people up, stockers carry boxes in and fill the shelves ──
+  const workers = []
+  const workerRoot = new THREE.Group(); scene.add(workerRoot)
+  const STAFF_NAMES = ['Sam', 'Rosa', 'Theo', 'Maya', 'Leo', 'Priya', 'Gus', 'Ivy', 'Omar', 'Lena', 'Kit', 'Bea']
+  const wages = () => save.staff.reduce((s2, w) => s2 + priceOf(wageOf(w)), 0)
+  // raises make people work faster (and happier)
+  const fast = (w) => (1 + (w?.s.raises || 0) * 0.2 + (w?.s.skill || 0) * 0.15 + (w && save.wotm === w.s.id ? 0.1 : 0)) * (w && !w.s.robot && (w.s.energy ?? 100) < 30 ? 0.65 : 1)
+  const lvlOf = (role) => { const w = workers.find(q => q.s.role === role); return w ? w.s.raises || 0 : 0 }
+  function did(w, n = 1) {
+    if (!w) return
+    const st = w.s; st.today = (st.today || 0) + n; st.done = (st.done || 0) + n
+    if (!st.robot) st.energy = Math.max(0, (st.energy ?? 100) - n * ({ stocker: 0.7, cashier: 1.2, cleaner: 6, greeter: 2.5, musician: 1.5, spinner: 2, guard: 8, manager: 5 }[st.role] || 1))
+    if (st.today >= GOAL[st.role][0] && st.asked !== save.day && (st.raises || 0) < MAX_RAISES) { st.asked = save.day; bubble(w, '🙋', 4); say(`⭐ ${st.name} the ${STAFF[st.role].name.toLowerCase()} is doing really great today (${st.today} ${GOAL[st.role][1]})! You could give them a raise on your phone.`) }
+  }
+  function raise(id) {
+    const w = workers.find(q => q.s.id === id); if (!w) return { ok: false }
+    if ((w.s.raises || 0) >= MAX_RAISES) return { ok: false, why: `${w.s.name} is already a superstar with the biggest pay!` }
+    w.s.raises = (w.s.raises || 0) + 1; w.speed = 1.7 * fast(w)
+    bubble(w, pick(['🥳', '💖', '🤩']), 3.5); w.cheer = 1.5; sfx.level(); emit({ type: 'save' })
+    say(`💖 ${w.s.name} got a raise! Now ${money(priceOf(wageOf(w.s)))} a day. "Thank you, boss!" They'll work even faster now.`)
+    return { ok: true }
+  }
+  const bills = () => rent() + wages()
+  save.staff ||= []
+  for (const b of save.boxes) delete b.claim
+  const V3 = (x, z) => new THREE.Vector3(x, 0, z)
+  const isIn = (v) => v.z > 0.3
+  function route(from, to) {
+    const door = V3(0, 0.9), out = V3(0, -1.1)
+    if (isIn(from) && isIn(to)) return findPath(from, to)
+    if (isIn(from)) return [...findPath(from, door), out, to.clone()]
+    if (isIn(to)) return [out, door, ...findPath(door, to)]
+    return [to.clone()]
+  }
+  function spawnWorker(st) {
+    const R = STAFF[st.role], shirt = st.shirt ?? R.shirt, mesh = st.robot ? makeRobot(shirt === R.shirt ? 0xb8c8d8 : shirt) : makePerson({ shirt, pants: 0x2a2a30, hat: R.hat, hatColor: shirt })
+    const tag = document.createElement('canvas'); tag.width = 256; tag.height = 64; const g = tag.getContext('2d')
+    g.fillStyle = '#' + shirt.toString(16).padStart(6, '0'); g.beginPath(); g.roundRect?.(8, 8, 240, 48, 20); g.fill(); g.fillStyle = '#fff'; g.font = 'bold 30px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(`${st.robot ? '🤖 ' : ''}${st.name} · ${R.emoji}`, 128, 34)
+    const tt = new THREE.CanvasTexture(tag); tt.colorSpace = THREE.SRGBColorSpace
+    const nameTag = new THREE.Sprite(new THREE.SpriteMaterial({ map: tt, depthTest: false, transparent: true })); nameTag.scale.set(0.9, 0.22, 1); nameTag.position.y = 2.15; nameTag.renderOrder = 9; mesh.add(nameTag)
+    const bub = new THREE.Sprite(new THREE.SpriteMaterial({ depthTest: false, transparent: true })); bub.scale.setScalar(0.45); bub.position.y = 2.55; bub.visible = false; bub.renderOrder = 10; mesh.add(bub)
+    const hold = new THREE.Group(); hold.position.set(0, 1.0, 0.42); mesh.add(hold)
+    const W2 = shop.spots.W, D2 = shop.spots.D
+    const start = st.role === 'stocker' || st.role === 'cleaner' ? V3(W2 / 2 - 1.6 - Math.random(), D2 - 1.3) : stationOf(st.role).p
+    const w = { s: st, mesh, hold, bub, bubT: 0, speed: 1.7 * (1 + (st.raises || 0) * 0.2), x: start.x, z: start.z, yaw: Math.PI, path: [], state: 'idle', t: Math.random(), step: 0, carry: null, ready: st.role === 'cashier' }
+    if (st.role === 'spinner') { const sg = makeSpinSign(); w.hold.add(sg); w.sign = sg }
+    if (st.role === 'musician') w.hold.add(makeGuitar())
+    if (st.role === 'cleaner') { const mop = makeMop(); mesh.add(mop); w.mop = mop }
+    mesh.position.set(w.x, 0, w.z); mesh.traverse(o => { o.userData.worker = st.id }); workerRoot.add(mesh); workers.push(w)
+    return w
+  }
+  function showWorkerCarry(w) { w.hold.clear(); if (w.carry) { const b = makeBox(w.carry.p); b.scale.setScalar(0.9); w.hold.add(b) } }
+  save.staff.forEach(spawnWorker)
+  updatePlaque()
+  if (!save.gotStockShelf) {
+    save.gotStockShelf = true
+    const W2 = shop.spots.W, D2 = shop.spots.D
+    for (const x of [0.5, -1.5, 2.2, -3]) if (placeOk('stockshelf', x, D2 - 0.38, Math.PI, false)) { const f = { id: save.nextId++, type: 'stockshelf', x, z: D2 - 0.38, r: Math.PI, slots: [] }; save.furn.push(f); addFurn(f); COL = colliders(); setTimeout(() => say('📦 New: a stock shelf by the back wall! Anything fits on it, so put extra stuff there when the other shelves are full.'), 2500); break }
+  }
+  function hire(role, robot) {
+    const R = STAFF[role]; if (!R) return { ok: false, why: '?' }
+    if (robot && !unlocked(save, ROBOT)) return { ok: false, why: `Robot workers unlock at level ${ROBOT.lvl}` }
+    if (robot && save.money < priceOf(ROBOT.cost)) return { ok: false, why: `A robot costs ${money(ROBOT.cost)} to build` }
+    if (!unlocked(save, R)) return { ok: false, why: `You need level ${R.lvl} to hire a ${R.name.toLowerCase()}` }
+    if (save.staff.filter(w => w.role === role).length >= R.max) return { ok: false, why: R.max === 1 ? `You already have a ${R.name.toLowerCase()}` : `${R.max} is the most you need` }
+    const used = new Set(save.staff.map(w => w.name)), name = pick((robot ? ['Bolt-3000', 'Beep', 'Zap', 'Clank', 'Gizmo', 'Sparky', 'Unit-7', 'Chip'] : STAFF_NAMES).filter(n => !used.has(n)))
+    if (robot) save.money -= priceOf(ROBOT.cost)
+    const st = { id: save.nextId++, role, name, robot: !!robot, energy: 100 }
+    save.staff.push(st); const w = spawnWorker(st); bubble(w, '👋', 3); sfx.happy(); emit({ type: 'save' })
+    say(robot ? `🤖 ${name} the robot ${R.name.toLowerCase()} is switched on! Beep boop. Robots never get tired.` : `${R.emoji} ${name} is your new ${R.name.toLowerCase()}! ${R.does}`)
+    return { ok: true, name }
+  }
+  function train(id) {
+    const w = workers.find(q => q.s.id === id); if (!w) return { ok: false }
+    const k = w.s.skill || 0; if (k >= 3) return { ok: false, why: `${w.s.name} already knows everything!` }
+    const cost = priceOf(TRAIN_COST(k)); if (save.money < cost) return { ok: false, why: "You don't have enough money for the class" }
+    save.money -= cost; w.s.skill = k + 1; bubble(w, '🎓', 3); w.cheer = 1; sfx.level(); emit({ type: 'save' })
+    say(`🎓 ${w.s.name} finished ${['their first', 'an advanced', 'the master'][k]} class! They work ${(w.s.skill) * 15}% faster from training.`)
+    return { ok: true }
+  }
+  function uniform(id, color) {
+    const w = workers.find(q => q.s.id === id); if (!w) return
+    w.s.shirt = color
+    const keep = { x: w.x, z: w.z, yaw: w.yaw, state: w.state, carry: w.carry, path: w.path, brk: w.brk, slot: w.slot, store: w.store, box: w.box, mess: w.mess }
+    workerRoot.remove(w.mesh); workers.splice(workers.indexOf(w), 1)
+    const n = spawnWorker(w.s); Object.assign(n, keep); showWorkerCarry(n); bubble(n, '😎', 2); emit({ type: 'save' })
+  }
+  function wotm(id) {
+    const w = workers.find(q => q.s.id === id); if (!w) return { ok: false }
+    if (save.wotmDay && save.day - save.wotmDay < WOTM_DAYS && save.wotm) return { ok: false, why: `You can pick a new Worker of the Month in ${WOTM_DAYS - (save.day - save.wotmDay)} day(s)` }
+    save.wotm = id; save.wotmDay = save.day; w.s.awards = (w.s.awards || 0) + 1; w.s.energy = 100
+    bubble(w, '🏆', 4); w.cheer = 2; sfx.level(); updatePlaque(); emit({ type: 'save' })
+    say(`🏆 ${w.s.name} is Worker of the Month! Their picture is on the wall, and they're so proud they work 10% faster.`)
+    return { ok: true }
+  }
+  // the Worker of the Month picture on the wall by the counter
+  var plaque = null // eslint-disable-line no-var
+  function updatePlaque() {
+    if (plaque) scene.remove(plaque)
+    const st = save.staff.find(q => q.id === save.wotm); if (!st) return
+    const c = document.createElement('canvas'); c.width = 256; c.height = 320; const x = c.getContext('2d')
+    x.fillStyle = '#c8a040'; x.fillRect(0, 0, 256, 320); x.fillStyle = '#fbf5ea'; x.fillRect(14, 14, 228, 292)
+    x.fillStyle = '#2a2420'; x.font = 'bold 24px Georgia'; x.textAlign = 'center'; x.fillText('WORKER OF', 128, 50); x.fillText('THE MONTH', 128, 78)
+    x.font = '110px serif'; x.fillText(st.robot ? '🤖' : STAFF[st.role].emoji, 128, 200); x.font = 'bold 34px sans-serif'; x.fillStyle = '#2f7a52'; x.fillText(st.name, 128, 260); x.font = '30px serif'; x.fillText('🏆'.repeat(Math.min(5, st.awards || 1)), 128, 296)
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace
+    plaque = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.62, 0.04), [std2(0x8a6a2a), std2(0x8a6a2a), std2(0x8a6a2a), std2(0x8a6a2a), new THREE.MeshStandardMaterial({ map: t, roughness: 0.5 }), std2(0x8a6a2a)])
+    plaque.position.set(shop.spots.W / 2 - 0.03, 2.1, 4.6); plaque.rotation.y = -Math.PI / 2; scene.add(plaque)
+  }
+  function std2(c) { return new THREE.MeshStandardMaterial({ color: c, roughness: 0.5, metalness: 0.4 }) }
+  function fire(id) {
+    const w = workers.find(q => q.s.id === id); if (!w) return
+    if (w.carry) dropAt(w.carry, w.x, w.z)
+    if (w.box) delete w.box.claim
+    workerRoot.remove(w.mesh); workers.splice(workers.indexOf(w), 1); save.staff = save.staff.filter(q => q.id !== id)
+    say(`👋 ${w.s.name} said goodbye. Thanks for the help!`); emit({ type: 'save' })
+  }
+  function dropAt(c, x, z) {
+    const b = { id: save.nextId++, p: c.p, n: c.n, x, z, y: 0, r: Math.random() * 0.5 }
+    for (const o of save.boxes) if (Math.hypot(o.x - b.x, o.z - b.z) < 0.4) b.y = Math.max(b.y, (o.y || 0) + 0.38)
+    save.boxes.push(b); addBox(b)
+  }
+  // the best spot for this product: one that already has some (and has room), or an empty one
+  function slotFor(p, shelvesOnly) {
+    let same = null, empty = null, store = null
+    for (const F of furn.values()) {
+      const D2 = FURNITURE[F.f.type], any = D2.holds === 'any'
+      if (lvOf(F.f)) continue
+      if (!any && D2.holds !== PROD[p].where) continue
+      if (any && shelvesOnly) continue
+      F.f.slots.forEach((s2, k) => {
+        const room = !s2 || (s2.p === p && s2.n < D2.per)
+        if (!room) return
+        if (any) { if (!store || (s2 && !store.s2)) store = { F, k, s2 } }
+        else if (s2 && !same) same = { F, k }
+        else if (!s2 && !empty) empty = { F, k }
+      })
+    }
+    return same || empty || store
+  }
+  const onHand = (p) => { let n = 0; for (const F of furn.values()) for (const s2 of F.f.slots) if (s2?.p === p) n += s2.n; for (const b of save.boxes) if (b.p === p) n += b.n; for (const w of workers) if (w.carry?.p === p) n += w.carry.n; if (carry?.p === p) n += carry.n; return n + pendingOrders.filter(q => q === p).length * PROD[p].box }
+  let orderT = 8
+  function stepWorkers(dt) {
+    // a stocker who's allowed to orders more of anything that's running low
+    orderT -= dt
+    if (orderT <= 0) {
+      orderT = 10
+      const st = workers.find(w => w.s.role === 'manager') || workers.find(w => w.s.role === 'stocker')
+      if (st && (save.autoOrder || st.s.role === 'manager')) {
+        const known = Object.keys(save.stockedKinds || {}).filter(p => PROD[p])
+        const low = known.find(p => onHand(p) < Math.max(4, PROD[p].box / 2) && save.money >= PROD[p].box * PROD[p].cost + 25 && slotFor(p))
+        if (low) { order({ [low]: 1 }, st.s.name); bubble(st, '📱'); if (st.s.role === 'manager') did(st) }
+      }
+    }
+    for (const w of workers) {
+      w.t += dt
+      if (w.bubT > 0) { w.bubT -= dt; if (w.bubT <= 0) w.bub.visible = false }
+      let moving = false
+      if (w.path.length) {
+        const tgt = w.path[0], dx = tgt.x - w.x, dz = tgt.z - w.z, d = Math.hypot(dx, dz)
+        if (d < 0.08) w.path.shift()
+        else { const s2 = Math.min(d, 1.7 * fast(w) * (w.brk ? 1.2 : 1) * dt); w.x += dx / d * s2; w.z += dz / d * s2; let dy = Math.atan2(dx, dz) - w.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); w.yaw += dy * Math.min(1, dt * 10); moving = true }
+      }
+      w.step += dt * (moving ? w.speed * 5 : 0)
+      animatePerson(w.mesh, w.step, moving ? w.speed * 1.6 : 0)
+      const U = w.mesh.userData
+      if (w.carry) { U.arms[0].rotation.x = U.arms[1].rotation.x = -1.25 }
+      if (w.reach > 0) { w.reach -= dt; U.arms[1].rotation.x = -1.1 }
+      w.mesh.position.set(w.x, 0, w.z); w.mesh.rotation.y = w.yaw
+      if (w.cheer > 0) { w.cheer -= dt; U.arms[0].rotation.x = U.arms[1].rotation.x = -2.9; w.mesh.position.y = Math.abs(Math.sin(w.cheer * 9)) * 0.25 }
+      // getting tired, and taking a break
+      const st2 = w.s
+      if (!st2.robot) {
+        if (!w.brk) st2.energy = Math.max(0, (st2.energy ?? 100) - dt * 0.09)
+        if ((st2.energy ?? 100) < 30 && !w.brk) { w.yawnT = (w.yawnT || 0) - dt; if (w.yawnT <= 0) { w.yawnT = 9; bubble(w, '🥱', 2) } }
+        if (!w.brk && (st2.energy ?? 100) < 12 && !w.carry && !w.mess && (st2.role !== 'stocker' || w.state === 'idle')) {
+          const room = [...decor.values()].find(d => d.d.type === 'breakroom' && !lvOf(d.d))
+          w.brk = { room: !!room, t: room ? 14 : 28 }
+          if (room) { const r = room.d, ox = Math.cos(r.r || 0) * 0.6, oz = -Math.sin(r.r || 0) * 0.6; w.path = route(V3(w.x, w.z), V3(r.x + ox + Math.sin(r.r || 0) * 1.1, r.z + oz + Math.cos(r.r || 0) * 1.1)); say(`☕ ${st2.name} is tired and went to the break room.`) }
+          else { w.path = []; say(`💤 ${st2.name} is so tired they fell asleep standing up! A break room corner would help.`) }
+          if (st2.role === 'stocker') w.state = 'idle'
+          if (w.slot) w.slot = null
+        }
+        if (w.brk) {
+          if (moving) continue
+          w.brk.t -= dt; w.bubT = 0; if (!w.bub.visible || Math.random() < dt * 0.5) bubble(w, w.brk.room ? '☕' : '💤', 2)
+          if (!w.brk.room) { U.head.rotation.x = 0.5; w.mesh.position.y = -0.03 }
+          if (w.brk.t <= 0) { st2.energy = w.brk.room ? 100 : 65; w.brk = null; U.head.rotation.x = 0; bubble(w, '💪', 1.5); if (w.s.role === 'stocker') w.state = 'idle' }
+          continue
+        }
+      }
+      if (w.s.role !== 'stocker') { roleStep(w, dt, moving); continue }
+      if (moving) continue
+      // stocker jobs
+      if (w.state === 'idle') {
+        w.wait = (w.wait || 0) - dt; if (w.wait > 0) continue; w.wait = 0.8
+        const b = save.boxes.filter(q => !q.claim && !lvOf(q) && slotFor(q.p)).sort((a, c) => Math.hypot(a.x - w.x, a.z - w.z) - Math.hypot(c.x - w.x, c.z - w.z))[0]
+        let fromStore = null
+        if (!b) for (const F of furn.values()) { if (FURNITURE[F.f.type].holds !== 'any' || fromStore || lvOf(F.f)) continue; F.f.slots.forEach((s2, k) => { if (!fromStore && s2 && s2.n > 0 && slotFor(s2.p, true)) fromStore = { F, k } }) }
+        if (fromStore) { w.store = { fid: fromStore.F.f.id, k: fromStore.k }; w.state = 'toStore'; w.path = route(V3(w.x, w.z), standSpot(fromStore.F, fromStore.k)); bubble(w, '📦', 1.5) }
+        else if (b) { b.claim = w.s.id; w.box = b; w.state = 'toBox'; w.path = route(V3(w.x, w.z), V3(b.x, b.z + (isIn(V3(b.x, b.z)) ? 0 : -0.45))); bubble(w, '📦', 1.5) }
+        else if (Math.hypot(w.x - (shop.spots.W / 2 - 2), w.z - (shop.spots.D - 1.3)) > 1 && isIn(V3(w.x, w.z))) w.path = route(V3(w.x, w.z), V3(shop.spots.W / 2 - 2.2, shop.spots.D - 1.3))
+        else if (!isIn(V3(w.x, w.z))) w.path = route(V3(w.x, w.z), V3(shop.spots.W / 2 - 2.2, shop.spots.D - 1.3))
+      } else if (w.state === 'toStore') {
+        const F = furn.get(w.store.fid), s2 = F?.f.slots[w.store.k]
+        if (!s2) { w.state = 'idle'; continue }
+        const room = slotFor(s2.p, true); if (!room) { w.state = 'idle'; continue }
+        w.carry = { p: s2.p, n: s2.n }; F.f.slots[w.store.k] = null; fillItems(F); showWorkerCarry(w); w.state = 'findSlot'
+      } else if (w.state === 'toBox') {
+        const b = w.box; w.box = null
+        const B = b && boxes.get(b.id)
+        if (!B) { w.state = 'idle'; continue }
+        boxRoot.remove(B.mesh); boxes.delete(b.id); save.boxes = save.boxes.filter(q => q !== b)
+        w.carry = { p: b.p, n: b.n }; showWorkerCarry(w); w.state = 'findSlot'
+      } else if (w.state === 'findSlot') {
+        const at = slotFor(w.carry.p)
+        if (!at) { dropAt(w.carry, shop.spots.W / 2 - 1.6 + (Math.random() - 0.5) * 1.6, shop.spots.D - 0.6); w.carry = null; showWorkerCarry(w); w.state = 'idle'; bubble(w, '🤷'); continue }
+        w.slot = { fid: at.F.f.id, k: at.k }; w.state = 'toSlot'; w.path = route(V3(w.x, w.z), standSpot(at.F, at.k))
+      } else if (w.state === 'toSlot') {
+        const F = furn.get(w.slot.fid); if (!F) { w.state = 'findSlot'; continue }
+        w.yaw = Math.atan2(F.mesh.position.x - w.x, F.mesh.position.z - w.z); w.state = 'stocking'; w.wait = 0.3
+      } else if (w.state === 'stocking') {
+        w.wait -= dt; if (w.wait > 0) continue; w.wait = 0.3 / fast(w)
+        const F = furn.get(w.slot.fid), D2 = F && FURNITURE[F.f.type], s2 = F?.f.slots[w.slot.k]
+        if (!F || (s2 && (s2.p !== w.carry.p || s2.n >= D2.per))) { w.state = 'findSlot'; continue }
+        if (!s2) F.f.slots[w.slot.k] = { p: w.carry.p, n: 1 }; else s2.n++
+        ;(save.stockedKinds ||= {})[w.carry.p] = 1
+        w.carry.n--; fillItems(F); w.reach = 0.2; did(w)
+        if (w.carry.n <= 0) { w.carry = null; showWorkerCarry(w); w.state = 'idle'; bubble(w, '✅', 1.2) }
+      }
+    }
+  }
+
+
+  // ── what each kind of worker does ──
+  function stationOf(role) {
+    const W2 = shop.spots.W, D2 = shop.spots.D
+    if (role === 'cashier') return { p: shop.spots.behind.clone(), yaw: -Math.PI / 2 }
+    if (role === 'greeter') return { p: V3(1.5, 1.0), yaw: Math.PI }
+    if (role === 'guard') return { p: V3(-1.6, 0.9), yaw: Math.PI * 0.85 }
+    if (role === 'musician') return { p: V3(-W2 / 2 + 0.8, D2 - 0.8), yaw: Math.PI * 0.75 }
+    if (role === 'spinner') return { p: V3(-4, -2.4), yaw: Math.PI }
+    if (role === 'manager') return { p: V3(W2 / 2 - 0.8, 4.7), yaw: -Math.PI / 2 }
+    return { p: V3(W2 / 2 - 2, D2 - 1.3), yaw: Math.PI }
+  }
+  const has = (role) => workers.some(w => w.s.role === role)
+  function makeSpinSign() {
+    const g = new THREE.Group()
+    const c = document.createElement('canvas'); c.width = 512; c.height = 160; const x = c.getContext('2d')
+    x.fillStyle = '#ffd23f'; x.beginPath(); x.moveTo(0, 20); x.lineTo(420, 20); x.lineTo(512, 80); x.lineTo(420, 140); x.lineTo(0, 140); x.fill()
+    x.fillStyle = '#c8202a'; x.font = 'bold 52px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('SALE! ➜', 220, 82)
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 0.44), new THREE.MeshStandardMaterial({ map: t, transparent: true, side: THREE.DoubleSide, roughness: 0.6 }))
+    m.position.y = 0.35; g.add(m); return g
+  }
+  function makeGuitar() {
+    const g = new THREE.Group(), wood = new THREE.MeshStandardMaterial({ color: 0xc87a3a, roughness: 0.4 })
+    const b = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.08, 18), wood); b.rotation.x = Math.PI / 2; g.add(b)
+    const n = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.5, 0.03), new THREE.MeshStandardMaterial({ color: 0x3a2a1a })); n.position.set(0.18, 0.18, 0); n.rotation.z = -1.1; g.add(n)
+    g.position.set(0, -0.1, -0.15); g.rotation.z = 0.4; return g
+  }
+  function makeMop() {
+    const g = new THREE.Group()
+    const s2 = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 1.4), new THREE.MeshStandardMaterial({ color: 0xa8a8b0, metalness: 0.6 })); s2.position.y = 0.7; g.add(s2)
+    const h = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.16, 0.12, 10), new THREE.MeshStandardMaterial({ color: 0xe8e4d8, roughness: 1 })); h.position.y = 0.06; g.add(h)
+    g.position.set(0.32, 0, 0.35); g.rotation.x = 0.35; return g
+  }
+  // spills and wrappers that customers leave behind
+  const messes = [], messRoot = new THREE.Group(); scene.add(messRoot)
+  function addMess(x, z) {
+    if (messes.length >= 8 || z < 0.4) return
+    const kind = pick(['spill', 'wrapper', 'peel']), g = new THREE.Group()
+    if (kind === 'spill') { const m = new THREE.Mesh(new THREE.CircleGeometry(0.32 + Math.random() * 0.15, 18), new THREE.MeshStandardMaterial({ color: pick([0x7a4a1a, 0xd8202a, 0xf4f4f4, 0x5a8a2a]), roughness: 0.05, transparent: true, opacity: 0.8 })); m.rotation.x = -Math.PI / 2; m.position.y = 0.015; m.scale.y = 0.7; g.add(m) }
+    else if (kind === 'wrapper') { const m = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.02, 0.1), new THREE.MeshStandardMaterial({ color: pick([0xf2c230, 0x3a8ad8, 0xff4a8a]), roughness: 0.4, metalness: 0.4 })); m.position.y = 0.02; m.rotation.y = Math.random() * 3; g.add(m) }
+    else { for (let k = 0; k < 3; k++) { const m = new THREE.Mesh(new THREE.CapsuleGeometry(0.025, 0.12, 3, 6), new THREE.MeshStandardMaterial({ color: 0xf2d23a, roughness: 0.6 })); m.rotation.set(Math.PI / 2, 0, k * 2.1); m.position.set(Math.cos(k * 2.1) * 0.05, 0.03, Math.sin(k * 2.1) * 0.05); g.add(m) } }
+    const hit = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.2, 0.6), new THREE.MeshBasicMaterial({ visible: false })); hit.position.y = 0.1; g.add(hit)
+    g.position.set(x, 0, z); const ms = { g, x, z, kind }; g.traverse(o => { o.userData.mess = ms }); messRoot.add(g); messes.push(ms)
+  }
+  function cleanMess(ms, who) {
+    const i = messes.indexOf(ms); if (i < 0) return
+    messRoot.remove(ms.g); messes.splice(i, 1); save.rep = clamp(save.rep + 0.01, 1, 5)
+    if (!who) { sfx.place(); say('🧽 All clean!') }
+  }
+  // someone sneaking out with things they didn't pay for
+  function catchThief(c, by) {
+    if (c.state !== 'sneak') return
+    bubble(c, '😳', 3); sfx.mad()
+    say(by ? `🛡️ ${by} caught someone sneaking out without paying! Everything went back on the shelf.` : '🛑 You caught someone sneaking out without paying! Everything went back on the shelf.')
+    save.rep = clamp(save.rep + 0.03, 1, 5); leave(c, false)
+  }
+  let mgrT = 20
+  function roleStep(w, dt, moving) {
+    const role = w.s.role, st = stationOf(role), U = w.mesh.userData
+    if (role === 'cleaner') {
+      if (moving) { if (w.mop) w.mop.rotation.z = Math.sin(w.t * 6) * 0.15; return }
+      if (w.mess) {
+        w.cleanT = (w.cleanT || 0) + dt; w.mop.rotation.z = Math.sin(w.t * 14) * 0.5
+        if (w.cleanT > 1.4 / fast(w)) { if (messes.includes(w.mess)) did(w); cleanMess(w.mess, w.s.name); bubble(w, '✨', 1.2); w.mess = null; w.cleanT = 0 }
+        return
+      }
+      const ms = messes.filter(m => !m.claim).sort((a, b) => Math.hypot(a.x - w.x, a.z - w.z) - Math.hypot(b.x - w.x, b.z - w.z))[0]
+      if (ms) { ms.claim = w.s.id; w.mess = ms; w.path = route(V3(w.x, w.z), V3(ms.x + 0.35, ms.z)); return }
+      w.wait = (w.wait || 0) - dt
+      if (w.wait <= 0) { w.wait = 4 + Math.random() * 4; const W2 = shop.spots.W, D2 = shop.spots.D; w.path = route(V3(w.x, w.z), V3((Math.random() - 0.5) * (W2 - 2), 1.5 + Math.random() * (D2 - 2.5))) }
+      return
+    }
+    // everyone else has a spot to stand at
+    if (!moving && Math.hypot(w.x - st.p.x, w.z - st.p.z) > 0.3) { w.path = route(V3(w.x, w.z), st.p); return }
+    if (moving) return
+    let dy = st.yaw - w.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); w.yaw += dy * Math.min(1, dt * 5)
+    if (role === 'greeter' && w.wave > 0) { w.wave -= dt; U.arms[1].rotation.x = -2.6; U.arms[1].rotation.z = Math.sin(w.t * 12) * 0.4 } else if (role === 'greeter') U.arms[1].rotation.z = 0
+    if (role === 'spinner' && w.sign) { U.arms[0].rotation.x = U.arms[1].rotation.x = -1.4; w.sign.rotation.y = w.t * 5; w.sign.position.y = Math.abs(Math.sin(w.t * 2.5)) * 0.3; w.mesh.position.y = Math.abs(Math.sin(w.t * 5)) * 0.06 }
+    if (role === 'musician') { U.arms[0].rotation.x = -0.9 + Math.sin(w.t * 9) * 0.25; U.arms[1].rotation.x = -1.1; w.mesh.position.y = Math.abs(Math.sin(w.t * 4)) * 0.03; w.noteT = (w.noteT || 0) - dt; if (w.noteT <= 0) { w.noteT = 2.5 + Math.random() * 2; bubble(w, pick(['🎵', '🎶', '🎸']), 1.6); did(w) } }
+    if (role === 'guard') for (const c of custs) if (c.state === 'sneak' && Math.hypot(c.x - w.x, c.z - w.z) < 4 + (w.s.raises || 0)) { bubble(w, '🚨', 2); catchThief(c, w.s.name); did(w) }
+    if (role === 'manager') {
+      mgrT -= dt
+      if (mgrT <= 0) {
+        mgrT = 25
+        const bad = PRODUCTS.find(p => unlocked(save, p) && save.prices[p.id] / p.price > 1.4)
+        if (bad) { save.prices[bad.id] = Math.round(bad.price * 1.2 * 4) / 4; bubble(w, '📋', 2); did(w); say(`📋 ${w.s.name} changed ${bad.emoji} ${bad.name} to ${money(save.prices[bad.id])}. "Nobody was buying it at that price!"`) }
+      }
+    }
+  }
+
+
+  // ── upstairs ──
+  function goFloor(n) {
+    if (!save.elev || n > (save.upper || []).length) return
+    const e = save.elev, fx = Math.sin(e.r || 0), fz = Math.cos(e.r || 0)
+    P.lv = n; P.x = e.x + fx * 1.4; P.z = e.z + fz * 1.4; P.yaw = (e.r || 0) + Math.PI; P.pitch = 0
+    COL = colliders(); collide(P); sfx.bell()
+    for (const l of shop.lights) l.position.y = n * FH + (n ? FH - 0.5 : shop.spots.H - 0.4)
+    emit({ type: 'fade' })
+    say(n === 0 ? '🏪 Floor 1: your shop' : `${FLOOR_TYPES[save.upper[n - 1].type].emoji} Floor ${n + 1}: ${FLOOR_TYPES[save.upper[n - 1].type].name}`)
+  }
+  function autoPlace(kind, type, lv, prefs, extra2) {
+    const W = shop.spots.W, D = shop.spots.D, tries = [...(prefs || [])]
+    for (let z = D - 1; z > 1; z -= 0.5) for (let x = -W / 2 + 1; x < W / 2 - 1; x += 0.5) tries.push([x, z, 0])
+    for (const [x, z, r] of tries) {
+      if (kind === 'elev' ? placeOk('elev', x, z, r, false, 0, true) : placeOk(type, x, z, r, kind === 'decor', lv, true)) {
+        if (kind === 'elev') { save.elev = { x, z, r }; return true }
+        const d = { id: save.nextId++, type, x, z, r, lv, ...(kind === 'furn' ? { slots: [] } : {}), ...(extra2 || {}) }
+        if (kind === 'furn') { save.furn.push(d); addFurn(d) } else { save.decor.push(d); addDecor(d) }
+        return true
+      }
+    }
+    return false
+  }
+  function buyFloor(type) {
+    save.upper ||= []
+    const k = save.upper.length; if (k >= UPPER.length) return { ok: false, why: 'Your building is as tall as it can go!' }
+    const cost = priceOf(UPPER[k].cost); if (save.money < cost) return { ok: false, why: "You don't have enough money" }
+    const W = shop.spots.W, D = shop.spots.D
+    if (!save.elev) {
+      const prefs = [[-W / 2 + 1.0, D - 1.0, Math.PI / 2], [W / 2 - 1.0, D - 1.0, -Math.PI / 2], [-W / 2 + 1.0, 2.6, Math.PI / 2], [-W / 2 + 1.0, D / 2, Math.PI / 2]]
+      if (!autoPlace('elev', 'elev', 0, prefs)) return { ok: false, why: "There's no room for an elevator (it needs a 2 × 2 m spot by a wall). Move something in your shop and try again." }
+    }
+    save.money -= cost
+    save.upper.push({ type, wall: { home: 'peach', storage: 'cream', fun: 'night' }[type], floor: { home: 'oak', storage: 'tile', fun: 'carpet' }[type] })
+    rebuildShop(); COL = colliders()
+    const lv = save.upper.length
+    const back = (x) => [[x, D - 1.3, Math.PI]]
+    if (type === 'home') {
+      autoPlace('decor', 'bed', lv, [[-W / 2 + 2.2, D - 1.25, Math.PI], [W / 2 - 2.2, D - 1.25, Math.PI]])
+      autoPlace('decor', 'kitchen', lv, [[W / 2 - 1.5, D - 0.4, Math.PI], [0, D - 0.4, Math.PI]])
+      autoPlace('decor', 'couch', lv, [[0, 2.6, Math.PI], [1, 3, Math.PI]])
+      autoPlace('decor', 'tv', lv, [[0, 0.75, 0], [1, 0.75, 0]])
+      autoPlace('decor', 'dtable', lv, [[W / 2 - 1.6, D / 2, 0], [-1, D / 2, 0]])
+      autoPlace('decor', 'rug', lv, [[0, 3.6, 0]])
+      autoPlace('decor', 'plant', lv, [[-W / 2 + 0.5, 0.7, 0]])
+    } else if (type === 'storage') {
+      autoPlace('furn', 'stockshelf', lv, back(-1.5)); autoPlace('furn', 'stockshelf', lv, back(1.5))
+    } else {
+      autoPlace('decor', 'pooltable', lv, [[0, D / 2, 0]]); autoPlace('decor', 'arcade', lv, [[-W / 2 + 0.7, D - 0.7, Math.PI / 2]]); autoPlace('decor', 'arcade', lv, [[-W / 2 + 0.7, D - 1.8, Math.PI / 2]])
+      autoPlace('decor', 'couch', lv, [[0, 2.2, Math.PI]]); autoPlace('decor', 'tv', lv, [[0, 0.75, 0]]); autoPlace('decor', 'balloons', lv, [[W / 2 - 0.6, 0.8, 0]])
+    }
+    sfx.level(); emit({ type: 'save' })
+    say(`🏗️ Floor ${lv + 1} is built: ${FLOOR_TYPES[type].emoji} ${FLOOR_TYPES[type].name}! Take the elevator 🛗 to go up.`)
+    return { ok: true }
+  }
+  function useDecor(D) {
+    const t = D.d.type, m = D.mesh
+    if (t === 'bed') { if (hourNow() >= 20) emit({ type: 'sleep' }); else say('😴 Not sleepy yet. You can go to bed after 8 PM.'); return }
+    if (t === 'tv' || t === 'gamingpc') { m.userData.on = !m.userData.on; sfx.click(); if (t === 'gamingpc' && m.userData.on) say(pick(['🎮 You beat a level!', '🎮 New high score!', '🎮 You won the race!'])); return }
+    const lines = { couch: ['😌 Ahh, comfy.', '😌 A nice little break.'], kitchen: ['🍳 You made pancakes!', '🍕 You made a pizza!', '🥪 You made a sandwich!', '🍪 You baked cookies!'], bathtub: ['🛁 Splish splash!', '🦆 Rubber ducky!'], pooltable: ['🎱 Nice shot!', '🎱 You sank the 8 ball!'], arcade: ['🕹️ High score!', '🕹️ Game over… one more try!'], fishtank: ['🐠 The fish wave at you.'] }
+    if (lines[t]) { say(pick(lines[t])); sfx.happy() }
+  }
+
+  // ── a new day ──
+  let reported = false
+  function nextDay() {
+    save.day++; save.clock = 0; reported = false
+    save.today = { sales: 0, spent: 0, customers: 0, happy: 0, mad: 0 }
+    for (const st of save.staff) { st.today = 0; st.energy = 100 }
+    for (const w of workers) { w.brk = null; w.mesh.userData.head.rotation.x = 0 }
+    emit({ type: 'save' }); say(`☀️ Good morning! Day ${save.day}`)
+  }
+  const rent = () => 10 + SIZES[save.size].w * 2
+
+  // ── the loop ──
+  let raf = 0, last = performance.now(), hudT = 0, saveT = 5, stepT = 0, frameN = 0, slowT = 0
+  function step(dt) {
+    // walk
+    const f = (K.KeyW || K.ArrowUp ? 1 : 0) - (K.KeyS || K.ArrowDown ? 1 : 0), s = (K.KeyD ? 1 : 0) - (K.KeyA ? 1 : 0)
+    if (K.ArrowLeft) P.yaw += dt * 2.2; if (K.ArrowRight) P.yaw -= dt * 2.2
+    const sp = K.ShiftLeft || K.ShiftRight ? 6 : 3.6
+    if (f || s) {
+      const l = Math.hypot(f, s), fx = -Math.sin(P.yaw), fz = -Math.cos(P.yaw)
+      P.x += (fx * f + Math.cos(P.yaw) * s) / l * sp * dt; P.z += (fz * f - Math.sin(P.yaw) * s) / l * sp * dt
+      P.bob += dt * sp * 2.4; stepT -= dt * sp; if (stepT <= 0) { stepT = 1.6; sfx.step() }
+    }
+    collide(P)
+    camera.position.set(P.x, P.lv * FH + 1.65 + Math.sin(P.bob) * 0.03, P.z); camera.rotation.set(P.pitch, P.yaw, 0)
+    carryMesh.position.y = -0.42 + Math.sin(P.bob) * 0.015
+    // time passes
+    save.clock = Math.min(NIGHT_END, save.clock + dt)
+    const h = hourNow()
+    if (h >= 20 && !save.closedMsg) { save.closedMsg = save.day; say('🌙 8 PM: closing time! Finish up with the customers inside.') }
+    if (save.closedMsg && save.closedMsg !== save.day) save.closedMsg = 0
+    if (h >= 20 && !reported && shoppersInside() === 0 && !queue.length) {
+      reported = true
+      if (save.rentPaid !== save.day) { save.money -= bills(); save.rentPaid = save.day } const t = save.today
+      save.stats.bestDay = Math.max(save.stats.bestDay || 0, t.sales - t.spent)
+      emit({ type: 'report', today: { ...t }, rent: rent(), wages: wages(), day: save.day }); emit({ type: 'save' })
+    }
+    // customers
+    if (openNow() && save.furn.some(f2 => FURNITURE[f2.type].holds !== 'any' && !lvOf(f2) && f2.slots.some(q => q && q.n > 0))) {
+      spawnT -= dt
+      const cap = 3 + Math.floor(save.lvl / 2) + save.size * 2
+      if (spawnT <= 0) { if (shoppersInside() < cap) { spawnShopper(); if (Math.random() < 0.4) did(workers.find(w => w.s.role === 'spinner')) } spawnT = (26 / (1 + save.lvl * 0.22 + decorScore() * 0.025)) * (1.5 - save.rep * 0.12) * (0.6 + Math.random() * 0.8) * (has('spinner') ? 0.6 - lvlOf('spinner') * 0.06 : 1) * (has('greeter') ? 0.9 : 1) }
+    }
+    walkerT -= dt; if (walkerT <= 0) { walkerT = 2.5 + Math.random() * 3; if (custs.filter(c => c.kind === 'walker').length < 10) spawnWalker() }
+    for (const c of [...custs]) stepCust(c, dt)
+    stepQueue(dt)
+    stepTruck(dt); stepCars(dt); stepWorkers(dt)
+    if (messes.length) save.rep = clamp(save.rep - 0.0005 * messes.length * dt, 1, 5)
+    // the door swings open when someone's near
+    const near = [...(P.lv ? [] : [P]), ...custs].some(o => Math.abs(o.x) < 1.2 && Math.abs(o.z) < 1.3)
+    shop.doorPivot.rotation.y += ((near ? -1.35 : 0) - shop.doorPivot.rotation.y) * Math.min(1, dt * 6)
+    // scanned items fly into the bag
+    for (const o of onCounter) if (o.flyT) { o.flyT -= dt; o.m.scale.setScalar(Math.max(0.01, o.flyT * 4)); if (o.flyT <= 0) { o.m.visible = false; o.flyT = 0 } }
+    // a little life: fish swim, balloons bob, fountain sprays
+    const T = performance.now() / 1000
+    for (const { mesh } of decor.values()) { const fsh = mesh.children.find(q => q.userData.fish); if (mesh.userData.fish || fsh) { const F = mesh.userData.fish; F?.children.forEach(q => { const k = q.userData.k; q.position.set(Math.sin(T * 0.6 + k * 1.3) * 0.5, Math.sin(T * 1.3 + k) * 0.15, Math.cos(T * 0.8 + k * 2) * 0.15); q.rotation.y = Math.cos(T * 0.6 + k * 1.3) > 0 ? 0 : Math.PI }) } if (mesh.userData.bob) mesh.position.y = Math.sin(T * 1.5 + mesh.position.x) * 0.04 }
+    const sprayA = city.spray.geometry.attributes.position; for (let k = 0; k < sprayA.count; k++) { const life = ((T * 0.8 + k / sprayA.count) % 1), a = k * 2.4; sprayA.setXYZ(k, Math.cos(a) * life * 1.4, 2 + life * 2.2 - life * life * 3.6, Math.sin(a) * life * 1.4) } sprayA.needsUpdate = true
+    stepBuild()
+    // pets in their pens hop, wag and turn around
+    for (const F of furn.values()) if (F.f.type === 'pen') for (const m of F.items.children) { const ph = T * 2 + m.userData.ph; m.position.y = m.userData.by + (m.userData.pet === 'bunny' ? Math.max(0, Math.sin(ph * 2)) * 0.06 : Math.abs(Math.sin(ph * 1.5)) * 0.015); m.rotation.y = Math.sin(ph * 0.4) * 1.4 }
+    for (const [k, e] of (shop.elevs || []).entries()) { const open = P.lv === k && save.elev && Math.hypot(P.x - save.elev.x, P.z - save.elev.z) < 2.6; e.userData.o = (e.userData.o || 0) + ((open ? 1 : 0) - (e.userData.o || 0)) * Math.min(1, dt * 5); e.userData.doors.forEach((d, i) => { d.position.x = (i ? 1 : -1) * (0.425 + e.userData.o * 0.7) }) }
+    for (const { mesh } of decor.values()) { const sc = mesh.userData.tvScreen; if (sc) sc.material.color.setHSL(mesh.userData.on ? (T * 0.1) % 1 : 0.6, mesh.userData.on ? 0.6 : 0.2, mesh.userData.on ? 0.45 + Math.sin(T * 3) * 0.1 : 0.06) }
+    if (mouseDown && locked && carry) { holdT -= dt; if (holdT <= 0) { holdT = 0.12; const a = aim(); if (a?.kind === 'slot') stockOne(a) } }
+  }
+  function frame(now) {
+    raf = requestAnimationFrame(frame)
+    let dt = (now - last) / 1000; last = now; if (!(dt >= 0)) dt = 0; dt = Math.min(dt, 0.05)
+    if (!panelOpen) step(dt)
+    light()
+    // shadows only redraw every other frame, and if the computer is struggling we draw fewer pixels
+    if ((frameN++ & 1) === 0) renderer.shadowMap.needsUpdate = true
+    slowT = slowT * 0.95 + dt * 0.05
+    if (frameN > 90 && slowT > 0.03 && pixelRatio > 0.6) { pixelRatio = Math.max(0.6, pixelRatio - 0.15); renderer.setPixelRatio(pixelRatio); resize(); frameN = 0 }
+    renderer.render(scene, camera)
+    hudT -= dt
+    if (hudT <= 0) {
+      hudT = 0.12
+      const a = panelOpen || build ? null : aim(); lastAim = a
+      const h = hourNow(), hh = Math.floor(h), mm2 = Math.floor((h - hh) * 60 / 10) * 10
+      emit({ type: 'hud', hud: {
+        money: save.money, day: save.day, time: `${((hh + 11) % 12) + 1}:${String(mm2).padStart(2, '0')} ${hh >= 12 && hh < 24 ? 'PM' : 'AM'}`, hour: h, open: save.open, openNow: openNow(),
+        lvl: save.lvl, xp: save.xp, xpNext: xpFor(save.lvl), xpPrev: save.lvl > 1 ? xpFor(save.lvl - 1) : 0, rep: save.rep, prompt: promptFor(a), crosshair: !!a,
+        carry: carry ? { ...carry } : null, tut: save.tut, queue: queue.length, inside: shoppersInside(), today: { ...save.today }, locked,
+        build: build ? { mode: build.mode, type: build.type, kind: build.kind, ok: build.ok, moving: !!build.moving } : null,
+        truck: truck ? truck.state : null, night: h >= 20, floor: P.lv, floorName: P.lv ? FLOOR_TYPES[save.upper[P.lv - 1].type].emoji + ' ' + FLOOR_TYPES[save.upper[P.lv - 1].type].name : null,
+      } })
+    }
+    saveT -= dt; if (saveT <= 0) { saveT = 6; emit({ type: 'save' }) }
+  }
+  function resize() { const w = mount.clientWidth || 900, h = mount.clientHeight || 600; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix() }
+  window.addEventListener('resize', resize); resize()
+  raf = requestAnimationFrame(frame)
+
+  return {
+    setPanel(open) { panelOpen = open; mouseDown = false; for (const k in K) K[k] = false; if (open && document.pointerLockElement) document.exitPointerLock?.() },
+    lock() { try { cv.requestPointerLock?.()?.catch?.(() => {}) } catch { /* ignore */ } },
+    order, startBuild, cancelBuild,
+    finishChange(ok) { const c = changeFor; changeFor = null; if (!c) return; if (ok) finishSale(c); else { c.payStarted = false; c.wait = 0.2 } },
+    giveUpChange() { const c = changeFor; changeFor = null; if (c) finishSale(c) },
+    redecorate() { rebuildShop(); COL = colliders(); updatePlaque(); for (const w of workers) if (w.s.role === 'cashier') { w.x = shop.spots.behind.x; w.z = shop.spots.behind.z; w.path = [] } },
+    nextDay, rent, wages, bills, hire, fire, raise, train, uniform, wotm, goFloor, buyFloor, floor: () => P.lv,
+    debug: { messes, addMess, workers, P, save, custs, queue, furn, boxes, get carry() { return carry }, set carry(v) { carry = v; showCarry() }, aim, act, scan, spawnShopper, stockOne, onCounter, get truck() { return truck } },
+    dispose() {
+      cancelAnimationFrame(raf)
+      window.removeEventListener('keydown', kd); window.removeEventListener('keyup', ku); document.removeEventListener('pointerlockchange', onLock)
+      window.removeEventListener('mousemove', mm); window.removeEventListener('mouseup', mu); window.removeEventListener('resize', resize)
+      if (document.pointerLockElement) document.exitPointerLock?.()
+      save.carry = carry
+      for (const w of workers) if (w.carry) { save.boxes.push({ id: save.nextId++, p: w.carry.p, n: w.carry.n, x: w.x, z: w.z, y: 0, r: 0 }); w.carry = null }
+      renderer.dispose(); renderer.forceContextLoss?.(); cv.remove()
+    },
+  }
+}
