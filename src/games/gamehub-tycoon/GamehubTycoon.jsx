@@ -8,6 +8,7 @@ import { PRODUCTS, PROD, FURNITURE, DECOR, WALLS, FLOORS, SIGN_COLORS, SIZES, ST
 import { audio, sfx, setMuted } from './sound.js'
 import { pkey } from '../../hub/profiles.js'
 import { earn } from '../../hub/coins.js'
+import { hostRoom, joinRoom } from './net.js'
 import { UNLOCK_ALL } from '../../shared/devUnlock.js'
 
 const KEY = () => pkey('gamehub-tycoon-v1')
@@ -30,6 +31,7 @@ export default function GamehubTycoon() {
   const [sure, setSure] = useState(false)
   const start = (s) => { audio(); store(s); setSave(s); setScreen('play') }
   if (screen === 'play' && save) return <Play save={save} onExit={() => { setSave(load()); setScreen('title') }} />
+  if (screen === 'online') return <Online save={save} onExit={() => { setSave(load()); setScreen('title') }} />
   return (
     <div className={styles.title}>
       <Link to="/" className={styles.back}>← GameHub</Link>
@@ -44,6 +46,7 @@ export default function GamehubTycoon() {
           <label>Shop name <input id="ty-shop" maxLength={22} value={shopName} onChange={e => setShopName(e.target.value)} placeholder={`${name || 'My'}'s Shop`} /></label>
           <button className={save ? styles.ghost : styles.big} onClick={() => { if (save && !sure) { setSure(true); return } start(newSave(name.trim() || 'Boss', shopName.trim() || `${name.trim() || 'My'}'s Shop`)) }}>{save && sure ? '⚠️ Tap again: your old shop will be gone' : '🏪 Open a new shop'}</button>
         </div>
+        <button className={styles.ghost} onClick={() => { audio(); setScreen('online') }}>🌐 Play online with friends</button>
         <p className={styles.keys}><kbd>W A S D</kbd> walk · <kbd>Shift</kbd> run · mouse to look · <kbd>E</kbd> or click to use · <kbd>G</kbd> put a box down · <kbd>Tab</kbd> your phone</p>
         {UNLOCK_ALL && <p className={styles.dev}>🔓 Localhost: every product unlocked and all furniture, decorations and shop upgrades are free.</p>}
       </div>
@@ -51,7 +54,9 @@ export default function GamehubTycoon() {
   )
 }
 
-function Play({ save, onExit }) {
+function Play({ save, onExit, net, onLayout, roomCode }) {
+  const guest = net?.role === 'guest'
+  const keep = (s2) => { if (!guest) store(s2) }
   const mount = useRef(null), game = useRef(null)
   const [hud, setHud] = useState(null)
   const [panel, setPanel] = useState(null)
@@ -68,7 +73,8 @@ function Play({ save, onExit }) {
     setMuted(!!S.muted)
     const g = createGame(mount.current, S, (e) => {
       if (e.type === 'hud') setHud(e.hud)
-      else if (e.type === 'save') store(S)
+      else if (e.type === 'save') keep(S)
+      else if (e.type === 'layout') onLayout?.(e.save)
       else if (e.type === 'msg') { const id = Math.random(); setMsgs(m => [...m.slice(-3), { id, text: e.text }]); setTimeout(() => setMsgs(m => m.filter(x => x.id !== id)), 5000) }
       else if (e.type === 'float') { const id = Math.random(); setFloaty(f => [...f, { id, text: e.text }]); setTimeout(() => setFloaty(f => f.filter(x => x.id !== id)), 1400); if (earn('gamehub-tycoon-first-sale', 5)) setMsgs(m => [...m, { id: 'c', text: '🪙 +5 GameHub coins for your first sale!' }]) }
       else if (e.type === 'panel') { setPanelArg(e); open(e.panel) }
@@ -77,10 +83,10 @@ function Play({ save, onExit }) {
       else if (e.type === 'change') { g.setPanel(true); setChange({ total: e.total, given: e.given, back: [], wrong: null, hint: false }) }
       else if (e.type === 'report') { g.setPanel(true); setReport(e) }
       else if (e.type === 'level') { setLevel(e); earn('gamehub-tycoon-level-' + e.lvl, 3); setTimeout(() => setLevel(l => (l === e ? null : l)), 6500) }
-    })
+    }, { net })
     game.current = g
     if (import.meta.env.DEV) window.__tycoon = g
-    return () => { g.dispose(); store(S) }
+    return () => { g.dispose(); keep(S) }
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
   function open(p) { game.current?.setPanel(true); setPanel(p); sfx.click() }
   function close() { setPanel(null); game.current?.setPanel(false); game.current?.lock(); force(n => n + 1) }
@@ -115,7 +121,8 @@ function Play({ save, onExit }) {
         {!busy && h.driving == null && h.prompt && <div className={styles.prompt}>{h.prompt}</div>}
         {h.carry && !busy && <div className={styles.carry}>📦 Carrying {PROD[h.carry.p].emoji} {PROD[h.carry.p].name} × {h.carry.n} · <kbd>G</kbd> put down</div>}
         {h.build && !busy && <div className={styles.buildBar}>{h.build.mode === 'place' ? <>🛠️ {h.build.moving ? 'Moving' : 'Placing'} {(FURNITURE[h.build.type] || DECOR[h.build.type]).name} · {h.build.ok ? '✅ click to put it here' : '❌ not here'} · <kbd>R</kbd> turn · <kbd>Esc</kbd> cancel</> : h.build.mode === 'move' ? <>✋ Look at something in your shop and click to move it · <kbd>Esc</kbd> cancel</> : <>💲 Look at something and click to sell it for half price · <kbd>Esc</kbd> cancel</>}</div>}
-        {h.tut < TUT.length && !busy && <div className={styles.tut}><b>To do</b>{TUT[h.tut]}</div>}
+        {h.net && <div className={styles.netChip}>🌐 {h.net.role === 'host' ? `Room ${roomCode || ''} · ` : ''}{h.net.players} player{h.net.players > 1 ? 's' : ''}{h.net.role === 'guest' ? ` · ${h.net.mode === 'shop' ? `🛒 shopping · 💵 ${money(h.net.wallet)} · bag: ${h.net.bag.map(p => PROD[p].emoji).join('') || 'empty'}` : '🧑‍🔧 helping'}` : ''}</div>}
+        {!guest && h.tut < TUT.length && !busy && <div className={styles.tut}><b>To do</b>{TUT[h.tut]}</div>}
         {!h.locked && !busy && <div className={styles.lockHint}>🖱️ Click to look around · <kbd>W A S D</kbd> walk · <kbd>E</kbd> use · <kbd>Tab</kbd> phone</div>}
         {h.truck === 'coming' && !busy && <div className={styles.truck}>🚚 Delivery on the way…</div>}
       </>}
@@ -130,7 +137,8 @@ function Play({ save, onExit }) {
       {['prop', 'bank', 'cityhall', 'rival', 'lot'].includes(panel) && <CityPanel kind={panel} id={panelArg?.id} S={S} game={game} close={close} />}
       {panel === 'garden' && <Garden S={S} game={game} close={close} plot={panelArg?.plot} />}
       {panel === 'computer' && <Computer S={S} game={game} close={close} />}
-      {panel === 'phone' && <Phone S={S} game={game} close={close} hud={h} onExit={onExit} openReport={() => { setPanel(null); setReport({ today: { ...S.today }, rent: game.current.rent(), wages: game.current.wages(), day: S.day, early: true }) }} />}
+      {panel === 'phone' && guest && <GuestPhone S={S} game={game} close={close} onExit={onExit} />}
+      {panel === 'phone' && !guest && <Phone S={S} game={game} close={close} hud={h} onExit={onExit} openReport={() => { setPanel(null); setReport({ today: { ...S.today }, rent: game.current.rent(), wages: game.current.wages(), day: S.day, early: true }) }} />}
       {change && <Change c={change} set={setChange} done={(ok) => { if (ok) { setChange(null); game.current.finishChange(true); game.current.setPanel(false); game.current.lock() } }} />}
       {report && <Report r={report} S={S} close={() => { setReport(null); game.current.setPanel(false); game.current.lock() }} sleep={() => { if (S.rentPaid !== S.day) { S.money -= game.current.bills(); S.rentPaid = S.day } setReport(null); game.current.nextDay(); game.current.setPanel(false); game.current.lock() }} />}
     </div>
@@ -543,6 +551,77 @@ function CityPanel({ kind, id, S, game, close }) {
       </>)}
       {kind === 'lot' && <div className={styles.cards}>{Object.entries(LOT_TYPES).map(([k, T]) => <button key={k} className={styles.card} onClick={() => { const x = game.current.buildLot(id, k); r(x); if (x.ok) close() }}><span className={styles.em}>{T.emoji}</span><b>{T.name}</b><small>{priceOf(T.cost) ? money(T.cost) : 'free'}</small><small className={styles.cardDesc}>{T.income ? `makes ${money(T.income)} a day` : T.does}</small></button>)}</div>}
       {msg && <p className={styles.warn}>{msg}</p>}
+    </div></div>
+  )
+}
+
+// ── online: host your shop, or join a friend's ──
+function Online({ save, onExit }) {
+  const [role, setRole] = useState(null)
+  const [code, setCode] = useState('')
+  const [name, setName] = useState(save?.name || '')
+  const [mode, setMode] = useState('help')
+  const [shopName, setShopName] = useState(save?.shop || '')
+  const [status, setStatus] = useState('')
+  const [net, setNet] = useState(null)
+  const [gsave, setGsave] = useState(null)
+  const [gkey, setGkey] = useState(0)
+  const link = useRef(null)
+  useEffect(() => () => link.current?.close(), [])
+  function host() {
+    if (!save) { setStatus('Start a shop first (on the main screen), then you can host it.'); return }
+    setRole('host'); setStatus('Making a room…')
+    link.current = hostRoom({ onReady: (c) => { setCode(c); setStatus(''); setNet({ role: 'host', link: link.current }) }, onError: () => setStatus("Couldn't make a room. Check the internet and try again.") })
+  }
+  function join() {
+    setRole('guest'); setStatus('Joining…')
+    let started = false
+    link.current = joinRoom(code, {
+      onOpen: () => { link.current.send({ t: 'hello', to: 'host', name: name.trim() || 'Friend', mode, shop: shopName.trim() }); setStatus('Walking over to the shop…') },
+      onMessage: (m) => { if (m.t === 'welcome' && !started) { started = true; setGsave(m.save); setNet({ role: 'guest', link: link.current, myId: link.current.id, mode: m.mode }) } },
+      onClose: () => { setStatus('The room closed (the host left).'); setNet(null); setGsave(null); setRole(null) },
+      onError: () => { setStatus("Couldn't find that room. Check the code."); setRole(null) },
+    })
+  }
+  if (net && net.role === 'host') return <Play save={save} net={net} roomCode={code} onExit={() => { link.current?.close(); onExit() }} />
+  if (net && net.role === 'guest' && gsave) return <Play key={gkey} save={gsave} net={net} onLayout={(s2) => { setGsave(s2); setGkey(k => k + 1) }} onExit={() => { link.current?.close(); onExit() }} />
+  return (
+    <div className={styles.title}>
+      <div className={styles.titleBox}>
+        <button className={styles.ghost} onClick={() => { link.current?.close(); onExit() }}>← Back</button>
+        <h1>Play <span>online</span></h1>
+        {!role && <>
+          <p className={styles.lede}>One person hosts their shop and gets a 4-letter code. Friends type the code to come in!</p>
+          <button className={styles.big} disabled={!save} onClick={host}>🏠 Host my shop {save ? <small>{save.shop}</small> : <small>start a shop first</small>}</button>
+          <div className={styles.newShop}>
+            <h3>Join a friend</h3>
+            <label>Your name <input id="ty-oname" maxLength={14} value={name} onChange={e => setName(e.target.value)} placeholder="Friend" /></label>
+            <label>Room code <input id="ty-code" maxLength={4} value={code} onChange={e => setCode(e.target.value.toUpperCase())} placeholder="ABCD" /></label>
+            <div className={styles.row2}>{[['help', '🧑‍🔧 Help in their shop'], ['shop', '🛒 Shop at their store'], ['next', '🏪 My shop next door']].map(([k, l]) => <button key={k} className={mode === k ? styles.on : ''} onClick={() => setMode(k)}>{l}</button>)}</div>
+            {mode === 'next' && <label>Your shop's name <input id="ty-oshop" maxLength={22} value={shopName} onChange={e => setShopName(e.target.value)} placeholder="My Shop" /></label>}
+            <p className={styles.small}>{mode === 'help' ? 'Carry boxes, stock shelves, scan at the register and clean up. All the money goes to the shop owner.' : mode === 'shop' ? 'You get $200 of pocket money. Take things off the shelves, then pay at the counter!' : "Your shop's name goes up on the building next door, and you can walk around and help."}</p>
+            <button className={styles.big} disabled={code.length < 4} onClick={join}>🚪 Join</button>
+          </div>
+        </>}
+        {role === 'host' && <p className={styles.lede}>Room code: <b>{code || '…'}</b></p>}
+        {status && <p className={styles.warn}>{status}</p>}
+      </div>
+    </div>
+  )
+}
+function GuestPhone({ S, game, close, onExit }) {
+  const [, f] = useState(0)
+  const me = game.current?.net.me() || { bag: [], wallet: 0, mode: 'help' }
+  return (
+    <div className={styles.wrap}><div className={`${styles.panel} ${styles.elev}`}>
+      <div className={styles.panelHead}><h2>📱 Visiting {S.shop}</h2><button className={styles.x} onClick={close}>✕</button></div>
+      {me.mode === 'shop' ? <>
+        <p className={styles.bigLine}>💵 Pocket money: {money(me.wallet)}</p>
+        <p className={styles.small}>In your bag: {me.bag.map(b => PROD[b.p].emoji).join(' ') || 'nothing yet'} · total {money(me.bag.reduce((a, b) => a + b.price, 0))}</p>
+        <p className={styles.small}>Look at a shelf and press E to take something. Then go to the counter and press E on the register to pay.</p>
+        {me.bag.length > 0 && <button className={styles.ghost} onClick={() => { game.current.net.putBack(); setTimeout(() => f(n => n + 1), 300) }}>↩️ Put the last thing back</button>}
+      </> : <p className={styles.small}>🧑‍🔧 You're helping! Pick up boxes (E), stock shelves (click), scan things at the register, clean up messes, and flip the OPEN sign. Press G to put a box down.</p>}
+      <button className={styles.ghost} onClick={onExit}>🚪 Leave the room</button>
     </div></div>
   )
 }

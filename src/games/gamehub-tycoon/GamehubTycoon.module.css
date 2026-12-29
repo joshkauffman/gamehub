@@ -136,3 +136,4 @@ kbd { font: 800 12px 'Nunito', sans-serif; background: #fff; border: 1px solid #
 .buff { position: absolute; right: 12px; top: 140px; background: #ffe9a8; padding: 6px 12px; border-radius: 12px; font-weight: 800; font-size: 13px; pointer-events: none; }
 .swimTint { position: absolute; inset: 0; background: linear-gradient(180deg, #3ab8ff22, #1a6ab855); pointer-events: none; }
 .darkTint { position: absolute; inset: 0; background: #0008; pointer-events: none; }
+.netChip { position: absolute; left: 50%; bottom: 60px; transform: translateX(-50%); background: #1e50a0e6; color: #fff; padding: 6px 14px; border-radius: 999px; font-weight: 800; font-size: 13px; pointer-events: none; white-space: nowrap; }
