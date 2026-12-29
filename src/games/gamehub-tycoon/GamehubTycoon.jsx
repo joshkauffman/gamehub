@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import styles from './GamehubTycoon.module.css'
 import { createGame, unlocked, priceOf } from './game.js'
+import { LOT_TYPES } from './world.js'
 import { PRODUCTS, PROD, FURNITURE, DECOR, WALLS, FLOORS, SIGN_COLORS, SIZES, STAFF, UPPER, FLOOR_TYPES, RECIPES, SEEDS, FLAVORS, CONES, UPGRADES, SHOP2, PET_TYPES, MY_CARS, CAR_PAINTS, BLANKETS, POSTERS, COOK, HOLIDAYS, WEATHER, GOAL, RAISE, MAX_RAISES, TITLES, WHERE, ROBOT, TRAIN_COST, UNIFORMS, WOTM_DAYS, wageOf, newSave, money } from './data.js'
 import { audio, sfx, setMuted } from './sound.js'
 import { pkey } from '../../hub/profiles.js'
@@ -126,6 +127,7 @@ function Play({ save, onExit }) {
       {panel === 'oven' && <Oven S={S} game={game} close={close} id={panelArg?.id} />}
       {panel === 'scoop' && <Scoop game={game} close={close} />}
       {panel === 'cook' && <Cook game={game} close={close} />}
+      {['prop', 'bank', 'cityhall', 'rival', 'lot'].includes(panel) && <CityPanel kind={panel} id={panelArg?.id} S={S} game={game} close={close} />}
       {panel === 'garden' && <Garden S={S} game={game} close={close} plot={panelArg?.plot} />}
       {panel === 'computer' && <Computer S={S} game={game} close={close} />}
       {panel === 'phone' && <Phone S={S} game={game} close={close} hud={h} onExit={onExit} openReport={() => { setPanel(null); setReport({ today: { ...S.today }, rent: game.current.rent(), wages: game.current.wages(), day: S.day, early: true }) }} />}
@@ -223,7 +225,7 @@ function Phone({ S, game, close, hud, onExit, openReport }) {
   return (
     <div className={styles.wrap}><div className={`${styles.panel} ${styles.phone}`}>
       <div className={styles.panelHead}><h2>📱 {S.shop}</h2><button className={styles.x} onClick={close}>✕</button></div>
-      <div className={styles.tabs}>{[['build', '🛠️ Build'], ['staff', '🧑‍🤝‍🧑 Staff'], ['home', '🏠 Home'], ['look', '🎨 Look'], ['grow', '📐 Upgrades'], ['order', '🛒 Order'], ['more', '⚙️ More']].map(([k, l]) => <button key={k} className={tab === k ? styles.on : ''} onClick={() => setTab(k)}>{l}</button>)}</div>
+      <div className={styles.tabs}>{[['build', '🛠️ Build'], ['staff', '🧑‍🤝‍🧑 Staff'], ['home', '🏠 Home'], ['city', '🗺️ City'], ['look', '🎨 Look'], ['grow', '📐 Upgrades'], ['order', '🛒 Order'], ['more', '⚙️ More']].map(([k, l]) => <button key={k} className={tab === k ? styles.on : ''} onClick={() => setTab(k)}>{l}</button>)}</div>
       {UNLOCK_ALL && <p className={styles.dev}>🔓 Everything here is free on localhost</p>}
       {tab === 'build' && <>
         <h3>Shelves and storage <small>(📦 the stock shelf holds anything, but customers don't shop from it)</small></h3>
@@ -239,6 +241,7 @@ function Phone({ S, game, close, hud, onExit, openReport }) {
       </>}
       {tab === 'staff' && <Staff S={S} game={game} />}
       {tab === 'home' && <Home S={S} game={game} close={close} />}
+      {tab === 'city' && <City S={S} game={game} close={close} />}
       {tab === 'look' && <>
         {(S.upper || []).length > 0 && <div className={styles.tabs}>{[0, ...S.upper.map((_, k) => k + 1)].map(k => <button key={k} className={lookLv === k ? styles.on : ''} onClick={() => setLookLv(k)}>{k ? `${FLOOR_TYPES[S.upper[k - 1].type].emoji} Floor ${k + 1}` : '🏪 Shop'}</button>)}</div>}
         <h3>Wall paint</h3>
@@ -306,7 +309,7 @@ function Change({ c, set, done }) {
 }
 
 function Report({ r, S, close, sleep }) {
-  const t = r.today, profit = t.sales - t.spent - r.rent - (r.wages || 0) + (t.shop2 || 0)
+  const t = r.today, profit = t.sales - t.spent - r.rent - (r.wages || 0) + (t.shop2 || 0) + (t.city?.total || 0)
   return (
     <div className={styles.wrap}><div className={`${styles.panel} ${styles.report}`}>
       <h2>🌙 End of day {r.day}</h2>
@@ -316,6 +319,13 @@ function Report({ r, S, close, sleep }) {
         <div><b>−{money(r.rent)}</b><small>rent and lights</small></div>
         {r.wages > 0 && <div><b>−{money(r.wages)}</b><small>paying your staff</small></div>}
         {t.shop2 > 0 && <div><b className={styles.good}>+{money(t.shop2)}</b><small>from your second shop</small></div>}
+        {t.city?.rent > 0 && <div><b className={styles.good}>+{money(t.city.rent)}</b><small>rent from your buildings</small></div>}
+        {t.city?.places > 0 && <div><b className={styles.good}>+{money(t.city.places)}</b><small>from places you built</small></div>}
+        {t.city?.rival > 0 && <div><b className={styles.good}>+{money(t.city.rival)}</b><small>from your MegaMart</small></div>}
+        {t.city?.taxes > 0 && <div><b className={styles.good}>+{money(t.city.taxes)}</b><small>🎖️ taxes (you're the mayor!)</small></div>}
+        {t.city?.interest > 0 && <div><b className={styles.good}>+{money(t.city.interest)}</b><small>bank interest on your savings</small></div>}
+        {t.city?.loan < 0 && <div><b className={styles.bad}>−{money(-t.city.loan)}</b><small>paying back your loan</small></div>}
+        {t.city?.rivalSales > 0 && <div><b>{money(t.city.rivalSales)}</b><small>🛒 MegaMart sold today (you sold {money(t.sales)})</small></div>}
         <div><b className={profit >= 0 ? styles.good : styles.bad}>{profit >= 0 ? '+' : '−'}{money(Math.abs(profit))}</b><small>profit today</small></div>
         <div><b>{t.customers}</b><small>happy customers served</small></div>
         <div><b>{t.mad}</b><small>got grumpy and left</small></div>
@@ -467,6 +477,72 @@ function Cook({ game, close }) {
         <p className={styles.small}>What comes next?</p>
         <div className={styles.list}>{order[dish].filter(s2 => !R.steps.slice(0, done).includes(s2)).map(s2 => <button key={s2} className={styles.elevBtn} onClick={() => { if (s2 === R.steps[done]) { setDone(done + 1); setOops('') } else setOops(`Hmm, not yet! Think about what comes before "${s2.slice(2).trim()}".`) }}>{s2}</button>)}</div>
         {oops && <p className={styles.warn}>{oops}</p>}</>}
+    </div></div>
+  )
+}
+
+// ── the city: map, buildings for sale, bank, mayor ──
+function City({ S, game, close }) {
+  const [, f] = useState(0)
+  const [msg, setMsg] = useState('')
+  const info = game.current?.cityInfo()
+  if (!info) return null
+  const C = S.city
+  const r = (x, good) => { setMsg(x.ok ? good || '' : x.why); f(n => n + 1) }
+  return (<>
+    <h3>🗺️ Go somewhere</h3>
+    <div className={styles.row2}>{Object.entries(info.places).map(([k, l]) => <button key={k} onClick={() => { game.current.travel(k); close() }}>{l}</button>)}</div>
+    <div className={styles.stats}>
+      <div><b>{C.mayor ? '🎖️ Mayor!' : '—'}</b><small>{C.mayor ? `taxes: ${C.tax}%` : C.campaign ? '🗳️ the vote is tomorrow' : 'run for mayor at City Hall'}</small></div>
+      <div><b>{Math.round(C.happy)}%</b><small>😊 how happy the city is</small></div>
+      <div><b>{money(C.savings)}</b><small>🏦 in your savings (2% a day)</small></div>
+      <div><b>{money(C.loan)}</b><small>🏦 you owe the bank</small></div>
+      <div><b>{info.owned}</b><small>🏠 buildings and places you own</small></div>
+    </div>
+    <h3>🏷️ Buildings for sale <small>(they pay you rent every day)</small></h3>
+    <div className={styles.list}>{info.props.filter(p => !p.owned).sort((a, b) => a.price - b.price).slice(0, 12).map(p => <div key={p.id} className={styles.row}><span className={styles.em}>🏢</span><div className={styles.grow}><b>{p.name}</b><small>{p.side === 1 ? 'your side of the street' : 'across the street'} · rent {money(p.rent)} a day</small></div><button onClick={() => r(game.current.buyProp(p.id), '🏠 It\'s yours!')}>Buy {priceOf(p.price) ? money(p.price) : 'free'}</button></div>)}</div>
+    {info.props.some(p => p.owned) && <p className={styles.small}>You own: {info.props.filter(p => p.owned).map(p => p.name).join(', ')}</p>}
+    {msg && <p className={styles.small}>{msg}</p>}
+  </>)
+}
+function CityPanel({ kind, id, S, game, close }) {
+  const [, f] = useState(0)
+  const [msg, setMsg] = useState('')
+  const info = game.current?.cityInfo()
+  const C = S.city
+  const r = (x, good) => { setMsg(x.ok ? good || '' : x.why); f(n => n + 1) }
+  const head = { prop: '🏷️ For sale', bank: '🏦 Maple Street Bank', cityhall: C.mayor ? '🏛️ The Mayor\'s Office' : '🏛️ City Hall', rival: C.rival ? '🛒 Your MegaMart' : '🛒 MegaMart', lot: '🏗️ Build something new' }[kind]
+  return (
+    <div className={styles.wrap}><div className={styles.panel}>
+      <div className={styles.panelHead}><h2>{head}</h2><button className={styles.x} onClick={close}>✕</button></div>
+      <p className={styles.small}>You have {money(S.money)}.</p>
+      {kind === 'prop' && (() => { const p = info.props.find(q => q.id === id); if (!p) return null; return <><p className={styles.bigLine}>{p.name}</p><p className={styles.small}>Buy this building and the shop inside pays you <b>{money(p.rent)}</b> rent every day.</p><button className={styles.big} onClick={() => { const x = game.current.buyProp(id); r(x); if (x.ok) close() }}>🏠 Buy it for {priceOf(p.price) ? money(p.price) : 'free'}</button></> })()}
+      {kind === 'bank' && <>
+        <div className={styles.stats}><div><b>{money(C.savings)}</b><small>savings (grows 2% every day)</small></div><div><b>{money(C.loan)}</b><small>loan (you can borrow up to {money(info.loanMax)})</small></div></div>
+        <h3>💰 Savings</h3>
+        <div className={styles.row2}>{[100, 1000].map(a => <button key={a} onClick={() => r(game.current.bankDo('deposit', a), 'Saved!')}>Put in {money(a)}</button>)}<button onClick={() => r(game.current.bankDo('deposit', S.money), 'Saved!')}>Put in everything</button>{[100, 1000].map(a => <button key={'w' + a} onClick={() => r(game.current.bankDo('withdraw', a))}>Take out {money(a)}</button>)}<button onClick={() => r(game.current.bankDo('withdraw', C.savings))}>Take out all</button></div>
+        <h3>📝 Loans</h3>
+        <p className={styles.small}>Borrow money to buy something big now. Every night 10% gets paid back automatically, plus a little extra for the bank.</p>
+        <div className={styles.row2}>{[1000, 5000].map(a => <button key={a} onClick={() => r(game.current.bankDo('borrow', a), '💵 Here you go!')}>Borrow {money(a)}</button>)}<button onClick={() => r(game.current.bankDo('repay', C.loan), '✅ All paid back!')}>Pay it all back</button></div>
+      </>}
+      {kind === 'cityhall' && (!C.mayor ? <>
+        <p className={styles.bigLine}>🗳️ Run for mayor!</p>
+        <p className={styles.small}>The mayor runs Maple Street and collects taxes from all the other shops. {C.campaign ? 'Your campaign is running. The city votes tomorrow morning!' : info.mayorWhy.length ? `First you need to ${info.mayorWhy.join(', ')}.` : 'You can run! A campaign costs $1,000. The better your shop (stars) and the more you own, the more votes you get.'}</p>
+        {!C.campaign && <button className={styles.big} disabled={info.mayorWhy.length > 0} onClick={() => r(game.current.runForMayor(), '🗳️ Vote for you!')}>🗳️ Start my campaign {priceOf(1000) ? '($1,000)' : ''}</button>}
+      </> : <>
+        <p className={styles.bigLine}>Hello, Mayor {S.name}! 🎖️</p>
+        <p className={styles.small}>City happiness: <b>{Math.round(C.happy)}%</b>. Higher taxes = more money for you, but the city gets grumpier. If happiness drops below 30%, they'll vote you out!</p>
+        <div className={styles.row2}><button onClick={() => { game.current.setTax(C.tax - 1); f(n => n + 1) }}>−</button><b>Taxes: {C.tax}%</b><button onClick={() => { game.current.setTax(C.tax + 1); f(n => n + 1) }}>+</button><small>about {money(info.taxPreview)} a day</small></div>
+        <button className={styles.big} onClick={() => r(game.current.festival(), '🎪 Party time!')}>🎪 Throw a city festival {priceOf(500) ? '($500)' : ''}</button>
+        <p className={styles.small}>Playgrounds and fire stations (on the building lots) make the city happier too.</p>
+      </>)}
+      {kind === 'rival' && (C.rival ? <p className={styles.bigLine}>MegaMart is yours! It makes you $600 every day. 🎉</p> : <>
+        <p className={styles.small}>MegaMart is your big rival. Sometimes it has sales, and then customers are pickier about your prices. Keep your shop great to win!</p>
+        <p className={styles.small}>Or… buy them out. 😎</p>
+        <button className={styles.big} onClick={() => { const x = game.current.buyRival(); r(x); if (x.ok) close() }}>💼 Buy MegaMart {priceOf(30000) ? '($30,000)' : '(free)'}</button>
+      </>)}
+      {kind === 'lot' && <div className={styles.cards}>{Object.entries(LOT_TYPES).map(([k, T]) => <button key={k} className={styles.card} onClick={() => { const x = game.current.buildLot(id, k); r(x); if (x.ok) close() }}><span className={styles.em}>{T.emoji}</span><b>{T.name}</b><small>{priceOf(T.cost) ? money(T.cost) : 'free'}</small><small className={styles.cardDesc}>{T.income ? `makes ${money(T.income)} a day` : T.does}</small></button>)}</div>}
+      {msg && <p className={styles.warn}>{msg}</p>}
     </div></div>
   )
 }

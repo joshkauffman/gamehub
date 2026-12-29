@@ -496,7 +496,10 @@ const SHOP_NAMES = ['Bakery', 'Book Nook', 'Flower Shop', 'Pet Store', 'Barber',
 export function buildCity(scene) {
   const g = new THREE.Group(); scene.add(g)
   const col = [], lampLights = [], lampHeads = [], windows = []
-  const X0 = -100, X1 = 100, LEN = X1 - X0
+  const X0 = -180, X1 = 180, LEN = X1 - X0
+  const props = [], hitRoot = new THREE.Group(); g.add(hitRoot)
+  // places that are saved for special buildings
+  const RES = { 1: [[-10, 10], [-64, -44], [-178, -110]], [-1]: [[-22, 22], [28, 54], [58, 96]] }
   // road
   const asph = asphaltTextures()
   for (const k of ['map', 'roughMap', 'normalMap']) if (asph[k]) rep(asph[k], LEN / 8, 12 / 8)
@@ -534,8 +537,8 @@ export function buildCity(scene) {
     let x = X0 + 4
     while (x < X1 - 4) {
       const w = 10 + Math.floor(rnd() * 3) * 3
-      if (side === 1 && x + w > -10 && x < 10) { x = 10; continue } // your shop's lot
-      if (side === -1 && x + w > -22 && x < 22) { x = 22; continue } // the park
+      const hitRes = RES[side].find(([a, b]) => x + w > a && x < b)
+      if (hitRes) { x = hitRes[1]; continue } // your shop, the park, MegaMart, the bank, City Hall, the building lots
       const h = 9 + Math.floor(rnd() * 5) * 3, d = 14, cx = x + w / 2, cz = side === 1 ? d / 2 : -20 - d / 2
       const F = facades[k % 5], fm = F.map.clone(), fe = F.emissive.clone(); fm.needsUpdate = fe.needsUpdate = true; rep(fm, w / 8, (h - 4.5) / 14); rep(fe, w / 8, (h - 4.5) / 14)
       const upper = new THREE.MeshStandardMaterial({ map: fm, emissiveMap: fe, emissive: 0xffffff, emissiveIntensity: 0, roughness: 0.75 })
@@ -544,9 +547,12 @@ export function buildCity(scene) {
       b.position.set(cx, 4.5 + (h - 4.5) / 2, cz); b.castShadow = true; b.receiveShadow = true; g.add(b); windows.push(upper)
       const bt = brickBase.clone(); bt.needsUpdate = true; rep(bt, w / 3, 4.5 / 1.6)
       const base = box(w, 4.5, d, new THREE.MeshStandardMaterial({ map: bt, roughness: 0.9 })); base.position.set(cx, 2.25, cz); g.add(base)
-      const sf = storefront(cx, side === 1 ? 0 : -20, w, side === 1 ? 1 : -1, SHOP_NAMES[k % SHOP_NAMES.length], k)
+      const sfMade = storefront(cx, side === 1 ? 0 : -20, w, side === 1 ? 1 : -1, SHOP_NAMES[k % SHOP_NAMES.length], k)
+      const sf = sfMade
       if (side === 1 && x === 10) nextDoor = sf
       col.push([x, x + w, Math.min(cz - d / 2, cz + d / 2), Math.max(cz - d / 2, cz + d / 2)])
+      // every building can be bought
+      if (!(side === 1 && x === 10)) { const id = `b${k}`, fz = side === 1 ? -0.4 : -19.6; const hb = new THREE.Mesh(new THREE.BoxGeometry(w - 1, 3, 0.8), new THREE.MeshBasicMaterial({ visible: false })); hb.position.set(cx, 1.6, fz); hb.userData.prop = id; hitRoot.add(hb); props.push({ id, name: SHOP_NAMES[k % SHOP_NAMES.length], cx, w, h, side, price: Math.round(w * h * 22 / 50) * 50, rent: Math.round(w * h * 0.7), sf }) }
       x += w + (rnd() < 0.3 ? 3 : 0); k++
     }
   }
@@ -583,9 +589,40 @@ export function buildCity(scene) {
   }
   // walls at the ends of the street so you don't walk off the world
   col.push([X0 - 2, X0, -60, 30], [X1, X1 + 2, -60, 30], [X0, X1, -46, -44])
+  // ── special places ──
+  const special = {}
+  const bigBuilding = (x0, x1, side, h, wallC, sign, signC, act, opts = {}) => {
+    const w = x1 - x0, cx = (x0 + x1) / 2, d = 14, cz = side === 1 ? d / 2 : -20 - d / 2, fz = side === 1 ? 0 : -20, face = side === 1 ? 1 : -1
+    const b = box(w, h, d, std(wallC, { roughness: 0.8 })); b.position.set(cx, h / 2, cz); g.add(b); col.push([x0, x1, Math.min(cz - d / 2, cz + d / 2), Math.max(cz - d / 2, cz + d / 2)])
+    const win = new THREE.Mesh(new THREE.PlaneGeometry(w - 4, 2.6), new THREE.MeshStandardMaterial({ color: 0x1a2430, roughness: 0.05, metalness: 0.7, emissive: 0xffd8a0, emissiveIntensity: 0.25 })); win.position.set(cx, 1.6, fz - face * 0.02); win.rotation.y = face > 0 ? Math.PI : 0; g.add(win)
+    const t = cv(1024, 192, (c, W2, H2) => { c.fillStyle = '#1a1e24'; c.fillRect(0, 0, W2, H2); c.fillStyle = signC; c.shadowColor = signC; c.shadowBlur = 20; c.font = 'bold 104px Georgia, serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(sign, W2 / 2, H2 / 2 + 6) })
+    const sg = new THREE.Mesh(new THREE.PlaneGeometry(Math.min(w - 2, 12), 2.2), new THREE.MeshStandardMaterial({ map: t, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 0.5 })); sg.position.set(cx, h - 2, fz - face * 0.05); sg.rotation.y = face > 0 ? Math.PI : 0; g.add(sg)
+    const hb = new THREE.Mesh(new THREE.BoxGeometry(w - 2, 3, 0.8), new THREE.MeshBasicMaterial({ visible: false })); hb.position.set(cx, 1.6, fz - face * 0.4); hb.userData.act = act; hitRoot.add(hb)
+    if (opts.columns) for (let k = 0; k < opts.columns; k++) { const cl = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.45, h - 3, 16), std(0xf4f0e8, { roughness: 0.5 })); cl.position.set(x0 + 2 + k * (w - 4) / (opts.columns - 1), (h - 3) / 2, fz - face * 1.4); cl.castShadow = true; g.add(cl); col.push([cl.position.x - 0.45, cl.position.x + 0.45, cl.position.z - 0.45, cl.position.z + 0.45]) }
+    if (opts.steps) for (let k = 0; k < 3; k++) { const st = box(w - 4, 0.15, 0.4, std(0xe8e4dc)); st.position.set(cx, 0.075 + k * 0.15, fz - face * (2.6 - k * 0.4)); g.add(st) }
+    return { cx, fz, sg, win, w }
+  }
+  special.rival = bigBuilding(-64, -44, 1, 8, 0x8a1a1a, 'MEGAMART', '#ffe14a', 'rival')
+  special.bank = bigBuilding(28, 54, -1, 11, 0xd8d0c0, '🏦 BANK', '#f2d8a0', 'bank', { columns: 6, steps: true })
+  special.hall = bigBuilding(58, 96, -1, 15, 0xe8e4dc, '🏛️ CITY HALL', '#ffffff', 'cityhall', { columns: 8, steps: true })
+  // a flag on City Hall
+  { const pole = box(0.08, 5, 0.08, std(0xb8b8c0, { metalness: 0.8 })); pole.position.set(77, 17.5, -27); g.add(pole); const fl = new THREE.Mesh(new THREE.PlaneGeometry(2, 1.2), new THREE.MeshStandardMaterial({ color: 0x2a6ad8, side: THREE.DoubleSide })); fl.position.set(78, 19.3, -27); g.add(fl); special.flag = fl }
+  // empty lots at the west end where you can build new places
+  const lots = []
+  for (let k = 0; k < 4; k++) {
+    const x0 = -176 + k * 16.5, cx = x0 + 8
+    const pad = new THREE.Mesh(new THREE.PlaneGeometry(15, 13), std(0x8a7a5a, { roughness: 1 })); pad.rotation.x = -Math.PI / 2; pad.position.set(cx, 0.015, 7); pad.receiveShadow = true; g.add(pad)
+    const sign = new THREE.Group(); sign.position.set(cx, 0, -0.6); g.add(sign)
+    sign.add(at(box(0.1, 1.6, 0.1, std(0x6a4428)), -0.8, 0.8, 0)); sign.add(at(box(0.1, 1.6, 0.1, std(0x6a4428)), 0.8, 0.8, 0))
+    const t = cv(256, 128, (c) => { c.fillStyle = '#f4efe4'; c.fillRect(0, 0, 256, 128); c.fillStyle = '#c8452f'; c.font = 'bold 34px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('FOR SALE', 128, 40); c.fillStyle = '#2a2420'; c.font = 'bold 24px sans-serif'; c.fillText('Build something here!', 128, 88) })
+    const sp = new THREE.Mesh(new THREE.PlaneGeometry(1.9, 0.95), new THREE.MeshStandardMaterial({ map: t, side: THREE.DoubleSide })); sp.position.y = 1.7; sign.add(sp)
+    const hb = new THREE.Mesh(new THREE.BoxGeometry(14, 3, 1.2), new THREE.MeshBasicMaterial({ visible: false })); hb.position.set(cx, 1.5, -0.4); hb.userData.act = 'lot'; hb.userData.lot = k; hitRoot.add(hb)
+    lots.push({ cx, sign, built: null })
+  }
+
   // parked cars along the far curb
   for (let x = X0 + 12; x < X1; x += 11 + rnd() * 10) { if (Math.abs(x) < 12) continue; const c = makeRealCar([0xb8323a, 0x2a4ab8, 0xe8e8ec, 0x2a2a30, 0x3a8a4a, 0xd8b03f][Math.floor(rnd() * 6)]); c.position.set(x, 0, -14.9); c.rotation.y = Math.PI / 2; g.add(c); col.push([x - 2.3, x + 2.3, -15.9, -13.9]) }
-  return { g, col, lampLights, lampHeads, windows, spray, water, nextDoor }
+  return { g, col, lampLights, lampHeads, windows, spray, water, nextDoor, props, hitRoot, special, lots }
 }
 
 // ── the elevator ──
@@ -798,5 +835,64 @@ export function makeCake() {
   const g = new THREE.Group()
   g.add(at(new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.16, 20), std(0xfff4e8, { roughness: 0.6 })), 0, 0.08, 0)); g.add(at(new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.12, 20), std(0xff9ab8, { roughness: 0.6 })), 0, 0.22, 0))
   for (let k = 0; k < 5; k++) { const a = k * 1.256; g.add(at(new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.08), std([0xff4a4a, 0x3ad8ff, 0xffd23f, 0x5aff6a, 0xb84aff][k])), Math.cos(a) * 0.1, 0.32, Math.sin(a) * 0.1)); g.add(at(new THREE.Mesh(new THREE.SphereGeometry(0.012, 6, 4), new THREE.MeshBasicMaterial({ color: 0xffd23f })), Math.cos(a) * 0.1, 0.37, Math.sin(a) * 0.1)) }
+  return g
+}
+
+// ── new places you can build on a lot ──
+export const LOT_TYPES = {
+  arcade: { name: 'Arcade', emoji: '🕹️', cost: 6000, income: 260, color: 0x3a2ad8, sign: '#ff5ae8' },
+  cinema: { name: 'Movie theater', emoji: '🎬', cost: 9000, income: 380, color: 0x8a1a2a, sign: '#ffd23f' },
+  gym: { name: 'Gym', emoji: '🏋️', cost: 5000, income: 210, color: 0x2a2a30, sign: '#5aff6a' },
+  apartments: { name: 'Apartments', emoji: '🏢', cost: 12000, income: 520, color: 0xb8a890, sign: '#ffffff' },
+  firestation: { name: 'Fire station', emoji: '🚒', cost: 7000, income: 0, happy: 6, color: 0xc8202a, sign: '#ffffff', does: 'Fixes power outages right away and makes the city happier.' },
+  playground: { name: 'Playground', emoji: '🛝', cost: 3000, income: 0, happy: 10, does: 'Families love it: more customers and a happier city.' },
+}
+export function makeLotBuilding(type, cx) {
+  const T = LOT_TYPES[type], g = new THREE.Group(); g.position.set(cx, 0, 0)
+  if (type === 'playground') {
+    const grass = new THREE.Mesh(new THREE.PlaneGeometry(15, 13), std(0x5aa84a, { roughness: 1 })); grass.rotation.x = -Math.PI / 2; grass.position.set(0, 0.02, 7); g.add(grass)
+    const metal = std(0xd8202a, { metalness: 0.4, roughness: 0.4 })
+    for (const x of [-3.5, -1.5]) g.add(at(box(0.12, 2.4, 0.12, metal), x, 1.2, 5)); g.add(at(box(2.2, 0.12, 0.12, metal), -2.5, 2.4, 5))
+    for (const x of [-3, -2]) { g.add(at(box(0.03, 1.6, 0.03, std(0x8a8a90)), x, 1.6, 5)); g.add(at(box(0.5, 0.06, 0.25, std(0x2a2a30)), x, 0.75, 5)) }
+    const slide = box(0.8, 0.08, 3.4, std(0xffd23f, { roughness: 0.3 })); slide.position.set(3, 1.0, 6.5); slide.rotation.x = 0.55; g.add(slide)
+    g.add(at(box(1.2, 2.0, 1.2, std(0x3a8ad8)), 3, 1.0, 4.4))
+    const sand = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 1.6, 0.2, 20), std(0xe8d090, { roughness: 1 })); sand.position.set(0, 0.1, 9.5); g.add(sand)
+    return g
+  }
+  const h = type === 'apartments' ? 18 : 9, b = box(14, h, 12, std(T.color, { roughness: 0.75 })); b.position.set(0, h / 2, 7); g.add(b)
+  const win = new THREE.Mesh(new THREE.PlaneGeometry(10, 2.6), new THREE.MeshStandardMaterial({ color: 0x1a2430, roughness: 0.05, metalness: 0.7, emissive: 0xffd8a0, emissiveIntensity: 0.3 })); win.position.set(0, 1.6, 0.98); win.rotation.y = Math.PI; g.add(win)
+  if (type === 'apartments') for (let r = 0; r < 4; r++) for (let k = 0; k < 4; k++) { const w2 = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 1.8), new THREE.MeshStandardMaterial({ color: 0x2a3848, metalness: 0.6, roughness: 0.1, emissive: 0xffd08a, emissiveIntensity: rnd() < 0.5 ? 0.6 : 0 })); w2.position.set(-4.5 + k * 3, 6 + r * 3, 0.98); w2.rotation.y = Math.PI; g.add(w2) }
+  if (type === 'firestation') { const door = new THREE.Mesh(new THREE.PlaneGeometry(4, 3.4), std(0xe8e8ec, { metalness: 0.5 })); door.position.set(3.5, 1.7, 0.97); door.rotation.y = Math.PI; g.add(door) }
+  const t = cv(1024, 192, (c, W2, H2) => { c.fillStyle = '#1a1e24'; c.fillRect(0, 0, W2, H2); c.fillStyle = T.sign; c.shadowColor = T.sign; c.shadowBlur = 20; c.font = 'bold 96px Georgia, serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(`${T.emoji} ${T.name.toUpperCase()}`, W2 / 2, H2 / 2 + 6) })
+  const sg = new THREE.Mesh(new THREE.PlaneGeometry(10, 1.9), new THREE.MeshStandardMaterial({ map: t, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 0.55 })); sg.position.set(0, Math.min(h - 1.5, 7.5), 0.95); sg.rotation.y = Math.PI; g.add(sg)
+  return g
+}
+// a sign over a building you own
+export function ownedBanner(text) {
+  const t = cv(512, 96, (c, W2, H2) => { c.fillStyle = '#2f7a52'; c.fillRect(0, 0, W2, H2); c.fillStyle = '#fff'; c.font = 'bold 44px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(text, W2 / 2, H2 / 2 + 2) })
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 0.7), new THREE.MeshStandardMaterial({ map: t, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 0.3, side: THREE.DoubleSide }))
+  return m
+}
+// the city bus
+export function makeBus() {
+  const g = new THREE.Group(), body = std(0xffc83a, { roughness: 0.4, metalness: 0.2 })
+  g.add(at(box(2.5, 2.6, 10, body), 0, 1.75, 0))
+  for (const sx of [-1, 1]) for (let k = 0; k < 5; k++) { const w = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 0.9), new THREE.MeshStandardMaterial({ color: 0x1a2430, metalness: 0.7, roughness: 0.1 })); w.position.set(sx * 1.26, 2.2, -3.6 + k * 1.7); w.rotation.y = sx * Math.PI / 2; g.add(w) }
+  const wind = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 1.2), new THREE.MeshStandardMaterial({ color: 0x1a2430, metalness: 0.7, roughness: 0.1 })); wind.position.set(0, 2.1, 5.01); g.add(wind)
+  for (const [x, z] of [[-1.2, 3.4], [1.2, 3.4], [-1.2, -3.4], [1.2, -3.4]]) { const wh = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 0.35, 18), std(0x18181a)); wh.rotation.z = Math.PI / 2; wh.position.set(x, 0.5, z); g.add(wh) }
+  const t = cv(256, 64, (c) => { c.fillStyle = '#101010'; c.fillRect(0, 0, 256, 64); c.fillStyle = '#ffb030'; c.font = 'bold 36px monospace'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('MAPLE ST', 128, 34) })
+  const ds = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 0.35), new THREE.MeshBasicMaterial({ map: t })); ds.position.set(0, 2.85, 5.02); g.add(ds)
+  g.rotation.y = Math.PI / 2
+  return g
+}
+export function makeBusStop() {
+  const g = new THREE.Group(), frame = std(0x2a2a30, { metalness: 0.6 })
+  for (const x of [-1.4, 1.4]) g.add(at(box(0.08, 2.4, 0.08, frame), x, 1.2, 0.5))
+  g.add(at(box(3.0, 0.08, 1.3, frame), 0, 2.4, 0))
+  const glass = new THREE.Mesh(new THREE.PlaneGeometry(2.8, 2.0), new THREE.MeshStandardMaterial({ color: 0xcfe8ff, transparent: true, opacity: 0.25, depthWrite: false, side: THREE.DoubleSide })); glass.position.set(0, 1.3, 0.6); g.add(glass)
+  g.add(at(box(2.4, 0.08, 0.4, std(0x8a5a32)), 0, 0.5, 0.35))
+  g.add(at(box(0.06, 2.6, 0.06, frame), 1.9, 1.3, -0.3))
+  const t = cv(128, 128, (c) => { c.fillStyle = '#2a6ad8'; c.beginPath(); c.arc(64, 64, 60, 0, 6.3); c.fill(); c.font = '70px serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('🚌', 64, 70) })
+  const sg = new THREE.Mesh(new THREE.CircleGeometry(0.4, 20), new THREE.MeshBasicMaterial({ map: t, side: THREE.DoubleSide })); sg.position.set(1.9, 2.7, -0.3); g.add(sg)
   return g
 }

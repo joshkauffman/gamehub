@@ -163,6 +163,7 @@ export const UPGRADES = {
   parking: { name: 'Parking spots', emoji: '🅿️', cost: 1200, lvl: 2, does: 'Street parking out front, so lots more customers drive in.' },
   bike: { name: 'Delivery bike', emoji: '🛵', cost: 400, lvl: 2, does: 'Online orders! Hire a delivery rider (in Staff) to bring them to people.' },
   garden: { name: 'Rooftop garden', emoji: '🌻', cost: 2500, lvl: 4, does: 'Grow apples, flowers and plants on the roof, then sell them. Take the elevator up.' },
+  bus: { name: 'Bus stop', emoji: '🚌', cost: 1500, lvl: 2, does: 'A city bus stops near your shop and drops off more shoppers.' },
   pool: { name: 'Rooftop pool', emoji: '🏊', cost: 3000, lvl: 5, needs: 'garden', does: 'A swimming pool on the roof, with lounge chairs and an umbrella. Walk in to swim!' },
 }
 export const SHOP2 = { cost: 5000, lvl: 5, types: { bakery: { name: 'Bakery', emoji: '🧁', color: '#ff9ab8' }, toys: { name: 'Toy Store', emoji: '🧸', color: '#ffd23f' }, pets: { name: 'Pet Shop', emoji: '🐾', color: '#5aff6a' }, cafe: { name: 'Café', emoji: '☕', color: '#f2d8a0' } }, upCost: (l) => 2000 * l, income: (l) => 120 * l + 40 }

@@ -2,7 +2,7 @@
 import * as THREE from 'three'
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
 import { PET_TYPES, MY_CARS, COOK, FAMOUS, HOLIDAYS, WEATHER, FLAVORS, RECIPES, SEEDS, UPGRADES, SHOP2, ROBOT, TRAIN_COST, WOTM_DAYS, WHERE, UPPER, FLOOR_TYPES, PROD, PRODUCTS, FURNITURE, DECOR, SIZES, STAFF, GOAL, MAX_RAISES, wageOf, xpFor, DAY_LEN, money } from './data.js'
-import { buildCity, buildShop, makeFurniture, makeDecor, makeItem, makeBox, makeElevator, makeRobot, signTexture, makeHolidayProps, makeCake, LOOK, itemSpot, slotAt, slotInfo } from './world.js'
+import { buildCity, buildShop, makeFurniture, makeDecor, makeItem, makeBox, makeElevator, makeRobot, signTexture, makeHolidayProps, makeCake, LOOK, LOT_TYPES, makeLotBuilding, ownedBanner, makeBus, makeBusStop, itemSpot, slotAt, slotInfo } from './world.js'
 import { poseWheels, buildCar } from '../redline/models.js'
 import { makePerson, animatePerson, makeRealCar } from '../ruin-your-life/models.js'
 import { sfx } from './sound.js'
@@ -35,6 +35,8 @@ export function createGame(mount, save, emit) {
   if (!fin(save.rep)) save.rep = 3
   for (const o of [save.today || {}, save.stats || {}]) for (const k of Object.keys(o)) if (typeof o[k] !== 'number' || !Number.isFinite(o[k])) o[k] = 0
   let goodMoney = save.money
+  save.city ||= { props: {}, lots: [null, null, null, null], mayor: false, tax: 5, happy: 70, savings: 0, loan: 0, rival: false, campaign: false }
+  for (const k of ['savings', 'loan', 'happy', 'tax']) if (!fin(save.city[k])) save.city[k] = k === 'happy' ? 70 : k === 'tax' ? 5 : 0
   LOOK.blanket = save.blanket ?? 0x3a6ab8; LOOK.poster = save.poster || '🚀'
   // ── renderer, camera, sky ──
   const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' })
@@ -106,7 +108,7 @@ export function createGame(mount, save, emit) {
 
   // ── colliders ──
   function colliders(lv = P.lv) {
-    const L = lv ? [...(shop.colLv[lv] || [])] : [...city.col, ...shop.col]
+    const L = lv ? [...(shop.colLv[lv] || [])] : [...city.col, ...(city.colExtra || []), ...shop.col, ...(save.bus ? [[30.4, 33.6, -3.7, -2.5]] : [])]
     for (const { f } of furn.values()) if (lvOf(f) === lv) L.push(footprint(f.type, f.x, f.z, f.r))
     for (const { d } of decor.values()) if (lvOf(d) === lv && !DECOR[d.type].flat) L.push(footprint(d.type, d.x, d.z, d.r))
     return L
@@ -214,7 +216,7 @@ export function createGame(mount, save, emit) {
   function aim() {
     ray.setFromCamera(center, camera)
     if (driving) return null
-    const hits = ray.intersectObjects([shop.g, furnRoot, decorRoot, boxRoot, custRoot, counterRoot, workerRoot, messRoot, petRoot, friendRoot, myCarRoot], true)
+    const hits = ray.intersectObjects([city.hitRoot, busRoot, shop.g, furnRoot, decorRoot, boxRoot, custRoot, counterRoot, workerRoot, messRoot, petRoot, friendRoot, myCarRoot], true)
     for (const h of hits) {
       const o = h.object, u = o.userData
       if (u.glass || o.isSprite || o.isPoints) continue
@@ -228,7 +230,8 @@ export function createGame(mount, save, emit) {
       if (u.cust) return { kind: 'cust', c: custs.find(c => c.id === u.cust) }
       if (u.worker) return { kind: 'worker', w: workers.find(w => w.s.id === u.worker) }
       if (u.mess) return { kind: 'mess', m: u.mess }
-      if (u.act) return { kind: u.act, plot: u.plot }
+      if (u.prop) return { kind: 'prop', pr: city.props.find(q => q.id === u.prop) }
+      if (u.act) return { kind: u.act, plot: u.plot, lot: u.lot }
       if (u.floor) return { kind: 'floor', point: h.point }
       return null
     }
@@ -253,6 +256,11 @@ export function createGame(mount, save, emit) {
     if (a.kind === 'cust') return a.c?.state === 'sneak' ? '🦹 They didn\'t pay! E / click: STOP them!' : 'E / click: say hi 👋'
     if (a.kind === 'worker' && a.w) return `${a.w.s.name} the ${a.w.s.role} · E / click: say hi 👋`
     if (a.kind === 'elevator') return '🛗 E / click: ride the elevator'
+    if (a.kind === 'prop' && a.pr) return save.city.props[a.pr.id] ? `🏠 You own ${a.pr.name} · it pays you ${money(a.pr.rent)} a day` : `🏷️ ${a.pr.name} is for sale · E: look at it`
+    if (a.kind === 'bank') return '🏦 E: go into the bank'
+    if (a.kind === 'cityhall') return save.city.mayor ? '🏛️ E: your office, Mayor!' : '🏛️ E: go into City Hall'
+    if (a.kind === 'rival') return save.city.rival ? '🛒 Your MegaMart!' : '🛒 MegaMart, your rival · E: look inside'
+    if (a.kind === 'lot') { const b = save.city.lots[a.lot]; return b ? `${LOT_TYPES[b].emoji} Your ${LOT_TYPES[b].name.toLowerCase()}` : '🏗️ Empty lot · E: build something here' }
     if (a.kind === 'pet' && a.pet) return `${PET_TYPES[a.pet.s.type].emoji} ${a.pet.s.name} · E: give them a pat`
     if (a.kind === 'friend') return '🧑‍🤝‍🧑 Your friend · E: say hi'
     if (a.kind === 'mycar') return '🚗 E: get in your car'
@@ -278,6 +286,9 @@ export function createGame(mount, save, emit) {
     else if (a.kind === 'worker' && a.w) { bubble(a.w, pick(['👋', '😄', '👍', '💪'])); sfx.happy() }
     else if (a.kind === 'mess') cleanMess(a.m)
     else if (a.kind === 'elevator') emit({ type: 'panel', panel: 'elevator' })
+    else if (a.kind === 'prop' && a.pr) { if (!save.city.props[a.pr.id]) emit({ type: 'panel', panel: 'prop', id: a.pr.id }) }
+    else if (a.kind === 'bank' || a.kind === 'cityhall' || a.kind === 'rival') emit({ type: 'panel', panel: a.kind })
+    else if (a.kind === 'lot') { if (!save.city.lots[a.lot]) emit({ type: 'panel', panel: 'lot', id: a.lot }) }
     else if (a.kind === 'pet' && a.pet) { bubble(a.pet, pick(['❤️', '💕', '😊']), 2); a.pet.wag = 1.5; sfx.happy() }
     else if (a.kind === 'friend' && a.f) { bubble(a.f, pick(['👋', '😄', '🙌']), 2); sfx.happy() }
     else if (a.kind === 'mycar') enterCar()
@@ -523,7 +534,7 @@ export function createGame(mount, save, emit) {
       const F = furn.get(c.target.fid), s = F?.f.slots[c.target.k], p = c.target.p
       if (!s || s.p !== p || s.n <= 0) { c.wants.unshift(p); const alt = findStock(p); if (!alt) c.wants.shift(); if (!alt) bubble(c, '😕'); c.state = 'thinking'; c.wait = 0.3; return }
       const base = PROD[p].price, price = save.prices[p], f = price / base
-      const willing = 1.12 + Math.random() * 0.4 + save.rep * 0.03
+      const willing = 1.12 + Math.random() * 0.4 + save.rep * 0.03 - (save.ev?.rivalSale && !save.city.rival ? 0.18 : 0)
       if (f > willing) { bubble(c, '💸'); c.tooPricey = true; if (Math.random() < 0.6) say(`💸 "${PROD[p].name} for ${money(price)}? Too expensive!"`); save.rep = clamp(save.rep - 0.03, 1, 5) }
       else {
         const bargain = f <= 0.85, n = Math.min(s.n, bargain || Math.random() < 0.25 ? 2 : 1)
@@ -571,11 +582,11 @@ export function createGame(mount, save, emit) {
 
   // ── cars and the delivery truck ──
   const cars = []
-  for (let k = 0; k < 7; k++) {
+  for (let k = 0; k < 12; k++) {
     const dir = k % 2 ? 1 : -1, lane = dir > 0 ? -7 : -13
     const m = makeRealCar(pick([0xb8323a, 0x2a4ab8, 0xe8e8ec, 0x2a2a30, 0x3a8a4a, 0xd8b03f, 0x8a8a90]))
     m.rotation.y = dir > 0 ? Math.PI / 2 : -Math.PI / 2; scene.add(m)
-    cars.push({ m, x: -100 + Math.random() * 200, z: lane, dir, v: 9, max: 8 + Math.random() * 4 })
+    cars.push({ m, x: -180 + Math.random() * 360, z: lane, dir, v: 9, max: 8 + Math.random() * 4 })
   }
   function makeTruck() {
     const g = new THREE.Group()
@@ -623,7 +634,7 @@ export function createGame(mount, save, emit) {
       for (const bx of blockers) { const ahead = (bx - c.x) * c.dir; if (ahead > 0 && ahead < 9) target = Math.min(target, (ahead - 6) * 2) }
       const pa = (P.x - c.x) * c.dir; if (!P.lv && Math.abs(P.z - c.z) < 2.2 && pa > 0 && pa < 10) target = Math.min(target, (pa - 4) * 1.5)
       c.v += clamp(target - c.v, -14 * dt, 5 * dt); c.v = Math.max(0, c.v)
-      c.x += c.v * c.dir * dt; if (c.x > 110) c.x = -110; if (c.x < -110) c.x = 110
+      c.x += c.v * c.dir * dt; if (c.x > 190) c.x = -190; if (c.x < -190) c.x = 190
       c.m.position.set(c.x, 0, c.z)
       c.rot = (c.rot || 0) + c.v * dt / 0.34; const body = c.m.children[0]; if (body?.userData?.wheels) poseWheels(body, 0, c.rot)
     }
@@ -1348,7 +1359,7 @@ export function createGame(mount, save, emit) {
     A.needsUpdate = true
   }
   // ── what today is like ──
-  const dayMul = () => { const e = save.ev || {}; return (e.sale ? 0.45 : 1) * (e.holiday ? 0.8 : 1) * (e.weather === 'rain' ? 1.25 : e.weather === 'snow' ? 1.3 : 1) * (e.famousHappy ? 0.75 : 1) }
+  const dayMul = () => { const e = save.ev || {}, C = save.city || {}; return (e.rivalSale && !C.rival ? 1.25 : 1) * ((C.lots || []).includes('playground') ? 0.88 : 1) * (C.happy > 75 ? 0.9 : C.happy < 40 ? 1.15 : 1) * (e.sale ? 0.45 : 1) * (e.holiday ? 0.8 : 1) * (e.weather === 'rain' ? 1.25 : e.weather === 'snow' ? 1.3 : 1) * (e.famousHappy ? 0.75 : 1) }
   let holidayProps = null
   function applyDayLook() {
     if (holidayProps) scene.remove(holidayProps)
@@ -1361,12 +1372,13 @@ export function createGame(mount, save, emit) {
     e.holiday = d % 12 === 4 ? 'valentine' : d % 12 === 8 ? 'halloween' : d % 12 === 0 ? 'winter' : null
     const r = Math.random(); e.weather = e.holiday === 'winter' ? 'snow' : r < 0.5 ? 'sun' : r < 0.72 ? 'cloud' : r < 0.92 ? 'rain' : 'snow'
     e.sale = !e.holiday && d > 2 && Math.random() < 0.18
+    e.rivalSale = !save.city?.rival && !e.sale && d > 2 && Math.random() < 0.22
     e.famousAt = d > 1 && Math.random() < 0.35 ? 10 + Math.random() * 7 : null
     e.partyAt = d > 2 && Math.random() < 0.22 ? 11 + Math.random() * 4.5 : null
     e.outageAt = d > 3 && Math.random() < 0.15 ? 10 + Math.random() * 7 : null
     save.ev = e; applyDayLook()
     const W2 = WEATHER[e.weather]
-    say(`${W2.emoji} Good morning! Day ${d} is ${W2.name.toLowerCase()}.${e.holiday ? ` ${HOLIDAYS[e.holiday].emoji} It's ${HOLIDAYS[e.holiday].name}! People want ${HOLIDAYS[e.holiday].wants.slice(0, 3).map(p => PROD[p].name.toLowerCase()).join(', ')}.` : ''}${e.sale ? ' 🛍️ It\'s a BIG SALE DAY: get ready for a huge rush!' : ''}${e.weather === 'rain' || e.weather === 'snow' ? ' Fewer people go out, but the café is busy.' : ''}`)
+    say(`${W2.emoji} Good morning! Day ${d} is ${W2.name.toLowerCase()}.${e.holiday ? ` ${HOLIDAYS[e.holiday].emoji} It's ${HOLIDAYS[e.holiday].name}! People want ${HOLIDAYS[e.holiday].wants.slice(0, 3).map(p => PROD[p].name.toLowerCase()).join(', ')}.` : ''}${e.sale ? ' 🛍️ It\'s a BIG SALE DAY: get ready for a huge rush!' : ''}${e.weather === 'rain' || e.weather === 'snow' ? ' Fewer people go out, but the café is busy.' : ''}${e.rivalSale ? ' 📢 MegaMart is having a sale today: keep your prices fair or people will shop there!' : ''}`)
   }
   if (!save.ev || save.ev.day !== save.day) planDay(); else applyDayLook()
   // ── power outages ──
@@ -1501,7 +1513,7 @@ export function createGame(mount, save, emit) {
     C.steer += (st * 0.55 - C.steer) * Math.min(1, dt * 6)
     C.yaw += C.steer * dt * 2.2 * clamp(C.v / 7, -1, 1)
     C.x += Math.sin(C.yaw) * C.v * dt; C.z += Math.cos(C.yaw) * C.v * dt
-    if (C.x < -97 || C.x > 97 || C.z < -15.6 || C.z > -4.3) { C.x = clamp(C.x, -97, 97); C.z = clamp(C.z, -15.6, -4.3); C.v *= 0.4 }
+    if (C.x < -177 || C.x > 177 || C.z < -15.6 || C.z > -4.3) { C.x = clamp(C.x, -177, 177); C.z = clamp(C.z, -15.6, -4.3); C.v *= 0.4 }
     for (const o of [...cars, ...(dcar ? [dcar] : []), ...parked.filter(q => q.state === 'parked')]) { const ox = o.x, oz = o.z; if (Math.hypot(C.x - ox, C.z - oz) < 3.2) { C.v = -C.v * 0.3; C.x += (C.x - ox) * 0.08; C.z += (C.z - oz) * 0.08; sfx.drop() } }
     if (K.KeyH) { if (!C.hornT) { sfx.horn(); C.hornT = 0.4 } } C.hornT = Math.max(0, (C.hornT || 0) - dt)
     C.m.position.set(C.x, 0, C.z); C.m.rotation.y = C.yaw
@@ -1552,7 +1564,8 @@ export function createGame(mount, save, emit) {
     if (save.powerOut) {
       outT += dt
       const mgr = workers.find(w => w.s.role === 'manager' && !w.brk)
-      if (mgr && outT > 15) { fixPower(mgr.s.name); bubble(mgr, '💡', 2) }
+      if ((save.city?.lots || []).includes('firestation') && outT > 4) fixPower('The fire station 🚒')
+      else if (mgr && outT > 15) { fixPower(mgr.s.name); bubble(mgr, '💡', 2) }
       else if (outT > 90) fixPower('The power company')
       if (Math.random() < dt * 0.4) { const c = pick(custs.filter(q => q.kind === 'shopper' && q.z > 0.3)); if (c) bubble(c, '😨', 1.5) }
     }
@@ -1560,10 +1573,128 @@ export function createGame(mount, save, emit) {
     if (shop.ex?.water) shop.ex.water.position.y = 3 * FH + 0.42 + Math.sin(T0() * 1.5) * 0.01
   }
 
+
+  // ════════ Part 4: the city ════════
+  const CT = save.city
+  const busRoot = new THREE.Group(); scene.add(busRoot)
+  const ownedSigns = new THREE.Group(); scene.add(ownedSigns)
+  const lotGroup = new THREE.Group(); scene.add(lotGroup)
+  let statue = null
+  var busStop = null // eslint-disable-line no-var
+  function cityLooks() {
+    ownedSigns.clear()
+    for (const pr of city.props) if (CT.props[pr.id]) { const b = ownedBanner(`🏠 Owned by ${save.name}`); b.position.set(pr.cx, 3.0, pr.side === 1 ? -0.35 : -19.65); b.rotation.y = pr.side === 1 ? Math.PI : 0; ownedSigns.add(b) }
+    lotGroup.clear()
+    city.lots.forEach((L, k) => { const t = CT.lots[k]; L.sign.visible = !t; if (t) lotGroup.add(makeLotBuilding(t, L.cx)) })
+    if (CT.rival) { const sg = city.special.rival.sg; sg.material.map = signTexture(`${save.name}'s MegaMart`, '#5aff6a'); sg.material.emissiveMap = sg.material.map; sg.material.needsUpdate = true }
+    if (statue) { scene.remove(statue); statue = null }
+    if (CT.mayor) { statue = makeDecor('statue'); statue.scale.setScalar(1.6); statue.position.set(7, 0, -27); scene.add(statue); city.special.flag.material.color.set(0xffc83a) } else city.special.flag.material.color.set(0x2a6ad8)
+    city.colExtra = CT.lots.map((t, k) => t && t !== 'playground' ? [city.lots[k].cx - 7, city.lots[k].cx + 7, 1, 13] : null).filter(Boolean)
+    if (busStop) { scene.remove(busStop); busStop = null }
+    if (save.bus) { busStop = makeBusStop(); busStop.position.set(32, 0, -3.1); busStop.rotation.y = Math.PI; scene.add(busStop) }
+    COL = colliders()
+  }
+  const ownedCount = () => Object.keys(CT.props).length + CT.lots.filter(Boolean).length + (CT.rival ? 1 : 0)
+  function buyProp(id) {
+    const pr = city.props.find(q => q.id === id); if (!pr || CT.props[id]) return { ok: false }
+    const cost = priceOf(pr.price); if (save.money < cost) return { ok: false, why: "You don't have enough money (the bank can lend you some!)" }
+    save.money -= cost; CT.props[id] = true; cityLooks(); sfx.level(); emit({ type: 'save' })
+    say(`🏠 You bought ${pr.name}! It pays you ${money(pr.rent)} rent every day.`); return { ok: true }
+  }
+  function buildLot(k, type) {
+    const T = LOT_TYPES[type]; if (!T || CT.lots[k]) return { ok: false }
+    const cost = priceOf(T.cost); if (save.money < cost) return { ok: false, why: "You don't have enough money (the bank can lend you some!)" }
+    save.money -= cost; CT.lots[k] = type; cityLooks(); sfx.level(); emit({ type: 'save' })
+    say(`🏗️ Your new ${T.name.toLowerCase()} is built! ${T.income ? `It makes about ${money(T.income)} a day.` : T.does}`); return { ok: true }
+  }
+  const loanMax = () => 2000 + save.lvl * 1000
+  function bankDo(action, amt) {
+    amt = Math.max(0, Math.round(amt))
+    if (action === 'deposit') { amt = Math.min(amt, Math.floor(save.money)); if (!amt) return { ok: false, why: 'Nothing to put in' }; save.money -= amt; CT.savings += amt }
+    else if (action === 'withdraw') { amt = Math.min(amt, CT.savings); if (!amt) return { ok: false, why: 'Your savings are empty' }; CT.savings -= amt; save.money += amt }
+    else if (action === 'borrow') { amt = Math.min(amt, loanMax() - CT.loan); if (amt <= 0) return { ok: false, why: `You can only borrow up to ${money(loanMax())} at your level` }; CT.loan += amt; save.money += amt }
+    else if (action === 'repay') { amt = Math.min(amt, CT.loan, Math.floor(save.money)); if (!amt) return { ok: false, why: CT.loan ? "You don't have money to pay with" : "You don't owe anything!" }; CT.loan -= amt; save.money -= amt }
+    sfx.cash(); emit({ type: 'save' }); return { ok: true, amt }
+  }
+  function mayorReady() {
+    const why = []
+    if (save.lvl < 6) why.push('reach level 6')
+    if (save.rep < 3.5) why.push('have at least 3½ stars')
+    if (ownedCount() < 2) why.push('own 2 buildings or places in the city')
+    return why
+  }
+  function runForMayor() {
+    if (CT.mayor) return { ok: false }
+    if (CT.campaign) return { ok: false, why: 'Your campaign is running! The vote is tomorrow morning.' }
+    const why = mayorReady(); if (why.length) return { ok: false, why: `To run for mayor you need to ${why.join(', ')}.` }
+    const cost = priceOf(1000); if (save.money < cost) return { ok: false, why: 'A campaign costs $1,000' }
+    save.money -= cost; CT.campaign = true; sfx.level(); emit({ type: 'save' })
+    say('🗳️ You are running for mayor! Posters are up all over town. The city votes tomorrow morning.'); return { ok: true }
+  }
+  function setTax(n) { if (!CT.mayor) return; CT.tax = clamp(Math.round(n), 0, 25); emit({ type: 'save' }) }
+  function festival() {
+    if (!CT.mayor) return { ok: false }
+    const cost = priceOf(500); if (save.money < cost) return { ok: false, why: 'A festival costs $500' }
+    save.money -= cost; CT.happy = clamp(CT.happy + 15, 0, 100); CT.festival = save.day + 1; sfx.level(); emit({ type: 'save' })
+    say('🎪 You threw a city festival! Everyone is happier, and tomorrow is a big party day.'); return { ok: true }
+  }
+  function buyRival() {
+    if (CT.rival) return { ok: false }
+    const cost = priceOf(30000); if (save.money < cost) return { ok: false, why: 'Buying MegaMart costs $30,000' }
+    save.money -= cost; CT.rival = true; if (save.ev) save.ev.rivalSale = false; cityLooks(); sfx.level(); emit({ type: 'save' })
+    say('🛒 You bought MegaMart! No more competition, and now it makes YOU money every day.'); return { ok: true }
+  }
+  function cityIncome() {
+    const out = { rent: 0, places: 0, taxes: 0, interest: 0, loan: 0, rival: 0, rivalSales: 0 }
+    for (const pr of city.props) if (CT.props[pr.id]) out.rent += pr.rent
+    for (const t of CT.lots) if (t) out.places += LOT_TYPES[t].income
+    if (CT.mayor) out.taxes = Math.round(CT.tax / 100 * (city.props.length - Object.keys(CT.props).length) * 55)
+    out.interest = Math.round(CT.savings * 0.02)
+    if (CT.loan > 0) { const pay = Math.min(CT.loan, Math.round(CT.loan * 0.1) + 20); out.loan = -(pay + Math.round(CT.loan * 0.03)); CT.loan -= pay }
+    if (CT.rival) out.rival = 600; else out.rivalSales = Math.round((400 + save.day * 40 + Math.random() * 200) * (save.ev?.rivalSale ? 1.5 : 1))
+    CT.savings += out.interest
+    out.total = out.rent + out.places + out.taxes + out.loan + out.rival
+    return out
+  }
+  function cityMorning() {
+    const playgrounds = CT.lots.filter(t => t === 'playground').length, fire = CT.lots.filter(t => t === 'firestation').length
+    const target = clamp(82 - CT.tax * 2.2 + playgrounds * 10 + fire * 6 + (CT.festival === save.day ? 10 : 0), 0, 100)
+    CT.happy = clamp(CT.happy + (target - CT.happy) * 0.35, 0, 100)
+    if (CT.campaign) {
+      CT.campaign = false
+      const chance = clamp(0.35 + save.rep * 0.1 + ownedCount() * 0.03, 0.2, 0.95)
+      if (Math.random() < chance) { CT.mayor = true; CT.happy = Math.max(CT.happy, 70); setTimeout(() => { sfx.level(); say(`🎉 YOU WON! ${save.name} is the new MAYOR of Maple Street! Go to City Hall to set taxes. (There's a gold statue of you in the park!)`) }, 1500) }
+      else setTimeout(() => say('🗳️ You lost the election this time. Get more stars and buildings, then try again!'), 1500)
+    } else if (CT.mayor && CT.happy < 30) { CT.mayor = false; setTimeout(() => say('😬 The city was too unhappy (taxes too high?) and voted for a new mayor. You can run again later.'), 1500) }
+    cityLooks()
+  }
+  // the bus brings shoppers
+  let bus = null, busT = 30
+  function stepBus(dt) {
+    if (!save.bus) return
+    if (!bus) { busT -= dt; if (busT <= 0 && openNow()) { busT = 55 + Math.random() * 40; const m = makeBus(); busRoot.add(m); bus = { m, x: -190, z: -7, v: 12, state: 'coming', t: 0 } } return }
+    const B = bus
+    if (B.state === 'coming') { const d = 32 - B.x; B.v = Math.min(12, Math.max(1.2, d * 0.6)); B.x += B.v * dt; if (d < 14) B.z += (-5.6 - B.z) * Math.min(1, dt * 2); if (d < 0.1) { B.state = 'stop'; B.t = 4; sfx.horn(); const n = 2 + Math.floor(Math.random() * 3); if (stockedList().length) { for (let k = 0; k < n; k++) spawnShopper({ spot: 32 + (k - 1) * 0.6, state: 'bus' }); say(`🚌 The bus dropped off ${n} shoppers!`) } } }
+    else if (B.state === 'stop') { B.t -= dt; if (B.t <= 0) B.state = 'going' }
+    else { B.v = Math.min(14, B.v + dt * 4); B.x += B.v * dt; B.z += (-7 - B.z) * Math.min(1, dt); if (B.x > 195) { busRoot.remove(B.m); bus = null; return } }
+    B.m.position.set(B.x, 0, B.z)
+  }
+  // jump to places around town
+  const PLACES = { shop: [0, -2.6, Math.PI, '🏪 Your shop'], bank: [41, -18.3, 0, '🏦 Bank'], hall: [77, -18.3, 0, '🏛️ City Hall'], rival: [-54, -2.6, Math.PI, '🛒 MegaMart'], lots: [-143, -2.6, Math.PI, '🏗️ Building lots'], park: [0, -22.5, 0, '🌳 The park'], bus: [32, -2.2, 0, '🚌 Bus stop'] }
+  function travel(key) {
+    const pl = PLACES[key]; if (!pl) return
+    if (driving) exitCar()
+    P.lv = 0; P.x = pl[0]; P.z = pl[1]; P.yaw = pl[2]; P.pitch = 0; COL = colliders(); collide(P); emit({ type: 'fade' })
+    for (const l of shop.lights) l.position.y = shop.spots.H - 0.4
+  }
+  const cityInfo = () => ({ props: city.props.map(pr => ({ id: pr.id, name: pr.name, price: pr.price, rent: pr.rent, side: pr.side, owned: !!CT.props[pr.id] })), places: Object.fromEntries(Object.entries(PLACES).map(([k, v]) => [k, v[3]])), mayorWhy: mayorReady(), loanMax: loanMax(), taxPreview: Math.round(CT.tax / 100 * (city.props.length - Object.keys(CT.props).length) * 55), owned: ownedCount() })
+  cityLooks()
+
   // ── a new day ──
   let reported = false
   function nextDay() {
     save.day++; save.clock = 0; reported = false
+    cityMorning()
     fixPower(null, true); if (friends.length) byeFriends()
     save.today = { sales: 0, spent: 0, customers: 0, happy: 0, mad: 0 }
     for (const st of save.staff) { st.today = 0; st.energy = 100 }
@@ -1602,6 +1733,7 @@ export function createGame(mount, save, emit) {
       reported = true
       if (save.rentPaid !== save.day) { save.money -= bills(); save.rentPaid = save.day } const t = save.today
       save.stats.bestDay = Math.max(save.stats.bestDay || 0, t.sales - t.spent)
+      if (!t.city) { t.city = cityIncome(); save.money += t.city.total }
       if (save.shop2 && !t.shop2) { t.shop2 = Math.round(SHOP2.income(save.shop2.lvl) * (0.8 + Math.random() * 0.4)); save.money += t.shop2 }
       emit({ type: 'report', today: { ...t }, rent: rent(), wages: wages(), day: save.day }); emit({ type: 'save' })
     }
@@ -1614,7 +1746,7 @@ export function createGame(mount, save, emit) {
     walkerT -= dt; if (walkerT <= 0) { walkerT = 2.5 + Math.random() * 3; if (custs.filter(c => c.kind === 'walker').length < 10) spawnWalker() }
     for (const c of [...custs]) stepCust(c, dt)
     stepQueue(dt)
-    stepTruck(dt); stepCars(dt); stepWorkers(dt); stepPart2(dt); stepPart3(dt)
+    stepTruck(dt); stepCars(dt); stepWorkers(dt); stepPart2(dt); stepPart3(dt); stepBus(dt)
     if (messes.length) save.rep = clamp(save.rep - 0.0005 * messes.length * dt, 1, 5)
     // the door swings open when someone's near
     const near = [...(P.lv ? [] : [P]), ...custs].some(o => Math.abs(o.x) < 1.2 && Math.abs(o.z) < 1.3)
@@ -1671,7 +1803,7 @@ export function createGame(mount, save, emit) {
     finishChange(ok) { const c = changeFor; changeFor = null; if (!c) return; if (ok) finishSale(c); else { c.payStarted = false; c.wait = 0.2 } },
     giveUpChange() { const c = changeFor; changeFor = null; if (c) finishSale(c) },
     redecorate() { rebuildShop(); COL = colliders(); updatePlaque(); showPlants(); applyDayLook(); for (const w of workers) if (w.s.role === 'cashier') { w.x = shop.spots.behind.x; w.z = shop.spots.behind.z; w.path = [] } },
-    nextDay, rent, wages, bills, hire, fire, raise, train, uniform, wotm, adopt, buyCar, paintCar, setBlanket, setPoster, inviteFriends, byeFriends, hostParty, ate, buyUpgrade, buyShop2, upShop2, bake, plant, serveCone, scoopOrder: () => scoopQ.find(c => c.state === 'waitScoop')?.cone || null, goFloor, buyFloor, floor: () => P.lv,
+    nextDay, rent, wages, bills, hire, fire, raise, train, uniform, wotm, buyProp, buildLot, bankDo, runForMayor, setTax, festival, buyRival, travel, cityInfo, adopt, buyCar, paintCar, setBlanket, setPoster, inviteFriends, byeFriends, hostParty, ate, buyUpgrade, buyShop2, upShop2, bake, plant, serveCone, scoopOrder: () => scoopQ.find(c => c.state === 'waitScoop')?.cone || null, goFloor, buyFloor, floor: () => P.lv,
     debug: { online, get dcar() { return dcar }, parked, scoopQ, messes, addMess, workers, P, save, custs, queue, furn, boxes, get carry() { return carry }, set carry(v) { carry = v; showCarry() }, aim, act, scan, spawnShopper, stockOne, onCounter, get truck() { return truck } },
     dispose() {
       cancelAnimationFrame(raf)
