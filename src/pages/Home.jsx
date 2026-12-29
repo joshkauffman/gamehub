@@ -80,7 +80,7 @@ export const CATEGORIES = [
       {
         id: 'nitro-ball',
         title: 'Nitro Ball',
-        description: "Car soccer in a neon stadium (designed by pdawg). Drive, boost, jump, flip and FLY into a giant ball, drive up the curved walls and across the ceiling, and smash the ball into the other team's goal. Go supersonic and demolish the other cars! 1v1, 2v2 or 3v3 with computer teammates and rivals (Rookie, Pro or All-Star), boost pads, kickoffs, overtime, ball cam, and controller support. Part 1: the stadium.",
+        description: "Car soccer in a neon stadium (designed by pdawg). Drive, boost, jump, flip and FLY into a giant ball, drive up the curved walls and across the ceiling, and smash the ball into the other team's goal. Go supersonic and demolish the other cars! 1v1, 2v2 or 3v3 with computer teammates and rivals (Rookie, Pro or All-Star), boost pads, kickoffs, overtime, ball cam, and controller support. Plus Hoops, Puck, Demolition and Ring Race, a garage and shop (cars, paint, wheels, hats, boost trails, goal explosions), 18 stars, 4 secret cars, 2 players on one computer with split screen, and online with friends using a room code.",
         emoji: '⚽',
         path: '/nitro-ball',
       },

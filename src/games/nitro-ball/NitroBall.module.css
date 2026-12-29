@@ -76,3 +76,11 @@ kbd { background: var(--panel); border: 1px solid var(--line); border-bottom-wid
 .msg { margin: 0; background: var(--panel); border-left: 3px solid var(--gold); border-radius: 6px; padding: 8px 12px; }
 .rewards { display: flex; flex-direction: column; gap: 4px; font-weight: 700; }
 .secret { color: var(--gold); text-shadow: 0 0 10px #ffd23f88; }
+
+/* part 3: split screen + online */
+.boost.top { bottom: calc(50% + 12px); }
+.boost.bottom { bottom: calc(14px + env(safe-area-inset-bottom, 0px)); }
+.divider { position: absolute; left: 0; right: 0; top: 50%; height: 3px; background: linear-gradient(90deg, var(--c0), var(--c1)); box-shadow: 0 0 10px #ff2ad8; pointer-events: none; }
+.splitDemo { position: absolute; right: 150px; bottom: 50px; white-space: nowrap; font: 400 22px 'Russo One', Impact, sans-serif; color: #ff8a2a; text-shadow: 0 2px 6px #000; }
+.code { font: 400 32px 'Russo One', Impact, sans-serif; letter-spacing: 6px; color: var(--gold); }
+.mode:disabled { cursor: default; }
