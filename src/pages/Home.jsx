@@ -543,6 +543,13 @@ export const CATEGORIES = [
     name: 'Exploration',
     games: [
       {
+        id: 'caves-to-cosmos',
+        title: 'From Caves to Cosmos',
+        description: "Grow your civilization (designed by pdawg)! Start with a tiny tribe of cave people on a 3D island. Build berry gatherers, woodcutters, quarries, homes and campfires, and watch your people walk to work. Invent fire, the wheel, writing, coins and castles to move through the Stone, Bronze, Iron and Castle Ages, and every home evolves into a new look each age. Farms, gold mines, temples, markets, libraries, windmills, cathedrals, universities and a giant castle. Then keep going: steam factories and trains, skyscrapers and computers, robots and flying cars, floating cities and teleporters, and finally a SPACE EMPIRE: launch rockets and colonize 6 planets. Build 8 giant wonders, from the Great Pyramid to a Space Elevator and a Star Gate.",
+        emoji: '🚀',
+        path: '/caves-to-cosmos',
+      },
+      {
         id: 'gamehub-tycoon',
         title: 'GameHub Tycoon',
         description: "Run your own shop (designed by pdawg)! A cozy first-person shop game on Maple Street. Order stock on the counter computer and the delivery truck drops boxes at your door. Carry them in, fill the shelves, fridges and freezers, set your prices, flip the sign to OPEN and ring up customers at the register (count their change!). Make monaaayyy to level up and unlock 20 things to sell, from chips and soda to teddy bears, video games and phones. Paint the walls, pick a floor, name your shop, decorate with plants, fish tanks and arcade machines, and make your shop bigger. Days go from morning to a cozy night.",
