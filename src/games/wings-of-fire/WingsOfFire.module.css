@@ -266,3 +266,12 @@
 .bars em { font-style: normal; }
 .bars i { display: inline-block; width: 70px; height: 7px; background: rgba(255, 255, 255, 0.15); border-radius: 999px; overflow: hidden; }
 .bars b { display: block; height: 100%; }
+
+.bossBar { position: fixed; left: 50%; top: 14px; transform: translateX(-50%); width: min(520px, 60vw); text-align: center; z-index: 6; color: #fff; }
+.bossBar b { font-size: 20px; text-shadow: 0 0 10px #f00, 0 2px 0 #000; }
+.bossBar i { display: block; height: 14px; margin-top: 4px; background: rgba(0, 0, 0, 0.5); border: 2px solid #ff6a4a; border-radius: 999px; overflow: hidden; }
+.bossBar em { display: block; height: 100%; background: linear-gradient(90deg, #ff3a3a, #ffb03a); transition: width 0.2s; }
+.storyBox { position: fixed; left: 16px; bottom: 70px; max-width: 340px; display: flex; flex-direction: column; gap: 2px; background: rgba(40, 24, 60, 0.7); border: 1px solid rgba(255, 210, 122, 0.5); border-radius: 12px; padding: 8px 12px; color: #fff6e0; z-index: 5; font-size: 13px; }
+.storyBox b { color: #ffd27a; }
+.hurtFlash { position: fixed; inset: 0; pointer-events: none; z-index: 7; background: radial-gradient(ellipse at center, transparent 40%, rgba(220, 20, 20, 0.55)); animation: hurtFade 0.4s ease-out forwards; }
+@keyframes hurtFade { from { opacity: 1; } to { opacity: 0; } }

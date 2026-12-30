@@ -8,6 +8,7 @@ import * as THREE from 'three'
 import { makeDragonModel } from './dragon.js'
 import { getTribe, MIXED } from './constants.js'
 import { ITEMS, loadMine } from './mydragon.js'
+import { createPart3 } from './part3.js'
 import { CAVES, DECOS, DEN, buildCaveInterior, buildDenInterior, decoModel, makeAnimal, makeFish, quizQuestion, CLASSMATES, FRIEND_LINES } from './part2.js'
 
 export const WORLD = 440
@@ -432,6 +433,7 @@ export function createExplore(mount, tribeKey, emit, save, startAt) {
       if (Math.hypot(P.x - H.x, P.z - (H.z - 40)) < 18) return talk(inside)
       return
     }
+    if (p3.interact()) return
     const cv = CAVES.find(c => Math.hypot(P.x - c.x, P.z - c.z) < 16 && P.y < c.y + 30)
     if (cv) return goIn({ id: 'cave-' + cv.id, name: cv.name, hall: { wall: 0x2a2624 } })
     if (Math.hypot(P.x - DEN.x, P.z - DEN.z) < 16 && P.y < DEN.y + 30) return goIn({ id: 'den', name: 'Your Den', hall: { wall: 0x4a3a2a } })
@@ -443,6 +445,7 @@ export function createExplore(mount, tribeKey, emit, save, startAt) {
   let insideName = null
   function goIn(K) {
     insideName = K.name
+    p3.onEnter(K.id)
     outsideAt = { x: P.x, y: P.y, z: P.z + 10, yaw: P.yaw }
     inside = K.id; const H = halls[K.id]; P.x = H.x; P.z = H.z + 50; P.y = 6; P.yaw = 0; P.v = 0; P.vy = 0
     scene.fog = new THREE.Fog(K.hall.wall, 60, 220); sky.visible = false; scene.background = new THREE.Color(0x1a1420)
@@ -491,10 +494,11 @@ export function createExplore(mount, tribeKey, emit, save, startAt) {
     if (kind === 'recruit') { if (save.friends.length >= 2) save.friends.shift(); save.friends.push(arg); buildFriends(); emit({ type: 'toast', text: `🐉 Your ${getTribe(arg).name} friend will fly with you!` }); emit({ type: 'save' }) }
     if (kind === 'leave') { save.friends = save.friends.filter(t => t !== arg); buildFriends(); emit({ type: 'save' }) }
     if (kind === 'accept') accept(arg)
+    if (kind === 'side' || kind === 'switchSide') p3.act(kind, arg)
   }
   function accept(id) { save.quests[id] = { accepted: true, got: [] }; showQuest(id); emit({ type: 'save' }); emit({ type: 'quest', id }); if (id === 'jade') setTimeout(ask, 600) }
   function finish(id) { const Q = save.quests[id]; Q.done = true; xp(100); if (id === 'jade') emit({ type: 'toast', text: '🎓 Your Jade Mountain diploma 📜 is now a decoration for your den!' }); for (const it of qItems[id] || []) it.s.visible = false; emit({ type: 'questDone', id, text: QUESTS[id].done }); emit({ type: 'save' }) }
-  const kd = (e) => { if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault(); keys.add(e.code); if (e.code === 'KeyE') interact(); if (e.code === 'KeyG' && P.breath <= 0) breathe()
+  const kd = (e) => { if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault(); keys.add(e.code); if (e.code === 'KeyE') interact(); if (e.code === 'KeyF') p3.claw(); if (e.code === 'KeyG' && P.breath <= 0) breathe()
     const TR = getTribe(tribeKey)
     if (e.code === 'KeyR' && (TR.level || 1) >= 5 && roar.cd <= 0 && !inside) { roar = { t: 1.2, cd: 6 }; msg('🌪️ ROOOAAAR! Every dragon nearby scattered!'); for (const o of others) if (Math.hypot(o.m.position.x - P.x, o.m.position.z - P.z) < 120) o.scared = 6 }
     if (e.code === 'KeyT' && TR.animus && spell.cd <= 0) { spell = { t: 6, cd: 15 }; msg('🪄 Animus magic! You enchanted your wings with super speed!') }
@@ -506,7 +510,8 @@ export function createExplore(mount, tribeKey, emit, save, startAt) {
     P.breath = 0.6
     const fx = -Math.sin(P.yaw), fz = -Math.cos(P.yaw), color = tribe.breath?.mixed ? MIXED[Math.floor(Math.random() * MIXED.length)].color : (tribe.breath?.color ?? 0xd9954a)
     const m = new THREE.Mesh(new THREE.SphereGeometry(0.9, 10, 8), new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 1.4 }))
-    m.position.set(P.x + fx * 4, P.y + 0.6, P.z + fz * 4); scene.add(m); shots.push({ m, vx: fx * 70, vy: -P.vy * 0, vz: fz * 70, t: 2 })
+    m.position.set(P.x + fx * 4, P.y + 0.6, P.z + fz * 4); scene.add(m)
+    const tgt = p3.aim(); if (tgt) { const d = tgt.clone().sub(m.position).normalize().multiplyScalar(70); shots.push({ m, vx: d.x, vy: d.y, vz: d.z, t: 2.4 }) } else shots.push({ m, vx: fx * 70, vy: 0, vz: fz * 70, t: 2 })
   }
   let raf = 0, last = performance.now(), hudT = 0, T = 0, frame = 0, pantalaSaid = !!save.pantala, oceanSaid = false
   const msg = (t) => emit({ type: 'toast', text: t })
@@ -540,6 +545,7 @@ export function createExplore(mount, tribeKey, emit, save, startAt) {
     for (const s of [...shots]) {
       s.t -= dt; s.m.position.x += s.vx * dt; s.m.position.y += s.vy * dt; s.m.position.z += s.vz * dt
       let gone = s.t <= 0 || (!inside && s.m.position.y < Math.max(height(s.m.position.x, s.m.position.z), WATER))
+      if (!gone && !inside && p3.hitShot(s.m.position, getTribe(tribeKey).breath?.damage ?? 14)) gone = true
       for (const tg of targets) if (!tg.hit && !gone && s.m.position.distanceTo(tg.g.position) < 3.4) {
         tg.hit = true; tg.g.visible = false; gone = true
         if (!practice.on) { practice.on = true; practice.t0 = T; practice.hits = 0 }
@@ -630,6 +636,7 @@ export function createExplore(mount, tribeKey, emit, save, startAt) {
       const k = Math.min(1, dt * 2.2); f.x += (tx - f.x) * k; f.y += (ty - f.y) * k; f.z += (tz - f.z) * k
       f.m.position.set(f.x, f.y, f.z); f.m.rotation.set(0, P.yaw, -P.bank * 0.8, 'YXZ'); f.m.userData.animate(T * 1.1 + i, null, null)
     })
+    p3.update(dt, T)
     chatT -= dt; if (friends.length && chatT <= 0 && !inside) { chatT = 30 + Math.random() * 20; const f = friends[Math.floor(Math.random() * friends.length)]; msg(`🐉 ${getTribe(f.t).name} friend: "${FRIEND_LINES[Math.floor(Math.random() * FRIEND_LINES.length)]}"`) }
     { const A3 = smoke.geometry.attributes.position; for (let k = 0; k < A3.count; k++) { let y = A3.getY(k) + dt * 5; if (y > lava.position.y + 70) y = lava.position.y; A3.setY(k, y) } A3.needsUpdate = true; lava.material.emissiveIntensity = 1.4 + Math.sin(T * 2) * 0.3 }
     // ── animus items ──
@@ -679,14 +686,16 @@ export function createExplore(mount, tribeKey, emit, save, startAt) {
       else if (gate) prompt = `🚪 Press E to go inside ${gate.K.name}`
       else if (CAVES.some(c => Math.hypot(P.x - c.x, P.z - c.z) < 16 && P.y < c.y + 30)) prompt = '🕳️ A secret cave! Press E to go in'
       else if (Math.hypot(P.x - DEN.x, P.z - DEN.z) < 16 && P.y < DEN.y + 30) prompt = '🏠 Press E to go into your den'
-      emit({ type: 'hud', region: R, inside, alt: Math.round(P.y - (inside ? 0 : Math.max(height(P.x, P.z), 0))), treasures: found.size, landmarks: seen.size, landmarksOf: LANDMARKS.length, prompt,
+      const H3 = p3.hud(); if (!prompt && H3.prompt) prompt = H3.prompt
+      emit({ type: 'hud', ...H3, region: R, inside, alt: Math.round(P.y - (inside ? 0 : Math.max(height(P.x, P.z), 0))), treasures: found.size, landmarks: seen.size, landmarksOf: LANDMARKS.length, prompt,
         race: race.on ? `🏁 Ring ${race.next + 1}/12 · ${(T - race.t0).toFixed(1)}s` : null, practice: practice.on ? `🎯 ${practice.hits}/12 · ${(T - practice.t0).toFixed(1)}s` : null,
         quests: Object.entries(save.quests).map(([id, q]) => ({ id, item: QUESTS[id].item, n: QUESTS[id].n, got: (q.got || []).length + (id === 'sky' && save.arenaWin ? 1 : 0), done: !!q.done, ready: !!q.ready || (id === 'sky' && save.arenaWin) })),
         food: Math.round(P.food ?? 100), air: P.y < WATER - 0.5 && !inside ? Math.round(P.air ?? 100) : null, friends: save.friends.map(t => getTribe(t).icon), caves: (save.caves || []).length, cavesOf: CAVES.length,
         night: night > 0.5, weather: inside ? null : weather.kind, spellCd: Math.max(0, spell.cd), roarCd: Math.max(0, roar.cd),
-        map: { x: P.x, z: P.z, yaw: P.yaw, treasures: getTribe(tribeKey).mindread ? treasures.filter(tr => !found.has(tr.k)).map(tr => [tr.x, tr.z]) : null, marks: [...LANDMARKS.map(L => [L.x, L.z, L.e, seen.has(L.id)]), ...CAVES.map(c => [c.x, c.z, '🕳️', (save.caves || []).includes(c.id)]), [DEN.x, DEN.z, '🏠', true]], others: others.map(o => [o.m.position.x, o.m.position.z]), race: [RACE[0][0], RACE[0][2]], targets: [0, 120] } })
+        map: { x: P.x, z: P.z, yaw: P.yaw, treasures: getTribe(tribeKey).mindread ? treasures.filter(tr => !found.has(tr.k)).map(tr => [tr.x, tr.z]) : null, marks: [...LANDMARKS.map(L => [L.x, L.z, L.e, seen.has(L.id)]), ...H3.marks, ...CAVES.map(c => [c.x, c.z, '🕳️', (save.caves || []).includes(c.id)]), [DEN.x, DEN.z, '🏠', true]], others: others.map(o => [o.m.position.x, o.m.position.z]), race: [RACE[0][0], RACE[0][2]], targets: [0, 120] } })
     }
   }
+  const p3 = createPart3({ scene, P, height, emit, msg, xp, save, getTribe, tribeKey, makeDragonModel, sprite, home, inside: () => inside, night: () => skyU.uNight.value })
   raf = requestAnimationFrame(loop)
   const onResize = () => { renderer.setSize(mount.clientWidth, mount.clientHeight); camera.aspect = mount.clientWidth / mount.clientHeight; camera.updateProjectionMatrix() }
   window.addEventListener('resize', onResize)

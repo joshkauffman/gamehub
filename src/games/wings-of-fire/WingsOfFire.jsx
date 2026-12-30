@@ -934,6 +934,7 @@ function ExploreView({ tribe, startAt, onArena }) {
   const [toast, setToast] = useState(null)
   const [banner, setBanner] = useState(null)
   const [dialog, setDialog] = useState(null)
+  const [hurt, setHurt] = useState(0)
   const baseMap = useRef(null)
   useEffect(() => {
     if (!baseMap.current) { const bc = document.createElement('canvas'); paintMap(bc); baseMap.current = bc }
@@ -953,6 +954,9 @@ function ExploreView({ tribe, startAt, onArena }) {
       else if (e.type === 'pantala') { show('🐝 You reached PANTALA!'); say('🐝 You flew across the whole ocean to the lost continent of Pantala!'); earn('wof-pantala', 20) }
       else if (e.type === 'race') earn('wof-race', 10)
       else if (e.type === 'cave') earn(`wof-cave-${e.n}`, 15)
+      else if (e.type === 'earn') earn(e.key, e.n)
+      else if (e.type === 'boss') show(`${e.e} ${e.name}`)
+      else if (e.type === 'hurt') { setHurt(n => n + 1) }
       else if (e.type === 'targets') earn('wof-targets', 10)
       else if (e.type === 'enter') setDialog(null)
       else if (e.type === 'arena') onArena(e.at)
@@ -986,12 +990,15 @@ function ExploreView({ tribe, startAt, onArena }) {
       <b>{h.region.e} {h.region.name} <small className={styles.sky}>{h.night ? '🌙' : '☀️'}{h.weather ? { snow: ' ❄️', sand: ' 🌪️', rain: ' 🌧️' }[h.weather] : ''}</small></b>
       {me && <span className={styles.lvl}>🐉 {me.name} · Lv {lvl} {me.gift ? GIFTS[me.gift].e : ''} <i><em style={{ width: `${Math.min(100, ((me.xp || 0) - (lvl > 1 ? xpFor(lvl - 1) : 0)) / (xpFor(lvl) - (lvl > 1 ? xpFor(lvl - 1) : 0)) * 100)}%` }} /></i></span>}
       <span>💎 {h.treasures}/40 treasures · 🗺️ {h.landmarks}/{h.landmarksOf} places{h.inside ? '' : ` · ⬆️ ${h.alt} m`}</span>
-      <span className={styles.bars}><em>🍖</em><i><b style={{ width: `${h.food}%`, background: h.food < 25 ? '#ff5a3a' : '#ffb066' }} /></i>{h.air != null && <><em>🫧</em><i><b style={{ width: `${h.air}%`, background: '#7ad8ff' }} /></i></>}{h.friends.length > 0 && <em>👥 {h.friends.join(' ')}</em>}<em>🕳️ {h.caves}/{h.cavesOf}</em></span>
+      <span className={styles.bars}><em>❤️</em><i><b style={{ width: `${(h.hp ?? 100) / (h.maxHp ?? 100) * 100}%`, background: '#ff4a5a' }} /></i><em>🍖</em><i><b style={{ width: `${h.food}%`, background: h.food < 25 ? '#ff5a3a' : '#ffb066' }} /></i>{h.air != null && <><em>🫧</em><i><b style={{ width: `${h.air}%`, background: '#7ad8ff' }} /></i></>}{h.friends.length > 0 && <em>👥 {h.friends.join(' ')}</em>}<em>🕳️ {h.caves}/{h.cavesOf}</em></span>
       {h.quests.length > 0 && <div className={styles.questList}>{h.quests.map(q => <span key={q.id} className={q.done ? styles.questDone : ''}>{q.done ? '✅' : q.ready ? '👑' : '📜'} {q.item} {q.done ? 'Done!' : q.ready ? 'Tell the queen!' : `${q.got}/${q.n}`}</span>)}</div>}
       {h.race && <span className={styles.timer}>{h.race}</span>}
       {h.practice && <span className={styles.timer}>{h.practice}</span>}
     </div>}
     <canvas ref={mapRef} width={180} height={180} className={styles.exploreMap} style={{ display: h?.inside ? 'none' : 'block' }} />
+    {hurt > 0 && <div key={'hurt' + hurt} className={styles.hurtFlash} />}
+    {h?.boss && <div className={styles.bossBar}><b>{h.boss.e} {h.boss.name}</b><i><em style={{ width: `${h.boss.hp / h.boss.max * 100}%` }} /></i></div>}
+    {h?.story && <div className={styles.storyBox}><b>📖 {h.story.ch ? `Chapter ${h.story.ch}: ` : ''}{h.story.title}</b><span>{h.story.goal}</span>{h.war && <span>⚔️ War: {h.war}</span>}</div>}
     {banner && <div className={styles.exploreBanner}>{banner}</div>}
     {toast && <div className={styles.exploreToast}>{toast}</div>}
     {h?.prompt && !dialog && <div className={styles.explorePrompt}>{h.prompt}</div>}
@@ -999,7 +1006,7 @@ function ExploreView({ tribe, startAt, onArena }) {
       <b>{dialog.who}</b><p>{dialog.text}</p>
       <div>{dialog.offer && <button className={styles.bigBtn} onClick={() => { game.current.accept(dialog.id); setDialog(null) }}>📜 I'll do it!</button>}{(dialog.actions || []).map(([k, arg, label]) => <button key={label} className={styles.bigBtn} onClick={() => { setDialog(null); game.current.act(k, arg) }}>{label}</button>)}{!(dialog.actions && dialog.actions[0][0] === 'answer') && <button className={styles.secondaryBtn} onClick={() => setDialog(null)}>{dialog.offer ? 'Maybe later' : dialog.actions ? 'Not now' : 'OK'}</button>}</div>
     </div>}
-    <div className={styles.exploreKeys}>W fly · A/D turn · Space up · Shift down · Q boost · G breath · E enter / talk{lvl >= 5 ? ' · R roar' : ''}{me?.gift === 'animus' ? ' · T animus magic' : ''} · 🏁 race in the mountains · 🎯 targets on the plains · fly west across the ocean to Pantala</div>
+    <div className={styles.exploreKeys}>W fly · A/D turn · Space up · Shift down · Q boost · G breath · E enter / talk · F claw{lvl >= 5 ? ' · R roar' : ''}{me?.gift === 'animus' ? ' · T animus magic' : ''} · 🏁 race in the mountains · 🎯 targets on the plains · fly west across the ocean to Pantala</div>
   </>
 }
 

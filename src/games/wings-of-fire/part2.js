@@ -21,7 +21,7 @@ export const DECOS = {
   goldpile: { e: '🪙', name: 'Pile of gold' }, icecrystal: { e: '🧊', name: 'Ice crystal' }, skull: { e: '💀', name: 'Old dragon skull' },
   egg: { e: '🥚', name: 'Shiny dragon egg' }, flowers: { e: '🌺', name: 'Glowing flowers' }, obsidian: { e: '🖤', name: 'Obsidian statue' },
   silk: { e: '🎀', name: 'Silk banner' }, chains: { e: '⛓️', name: 'Broken chains' }, trophy: { e: '🏆', name: 'Arena trophy' },
-  scroll: { e: '📜', name: 'Jade Mountain diploma' }, fish: { e: '🐟', name: 'Fish tank' }, treasure: { e: '💎', name: 'Treasure chest' },
+  scroll: { e: '📜', name: 'Jade Mountain diploma' }, scale: { e: '🐍', name: 'Sea Serpent scale' }, lavaheart: { e: '❤️‍🔥', name: 'Heart of the Lava Beast' }, shadowcrown: { e: '🌑', name: 'Crown of the Shadow Dragon' }, warbanner: { e: '🚩', name: 'Victory banner' }, herocrown: { e: '👑', name: 'Hero Crown' }, fish: { e: '🐟', name: 'Fish tank' }, treasure: { e: '💎', name: 'Treasure chest' },
 }
 export const DEN = { x: 60, z: 135, name: 'Your Den' }
 
@@ -60,6 +60,10 @@ export function decoModel(id) {
   else if (id === 'trophy') { g.add(at(new THREE.Mesh(new THREE.CylinderGeometry(0.8, 1, 1, 10), M(0x6a4a2a)), 0, 0.5, 0)); g.add(at(new THREE.Mesh(new THREE.CylinderGeometry(1.2, 0.4, 2, 12, 1, true), M(0xffc83a, { metalness: 0.9, roughness: 0.2, side: THREE.DoubleSide })), 0, 2.2, 0)) }
   else if (id === 'scroll') { g.add(at(new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.4, 3, 10), M(0xf4e8c8)), 0, 1.5, 0)).children[0].rotation.z = Math.PI / 2; g.add(at(new THREE.Mesh(new THREE.TorusGeometry(0.45, 0.08, 6, 12), M(0x3a8a5a)), 0, 1.5, 0)) }
   else if (id === 'fish') { g.add(at(new THREE.Mesh(new THREE.BoxGeometry(4, 3, 2.4), new THREE.MeshStandardMaterial({ color: 0x8ad8ff, transparent: true, opacity: 0.45, roughness: 0.05 })), 0, 2, 0)); for (let k = 0; k < 3; k++) g.add(at(new THREE.Mesh(new THREE.SphereGeometry(0.3, 8, 6), M(0xff8a3a)), k - 1, 1.6 + k * 0.4, 0)) }
+  else if (id === 'scale') { const sc = new THREE.Mesh(new THREE.CircleGeometry(1.8, 6), new THREE.MeshStandardMaterial({ color: 0x1a8a9a, metalness: 0.7, roughness: 0.2, side: THREE.DoubleSide, emissive: 0x0a3a4a })); sc.position.y = 2.2; g.add(sc) }
+  else if (id === 'lavaheart') { const h2 = new THREE.Mesh(new THREE.DodecahedronGeometry(1.4, 0), new THREE.MeshStandardMaterial({ color: 0xff5a1a, emissive: 0xff3a00, emissiveIntensity: 1.5 })); h2.position.y = 2; g.add(h2) }
+  else if (id === 'shadowcrown' || id === 'herocrown') { const col = id === 'herocrown' ? 0xffd23a : 0x5a2a8a; for (let k = 0; k < 7; k++) g.add(at(new THREE.Mesh(new THREE.ConeGeometry(0.3, 1.4, 4), new THREE.MeshStandardMaterial({ color: col, metalness: 0.8, roughness: 0.2, emissive: col, emissiveIntensity: 0.3 })), Math.cos(k * 0.9) * 1.2, 1.6, Math.sin(k * 0.9) * 1.2)); g.add(at(new THREE.Mesh(new THREE.TorusGeometry(1.25, 0.2, 8, 24), new THREE.MeshStandardMaterial({ color: col, metalness: 0.8, roughness: 0.2 })), 0, 1, 0)).children[7].rotation.x = Math.PI / 2 }
+  else if (id === 'warbanner') { g.add(at(new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 7, 6), M(0x5a4030)), 0, 3.5, 0)); g.add(at(new THREE.Mesh(new THREE.PlaneGeometry(3, 2), M(0xffd27a, { side: THREE.DoubleSide })), 1.6, 5.8, 0)) }
   else if (id === 'treasure') { g.add(at(new THREE.Mesh(new THREE.BoxGeometry(3, 2, 2), M(0x7a4a2a)), 0, 1, 0)); for (let k = 0; k < 8; k++) g.add(at(new THREE.Mesh(new THREE.OctahedronGeometry(0.4, 0), new THREE.MeshStandardMaterial({ color: [0xff3a5a, 0x3aff8a, 0x5a8aff, 0xffd23a][k % 4], emissive: [0xff3a5a, 0x3aff8a, 0x5a8aff, 0xffd23a][k % 4], emissiveIntensity: 0.5 })), (k % 4 - 1.5) * 0.6, 2.2 + Math.floor(k / 4) * 0.3, 0)) }
   g.traverse(o => { if (o.isMesh) o.castShadow = true })
   return g
