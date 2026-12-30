@@ -6,7 +6,18 @@ export const HEROES = [
   { id: 'scribs', name: 'Scribs', desc: 'A pencil kid with a pink eraser hat.', color: '#ffb83a' },
   { id: 'volt', name: 'Volt', desc: 'A battery kid, always fully charged.', color: '#5ad86a' },
   { id: 'rubby', name: 'Rubby', desc: 'An eraser kid who bounces back.', color: '#ff8ab8' },
+  { id: 'clocky', name: 'Clocky', desc: 'An alarm clock kid who is never late.', color: '#e8504a' },
+  { id: 'splotch', name: 'Splotch', desc: 'A paint can kid who leaves drips everywhere.', color: '#8a5cff' },
+  { id: 'stix', name: 'Stix', desc: 'A tape roll kid who sticks with friends.', color: '#c8d8e8' },
+  { id: 'button', name: 'Button', desc: 'A sewing button kid, cute as a button.', color: '#3a8aff' },
 ]
+// each hero's big super (it costs all 5 cards)
+export const SUPERS = {
+  bulb: { name: 'Flash Beam', desc: 'A giant beam of light.' }, scribs: { name: 'Pencil Rain', desc: 'Dozens of pencils rain down on the boss.' },
+  volt: { name: 'Lightning Storm', desc: 'Lightning strikes the boss again and again.' }, rubby: { name: 'Eraser Wave', desc: 'Erases every attack on the screen and hits the boss.' },
+  clocky: { name: 'Time Stop', desc: 'Freezes the boss and its attacks for 3 seconds.' }, splotch: { name: 'Paint Bomb', desc: 'A huge splash of paint.' },
+  stix: { name: 'Tape Trap', desc: 'Tapes the boss up: no attacks for 3 seconds.' }, button: { name: 'Button Barrage', desc: '30 buttons that chase the boss.' },
+}
 export const heroById = (id) => HEROES.find(h => h.id === id) || HEROES[0]
 
 // shots: rate = seconds between shots
@@ -16,6 +27,7 @@ export const SHOTS = [
   { id: 'bounce', name: 'Bouncy Ball', price: 4, rate: 0.32, dmg: 7.5, desc: 'Heavy balls that bounce along the floor.' },
   { id: 'homing', name: 'Seeker Stars', price: 5, rate: 0.13, dmg: 2.4, desc: 'Weak, but the stars chase the boss for you.' },
   { id: 'wave', name: 'Ink Wave', price: 6, rate: 0.42, dmg: 9, desc: 'A big slow wave of ink that goes through things.' },
+  { id: 'golden', name: 'Golden Pencil', price: 0, rate: 0.08, dmg: 5.5, secret: true, desc: 'A secret from the Margin Vault. Fast, strong golden sparks.' },
 ]
 export const CHARMS = [
   { id: 'heart', name: 'Extra Heart', price: 3, desc: '+1 heart in every fight.' },
@@ -29,7 +41,7 @@ export function drawHero(g, id, P) {
   const { x, y, face = 1, t = 0 } = P
   const run = P.run || 0, bob = run ? Math.abs(Math.sin(t * 14)) * 4 : Math.sin(t * 3) * 1.5
   const squash = P.duck ? 0.7 : 1
-  g.save(); g.translate(x, y); g.scale(face, 1)
+  g.save(); g.translate(x, y); g.scale(face * (P.sx || 1), P.sy || 1)
   if (P.hurt && Math.floor(t * 20) % 2) g.globalAlpha = 0.45
   // legs
   const step = Math.sin(t * 14) * 10 * Math.min(1, run)
@@ -56,12 +68,27 @@ export function drawHero(g, id, P) {
     poly(g, 0, top - 10, [[-13, 0], [13, 0], [13, -14], [-13, -14]], '#2a2a32', { seed: 21 })
     poly(g, 0, top - 46, [[-6, 0], [6, 0], [6, -7], [-6, -7]], '#c8c8d0', { seed: 22 })
     ink(g, [[-4, top - 17], [4, top - 17]], 2.2, '#fffdf4'); ink(g, [[0, top - 21], [0, top - 13]], 2.2, '#fffdf4')
-  } else {
+  } else if (id === 'rubby') {
     poly(g, 0, top, [[-15, 8], [15, 8], [17, -40], [-13, -42]], '#ff8ab8', { seed: 23, smooth: false })
     poly(g, 0, top - 4, [[-15, 0], [15, 0], [15, -10], [-15, -10]], '#5a8aff', { seed: 24 })
+  } else if (id === 'clocky') {
+    for (const sd of [-1, 1]) { blob(g, sd * 14, top - 50, 9, 7, '#c8c8d0', { seed: 25 + sd }); ink(g, [[sd * 10, top - 46], [sd * 6, top - 40]], 2.5) }
+    blob(g, 0, top - 22, 21, 22, '#e8504a', { seed: 26 }); blob(g, 0, top - 22, 15, 16, '#fffdf4', { seed: 27, line: 2 })
+    ink(g, [[0, top - 22], [0, top - 33]], 2); ink(g, [[0, top - 22], [7, top - 22]], 2)
+  } else if (id === 'splotch') {
+    poly(g, 0, top, [[-15, 8], [15, 8], [15, -40], [-15, -40]], '#c8c8d0', { seed: 28 })
+    blob(g, 0, top - 40, 15, 5, '#8a5cff', { seed: 29, line: 2 })
+    for (let k = 0; k < 3; k++) blob(g, -9 + k * 9, top - 34 + (k % 2) * 8, 3, 6 + k, '#8a5cff', { seed: 30 + k, line: 1.5, wash: false })
+    ink(g, [[-15, top - 40], [0, top - 58], [15, top - 40]], 2.5, '#8a8a98')
+  } else if (id === 'stix') {
+    g.save(); g.beginPath(); g.arc(0, top - 20, 22, 0, Math.PI * 2); g.arc(0, top - 20, 10, 0, Math.PI * 2, true); g.fillStyle = '#c8d8e8'; g.fill('evenodd'); g.strokeStyle = INK; g.lineWidth = 3; g.stroke(); g.restore()
+    poly(g, 18, top - 6, [[0, 0], [16, 4], [14, 12], [0, 8]], 'rgba(220,235,250,0.9)', { seed: 34, line: 2 })
+  } else {
+    blob(g, 0, top - 20, 22, 22, '#3a8aff', { seed: 35 })
+    for (const [dx, dy] of [[-6, -6], [6, -6], [-6, 6], [6, 6]]) dot(g, dx - 4, top - 14 + dy, 2.6, '#1a3a8a')
   }
   // face
-  const fy = id === 'bulb' ? top - 30 : id === 'scribs' ? top - 28 : top - 30
+  const fy = { bulb: top - 30, scribs: top - 28, clocky: top - 22, stix: top - 38, button: top - 30, splotch: top - 22 }[id] ?? top - 30
   eye(g, 5, fy, 4.5, P.lookX ?? 1, P.lookY ?? 0, { seed: 30 }); eye(g, 14, fy, 4.5, P.lookX ?? 1, P.lookY ?? 0, { seed: 31 })
   if (P.hurt) ink(g, [[4, fy + 10], [9, fy + 7], [14, fy + 10]], 2.5)
   else { g.beginPath(); g.arc(10, fy + 7, 5, 0.2, Math.PI - 0.2); g.strokeStyle = INK; g.lineWidth = 2.5; g.stroke() }

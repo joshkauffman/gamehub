@@ -79,9 +79,15 @@ export function washBand(g, y, h, color, alpha = 0.5, W = 960) {
   for (let x = 0; x <= W; x += 40) g.lineTo(x, y + Math.sin(x * 0.013 + y) * 8 + (rnd(x, y) - 0.5) * 3)
   g.lineTo(W, y + h); g.closePath(); g.fill(); g.restore()
 }
-// hand-lettered words
-export function words(g, text, x, y, size = 28, color = INK, align = 'center') {
-  g.font = `700 ${size}px "Gaegu", "Comic Sans MS", cursive`; g.textAlign = align; g.textBaseline = 'middle'
-  g.lineWidth = Math.max(3, size / 7); g.strokeStyle = '#fffdf4'; g.strokeText(text, x, y)
+// big, easy-to-read words: chunky letters with a thick dark outline (or a light one for dark text)
+export function words(g, text, x, y, size = 28, color = '#fffdf4', align = 'center', outline) {
+  g.font = `700 ${size}px "Fredoka", "Arial Rounded MT Bold", "Trebuchet MS", sans-serif`; g.textAlign = align; g.textBaseline = 'middle'
+  const dark = color === INK || color === '#2a2230'
+  g.lineJoin = 'round'; g.lineWidth = Math.max(4, size / 4.5); g.strokeStyle = outline || (dark ? '#fffdf4' : INK); g.strokeText(text, x, y)
   g.fillStyle = color; g.fillText(text, x, y)
+}
+// a bursty star shape (for hits and KNOCKOUT)
+export function burst(g, x, y, r, color, points = 10, seed = 8) {
+  const pts = []; for (let k = 0; k < points * 2; k++) { const a = k / (points * 2) * Math.PI * 2, q = k % 2 ? r * 0.45 : r * (0.85 + Math.sin(k * 7.3 + seed) * 0.15); pts.push([Math.cos(a) * q, Math.sin(a) * q]) }
+  poly(g, x, y, pts, color, { seed, line: Math.max(2, r / 14), wash: false })
 }

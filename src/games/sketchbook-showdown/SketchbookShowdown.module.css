@@ -1,7 +1,7 @@
-@import url('https://fonts.googleapis.com/css2?family=Gaegu:wght@400;700&display=swap');
-.page { position: fixed; inset: 0; background: #e8dcc0; color: #2a2230; font-family: 'Gaegu', 'Comic Sans MS', cursive; font-size: 20px; overflow: auto; display: flex; align-items: center; justify-content: center; }
+@import url('https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap');
+.page { position: fixed; inset: 0; background: #e8dcc0; color: #2a2230; font-family: 'Fredoka', 'Arial Rounded MT Bold', sans-serif; font-size: 18px; overflow: auto; display: flex; align-items: center; justify-content: center; }
 .row { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; justify-content: center; }
-.big, .ghost { font: inherit; font-weight: 700; font-size: 1.05rem; padding: 8px 20px; border: 3px solid #2a2230; border-radius: 14px 18px 12px 20px; cursor: pointer; }
+.big, .ghost { font: inherit; color: #2a2230; font-weight: 700; font-size: 1.05rem; padding: 8px 20px; border: 3px solid #2a2230; border-radius: 14px 18px 12px 20px; cursor: pointer; }
 .big { background: #ffd23a; box-shadow: 3px 4px 0 #2a2230; }
 .big:disabled { opacity: 0.45; cursor: default; }
 .ghost { background: #fffdf4; }
@@ -16,9 +16,10 @@
 .panel h2 { margin: 4px 0 10px; font-size: 2rem; }
 .panel h3 { margin: 10px 0 6px; }
 .pickCols { display: flex; gap: 18px; justify-content: center; flex-wrap: wrap; }
-.pickCol { flex: 1; min-width: 280px; }
-.heroGrid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
-.heroBtn { background: #f6eedb; border: 3px solid #2a2230; border-radius: 16px; padding: 6px; display: flex; flex-direction: column; align-items: center; font: inherit; cursor: pointer; }
+.pickCol { flex: 1; min-width: 320px; }
+.heroGrid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.super { color: #8a5cff; font-weight: 700; }
+.heroBtn { color: #2a2230; background: #f6eedb; border: 3px solid #2a2230; border-radius: 16px; padding: 6px; display: flex; flex-direction: column; align-items: center; font: inherit; cursor: pointer; }
 .heroBtn small { font-size: 0.85rem; opacity: 0.8; }
 .on { background: #ffe88a; box-shadow: 3px 4px 0 #2a2230; }
 .heroCanvas { width: 90px; height: 117px; }
@@ -30,7 +31,18 @@
 .mapBar > span:first-child { background: #fffdf4; border: 3px solid #2a2230; border-radius: 12px; padding: 2px 12px; }
 .near { background: #ffd23a; border: 3px solid #2a2230; border-radius: 12px; padding: 2px 12px; }
 .overlay { position: absolute; inset: 0; background: rgba(42, 34, 48, 0.5); display: flex; align-items: center; justify-content: center; }
+.score { display: flex; gap: 30px; align-items: center; justify-content: center; flex-wrap: wrap; margin: 10px 0; }
+.scoreRows { display: flex; flex-direction: column; gap: 6px; min-width: 260px; }
+.scoreRows div { display: flex; justify-content: space-between; border-bottom: 2px dashed #c8b89a; font-size: 1.25rem; padding: 2px 4px; }
+.scoreRows b { font-variant-numeric: tabular-nums; }
+.hidden { visibility: hidden; }
+.stamp { animation: stamp 0.35s cubic-bezier(.2, 1.6, .4, 1); }
+@keyframes stamp { from { transform: scale(3) rotate(-30deg); opacity: 0; } }
 .grade span { display: inline-block; font-size: 5rem; font-weight: 700; color: #e8504a; border: 4px solid #2a2230; border-radius: 50%; width: 140px; height: 140px; line-height: 140px; background: #fffdf4; transform: rotate(-6deg); }
 .shopGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; text-align: left; }
 .item { background: #f6eedb; border: 3px solid #2a2230; border-radius: 14px; padding: 10px; display: flex; flex-direction: column; gap: 6px; }
 .item small { flex: 1; font-size: 0.95rem; }
+.talk { position: absolute; left: 50%; bottom: 60px; transform: translateX(-50%); width: min(620px, 90vw); background: #fffdf4; border: 4px solid #2a2230; border-radius: 20px 26px 18px 24px; padding: 10px 18px; box-shadow: 5px 6px 0 rgba(42, 34, 48, 0.3); }
+.talk b { color: #e8504a; font-size: 1.2rem; }
+.talk p { margin: 4px 0; font-size: 1.15rem; }
+.talk small { opacity: 0.7; }
