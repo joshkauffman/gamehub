@@ -6,6 +6,8 @@ import styles from './WingsOfFire.module.css'
 import { ownedPacks, earn } from '../../hub/coins.js'
 import { pkey } from '../../hub/profiles.js'
 import { createExplore, paintMap, QUESTS, BOUNDS, MAP_SCALE } from './explore.js'
+import { loadMine, saveMine, rollGift, GIFTS, ITEMS, HORNS, WINGS, SWATCHES, LEVEL_UNLOCKS, levelOf, xpFor, addXp, addItem } from './mydragon.js'
+import { UNLOCK_ALL } from '../../shared/devUnlock.js'
 import PackLine from '../../hub/PackLine.jsx'
 import { TRIBES, getTribe, WAVES, MAP_HALF } from './constants.js'
 import { createSoloState, createDuelState, createTutorialState, stepGame } from './gameEngine.js'
@@ -642,14 +644,14 @@ function buildArenaScene() {
 
 function rand(a, b) { return a + Math.random() * (b - a) }
 
-const P1_KEYS = { fwd: 'KeyW', back: 'KeyS', left: 'KeyA', right: 'KeyD', up: 'Space', down: 'ShiftLeft', claw: 'KeyF', breath: 'KeyG' }
+const P1_KEYS = { fwd: 'KeyW', back: 'KeyS', left: 'KeyA', right: 'KeyD', up: 'Space', down: 'ShiftLeft', claw: 'KeyF', breath: 'KeyG', spell: 'KeyT' }
 const P2_KEYS = { fwd: 'ArrowUp', back: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight', up: 'ShiftRight', down: 'ControlRight', claw: 'Comma', breath: 'Period' }
 
 function readInput(keys, map) {
   const turn = (keys.has(map.left) ? 1 : 0) - (keys.has(map.right) ? 1 : 0)
   const thrust = (keys.has(map.fwd) ? 1 : 0) - (keys.has(map.back) ? 1 : 0)
   const vertical = (keys.has(map.up) ? 1 : 0) - (keys.has(map.down) ? 1 : 0)
-  return { turn, thrust, vertical, claw: keys.has(map.claw), breath: keys.has(map.breath) }
+  return { turn, thrust, vertical, claw: keys.has(map.claw), breath: keys.has(map.breath), spell: map.spell ? keys.has(map.spell) : false }
 }
 
 const TUTORIAL_STEPS = [
@@ -950,9 +952,12 @@ function ExploreView({ tribe, startAt, onArena }) {
       else if (e.type === 'questDone') { setDialog({ who: '👑 Quest complete!', text: `"${e.text}" You earned 25 GameHub coins!` }); earn(`wof-quest-${e.id}`, 25) }
       else if (e.type === 'pantala') { show('🐝 You reached PANTALA!'); say('🐝 You flew across the whole ocean to the lost continent of Pantala!'); earn('wof-pantala', 20) }
       else if (e.type === 'race') earn('wof-race', 10)
+      else if (e.type === 'cave') earn(`wof-cave-${e.n}`, 15)
       else if (e.type === 'targets') earn('wof-targets', 10)
       else if (e.type === 'enter') setDialog(null)
       else if (e.type === 'arena') onArena(e.at)
+      else if (e.type === 'xp') { if (tribe === 'mine') { const up = addXp(e.n); if (up) { show(`⬆️ LEVEL ${up}!`); say(`⬆️ Your dragon reached level ${up}!${LEVEL_UNLOCKS[up] ? ' New power: ' + LEVEL_UNLOCKS[up] : ' Stronger, tougher and faster!'}`); earn(`wof-level-${up}`, 10) } } }
+      else if (e.type === 'item') { const I = ITEMS[e.id]; if (tribe === 'mine') { addItem(e.id); setDialog({ who: `${I.e} You found the ${I.name}!`, text: `An animus enchanted this long ago. ${I.desc}` }) } }
     }, save, startAt)
     game.current = g
     if (import.meta.env.DEV) window.__wof = g
@@ -969,15 +974,19 @@ function ExploreView({ tribe, startAt, onArena }) {
     x.font = '13px serif'; x.textAlign = 'center'; x.textBaseline = 'middle'
     for (const [mx, mz, e, seen] of M.marks) { const [a, b] = to(mx, mz); x.globalAlpha = seen ? 1 : 0.5; x.fillText(e, a, b) }
     x.globalAlpha = 1; for (const [ox, oz] of M.others) { const [a, b] = to(ox, oz); x.fillStyle = '#ffd27a'; x.beginPath(); x.arc(a, b, 2, 0, 7); x.fill() }
+    if (M.treasures) for (const [tx, tz] of M.treasures) { const [a, b] = to(tx, tz); x.fillStyle = '#ffe14a'; x.fillRect(a - 2, b - 2, 4, 4) }
     { const [a, b] = to(...M.race); x.fillText('🏁', a, b) } { const [a, b] = to(...M.targets); x.fillText('🎯', a, b) }
     x.restore()
     x.save(); x.translate(S / 2, S / 2); x.rotate(-M.yaw); x.fillStyle = '#fff'; x.beginPath(); x.moveTo(0, -7); x.lineTo(5, 5); x.lineTo(-5, 5); x.fill(); x.restore()
   }, [h])
+  const me = tribe === 'mine' ? loadMine() : null, lvl = me ? levelOf(me.xp || 0) : 0
   return <>
     <div ref={mount} className={styles.canvasWrap} />
     {h && <div className={styles.exploreHud}>
-      <b>{h.region.e} {h.region.name}</b>
+      <b>{h.region.e} {h.region.name} <small className={styles.sky}>{h.night ? '🌙' : '☀️'}{h.weather ? { snow: ' ❄️', sand: ' 🌪️', rain: ' 🌧️' }[h.weather] : ''}</small></b>
+      {me && <span className={styles.lvl}>🐉 {me.name} · Lv {lvl} {me.gift ? GIFTS[me.gift].e : ''} <i><em style={{ width: `${Math.min(100, ((me.xp || 0) - (lvl > 1 ? xpFor(lvl - 1) : 0)) / (xpFor(lvl) - (lvl > 1 ? xpFor(lvl - 1) : 0)) * 100)}%` }} /></i></span>}
       <span>💎 {h.treasures}/40 treasures · 🗺️ {h.landmarks}/{h.landmarksOf} places{h.inside ? '' : ` · ⬆️ ${h.alt} m`}</span>
+      <span className={styles.bars}><em>🍖</em><i><b style={{ width: `${h.food}%`, background: h.food < 25 ? '#ff5a3a' : '#ffb066' }} /></i>{h.air != null && <><em>🫧</em><i><b style={{ width: `${h.air}%`, background: '#7ad8ff' }} /></i></>}{h.friends.length > 0 && <em>👥 {h.friends.join(' ')}</em>}<em>🕳️ {h.caves}/{h.cavesOf}</em></span>
       {h.quests.length > 0 && <div className={styles.questList}>{h.quests.map(q => <span key={q.id} className={q.done ? styles.questDone : ''}>{q.done ? '✅' : q.ready ? '👑' : '📜'} {q.item} {q.done ? 'Done!' : q.ready ? 'Tell the queen!' : `${q.got}/${q.n}`}</span>)}</div>}
       {h.race && <span className={styles.timer}>{h.race}</span>}
       {h.practice && <span className={styles.timer}>{h.practice}</span>}
@@ -988,10 +997,96 @@ function ExploreView({ tribe, startAt, onArena }) {
     {h?.prompt && !dialog && <div className={styles.explorePrompt}>{h.prompt}</div>}
     {dialog && <div className={styles.dialog}>
       <b>{dialog.who}</b><p>{dialog.text}</p>
-      <div>{dialog.offer && <button className={styles.bigBtn} onClick={() => { game.current.accept(dialog.id); setDialog(null) }}>📜 I'll do it!</button>}<button className={styles.secondaryBtn} onClick={() => setDialog(null)}>{dialog.offer ? 'Maybe later' : 'OK'}</button></div>
+      <div>{dialog.offer && <button className={styles.bigBtn} onClick={() => { game.current.accept(dialog.id); setDialog(null) }}>📜 I'll do it!</button>}{(dialog.actions || []).map(([k, arg, label]) => <button key={label} className={styles.bigBtn} onClick={() => { setDialog(null); game.current.act(k, arg) }}>{label}</button>)}{!(dialog.actions && dialog.actions[0][0] === 'answer') && <button className={styles.secondaryBtn} onClick={() => setDialog(null)}>{dialog.offer ? 'Maybe later' : dialog.actions ? 'Not now' : 'OK'}</button>}</div>
     </div>}
-    <div className={styles.exploreKeys}>W fly · A/D turn · Space up · Shift down · Q boost · G breath · E enter / talk · 🏁 race in the mountains · 🎯 targets on the plains · fly west across the ocean to Pantala</div>
+    <div className={styles.exploreKeys}>W fly · A/D turn · Space up · Shift down · Q boost · G breath · E enter / talk{lvl >= 5 ? ' · R roar' : ''}{me?.gift === 'animus' ? ' · T animus magic' : ''} · 🏁 race in the mountains · 🎯 targets on the plains · fly west across the ocean to Pantala</div>
   </>
+}
+
+// ── My Dragon: build, hatch and look after your own dragon ──
+function DragonPreview({ look }) {
+  const ref = useRef(null)
+  useEffect(() => {
+    const m = ref.current, r = new THREE.WebGLRenderer({ antialias: true, alpha: true }); r.setSize(m.clientWidth, m.clientHeight); r.setPixelRatio(Math.min(1.5, devicePixelRatio)); r.toneMapping = THREE.ACESFilmicToneMapping; r.outputColorSpace = THREE.SRGBColorSpace; m.appendChild(r.domElement)
+    const sc = new THREE.Scene(); sc.add(new THREE.HemisphereLight(0xffe8d0, 0x3a2a40, 1.3)); const sun = new THREE.DirectionalLight(0xffffff, 2.2); sun.position.set(4, 6, 5); sc.add(sun)
+    const cam = new THREE.PerspectiveCamera(36, m.clientWidth / m.clientHeight, 0.1, 100); cam.position.set(0, 2.4, 10.5); cam.lookAt(0, 0.6, 0)
+    const prev = getTribe('mine'); const tmp = { ...look, xp: 0 }
+    registerPreview(tmp)
+    const d = makeRealDragon('mine'); sc.add(d)
+    if (prev) registerPreview(null, prev); else { const i = TRIBES.findIndex(t => t.key === 'mine'); if (i >= 0) TRIBES.splice(i, 1) }
+    let raf = 0, t = 0, n = 0
+    const loop = () => { raf = requestAnimationFrame(loop); t += 0.016; n++; d.rotation.y = t * 0.5; d.userData.animate(t, null, null); if (n === 4) sc.traverse(o => { if (o.material) o.material.needsUpdate = true }); r.render(sc, cam) }
+    loop()
+    return () => { cancelAnimationFrame(raf); r.dispose(); r.forceContextLoss(); m.removeChild(r.domElement) }
+  }, [JSON.stringify(look)])
+  return <div ref={ref} className={styles.preview} />
+}
+// the preview builds a temporary 'mine' tribe, then puts the real one back
+function registerPreview(look, restore) {
+  const i = TRIBES.findIndex(t => t.key === 'mine'); if (i >= 0) TRIBES.splice(i, 1)
+  if (restore) { TRIBES.push(restore); return }
+  const A = getTribe(look.base)
+  TRIBES.push({ ...A, key: 'mine', name: look.name, color: look.color, accent: look.accent, look: { base: look.base, hybrid: look.hybrid, horns: look.horns, wing: look.wing, eye: look.eye, bright: look.gift === 'brightest' } })
+}
+const color2hex = (n) => '#' + n.toString(16).padStart(6, '0')
+function MyDragon({ onFly, onArena, onBack }) {
+  const [me, setMe] = useState(() => loadMine())
+  const [edit, setEdit] = useState(() => !loadMine())
+  const base0 = { name: '', base: 'skywing', hybrid: null, color: 0xd6472c, accent: 0xffb066, eye: 0xffb020, horns: 'long', wing: 'plain' }
+  const [look, setLook] = useState(() => ({ ...base0, ...(loadMine() || {}) }))
+  const [reveal, setReveal] = useState(null)
+  const [devGift, setDevGift] = useState('roll')
+  const set = (k, v) => setLook(l => ({ ...l, [k]: v }))
+  const pickBase = (k) => { const T = getTribe(k); setLook(l => ({ ...l, base: k, color: T.color, accent: T.accent, hybrid: l.hybrid === k ? null : l.hybrid })) }
+  const tribes = TRIBES.filter(t => !t.mine && (!t.pack || ownedPacks('wings-of-fire').includes('packTribes')))
+  function hatch() {
+    const fresh = !me
+    const gift = fresh ? (UNLOCK_ALL && devGift !== 'roll' ? (devGift === 'none' ? null : devGift) : rollGift()) : me.gift
+    const p = { ...look, name: look.name.trim() || 'Ember', gift, xp: me?.xp || 0, items: me?.items || [] }
+    saveMine(p); setMe(p); setEdit(false)
+    if (fresh) { setReveal(gift || 'none'); earn('wof-hatched', 10) }
+  }
+  function newEgg() { if (!confirm('Hatch a brand new dragon? Your old dragon (and its level) will fly away for good.')) return; localStorage.removeItem(Object.keys(localStorage).find(k => k.includes('wof-mydragon')) || 'x'); setMe(null); setLook(base0); setEdit(true) }
+  if (reveal) return <div className={styles.overlayScreen}>
+    <div className={styles.egg}>🥚</div>
+    {reveal === 'none' ? <><h2 className={styles.title2}>{me.name} hatched!</h2><p className={styles.blurb}>A strong, wonderful {getTribe(me.base).name}{me.hybrid ? `-${getTribe(me.hybrid).name} hybrid` : ''}. No rare gift this time… but every legend starts somewhere! Level up by exploring, doing quests and winning fights.</p></>
+      : <><h2 className={styles.title2}>✨ WOW! {me.name} was born with a RARE GIFT! ✨</h2><p className={styles.giftBig}>{GIFTS[reveal].e} {GIFTS[reveal].name}</p><p className={styles.blurb}>{GIFTS[reveal].desc}</p><p className={styles.blurb} style={{ fontSize: 13 }}>Only about {Math.round(GIFTS[reveal].chance * 1000) / 10}% of dragons are born with this!</p></>}
+    <button className={styles.bigBtn} onClick={() => setReveal(null)}>Meet my dragon</button>
+  </div>
+  if (edit) return <div className={styles.overlayScreen}>
+    <h2 className={styles.title2}>{me ? '✏️ Change your dragon' : '🥚 Hatch your own dragon'}</h2>
+    <div className={styles.creator}>
+      <DragonPreview look={look} />
+      <div className={styles.creatorOpts}>
+        <label>Name <input value={look.name} maxLength={16} placeholder="Ember" onChange={e => set('name', e.target.value)} /></label>
+        <div><b>Tribe</b><div className={styles.chips}>{tribes.map(t => <button key={t.key} className={look.base === t.key ? styles.chipOn : ''} onClick={() => pickBase(t.key)}>{t.icon} {t.name}</button>)}</div></div>
+        <div><b>Hybrid? Mix in a second tribe</b><div className={styles.chips}><button className={!look.hybrid ? styles.chipOn : ''} onClick={() => set('hybrid', null)}>No, just one</button>{tribes.filter(t => t.key !== look.base).map(t => <button key={t.key} className={look.hybrid === t.key ? styles.chipOn : ''} onClick={() => set('hybrid', t.key)}>{t.icon} {t.name}</button>)}</div></div>
+        {[['color', 'Scales'], ['accent', 'Wings and spikes'], ['eye', 'Eyes']].map(([k, label]) => <div key={k}><b>{label}</b><div className={styles.swatches}>{SWATCHES.map(c => <button key={c} style={{ background: color2hex(c) }} className={look[k] === c ? styles.swOn : ''} onClick={() => set(k, c)} />)}<input type="color" value={color2hex(look[k])} onChange={e => set(k, parseInt(e.target.value.slice(1), 16))} /></div></div>)}
+        <div><b>Horns</b><div className={styles.chips}>{HORNS.map(([k, n]) => <button key={k} className={look.horns === k ? styles.chipOn : ''} onClick={() => set('horns', k)}>{n}</button>)}</div></div>
+        <div><b>Wing pattern</b><div className={styles.chips}>{WINGS.map(([k, n]) => <button key={k} className={look.wing === k ? styles.chipOn : ''} onClick={() => set('wing', k)}>{n}</button>)}</div></div>
+        {!me && UNLOCK_ALL && <div><b>Rare gift (localhost only)</b><div className={styles.chips}>{[['roll', '🎲 Roll for it'], ['none', 'None'], ...Object.entries(GIFTS).map(([k, G]) => [k, `${G.e} ${G.name}`])].map(([k, n]) => <button key={k} className={devGift === k ? styles.chipOn : ''} onClick={() => setDevGift(k)}>{n}</button>)}</div></div>}
+      </div>
+    </div>
+    <button className={styles.bigBtn} onClick={hatch}>{me ? '✅ Save my dragon' : '🥚 Hatch my dragon!'}</button>
+    <button className={styles.backLink} onClick={() => (me ? setEdit(false) : onBack())}>← Back</button>
+  </div>
+  const lvl = levelOf(me.xp || 0), A = getTribe(me.base), B = me.hybrid ? getTribe(me.hybrid) : null, T = getTribe('mine')
+  return <div className={styles.overlayScreen}>
+    <h2 className={styles.title2}>🐉 {me.name}</h2>
+    <div className={styles.creator}>
+      <DragonPreview look={me} />
+      <div className={styles.creatorOpts}>
+        <p className={styles.blurb}>{A.icon} {A.name}{B ? ` + ${B.icon} ${B.name} hybrid` : ''} · <b>Level {lvl}</b> · ❤️ {T.maxHp} HP</p>
+        <div className={styles.lvlBar}><i style={{ width: `${Math.min(100, ((me.xp || 0) - (lvl > 1 ? xpFor(lvl - 1) : 0)) / (xpFor(lvl) - (lvl > 1 ? xpFor(lvl - 1) : 0)) * 100)}%` }} /><span>{me.xp || 0} / {xpFor(lvl)} XP</span></div>
+        {me.gift ? <p className={styles.blurb}><b>{GIFTS[me.gift].e} {GIFTS[me.gift].name}:</b> {GIFTS[me.gift].desc}</p> : <p className={styles.blurb}>No rare gift. Just pure dragon power!</p>}
+        <div><b>Powers</b>{Object.entries(LEVEL_UNLOCKS).map(([l, txt]) => <p key={l} className={styles.small} style={{ opacity: lvl >= l ? 1 : 0.45 }}>{lvl >= l ? '✅' : `🔒 Lv ${l}:`} {txt}</p>)}{B && <p className={styles.small}>✅ Hybrid breath: switches between {A.breath?.name || 'Charge'} and {B.breath?.name || 'Charge'}</p>}</div>
+        <div><b>Animus treasures ({(me.items || []).length}/5)</b>{Object.entries(ITEMS).map(([k, I]) => <p key={k} className={styles.small} style={{ opacity: (me.items || []).includes(k) ? 1 : 0.45 }}>{(me.items || []).includes(k) ? I.e : '❔'} {(me.items || []).includes(k) ? `${I.name}: ${I.desc}` : 'Hidden somewhere in the Dragon Lands…'}</p>)}</div>
+      </div>
+    </div>
+    <button className={styles.bigBtn} onClick={onFly}>🌍 Fly in the Dragon Lands</button>
+    <div className={styles.chips}><button onClick={onArena}>🏛️ Fight in the arena</button><button onClick={() => { setLook({ ...base0, ...me }); setEdit(true) }}>✏️ Change my dragon</button><button onClick={newEgg}>🥚 Hatch a new dragon</button></div>
+    <button className={styles.backLink} onClick={onBack}>← Back</button>
+  </div>
 }
 
 export default function WingsOfFire() {
@@ -1024,6 +1119,7 @@ export default function WingsOfFire() {
   }
 
   function handleResult(r) {
+    if (pick1 === 'mine' && (r === 'victory' || r === 'p1')) { const up = addXp(60); if (up) earn(`wof-level-${up}`, 10) }
     if (returnAt && r === 'victory') { try { const sv = JSON.parse(localStorage.getItem(EXPLORE_KEY()) || '{}'); sv.arenaWin = true; localStorage.setItem(EXPLORE_KEY(), JSON.stringify(sv)) } catch { /* ignore */ } }
     setResult(r)
     setScreen('result')
@@ -1054,6 +1150,7 @@ export default function WingsOfFire() {
             and camouflage. Fight solo against a gauntlet of rival tribes, or duel a friend on one keyboard.
           </p>
           <PackLine game="wings-of-fire" className={styles.packs} />
+          <button className={styles.bigBtn} onClick={() => setScreen('mydragon')}>🐉 My Dragon</button>
           <button className={styles.bigBtn} onClick={() => chooseMode('explore')}>🌍 Explore the Dragon Lands</button>
           <button className={styles.secondaryBtn} onClick={() => setScreen('modeSelect')}>⚔️ Battle Modes</button>
           <button className={styles.secondaryBtn} onClick={startTutorial}>🎓 How to Fly (Tutorial)</button>
@@ -1092,6 +1189,8 @@ export default function WingsOfFire() {
           <button className={styles.backLink} onClick={backToModes}>← Back</button>
         </div>
       )}
+
+      {screen === 'mydragon' && <MyDragon onBack={() => setScreen('intro')} onFly={() => { setMode('explore'); setPick1('mine'); setReturnAt(null); setScreen('explore') }} onArena={() => { setMode('solo'); setPick1('mine'); setReturnAt(null); setScreen('playing') }} />}
 
       {screen === 'explore' && pick1 && (
         <>

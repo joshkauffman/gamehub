@@ -87,6 +87,7 @@ function applyDamage(state, target, amount, tag) {
   const tribe = getTribe(target.tribe)
   let dmg = amount
   if (tag === 'fire' && tribe.fireResist) dmg *= (1 - tribe.fireResist)
+  if (tribe.resist) dmg *= (1 - tribe.resist)
   target.hp -= dmg
   target.hitFlash = 0.25
   if (target.hp <= 0 && target.alive) {
@@ -126,6 +127,9 @@ function aiInputFor(state, dragon, dt) {
   const facingOk = Math.abs(diff) < 0.35
   if (d < (tribe.claw.range + 0.5) && dragon.clawCooldown <= 0) input.claw = true
   else if (facingOk && dragon.breathCooldown <= 0 && d < (tribe.breath ? tribe.breath.speed * tribe.breath.life * 0.6 : tribe.charge.range + 2)) input.breath = true
+  const tt = getTribe(target.tribe)
+  if (tt.mindread && dragon.breathCooldown > 0 && dragon.breathCooldown < 0.6 && !(dragon.warned > 0)) { dragon.warned = 3; setToast(state, `🧠 You read its mind: "${tribe.breath ? 'Breath attack… NOW!' : 'CHARGE!'}" Dodge!`, 'info') }
+  if (dragon.warned > 0) dragon.warned -= dt
 
   return input
 }
@@ -152,6 +156,9 @@ function stepDragon(state, dragon, input, dt) {
   if (dragon.hitFlash > 0) dragon.hitFlash -= dt
   if (dragon.slowTimer > 0) { dragon.slowTimer -= dt; if (dragon.slowTimer <= 0) dragon.slowMult = 1 }
   if (dragon.camoTimer > 0) dragon.camoTimer -= dt
+  if (tribe.regen && dragon.hp < dragon.maxHp) dragon.hp = Math.min(dragon.maxHp, dragon.hp + tribe.regen * dt)
+  if (dragon.spellCooldown > 0) dragon.spellCooldown -= dt
+  if (input.spell && tribe.animus && !(dragon.spellCooldown > 0)) { dragon.hp = Math.min(dragon.maxHp, dragon.hp + 35); dragon.spellCooldown = 18; setToast(state, '🪄 Animus magic! You enchanted your scales and healed 35!', 'good') }
   if (dragon.poisonTimer > 0) {
     dragon.poisonTimer -= dt
     applyDamage(state, dragon, dragon.poisonDps * dt, 'poison')
@@ -173,7 +180,9 @@ function stepDragon(state, dragon, input, dt) {
 
   if (input.breath && dragon.breathCooldown <= 0 && dragon.alive) {
     if (tribe.breath) {
-      const b0 = tribe.breath, b = b0.mixed ? { ...b0, ...MIXED[Math.floor(Math.random() * MIXED.length)] } : b0
+      let b0 = tribe.breath
+      if (b0.alt) { dragon.altIdx = ((dragon.altIdx || 0) + 1) % b0.alt.length; b0 = b0.alt[dragon.altIdx] }
+      const b = b0.mixed ? { ...b0, ...MIXED[Math.floor(Math.random() * MIXED.length)] } : b0
       const n = b.spread || 1
       for (let i = 0; i < n; i++) {
         // spread shots fan out sideways (CrystalWing's three shards)
@@ -210,7 +219,9 @@ function stepDragon(state, dragon, input, dt) {
 
 function stepProjectiles(state, dt) {
   state.projectiles = state.projectiles.filter(p => {
-    p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt
+    const seer = state.dragons.find(d => d.id !== p.ownerId && d.alive && getTribe(d.tribe).foresight && dist3(d.x, d.y, d.z, p.x, p.y, p.z) < 12)
+    const pdt = seer ? dt * 0.45 : dt
+    p.x += p.vx * pdt; p.y += p.vy * pdt; p.z += p.vz * pdt
     p.life -= dt
     if (p.life <= 0) return false
     if (Math.abs(p.x) > MAP_HALF + 10 || Math.abs(p.z) > MAP_HALF + 10) return false

@@ -68,6 +68,14 @@ export const TRIBES = [
   },
 ]
 
+TRIBES.push({
+  key: 'nightwing', name: 'NightWing', icon: '🌙', color: 0x1e1a2e, accent: 0x4a3a8a, night: true,
+  desc: 'Black as the night sky with silver stars on its wings. Breathes dark Night Fire, then melts into the shadows.',
+  maxHp: 100, speedMult: 1.04,
+  claw: { damage: 8, range: 3.4, cooldown: 0.45 },
+  breath: { name: 'Night Fire', speed: 28, radius: 1.0, damage: 13, cooldown: 2.1, life: 2.6, color: 0x8a5aff, tag: 'fire', dot: { damage: 3, duration: 2.5 }, camo: 1.0 },
+})
+
 // ── New Tribes pack (a GameHub expansion) — two original tribes, only
 // pickable when the player owns the pack (see WingsOfFire.jsx).
 TRIBES.push(
