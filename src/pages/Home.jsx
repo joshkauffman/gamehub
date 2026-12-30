@@ -543,6 +543,13 @@ export const CATEGORIES = [
     name: 'Exploration',
     games: [
       {
+        id: 'zombie-survival',
+        title: 'Zombie Survival',
+        description: "Survive the zombie city (designed by pdawg)! A dark, spooky first-person game in an abandoned city full of zombies. You and your dog (name them!) search crates, dumpsters, trash cans and old cars for food, bandages, rocks and scrap. Find keys to unlock garages full of good stuff, like a crowbar and an old sword. Swing your bat, shoot rocks with a slingshot, and your dog bites zombies and sniffs out loot. Watch your health, hunger and stamina. Night comes, the zombies get faster and wild dogs come out, so get back to your safe house to sleep. Zombies poof into green goo. Build a bike, a Zombie Van or a Monster Truck from scrap in your workshop and bolt on rockets, spikes, a plow, armor, nitro, spotlights and a mega horn. And tame 5 monsters (Goo Lizard, Ghost Wolf, Bonk the Gorilla, Webby the spider, Moss Bear) to fight zombies with you! Then go through the glowing gates: a Spooky Forest with glowing mushrooms, a snowy Mountain to climb, and Under the Sea (swim, watch your air, dodge zombie sharks) to find 3 golden keys, then face the MEGA ZOMBIE in the Zombie Pit. It stomps, swipes and throws cars!",
+        emoji: '🧟',
+        path: '/zombie-survival',
+      },
+      {
         id: 'caves-to-cosmos',
         title: 'From Caves to Cosmos',
         description: "Grow your civilization (designed by pdawg)! Start with a tiny tribe of cave people on a 3D island. Build berry gatherers, woodcutters, quarries, homes and campfires, and watch your people walk to work. Invent fire, the wheel, writing, coins and castles to move through the Stone, Bronze, Iron and Castle Ages, and every home evolves into a new look each age. Farms, gold mines, temples, markets, libraries, windmills, cathedrals, universities and a giant castle. Then keep going: steam factories and trains, skyscrapers and computers, robots and flying cars, floating cities and teleporters, and finally a SPACE EMPIRE: launch rockets and colonize 6 planets. Build 8 giant wonders, from the Great Pyramid to a Space Elevator and a Star Gate. Make friends (or battle) with 3 other nations across the sea, and handle surprises: golden ages, festivals, baby booms, treasure, fires to put out, floods, storms, long winters, volcano ash and meteors.",
@@ -594,7 +601,7 @@ export const CATEGORIES = [
       {
         id: 'world3d',
         title: 'Skylight',
-        description: 'A dusky first-person world. Gather light to fuel flight, then free the spirits you find to unlock new maps to explore.',
+        description: 'A dusky first-person world. Gather light to fuel flight and free the spirits. Start in Featherport, a seaside bird village with a lighthouse, boats and a fountain. Explore the Meadow and the Ruins, and after the desert Ruins keep going: each spirit you free opens the portal to the next world. Visit 4 more places: race through glowing rings at the Crystal Lagoon, ride the wind up to the Sky Castle in the Cloud Kingdom, bounce on giant mushrooms and light the lanterns in the Glow Grove, and find the hiding snow bunnies on Frost Peak. Featherport has a ring of portals to every world, and at the very end the giant Starwarden guardian waits at the top of the floating stairs. Every world has its own guardian with a gift: Leaf Glide, Double Jump, Light Magnet, Sky Dash, a Glow Lantern and a Frost Feather.',
         emoji: '✨',
         path: '/world3d',
       },

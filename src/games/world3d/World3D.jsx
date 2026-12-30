@@ -8,6 +8,10 @@ import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPa
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js'
 import styles from './World3D.module.css'
 import { UNLOCK_ALL } from '../../shared/devUnlock.js'
+import { makePlatform, makeStoneArch, paintGround, decorateMeadow, decorateRuins } from './scenery.js'
+import { GIFTS, loadGifts, buildWardens, updateWardens, talkWardens } from './wardens.js'
+import { makeCottage, decorateVillage, makeSky } from './village.js'
+import { PLACES, PLACE_PLATFORMS, PLACE_ORBS, PLACE_SPIRITS, buildPlaces, updatePlaces, interactPlaces, zoneOf, labelSprite } from './places.js'
 
 function roundedBox(w, h, d) {
   const radius = Math.min(0.16, Math.min(w, h, d) * 0.14)
@@ -94,9 +98,10 @@ const RUINS_ORBS = [
 const ALL_ORBS = [
   ...MEADOW_ORBS.map(o => ({ ...o })),
   ...RUINS_ORBS.map(o => ({ ...o })),
+  ...PLACE_ORBS,
 ]
 
-const SPIRITS = [
+const SPIRITS_BASE = [
   {
     id: 'meadow', name: 'Meadow Spirit', color: 0x9fe0d6,
     x: 2, y: 11.6, z: -30,
@@ -105,15 +110,17 @@ const SPIRITS = [
   {
     id: 'ruins', name: 'Ruins Spirit', color: 0xe0c07a,
     x: 2, y: 14.6, z: -180,
-    unlockMessage: "The Ruins Spirit is free ✨ You've freed every spirit of Skylight.",
+    unlockMessage: 'The Ruins Spirit is free ✨ A portal to the 🌊 Crystal Lagoon opened through the stone arch!',
   },
 ]
+
+const SPIRITS = [...SPIRITS_BASE, ...PLACE_SPIRITS]
 
 // ── Aviary Village — an explorable, customizable bird hamlet ────────
 const AVIARY_THEME_KEY = 'skylight-aviary-theme'
 
 const VILLAGE_ORIGIN = { x: 110, z: 30 }
-const VILLAGE_SPAWN  = { x: 110, y: 0, z: 17, yaw: Math.PI }
+const VILLAGE_SPAWN  = { x: 110, y: 0, z: 12, yaw: Math.PI }
 const VILLAGE_PORTAL = { x: 9, z: 20 }
 const VILLAGE_ZONE = { x: VILLAGE_ORIGIN.x, z: VILLAGE_ORIGIN.z, radius: 55 }
 
@@ -591,6 +598,11 @@ export default function World3D() {
   const [banner, setBanner] = useState(null)
   const [nearSpirit, setNearSpirit] = useState(null)
   const [nearCustomize, setNearCustomize] = useState(null)
+  const [activity, setActivity] = useState(null)
+  const [placePrompt, setPlacePrompt] = useState(null)
+  const [ending, setEnding] = useState(false)
+  const [giftList, setGiftList] = useState([])
+  const [dashReady, setDashReady] = useState(true)
 
   useEffect(() => {
     const mount = mountRef.current
@@ -609,7 +621,9 @@ export default function World3D() {
     skyCtx.fillStyle = grad
     skyCtx.fillRect(0, 0, 2, 256)
     const skyTexture = new THREE.CanvasTexture(skyCanvas)
-    scene.background = skyTexture
+    const nightSky = new THREE.Color(0x0e0a24)
+    scene.background = null
+    const sky = makeSky(scene)
     const fogMeadow = new THREE.Color(0xd9a06f)
     const fogRuins = new THREE.Color(0x6b5a7a)
     scene.fog = new THREE.Fog(fogMeadow.getHex(), 35, 140)
@@ -623,7 +637,7 @@ export default function World3D() {
 
     const renderer = new THREE.WebGLRenderer({ antialias: true })
     renderer.setSize(mount.clientWidth, mount.clientHeight)
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5))
     renderer.shadowMap.enabled = true
     renderer.shadowMap.type = THREE.PCFSoftShadowMap
     renderer.toneMapping = THREE.ACESFilmicToneMapping
@@ -639,7 +653,7 @@ export default function World3D() {
     composer.addPass(new OutputPass())
 
     // Lights — warm dusk sun + cool fill
-    scene.add(new THREE.HemisphereLight(0xffe6c0, 0x445577, 1.0))
+    const hemiLight = new THREE.HemisphereLight(0xffe6c0, 0x445577, 1.0); scene.add(hemiLight)
     scene.add(new THREE.AmbientLight(0xffffff, 0.25))
     const sun = new THREE.DirectionalLight(0xffc98a, 1.3)
     sun.position.set(-25, 30, -15)
@@ -653,19 +667,8 @@ export default function World3D() {
 
     // Ground — a single plane whose vertex colors fade from meadow green
     // to sandy ruin stone as you travel north (-Z).
-    const groundGeo = new THREE.PlaneGeometry(GROUND_SIZE, GROUND_SIZE, 2, 140)
-    const meadowGround = new THREE.Color(0x4c8355)
-    const ruinsGround = new THREE.Color(0xc9b486)
-    const posAttr = groundGeo.attributes.position
-    const colors = new Float32Array(posAttr.count * 3)
-    for (let i = 0; i < posAttr.count; i++) {
-      const localY = posAttr.getY(i) // maps to world z = -localY after rotation
-      const worldZ = -localY
-      const tt = Math.min(1, Math.max(0, (-worldZ - 40) / 70))
-      const c = meadowGround.clone().lerp(ruinsGround, tt)
-      colors[i * 3] = c.r; colors[i * 3 + 1] = c.g; colors[i * 3 + 2] = c.b
-    }
-    groundGeo.setAttribute('color', new THREE.BufferAttribute(colors, 3))
+    const groundGeo = new THREE.PlaneGeometry(GROUND_SIZE, GROUND_SIZE, 168, 168)
+    paintGround(groundGeo, [[0, 17], [0.5, 8], [2, -2], [1, -12], [2, -27], [0, -36], [0, -50]])
     const ground = new THREE.Mesh(
       groundGeo,
       new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0 })
@@ -679,15 +682,23 @@ export default function World3D() {
     const meadowGroup = new THREE.Group()
     const ruinsGroup = new THREE.Group()
     scene.add(meadowGroup, ruinsGroup)
+    const places = buildPlaces(scene)
 
     // Walkable platforms — floating islands with rock/crust/root detail
     const zonedPlatformDefs = [
       ...MEADOW_PLATFORMS.map(p => ({ p, group: meadowGroup })),
       ...RUINS_PLATFORMS.map(p => ({ p, group: ruinsGroup })),
     ]
+    const shrineRings = []
+    const placeColliders = Object.values(PLACE_PLATFORMS).flat().map(p => ({
+      top: p.y + p.h / 2, bottom: p.bottom ?? p.y - p.h / 2,
+      minX: p.x - p.w / 2 - PLAYER_RADIUS, maxX: p.x + p.w / 2 + PLAYER_RADIUS,
+      minZ: p.z - p.d / 2 - PLAYER_RADIUS, maxZ: p.z + p.d / 2 + PLAYER_RADIUS,
+    }))
     const platformMeshes = zonedPlatformDefs.map(({ p, group }) => {
-      const island = makePlatformIsland(p)
+      const island = makePlatform(p, group === ruinsGroup ? 'ruins' : p.h >= 10 ? 'shrine' : 'meadow', Math.round(p.x * 7 + p.z * 3 + 50))
       group.add(island)
+      if (island.userData.ring) shrineRings.push(island.userData.ring)
       return {
         top: p.y + p.h / 2,
         minX: p.x - p.w / 2 - PLAYER_RADIUS,
@@ -698,15 +709,15 @@ export default function World3D() {
     })
 
     // Decorative scenery (no collision)
-    ;[[10, 14], [-10, 12], [4, 19], [-13, 4], [13, -2]].forEach(([x, z]) => meadowGroup.add(makeTree(x, z)))
-    ;[[2, -2, 0.3], [-5, -6, -0.4], [9, 5, 0.7], [-9, -10, 0.2]].forEach(([x, z, r]) => meadowGroup.add(makeStone(x, z, r)))
-    meadowGroup.add(makeArch(0, 9, 0))
+    decorateMeadow(meadowGroup, MEADOW_PLATFORMS)
+    meadowGroup.add(makeStoneArch(0.3, 9, 0, 5, 3.6))
     // ruins flanking columns + scattered broken pillars
     ruinsGroup.add(makeColumn(-4, -139, 5))
     ruinsGroup.add(makeColumn(4, -139, 5))
     ;[[10, -152, 2.4, 0.5], [-11, -156, 1.8, -0.7], [-2, -170, 3, 0.3], [9, -175, 2, -0.4], [-9, -182, 2.6, 0.6]]
       .forEach(([x, z, h, tilt]) => ruinsGroup.add(makeColumn(x, z, h, tilt)))
-    ruinsGroup.add(makeArch(-2, -190, 0.3, 4, 0x8f8264))
+    ruinsGroup.add(makeStoneArch(-2, -190, 0.3, 7, 5, 0xc8b890))
+    decorateRuins(ruinsGroup, RUINS_PLATFORMS)
 
     // Aviary Village — huts, perches, a lantern garland, customization
     // plinths, and birds, clustered off to the side and reached by portal.
@@ -721,7 +732,7 @@ export default function World3D() {
       const r = Math.hypot(dx, dz)
       const ux = dx / r, uz = dz / r
 
-      const hut = makeHut(ROOF_PALETTE[aviaryTheme.roof])
+      const hut = makeCottage(ROOF_PALETTE[aviaryTheme.roof])
       hut.position.set(h.x, 0, h.z)
       hut.rotation.y = Math.atan2(-dx, -dz)
       villageGroup.add(hut)
@@ -784,7 +795,7 @@ export default function World3D() {
     bannerPlinth.position.set(98, 0, 30)
     villageGroup.add(bannerPlinth)
     const lanternPlinth = makePlinth(LANTERN_PALETTE[aviaryTheme.lantern])
-    lanternPlinth.position.set(110, 0, 19)
+    lanternPlinth.position.set(117.5, 0, 24)
     villageGroup.add(lanternPlinth)
 
     function applyRoofTheme(idx) {
@@ -818,7 +829,7 @@ export default function World3D() {
     const customizePlinths = [
       { x: 110, z: 41, label: 'roof color', palette: ROOF_PALETTE, names: ROOF_NAMES, index: aviaryTheme.roof, apply: applyRoofTheme },
       { x: 98,  z: 30, label: 'banner color', palette: BANNER_PALETTE, names: BANNER_NAMES, index: aviaryTheme.banner, apply: applyBannerTheme },
-      { x: 110, z: 19, label: 'lantern color', palette: LANTERN_PALETTE, names: LANTERN_NAMES, index: aviaryTheme.lantern, apply: applyLanternTheme },
+      { x: 117.5, z: 24, label: 'lantern color', palette: LANTERN_PALETTE, names: LANTERN_NAMES, index: aviaryTheme.lantern, apply: applyLanternTheme },
     ]
 
     // Birds — a few looping the plaza, a few perched and idling
@@ -846,6 +857,9 @@ export default function World3D() {
       return { group: bird, baseY: 1.85, baseYaw, phase: Math.random() * 10 }
     })
 
+    const villageColliders = []
+    const featherport = decorateVillage(villageGroup, VILLAGE_ORIGIN, villageColliders)
+    for (const c of villageColliders) platformMeshes.push({ top: c.h, minX: c.x - c.w / 2 - PLAYER_RADIUS, maxX: c.x + c.w / 2 + PLAYER_RADIUS, minZ: c.z - c.d / 2 - PLAYER_RADIUS, maxZ: c.z + c.d / 2 + PLAYER_RADIUS })
     scene.add(villageGroup)
 
     // Firefly-style ambient particles
@@ -879,13 +893,14 @@ export default function World3D() {
     const spirits = SPIRITS.map(s => {
       const g = makeSpiritFigure(s.color)
       g.position.set(s.x, s.y - 1.2, s.z)
-      ;(s.id === 'meadow' ? meadowGroup : ruinsGroup).add(g)
-      return { ...s, group: g, freed: false, freeStartT: null }
+      ;(places.groups[s.id] || (s.id === 'meadow' ? meadowGroup : ruinsGroup)).add(g)
+      if (s.needs) g.visible = false
+      return { ...s, group: g, freed: false, freeStartT: null, locked: !!s.needs }
     })
 
     // Portal gate: closed until the Meadow spirit is freed, then opens the
     // path to the Ruins. A return portal is always active.
-    function makePortal(x, z, color) {
+    function makePortal(x, z, color, y = 1.9, label = null) {
       const g = new THREE.Group()
       const ring = new THREE.Mesh(
         new THREE.TorusGeometry(1.7, 0.22, 10, 28),
@@ -899,9 +914,10 @@ export default function World3D() {
       g.add(disc)
       const light = new THREE.PointLight(color, 0, 6)
       g.add(light)
-      g.position.set(x, 1.9, z)
+      g.position.set(x, y, z)
+      if (label) { const sp = labelSprite(label, 1.3); sp.position.y = 2.7; g.add(sp) }
       scene.add(g)
-      return { group: g, ring, disc, light, color, active: false, x, y: 1.9, z }
+      return { group: g, ring, disc, light, color, active: false, x, y, z }
     }
     const gatePortal = makePortal(0, -50, 0xffd9a0)
     if (UNLOCK_ALL) gatePortal.active = true // localhost: the path to the Ruins is open from the start
@@ -909,13 +925,57 @@ export default function World3D() {
     const returnPortal = makePortal(0, -124, 0x9fe0d6)
     returnPortal.active = true
     returnPortal.target = MEADOW_SPAWN
-    const villagePortal = makePortal(VILLAGE_PORTAL.x, VILLAGE_PORTAL.z, 0xffd27a)
+    const villagePortal = makePortal(VILLAGE_PORTAL.x, VILLAGE_PORTAL.z, 0xffd27a, 1.9, '🏡')
     villagePortal.active = true
     villagePortal.target = VILLAGE_SPAWN
-    const villageReturnPortal = makePortal(VILLAGE_SPAWN.x, VILLAGE_SPAWN.z - 3, 0x9fe0d6)
+    const villageReturnPortal = makePortal(VILLAGE_SPAWN.x, VILLAGE_SPAWN.z - 3, 0x9fe0d6, 1.9, '🌿')
     villageReturnPortal.active = true
     villageReturnPortal.target = MEADOW_SPAWN
     const allPortals = [gatePortal, returnPortal, villagePortal, villageReturnPortal]
+    const nextPortal = {}
+    for (const [k, Pl] of Object.entries(PLACES)) {
+      const go = makePortal(Pl.portal.x, Pl.portal.z, Pl.color, Pl.portal.y, Pl.e); go.active = UNLOCK_ALL; go.target = Pl.spawn; allPortals.push(go)
+      ;(places.groups[Pl.portal.from] || ruinsGroup).add(go.group); nextPortal[Pl.portal.from] = go
+      const back = makePortal(Pl.spawn.x, Pl.spawn.z + 4, 0x9fe0d6, Pl.spawn.y + 1.9, '🏡'); back.active = true; back.target = VILLAGE_SPAWN; allPortals.push(back)
+      places.groups[k].add(back.group)
+    }
+    // ── Featherport's portal ring: one door to every world (locked ones open as you free spirits) ──
+    villageReturnPortal.active = false; villageReturnPortal.group.visible = false
+    const HUB = [
+      { label: '🌿', name: 'the Meadow', target: MEADOW_SPAWN, req: null },
+      { label: '🏜️', name: 'the Ruins', target: RUINS_SPAWN, req: 'meadow' },
+      { label: '🌊', name: 'the Crystal Lagoon', target: PLACES.lagoon.spawn, req: 'ruins' },
+      { label: '☁️', name: 'the Cloud Kingdom', target: PLACES.clouds.spawn, req: 'lagoon' },
+      { label: '🍄', name: 'the Glow Grove', target: PLACES.grove.spawn, req: 'clouds' },
+      { label: '❄️', name: 'Frost Peak', target: PLACES.frost.spawn, req: 'grove' },
+      { label: '🌟', name: "the Starwarden's Sanctuary", target: PLACES.sanctuary.spawn, req: 'frost' },
+    ]
+    const hubPortals = HUB.map((h, i) => {
+      const a = (20 + i * (140 / (HUB.length - 1))) * Math.PI / 180, x = VILLAGE_ORIGIN.x + Math.cos(a) * 19, z = VILLAGE_ORIGIN.z + Math.sin(a) * 19
+      const pt = makePortal(x, z, [0x9fe0d6, 0xe0c07a, 0x5ad8ff, 0xffffff, 0xc85aff, 0xbfe8ff, 0xffd27a][i], 1.9, h.label)
+      pt.group.rotation.y = Math.atan2(VILLAGE_ORIGIN.x - x, VILLAGE_ORIGIN.z - z); pt.target = h.target
+      const lock = labelSprite('🔒', 0.9); lock.position.set(0, 0, 0.3); pt.group.add(lock)
+      const stones = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 2.4, 0.25, 16), new THREE.MeshStandardMaterial({ color: 0xc8bca0, roughness: 0.9 })); stones.position.y = -1.8; pt.group.add(stones)
+      villageGroup.add(pt.group); allPortals.push(pt)
+      return { ...h, pt, lock }
+    })
+    const gifts = loadGifts(); setGiftList([...gifts])
+    const wardens = buildWardens(k => k === 'meadow' ? meadowGroup : k === 'ruins' ? ruinsGroup : places.groups[k])
+    let doubleUsed = false, dashT = 0, dashCd = 0, lanternOn = false
+    const carryLight = new THREE.PointLight(0xffd8a0, 0, 30, 1); carryLight.position.y = 2; playerGroup.add(carryLight)
+    const SPIRIT_NAMES = { meadow: 'Meadow', ruins: 'Ruins', lagoon: 'Lagoon', clouds: 'Cloud', grove: 'Grove', frost: 'Frost' }
+    // remember which spirits you've freed (and so which worlds are open)
+    function saveFreed() { try { localStorage.setItem('skylight-freed', JSON.stringify(spirits.filter(q => q.freed).map(q => q.id))) } catch { /* full */ } }
+    try {
+      const was = JSON.parse(localStorage.getItem('skylight-freed') || '[]')
+      for (const id of was) {
+        const sp = spirits.find(q => q.id === id); if (!sp) continue
+        sp.freed = true; sp.locked = false; sp.freeStartT = -10; sp.group.visible = false
+        if (id === 'meadow') gatePortal.active = true
+        if (nextPortal[id]) nextPortal[id].active = true
+      }
+      setSpiritsFreed(spirits.filter(q => q.freed).length)
+    } catch { /* fresh start */ }
 
     // Collectible orbs — grouped by zone so they hide/show along with it
     const orbGeo = new THREE.SphereGeometry(0.22, 12, 10)
@@ -933,12 +993,13 @@ export default function World3D() {
     const orbs = [
       ...buildOrbs(MEADOW_ORBS, meadowGroup),
       ...buildOrbs(RUINS_ORBS, ruinsGroup),
+      ...PLACE_ORBS.flatMap(o => buildOrbs([o], places.groups[zoneOf(o.x, o.z)])),
     ]
 
     // Player physics state
-    const player = { x: MEADOW_SPAWN.x, y: MEADOW_SPAWN.y, z: MEADOW_SPAWN.z }
+    const player = { x: VILLAGE_SPAWN.x, y: VILLAGE_SPAWN.y, z: VILLAGE_SPAWN.z }
     const velocity = { y: 0 }
-    let yaw = MEADOW_SPAWN.yaw
+    let yaw = VILLAGE_SPAWN.yaw
     let pitch = -0.05
     let onGround = true
     let energy = ENERGY_START
@@ -946,6 +1007,19 @@ export default function World3D() {
     let teleportLockUntil = 0
 
     camera.rotation.order = 'YXZ'
+    const placeCtx = {
+      zone: null, player, velocity,
+      freedCount: () => spirits.filter(q => q.freed).length,
+      ending: () => { playSpiritChime(ensureAudio()); setTimeout(() => { document.exitPointerLock?.(); setEnding(true) }, 2200) },
+      onGround: () => onGround,
+      chime: () => { if (audioCtx) playChime(audioCtx, 880, 1560) },
+      boing: () => { if (audioCtx) playChime(audioCtx, 330, 660) },
+      banner: (txt) => setBanner(txt),
+      addEnergy: (n) => { energy = Math.min(ENERGY_MAX, energy + n) },
+      teleport: (tg) => { player.x = tg.x; player.y = tg.y; player.z = tg.z; yaw = tg.yaw; velocity.y = 0 },
+      reveal: (need) => { for (const sp of spirits) if (sp.needs === need && sp.locked) { sp.locked = false; sp.group.visible = true } },
+    }
+    if (import.meta.env.DEV) window.__sky = { tp(x, y, z, yw, pt) { player.x = x; player.y = y; player.z = z; yaw = yw; pitch = pt; velocity.y = 0 }, player, velocity, get places() { return places }, get spirits() { return spirits }, get energy() { return energy } }
     camera.position.set(player.x, player.y + EYE_HEIGHT, player.z)
     camera.rotation.set(pitch, yaw, 0)
 
@@ -962,9 +1036,15 @@ export default function World3D() {
     function onKeyDown(e) {
       keys.add(e.code)
       if (e.code === 'Space') e.preventDefault()
+      if (e.code === 'Space' && !e.repeat && !onGround && gifts.has('double') && !doubleUsed && velocity.y < 3) { doubleUsed = true; velocity.y = JUMP_SPEED * 1.15; if (audioCtx) playChime(audioCtx, 520, 880) }
+      if (e.code === 'KeyQ' && gifts.has('dash') && dashCd <= 0) { dashT = 0.28; dashCd = 1.4; setDashReady(false); if (audioCtx) playChime(audioCtx, 660, 1320) }
+      if (e.code === 'KeyF' && gifts.has('lantern')) { lanternOn = !lanternOn; carryLight.intensity = lanternOn ? 32 : 0 }
       if (e.code === 'KeyE') {
+        const gave = talkWardens(wardens, player, gifts, setBanner)
+        if (gave) { if (gave !== 'again') { setGiftList([...gifts]); playSpiritChime(ensureAudio()) } return }
+        if (interactPlaces(places, placeCtx)) return
         for (const s of spirits) {
-          if (s.freed) continue
+          if (s.freed || s.locked) continue
           const dx = s.x - player.x, dy = s.y - 1.2 - player.y, dz = s.z - player.z
           if (dx * dx + dy * dy + dz * dz < INTERACT_RANGE * INTERACT_RANGE) {
             s.freed = true
@@ -973,6 +1053,8 @@ export default function World3D() {
             setBanner(s.unlockMessage)
             setSpiritsFreed(n => n + 1)
             if (s.id === 'meadow') gatePortal.active = true
+            if (nextPortal[s.id]) nextPortal[s.id].active = true
+            saveFreed()
           }
         }
         for (const p of customizePlinths) {
@@ -981,7 +1063,7 @@ export default function World3D() {
             p.index = (p.index + 1) % p.palette.length
             p.apply(p.index)
             playChime(ensureAudio(), 900, 1500)
-            setBanner(`Aviary ${p.label} set to ${p.names[p.index]}`)
+            setBanner(`Featherport ${p.label} set to ${p.names[p.index]}`)
           }
         }
       }
@@ -1010,6 +1092,7 @@ export default function World3D() {
     }
     document.addEventListener('pointerlockchange', onLockChange)
 
+    for (const c of placeColliders) platformMeshes.push(c)
     function surfaceHeightAt(x, z, footY) {
       let best = 0
       for (const p of platformMeshes) {
@@ -1022,7 +1105,7 @@ export default function World3D() {
     function blockedAt(x, z, footY) {
       for (const p of platformMeshes) {
         if (x >= p.minX && x <= p.maxX && z >= p.minZ && z <= p.maxZ) {
-          if (footY < p.top - 0.35) return true
+          if (footY < p.top - 0.35 && (p.bottom === undefined || footY + EYE_HEIGHT > p.bottom)) return true
         }
       }
       return false
@@ -1035,6 +1118,7 @@ export default function World3D() {
       raf = requestAnimationFrame(tick)
       const dt = Math.min(clock.getDelta(), 0.1)
       const t = clock.elapsedTime
+      shrineRings.forEach(r => { r.rotation.y = t * 0.35 })
       const active = document.pointerLockElement === renderer.domElement
 
       if (active) {
@@ -1054,6 +1138,11 @@ export default function World3D() {
         if (!blockedAt(nx, player.z, player.y)) player.x = nx
         const nz = player.z + dz
         if (!blockedAt(player.x, nz, player.y)) player.z = nz
+        if (dashT > 0) {
+          const step = 26 * Math.min(dt, dashT); dashT -= dt
+          for (let k = 0; k < 4; k++) { const sx = player.x + forward.x * step / 4, sz = player.z + forward.z * step / 4; if (blockedAt(sx, sz, player.y)) { dashT = 0; break } player.x = sx; player.z = sz }
+          velocity.y = Math.max(velocity.y, 0)
+        }
 
         if (keys.has('Space') && onGround) {
           velocity.y = JUMP_SPEED
@@ -1061,12 +1150,15 @@ export default function World3D() {
         } else if (keys.has('Space') && !onGround && energy > 0) {
           velocity.y += FLY_ACCEL * dt
           velocity.y = Math.min(velocity.y, MAX_RISE_SPEED)
-          energy = Math.max(0, energy - ENERGY_DRAIN * dt)
+          energy = Math.max(0, energy - ENERGY_DRAIN * dt * (gifts.has('feather') ? 0.5 : 1))
         }
       }
 
       velocity.y -= GRAVITY * dt
       velocity.y = Math.max(velocity.y, MAX_FALL_SPEED)
+      // 🍃 Leaf Glide: hold Shift while falling
+      if (gifts.has('glide') && !onGround && velocity.y < -2.2 && (keys.has('ShiftLeft') || keys.has('ShiftRight'))) velocity.y = -2.2
+      if (dashCd > 0) { dashCd -= dt; if (dashCd <= 0) setDashReady(true) }
       player.y += velocity.y * dt
 
       const groundY = surfaceHeightAt(player.x, player.z, player.y)
@@ -1074,14 +1166,15 @@ export default function World3D() {
         player.y = groundY
         velocity.y = 0
         onGround = true
+        doubleUsed = false
       } else {
         onGround = false
       }
 
       // Safety net: never let the player fall out of the world
       if (player.y < -25) {
-        player.x = MEADOW_SPAWN.x; player.y = MEADOW_SPAWN.y; player.z = MEADOW_SPAWN.z
-        yaw = MEADOW_SPAWN.yaw
+        player.x = VILLAGE_SPAWN.x; player.y = VILLAGE_SPAWN.y; player.z = VILLAGE_SPAWN.z
+        yaw = VILLAGE_SPAWN.yaw
         velocity.y = 0
       }
 
@@ -1103,10 +1196,32 @@ export default function World3D() {
       meadowGroup.visible = dMeadow < MEADOW_ZONE.radius * MEADOW_ZONE.radius
       ruinsGroup.visible = dRuins < RUINS_ZONE.radius * RUINS_ZONE.radius
       villageGroup.visible = dVillage < VILLAGE_ZONE.radius * VILLAGE_ZONE.radius
+      const zone = zoneOf(player.x, player.z); placeCtx.zone = zone
+      for (const [k, gp] of Object.entries(places.groups)) gp.visible = k === zone
+      if (zone) { const Pl = PLACES[zone]; scene.fog.color.setHex(Pl.fog); scene.fog.near = Pl.near; scene.fog.far = Pl.far; hemiLight.intensity = Pl.night ? 0.35 : 1.0; sun.intensity = Pl.night ? 0.25 : 1.3 }
+      else if (villageGroup.visible) { scene.fog.color.setHex(0xf2c8a8); scene.fog.near = 45; scene.fog.far = 190; hemiLight.intensity = 1.05; sun.intensity = 1.4 }
+      else { scene.fog.near = 35; scene.fog.far = 140; hemiLight.intensity = 1.0; sun.intensity = 1.3 }
+      sky.update(camera.position, zone || (villageGroup.visible ? 'village' : ruinsGroup.visible ? 'ruins' : 'meadow'))
+      featherport.update(t)
+      ground.visible = zone !== 'clouds' && zone !== 'sanctuary'
+      sun.position.set(player.x - 25, player.y + 30, player.z - 15); sun.target.position.set(player.x, player.y, player.z); sun.target.updateMatrixWorld()
+      const pa = updatePlaces(places, t, dt, placeCtx)
+      setActivity(prev => (prev === pa.activity ? prev : pa.activity))
+      let hubPrompt = null
+      for (const h of hubPortals) {
+        h.pt.active = UNLOCK_ALL || !h.req || spirits.find(q => q.id === h.req)?.freed
+        h.lock.visible = !h.pt.active
+        if (!h.pt.active && villageGroup.visible && Math.hypot(player.x - h.pt.x, player.z - h.pt.z) < 3.2) hubPrompt = `🔒 Free the ${SPIRIT_NAMES[h.req]} Spirit to open the way to ${h.name}`
+        else if (h.pt.active && villageGroup.visible && Math.hypot(player.x - h.pt.x, player.z - h.pt.z) < 4) hubPrompt = `${h.label} Walk in to go to ${h.name}`
+      }
+      const wardenPrompt = updateWardens(wardens, t, dt, player, gifts)
+      const prm = wardenPrompt || pa.prompt || hubPrompt
+      setPlacePrompt(prev => (prev === prm ? prev : prm))
 
       // Spirits: idle bob, free-animation, interact prompt
       let nearestName = null
       for (const s of spirits) {
+        if (s.locked) continue
         if (!s.freed) {
           s.group.position.y = (s.y - 1.2) + Math.sin(t * 1.2) * 0.08
           s.group.rotation.y = Math.sin(t * 0.4) * 0.3
@@ -1194,6 +1309,10 @@ export default function World3D() {
         if (orb.collected) continue
         orb.mesh.position.y = orb.y + Math.sin(t * 1.6 + orb.phase) * 0.15
         orb.mesh.rotation.y = t * 1.2
+        if (gifts.has('magnet') && orb.group.visible) {
+          const mdx = player.x - orb.x, mdy = player.y + 1 - orb.y, mdz = player.z - orb.z, md = Math.hypot(mdx, mdy, mdz)
+          if (md < 9 && md > 0.01) { const k = Math.min(1, dt * 14 / md); orb.x += mdx * k; orb.y += mdy * k; orb.z += mdz * k; orb.mesh.position.set(orb.x, orb.y, orb.z) }
+        }
         const dx = orb.x - player.x
         const dy = orb.mesh.position.y - (player.y + 1)
         const dz = orb.z - player.z
@@ -1260,24 +1379,33 @@ export default function World3D() {
       <div ref={mountRef} className={styles.canvasWrap} />
       <div className={styles.hud}>
         <div className={styles.counter}>✨ {collected} / {ALL_ORBS.length} light · 👤 {spiritsFreed} / {SPIRITS.length} spirits</div>
+        {activity && locked && <div className={styles.activity}>{activity}</div>}
         <div className={styles.energyBar}>
           <div className={styles.energyFill} style={{ width: `${Math.round(energyPct * 100)}%` }} />
         </div>
       </div>
       {banner && <div className={styles.winBanner}>{banner}</div>}
+      {giftList.length > 0 && <div className={styles.gifts}>{Object.entries(GIFTS).map(([k, G]) => <div key={k} className={`${styles.gift} ${giftList.includes(k) ? styles.giftOn : ''} ${k === 'dash' && !dashReady ? styles.giftCool : ''}`} title={giftList.includes(k) ? `${G.name}: ${G.how}` : 'Find a guardian to get this'}><span>{giftList.includes(k) ? G.e : '❔'}</span><small>{giftList.includes(k) ? ({ glide: 'Shift', double: 'Space×2', magnet: 'auto', dash: 'Q', lantern: 'F', feather: 'auto' })[k] : ''}</small></div>)}</div>}
+      {ending && <div className={styles.overlay} onClick={(e) => e.stopPropagation()}>
+        <h1 className={styles.title}>🌟 The Starwarden awakens</h1>
+        <p className={styles.hint}>You freed all {SPIRITS.length} spirits and gathered {collected} of {ALL_ORBS.length} lights.</p>
+        <p className={styles.controls}>The guardian spreads its crystal wings and raises its star staff. Light pours over every world, from Featherport to Frost Peak. Skylight shines again, thanks to you!</p>
+        <button className={styles.endBtn} onClick={() => setEnding(false)}>✨ Keep exploring</button>
+      </div>}
       {nearSpirit && locked && (
         <div className={styles.interactPrompt}>Press E to free the {nearSpirit}</div>
       )}
-      {!nearSpirit && nearCustomize && locked && (
+      {!nearSpirit && placePrompt && locked && <div className={styles.interactPrompt}>{placePrompt}</div>}
+      {!nearSpirit && !placePrompt && nearCustomize && locked && (
         <div className={styles.interactPrompt}>Press E to cycle the {nearCustomize}</div>
       )}
       {locked && <div className={styles.crosshair} />}
-      {!locked && (
+      {!locked && !ending && (
         <div className={styles.overlay}>
           <h1 className={styles.title}>Skylight</h1>
           <p className={styles.hint}>Click to begin</p>
           <p className={styles.controls}>
-            WASD to walk · Mouse to look around · Space to jump, then hold Space to fly on gathered light · E to free a spirit or customize the Aviary Village · Esc to release
+            WASD to walk · Mouse to look around · Space to jump, then hold Space to fly on gathered light · E to talk to a guardian (each world has one with a gift!), free a spirit, light lanterns, catch bunnies or change Featherport's colors · You start in Featherport by the sea, where a ring of portals leads to every world · Each spirit you free opens the next one: 🌿 Meadow → 🏜️ Ruins → 🌊 Crystal Lagoon → ☁️ Cloud Kingdom → 🍄 Glow Grove → ❄️ Frost Peak → 🌟 the Starwarden · Esc to release
           </p>
         </div>
       )}
