@@ -3,10 +3,13 @@ import { Link } from 'react-router-dom'
 import * as THREE from 'three'
 import { cartoonEye } from '../shared/charKit.js'
 import styles from './WingsOfFire.module.css'
-import { ownedPacks } from '../../hub/coins.js'
+import { ownedPacks, earn } from '../../hub/coins.js'
+import { pkey } from '../../hub/profiles.js'
+import { createExplore, paintMap, QUESTS, BOUNDS, MAP_SCALE } from './explore.js'
 import PackLine from '../../hub/PackLine.jsx'
 import { TRIBES, getTribe, WAVES, MAP_HALF } from './constants.js'
 import { createSoloState, createDuelState, createTutorialState, stepGame } from './gameEngine.js'
+import { makeDragonModel as makeRealDragon } from './dragon.js'
 
 // ── Wings of Fire: Talon Clash ───────────────────────────────────────────
 // An original dragon-tribe combat game inspired by Wings of Fire: pick a
@@ -376,7 +379,8 @@ function buildNeckAndHead(parent, tribeKey, bodyMat, accentMat, clawMat, eyeMat,
   return { bodyMeshes }
 }
 
-export function makeDragonModel(tribeKey) {
+export { makeRealDragon as makeDragonModel }
+export function makeOldDragonModel(tribeKey) {
   const tribe = getTribe(tribeKey)
   const g = new THREE.Group()
   const bodyMat = new THREE.MeshToonMaterial({ color: tribe.color, gradientMap: toonGradient })
@@ -487,22 +491,42 @@ function makeProjectileMesh(color) {
 // were forced to fight for the SkyWing queen's entertainment.
 function buildArenaScene() {
   const scene = new THREE.Scene()
-  const skyColor = 0x2a1420
+  const skyColor = 0x3a1a2a
   scene.background = new THREE.Color(skyColor)
-  scene.fog = new THREE.Fog(skyColor, 55, 260)
+  scene.fog = new THREE.Fog(0x5a2a30, 90, 300)
+  // a sunset sky with stars coming out
+  const skyMat = new THREE.ShaderMaterial({
+    side: THREE.BackSide, depthWrite: false, fog: false,
+    vertexShader: 'varying vec3 vD; void main(){ vD = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
+    fragmentShader: `varying vec3 vD; float h(vec3 p){ p = fract(p*0.3183099+0.1); p *= 17.0; return fract(p.x*p.y*p.z*(p.x+p.y+p.z)); }
+      void main(){ float y = vD.y; vec3 low = vec3(1.0,0.55,0.3), mid = vec3(0.62,0.22,0.38), top = vec3(0.1,0.06,0.2);
+        vec3 c = y < 0.2 ? mix(low, mid, smoothstep(-0.05, 0.2, y)) : mix(mid, top, smoothstep(0.2, 0.8, y));
+        vec3 sd = normalize(vec3(0.6, 0.12, -0.8)); float s = max(dot(vD, sd), 0.0); c += vec3(1.0,0.7,0.4) * (pow(s, 500.0) * 1.6 + pow(s, 12.0) * 0.3);
+        c += vec3(step(0.997, h(floor(vD * 300.0))) * smoothstep(0.35, 0.8, y));
+        gl_FragColor = vec4(c, 1.0); }`,
+  })
+  const sky = new THREE.Mesh(new THREE.SphereGeometry(380, 32, 16), skyMat); sky.frustumCulled = false; scene.add(sky)
 
-  scene.add(new THREE.HemisphereLight(0xffb37a, 0x2a1018, 1.05))
-  const sun = new THREE.DirectionalLight(0xffe0b0, 1.0)
-  sun.position.set(40, 60, 15)
+  scene.add(new THREE.HemisphereLight(0xffc89a, 0x3a1a20, 0.85))
+  const sun = new THREE.DirectionalLight(0xffd6a0, 1.8)
+  sun.position.set(45, 55, -60)
+  sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048)
+  Object.assign(sun.shadow.camera, { left: -60, right: 60, top: 60, bottom: -60, near: 1, far: 220 }); sun.shadow.bias = -0.0005
   scene.add(sun)
 
   const floorR = MAP_HALF * 1.15
+  const sandTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d'); const img = x.createImageData(256, 256); for (let i = 0; i < 256 * 256; i++) { const px = i % 256, py = Math.floor(i / 256), n = 200 + Math.sin(px * 0.15 + Math.sin(py * 0.05) * 3) * 14 + (Math.random() - 0.5) * 40; img.data.set([n * 0.92 + 18, n * 0.72 + 10, n * 0.46], i * 4); img.data[i * 4 + 3] = 255 } x.putImageData(img, 0, 0); const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(10, 10); t.colorSpace = THREE.SRGBColorSpace; return t })()
   const floor = new THREE.Mesh(
-    new THREE.CircleGeometry(floorR, 40),
-    new THREE.MeshStandardMaterial({ color: 0xc99a5c, roughness: 1 }),
+    new THREE.CircleGeometry(floorR, 64),
+    new THREE.MeshStandardMaterial({ map: sandTex, roughness: 1 }),
   )
   floor.rotation.x = -Math.PI / 2
+  floor.receiveShadow = true
   scene.add(floor)
+  // scattered rocks and old bones in the sand
+  const rockMat = new THREE.MeshStandardMaterial({ color: 0x8a7462, roughness: 0.95, flatShading: true }), boneMat = new THREE.MeshStandardMaterial({ color: 0xe8dcc0, roughness: 0.7 })
+  for (let i = 0; i < 26; i++) { const a = Math.random() * 6.28, r = 8 + Math.random() * (floorR - 12), rk = new THREE.Mesh(new THREE.DodecahedronGeometry(0.5 + Math.random() * 1.3, 0), rockMat); rk.position.set(Math.cos(a) * r, 0.2, Math.sin(a) * r); rk.rotation.set(Math.random(), Math.random() * 6, Math.random()); rk.castShadow = rk.receiveShadow = true; scene.add(rk) }
+  for (let i = 0; i < 6; i++) { const a = Math.random() * 6.28, r = 12 + Math.random() * 25, rib = new THREE.Group(); rib.position.set(Math.cos(a) * r, 0, Math.sin(a) * r); rib.rotation.y = Math.random() * 6; for (let k = 0; k < 5; k++) { const b = new THREE.Mesh(new THREE.TorusGeometry(0.9 - k * 0.08, 0.07, 6, 12, Math.PI), boneMat); b.position.z = k * 0.45; rib.add(b) } scene.add(rib) }
 
   // Sandy floor scuff rings for texture/scale.
   const scuffMat = new THREE.MeshBasicMaterial({ color: 0xb5854a, transparent: true, opacity: 0.5, side: THREE.DoubleSide })
@@ -524,7 +548,8 @@ function buildArenaScene() {
   scene.add(lavaGlow)
 
   // Tiered stone colosseum wall, stepping outward and up.
-  const stoneMat = new THREE.MeshStandardMaterial({ color: 0x8a7a68, roughness: 1, side: THREE.DoubleSide })
+  const stoneTex = (() => { const c = document.createElement('canvas'); c.width = 512; c.height = 128; const x = c.getContext('2d'); x.fillStyle = '#5a4a3e'; x.fillRect(0, 0, 512, 128); for (let row = 0; row < 4; row++) for (let k = -1; k < 9; k++) { const v = 120 + Math.random() * 50; x.fillStyle = `rgb(${v + 20},${v + 4},${v - 16})`; x.fillRect(k * 64 + (row % 2) * 32 + 2, row * 32 + 2, 60, 28) } const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(14, 1.5); t.colorSpace = THREE.SRGBColorSpace; return t })()
+  const stoneMat = new THREE.MeshStandardMaterial({ map: stoneTex, color: 0xd8c8b8, roughness: 0.95, side: THREE.DoubleSide })
   const wallBaseR = floorR + 8
   const tierH = 6.5
   for (let i = 0; i < 4; i++) {
@@ -542,6 +567,7 @@ function buildArenaScene() {
   const torchLights = []
   const torchFlames = []
   const torchCount = 18
+  const glowTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), gr = x.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = gr; x.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c) })()
   for (let i = 0; i < torchCount; i++) {
     const angle = (i / torchCount) * Math.PI * 2
     const r = wallBaseR - 1.5
@@ -551,10 +577,9 @@ function buildArenaScene() {
     const flame = new THREE.Mesh(new THREE.SphereGeometry(0.35, 8, 6), flameMat)
     flame.position.set(Math.cos(angle) * r, 3.2, Math.sin(angle) * r)
     scene.add(flame)
-    const light = new THREE.PointLight(0xffaa33, 1.3, 24, 2)
-    light.position.copy(flame.position)
-    scene.add(light)
-    torchLights.push(light)
+    flame.material = new THREE.MeshBasicMaterial({ color: 0xffc860 }); flame.scale.y = 1.6
+    const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: 0xff9a3a, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); halo.scale.setScalar(4); halo.position.copy(flame.position); scene.add(halo)
+    if (i % 3 === 0) { const light = new THREE.PointLight(0xffaa33, 1.3, 30, 2); light.position.copy(flame.position); scene.add(light); torchLights.push(light) }
     torchFlames.push(flame)
   }
 
@@ -590,7 +615,29 @@ function buildArenaScene() {
   throneGroup.position.set(0, 5, -(wallBaseR - 3))
   scene.add(throneGroup)
 
-  return { scene, torchLights, torchFlames }
+  // a crowd of dragons watching from the stands
+  const crowdBody = [], crowdCols = [0x8a3a2a, 0x3a5a8a, 0xb89a5a, 0x5a7a4a, 0x6a4a7a, 0xa8c8d8]
+  for (let i = 0; i < 140; i++) { const tier = Math.floor(Math.random() * 3), a = Math.random() * Math.PI * 2, r = wallBaseR + tier * 7 + 3.5; if (Math.abs(((a % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2) - Math.PI * 1.5) < 0.22) continue; crowdBody.push({ x: Math.cos(a) * r, y: (tier + 1) * tierH + 0.9, z: Math.sin(a) * r, c: crowdCols[i % 6], a }) }
+  const crowd = new THREE.InstancedMesh(new THREE.CapsuleGeometry(0.7, 1.2, 4, 8), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.7 }), crowdBody.length)
+  const heads = new THREE.InstancedMesh(new THREE.SphereGeometry(0.55, 10, 8), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.7 }), crowdBody.length)
+  const dd = new THREE.Object3D()
+  crowdBody.forEach((cb, i) => { dd.position.set(cb.x, cb.y, cb.z); dd.rotation.set(0, -cb.a + Math.PI / 2, 0); dd.scale.setScalar(1); dd.updateMatrix(); crowd.setMatrixAt(i, dd.matrix); crowd.setColorAt(i, new THREE.Color(cb.c)); dd.position.set(cb.x * 0.985, cb.y + 1.5, cb.z * 0.985); dd.updateMatrix(); heads.setMatrixAt(i, dd.matrix); heads.setColorAt(i, new THREE.Color(cb.c)) })
+  scene.add(crowd, heads)
+  // embers rising from the lava
+  const N = 260, ep = new Float32Array(N * 3), es = new Float32Array(N)
+  for (let i = 0; i < N; i++) { const a = Math.random() * 6.28, r = floorR + Math.random() * 5; ep.set([Math.cos(a) * r, Math.random() * 30, Math.sin(a) * r], i * 3); es[i] = 1 + Math.random() * 2 }
+  const embers = new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(ep, 3)), new THREE.PointsMaterial({ color: 0xffa040, size: 0.35, transparent: true, opacity: 0.9, map: glowTex, depthWrite: false, blending: THREE.AdditiveBlending }))
+  scene.add(embers)
+  const arenaFx = {
+    update(t, dt, camera) {
+      sky.position.copy(camera.position)
+      lavaMat.emissiveIntensity = 1.0 + Math.sin(t * 1.7) * 0.25
+      const A = embers.geometry.attributes.position
+      for (let i = 0; i < N; i++) { let y = A.getY(i) + es[i] * dt; if (y > 32) y = 0; A.setY(i, y); A.setX(i, A.getX(i) + Math.sin(t + i) * 0.01) }
+      A.needsUpdate = true
+    },
+  }
+  return { scene, torchLights, torchFlames, arenaFx }
 }
 
 function rand(a, b) { return a + Math.random() * (b - a) }
@@ -634,7 +681,9 @@ function GameCanvas({ mode, tribeA, tribeB, onHud, onResult }) {
     const camera = new THREE.PerspectiveCamera(62, mount.clientWidth / mount.clientHeight, 0.1, 400)
     const renderer = new THREE.WebGLRenderer({ antialias: true })
     renderer.setSize(mount.clientWidth, mount.clientHeight)
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5))
+    renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.1; renderer.outputColorSpace = THREE.SRGBColorSpace
+    renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap
     mount.appendChild(renderer.domElement)
 
     function onKeyDown(e) {
@@ -653,11 +702,12 @@ function GameCanvas({ mode, tribeA, tribeB, onHud, onResult }) {
     }
     window.addEventListener('resize', onResize)
 
-    const { scene, torchLights, torchFlames } = buildArenaScene()
+    const { scene, torchLights, torchFlames, arenaFx } = buildArenaScene()
 
     const meshById = {}
     state.dragons.forEach(d => {
-      const mesh = makeDragonModel(d.tribe)
+      const mesh = makeRealDragon(d.tribe)
+      mesh.traverse(o => { if (o.isMesh) o.castShadow = true })
       scene.add(mesh)
       meshById[d.id] = mesh
     })
@@ -670,6 +720,7 @@ function GameCanvas({ mode, tribeA, tribeB, onHud, onResult }) {
     })
 
     const clock = new THREE.Clock()
+    let frameN = 0
 
     function tick() {
       raf = requestAnimationFrame(tick)
@@ -710,14 +761,13 @@ function GameCanvas({ mode, tribeA, tribeB, onHud, onResult }) {
         if (!d.alive) return
         mesh.position.set(d.x, d.y, d.z)
         mesh.rotation.y = d.yaw
-        mesh.userData.wingPivots.forEach((pivot, i) => {
-          const flap = Math.sin(t * 9 + i * Math.PI) * 0.5
-          pivot.rotation.z = (i === 0 ? 1 : -1) * (0.25 + flap)
-        })
-        const flashColor = d.hitFlash > 0 ? 0xffffff
-          : d.tribe === 'rainwing' ? rainwingShimmer(mesh.userData.baseColor, t)
-          : mesh.userData.baseColor
-        mesh.userData.bodyMeshes.forEach(m => m.material.color.setHex(flashColor))
+        // bank into turns and tilt when climbing or diving
+        const turn = (d.yaw - (mesh.userData.lastYaw ?? d.yaw)) / Math.max(dt, 0.001), climb = (d.y - (mesh.userData.lastY ?? d.y)) / Math.max(dt, 0.001)
+        mesh.userData.lastYaw = d.yaw; mesh.userData.lastY = d.y
+        mesh.userData.bank = (mesh.userData.bank || 0) + (Math.max(-0.6, Math.min(0.6, turn * 0.25)) - (mesh.userData.bank || 0)) * 0.1
+        mesh.userData.pitch = (mesh.userData.pitch || 0) + (Math.max(-0.4, Math.min(0.4, climb * 0.04)) - (mesh.userData.pitch || 0)) * 0.1
+        mesh.rotation.set(mesh.userData.pitch, d.yaw, mesh.userData.bank, 'YXZ')
+        mesh.userData.animate(t, d, d.tribe === 'rainwing' ? rainwingShimmer(mesh.userData.baseColor, t) : null)
         mesh.visible = d.camoTimer > 0 ? (Math.sin(t * 20) > 0) : true
       })
 
@@ -730,7 +780,7 @@ function GameCanvas({ mode, tribeA, tribeB, onHud, onResult }) {
         const cpu = state.dragons.find(d => d.id === 'cpu')
         if (cpu && (!meshById.cpu || meshById.cpu.userData.baseColor !== getTribe(cpu.tribe).color)) {
           if (meshById.cpu) scene.remove(meshById.cpu)
-          const mesh = makeDragonModel(cpu.tribe)
+          const mesh = makeRealDragon(cpu.tribe)
           scene.add(mesh)
           meshById.cpu = mesh
         }
@@ -749,7 +799,8 @@ function GameCanvas({ mode, tribeA, tribeB, onHud, onResult }) {
       for (let i = state.projectiles.length; i < projectilePool.length; i++) projectilePool[i].visible = false
 
       torchLights.forEach((light, i) => { light.intensity = 1.1 + Math.sin(t * 9 + i * 1.7) * 0.35 })
-      torchFlames.forEach((flame, i) => { flame.scale.setScalar(1 + Math.sin(t * 12 + i * 2.1) * 0.15) })
+      torchFlames.forEach((flame, i) => { flame.scale.set(1 + Math.sin(t * 12 + i * 2.1) * 0.15, 1 + Math.sin(t * 15 + i) * 0.25, 1 + Math.sin(t * 12 + i * 2.1) * 0.15) })
+      arenaFx.update(t, dt, camera)
 
       // Camera: chase-cam behind p1 in solo/tutorial modes; steep shared
       // top-down-ish framing of both dragons in duel mode (robust to any
@@ -776,6 +827,8 @@ function GameCanvas({ mode, tribeA, tribeB, onHud, onResult }) {
         camera.lookAt(p1.x, p1.y + 0.6, p1.z)
       }
 
+      // the very first build of some materials can come out wrong, so rebuild them all once, a few frames in
+      frameN++; if (frameN === 4) scene.traverse(o => { if (o.material) for (const m of [].concat(o.material)) m.needsUpdate = true })
       renderer.render(scene, camera)
 
       const p1 = state.dragons.find(d => d.id === 'p1')
@@ -866,9 +919,79 @@ function TribeCard({ tribe, selected, onClick }) {
       <span className={styles.tribeIcon}>{tribe.icon}</span>
       <span className={styles.tribeName}>{tribe.name}</span>
       <span className={styles.tribeDesc}>{tribe.desc}</span>
-      <span className={styles.tribeStats}>HP {tribe.maxHp}{tribe.fireResist ? ' · Fire Resist' : ''}</span>
+      <span className={styles.tribeStats}>{tribe.pantala ? '🐝 Pantala · ' : tribe.isles ? '⛓️ Dungeon Isles · ' : ''}HP {tribe.maxHp}{tribe.fireResist ? ' · Fire Resist' : ''}</span>
     </button>
   )
+}
+
+// ── the Dragon Lands: fly anywhere, and fly into Scarlet's Arena to fight ──
+const EXPLORE_KEY = () => pkey('wof-explore-v1')
+function ExploreView({ tribe, startAt, onArena }) {
+  const mount = useRef(null), mapRef = useRef(null), game = useRef(null)
+  const [h, setH] = useState(null)
+  const [toast, setToast] = useState(null)
+  const [banner, setBanner] = useState(null)
+  const [dialog, setDialog] = useState(null)
+  const baseMap = useRef(null)
+  useEffect(() => {
+    if (!baseMap.current) { const bc = document.createElement('canvas'); paintMap(bc); baseMap.current = bc }
+    let save = {}; try { save = JSON.parse(localStorage.getItem(EXPLORE_KEY()) || '{}') } catch { /* new */ }
+    let lastRegion = null, tt = null
+    const say = (txt) => { setToast(txt); clearTimeout(tt); tt = setTimeout(() => setToast(null), 3800) }
+    const show = (txt) => { setBanner(txt); setTimeout(() => setBanner(b => (b === txt ? null : b)), 3000) }
+    const g = createExplore(mount.current, tribe, (e) => {
+      if (e.type === 'hud') { setH(e); const nm = `${e.region.e} ${e.region.name}`; if (nm !== lastRegion) { lastRegion = nm; show(nm) } }
+      else if (e.type === 'save') { try { localStorage.setItem(EXPLORE_KEY(), JSON.stringify(save)) } catch { /* full */ } }
+      else if (e.type === 'toast') say(e.text)
+      else if (e.type === 'treasure') { say(`💎 Treasure found! (${e.n}/40)`); if (e.n === 40) earn('wof-all-treasure', 50) }
+      else if (e.type === 'landmark') { say(`${e.L.e} You discovered ${e.L.name}! (${e.n}/${e.of})`); earn(`wof-landmark-${e.L.id}`, 10) }
+      else if (e.type === 'dialog') setDialog(e)
+      else if (e.type === 'quest') say(`📜 New quest! Look for the ${QUESTS[e.id].item} with glowing icons.`)
+      else if (e.type === 'questDone') { setDialog({ who: '👑 Quest complete!', text: `"${e.text}" You earned 25 GameHub coins!` }); earn(`wof-quest-${e.id}`, 25) }
+      else if (e.type === 'pantala') { show('🐝 You reached PANTALA!'); say('🐝 You flew across the whole ocean to the lost continent of Pantala!'); earn('wof-pantala', 20) }
+      else if (e.type === 'race') earn('wof-race', 10)
+      else if (e.type === 'targets') earn('wof-targets', 10)
+      else if (e.type === 'enter') setDialog(null)
+      else if (e.type === 'arena') onArena(e.at)
+    }, save, startAt)
+    game.current = g
+    if (import.meta.env.DEV) window.__wof = g
+    return () => { clearTimeout(tt); g.dispose() }
+  }, [tribe])
+  useEffect(() => {
+    const c = mapRef.current; if (!c || !h || !baseMap.current) return
+    const x = c.getContext('2d'), S = c.width, M = h.map, span = 600, sc = S / span
+    x.clearRect(0, 0, S, S); x.save(); x.beginPath(); x.arc(S / 2, S / 2, S / 2, 0, 7); x.clip()
+    x.fillStyle = '#14385a'; x.fillRect(0, 0, S, S)
+    const px = (M.x - BOUNDS.minX) / MAP_SCALE, pz = (M.z - BOUNDS.minZ) / MAP_SCALE, half = span / 2 / MAP_SCALE
+    x.drawImage(baseMap.current, px - half, pz - half, half * 2, half * 2, 0, 0, S, S)
+    const to = (wx, wz) => [S / 2 + (wx - M.x) * sc, S / 2 + (wz - M.z) * sc]
+    x.font = '13px serif'; x.textAlign = 'center'; x.textBaseline = 'middle'
+    for (const [mx, mz, e, seen] of M.marks) { const [a, b] = to(mx, mz); x.globalAlpha = seen ? 1 : 0.5; x.fillText(e, a, b) }
+    x.globalAlpha = 1; for (const [ox, oz] of M.others) { const [a, b] = to(ox, oz); x.fillStyle = '#ffd27a'; x.beginPath(); x.arc(a, b, 2, 0, 7); x.fill() }
+    { const [a, b] = to(...M.race); x.fillText('🏁', a, b) } { const [a, b] = to(...M.targets); x.fillText('🎯', a, b) }
+    x.restore()
+    x.save(); x.translate(S / 2, S / 2); x.rotate(-M.yaw); x.fillStyle = '#fff'; x.beginPath(); x.moveTo(0, -7); x.lineTo(5, 5); x.lineTo(-5, 5); x.fill(); x.restore()
+  }, [h])
+  return <>
+    <div ref={mount} className={styles.canvasWrap} />
+    {h && <div className={styles.exploreHud}>
+      <b>{h.region.e} {h.region.name}</b>
+      <span>💎 {h.treasures}/40 treasures · 🗺️ {h.landmarks}/{h.landmarksOf} places{h.inside ? '' : ` · ⬆️ ${h.alt} m`}</span>
+      {h.quests.length > 0 && <div className={styles.questList}>{h.quests.map(q => <span key={q.id} className={q.done ? styles.questDone : ''}>{q.done ? '✅' : q.ready ? '👑' : '📜'} {q.item} {q.done ? 'Done!' : q.ready ? 'Tell the queen!' : `${q.got}/${q.n}`}</span>)}</div>}
+      {h.race && <span className={styles.timer}>{h.race}</span>}
+      {h.practice && <span className={styles.timer}>{h.practice}</span>}
+    </div>}
+    <canvas ref={mapRef} width={180} height={180} className={styles.exploreMap} style={{ display: h?.inside ? 'none' : 'block' }} />
+    {banner && <div className={styles.exploreBanner}>{banner}</div>}
+    {toast && <div className={styles.exploreToast}>{toast}</div>}
+    {h?.prompt && !dialog && <div className={styles.explorePrompt}>{h.prompt}</div>}
+    {dialog && <div className={styles.dialog}>
+      <b>{dialog.who}</b><p>{dialog.text}</p>
+      <div>{dialog.offer && <button className={styles.bigBtn} onClick={() => { game.current.accept(dialog.id); setDialog(null) }}>📜 I'll do it!</button>}<button className={styles.secondaryBtn} onClick={() => setDialog(null)}>{dialog.offer ? 'Maybe later' : 'OK'}</button></div>
+    </div>}
+    <div className={styles.exploreKeys}>W fly · A/D turn · Space up · Shift down · Q boost · G breath · E enter / talk · 🏁 race in the mountains · 🎯 targets on the plains · fly west across the ocean to Pantala</div>
+  </>
 }
 
 export default function WingsOfFire() {
@@ -879,6 +1002,7 @@ export default function WingsOfFire() {
   const [pickingSlot, setPickingSlot] = useState(1)
   const [hud, setHud] = useState(null)
   const [result, setResult] = useState(null)
+  const [returnAt, setReturnAt] = useState(null) // where you were in the Dragon Lands before the arena
 
   function chooseMode(m) {
     setMode(m)
@@ -893,22 +1017,26 @@ export default function WingsOfFire() {
   }
 
   function chooseTribe(key) {
+    if (mode === 'explore') { setPick1(key); setReturnAt(null); setScreen('explore'); return }
     if (mode === 'solo' || mode === 'tutorial') { setPick1(key); setScreen('playing'); return }
     if (pickingSlot === 1) { setPick1(key); setPickingSlot(2) }
     else { setPick2(key); setScreen('playing') }
   }
 
   function handleResult(r) {
+    if (returnAt && r === 'victory') { try { const sv = JSON.parse(localStorage.getItem(EXPLORE_KEY()) || '{}'); sv.arenaWin = true; localStorage.setItem(EXPLORE_KEY(), JSON.stringify(sv)) } catch { /* ignore */ } }
     setResult(r)
     setScreen('result')
   }
 
   function playAgain() { setScreen('tribeSelect'); setPick1(null); setPick2(null); setPickingSlot(1) }
   function backToModes() { setScreen('modeSelect'); setMode(null) }
+  function enterArena(at) { setReturnAt(at); setMode('solo'); setScreen('playing') }
+  function backToLands() { setMode('explore'); setScreen('explore') }
   function finishTutorial() { setScreen('modeSelect'); setMode(null) }
 
   const tribeSelectTitle = mode === 'tutorial' ? 'Choose a Practice Dragon'
-    : mode === 'solo' ? 'Choose Your Dragon'
+    : mode === 'solo' || mode === 'explore' ? 'Choose Your Dragon'
     : `Player ${pickingSlot}: Choose Your Dragon`
 
   return (
@@ -917,14 +1045,17 @@ export default function WingsOfFire() {
         <div className={styles.overlayScreen}>
           <h1 className={styles.title}>🐉 Wings of Fire<span className={styles.subtitle}>Talon Clash</span></h1>
           <p className={styles.blurb}>
-            Pick a dragon tribe and take to the sky over Scarlet's Arena — a fire-lit gladiator
+            Fly anywhere in the Dragon Lands: the snowy Ice Kingdom, the mountains of the Sky Kingdom, the
+            desert, the marshes, the rainforest and the sea. Find treasures, discover places, and fly into
+            Scarlet's Arena on its mountain top to fight. Or jump straight into battle: pick a dragon tribe and take to the sky over Scarlet's Arena — a fire-lit gladiator
             colosseum ringed with a glowing lava moat. Every tribe has a basic claw attack plus one
             signature move — SkyWing's fireball, IceWing's slowing frost, SandWing's fast venom barb,
             SeaWing's knockback tidal blast, MudWing's bone-crushing charge, or RainWing's venom spit
             and camouflage. Fight solo against a gauntlet of rival tribes, or duel a friend on one keyboard.
           </p>
           <PackLine game="wings-of-fire" className={styles.packs} />
-          <button className={styles.bigBtn} onClick={() => setScreen('modeSelect')}>▶ Take Flight</button>
+          <button className={styles.bigBtn} onClick={() => chooseMode('explore')}>🌍 Explore the Dragon Lands</button>
+          <button className={styles.secondaryBtn} onClick={() => setScreen('modeSelect')}>⚔️ Battle Modes</button>
           <button className={styles.secondaryBtn} onClick={startTutorial}>🎓 How to Fly (Tutorial)</button>
           <Link to="/" className={styles.backLink}>← Back to GameHub</Link>
         </div>
@@ -962,8 +1093,16 @@ export default function WingsOfFire() {
         </div>
       )}
 
+      {screen === 'explore' && pick1 && (
+        <>
+          <ExploreView tribe={pick1} startAt={returnAt} onArena={enterArena} />
+          <button className={styles.backLinkFloating} onClick={() => setScreen('intro')}>← Menu</button>
+        </>
+      )}
+
       {screen === 'playing' && (
         <>
+          {returnAt && <button className={styles.leaveArena} onClick={backToLands}>🌍 Leave the arena</button>}
           <GameCanvas mode={mode} tribeA={pick1} tribeB={pick2} onHud={setHud} onResult={handleResult} />
           {mode === 'tutorial' ? <TutorialHud hud={hud} onDone={finishTutorial} /> : <Hud hud={hud} />}
           <Link to="/" className={styles.backLinkFloating}>← GameHub</Link>
@@ -992,7 +1131,8 @@ export default function WingsOfFire() {
               </p>
             </>
           )}
-          <button className={styles.bigBtn} onClick={playAgain}>↻ Play Again</button>
+          {returnAt && <button className={styles.bigBtn} onClick={backToLands}>🌍 Back to the Dragon Lands</button>}
+          <button className={returnAt ? styles.secondaryBtn : styles.bigBtn} onClick={returnAt ? () => { setMode('solo'); setScreen('playing') } : playAgain}>↻ {returnAt ? 'Fight again' : 'Play Again'}</button>
           <button className={styles.backLink} onClick={backToModes}>← Change Mode</button>
         </div>
       )}

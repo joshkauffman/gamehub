@@ -217,3 +217,22 @@
 
 /* New Tribes pack */
 .packs { display: flex; gap: 12px; justify-content: center; font-weight: 700; color: #ffe45c; margin: 4px 0 8px; }
+
+.exploreHud { position: fixed; left: 16px; top: 56px; display: flex; flex-direction: column; gap: 4px; background: rgba(20, 16, 30, 0.6); color: #fff6e0; border-radius: 12px; padding: 10px 14px; font-weight: 700; z-index: 5; }
+.exploreHud b { font-size: 18px; }
+.exploreHud span { font-size: 13px; opacity: 0.9; }
+.exploreMap { position: fixed; right: 16px; top: 16px; border-radius: 50%; border: 2px solid rgba(255, 210, 122, 0.6); z-index: 5; }
+.exploreBanner { position: fixed; left: 50%; top: 22%; transform: translateX(-50%); font-size: 40px; font-weight: 800; color: #fff6e0; text-shadow: 0 3px 14px rgba(0, 0, 0, 0.6); pointer-events: none; z-index: 5; }
+.exploreToast { position: fixed; left: 50%; top: 34%; transform: translateX(-50%); background: rgba(20, 16, 30, 0.75); color: #ffe08a; padding: 8px 18px; border-radius: 999px; font-weight: 700; z-index: 5; }
+.explorePrompt { position: fixed; left: 50%; bottom: 70px; transform: translateX(-50%); background: rgba(120, 30, 20, 0.85); color: #fff; padding: 10px 20px; border-radius: 12px; font-weight: 700; font-size: 17px; z-index: 5; }
+.exploreKeys { position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); color: #fff6e0; background: rgba(20, 16, 30, 0.5); padding: 6px 14px; border-radius: 999px; font-size: 12px; z-index: 5; }
+.leaveArena { position: fixed; right: 16px; bottom: 16px; z-index: 6; padding: 10px 18px; border-radius: 999px; border: 2px solid #ffd27a; background: rgba(20, 16, 30, 0.7); color: #fff6e0; font-weight: 700; cursor: pointer; }
+
+.questList { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+.questList span { background: rgba(255, 255, 255, 0.1); border-radius: 8px; padding: 2px 8px; font-size: 12px; }
+.questDone { opacity: 0.55; }
+.timer { color: #ffd27a; font-size: 16px !important; }
+.dialog { position: fixed; left: 50%; bottom: 80px; transform: translateX(-50%); width: min(560px, 90vw); background: rgba(30, 20, 40, 0.92); border: 2px solid #ffd27a; border-radius: 16px; padding: 16px 20px; color: #fff6e0; z-index: 8; display: flex; flex-direction: column; gap: 8px; text-align: center; }
+.dialog b { font-size: 18px; color: #ffd27a; }
+.dialog p { margin: 0; line-height: 1.5; }
+.dialog div { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }

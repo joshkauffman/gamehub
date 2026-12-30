@@ -274,7 +274,7 @@ export const CATEGORIES = [
       {
         id: 'wings-of-fire',
         title: 'Wings of Fire: Talon Clash',
-        description: 'Pick a dragon tribe — SkyWing, IceWing, SandWing, SeaWing, MudWing, or RainWing — and fight with claws and a signature breath attack in a free 3D sky arena. Solo vs CPU waves or 2-player duel.',
+        description: 'Pick a dragon tribe and fly anywhere in 3D: Pyrrhia, laid out like the map from the books (the Ice Kingdom, the Sky Kingdom mountains, the Kingdom of Sand, the Mud Kingdom, the Rainforest and the Sea Kingdom), then fly across the ocean to Pantala and its giant hives, or south over the stormy sea to the Dungeon Isles, a prison of rocky islands with a kraken in the water. Play as any of 13 tribes, including the HiveWings, SilkWings and LeafWings from Pantala and the WildWings and SharpWings from the isles. Fly into each kingdom\'s palace to meet the queen and do her quest, race through rings in the mountains, pop targets with your breath, find 40 treasures, and fight in Scarlet\'s Arena. Or jump into solo CPU waves or a 2-player duel.',
         emoji: '🐉',
         path: '/wings-of-fire',
       },

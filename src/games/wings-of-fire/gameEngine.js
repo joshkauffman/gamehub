@@ -5,7 +5,7 @@
 // axis added for flight (no gravity — dragons hover). Breath attacks fire
 // flat along the shooter's horizontal facing at its current altitude, so
 // matching altitude with your target is itself a real tactic.
-import { MAP_HALF, ARENA_MIN_Y, ARENA_MAX_Y, TRIBES, getTribe, WAVES, HEAL_BETWEEN_WAVES } from './constants.js'
+import { MAP_HALF, ARENA_MIN_Y, ARENA_MAX_Y, TRIBES, getTribe, WAVES, HEAL_BETWEEN_WAVES, MIXED } from './constants.js'
 
 const TURN_SPEED = 2.3
 const BASE_SPEED = 11
@@ -173,7 +173,7 @@ function stepDragon(state, dragon, input, dt) {
 
   if (input.breath && dragon.breathCooldown <= 0 && dragon.alive) {
     if (tribe.breath) {
-      const b = tribe.breath
+      const b0 = tribe.breath, b = b0.mixed ? { ...b0, ...MIXED[Math.floor(Math.random() * MIXED.length)] } : b0
       const n = b.spread || 1
       for (let i = 0; i < n; i++) {
         // spread shots fan out sideways (CrystalWing's three shards)
