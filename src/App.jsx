@@ -19,6 +19,7 @@ import RuinYourLife from './games/ruin-your-life/RuinYourLife.jsx'
 import GamehubTycoon from './games/gamehub-tycoon/GamehubTycoon.jsx'
 import BoardGames from './games/board-games/BoardGames.jsx'
 import CavesToCosmos from './games/caves-to-cosmos/CavesToCosmos.jsx'
+import ZombieSurvival from './games/zombie-survival/ZombieSurvival.jsx'
 import NitroBall from './games/nitro-ball/NitroBall.jsx'
 import BoltBuddies from './games/bolt-buddies/BoltBuddies.jsx'
 import HollowishNight from './games/hollowish-night/HollowishNight.jsx'
@@ -239,6 +240,7 @@ export default function App() {
         <Route path="/gamehub-tycoon" element={<GamehubTycoon />} />
         <Route path="/board-games" element={<BoardGames />} />
         <Route path="/caves-to-cosmos" element={<CavesToCosmos />} />
+        <Route path="/zombie-survival" element={<ZombieSurvival />} />
         <Route path="/nitro-ball" element={<NitroBall />} />
         <Route path="/planet-pet" element={<Navigate to="/my-pocket-planet" replace />} />
         <Route path="/bolt-buddies" element={<BoltBuddies />} />
