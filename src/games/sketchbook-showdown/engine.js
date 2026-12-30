@@ -91,6 +91,14 @@ export function createFight(canvas, opts) {
     if (S.id === 'bounce') shots.push({ ...base, vx: dx * 520, vy: dy * 520 - 180, r: 11, grav: 1400, bounce: true, life: 2 })
     if (S.id === 'homing') shots.push({ ...base, vx: dx * 600, vy: dy * 600, r: 7, homing: true, life: 2.2 })
     if (S.id === 'wave') shots.push({ ...base, vx: dx * 420, vy: dy * 420, r: 26, pierce: true, life: 1.8 })
+    if (S.id === 'laser') shots.push({ ...base, vx: dx * 1500, vy: dy * 1500, r: 6, pierce: true, life: 0.8 })
+    if (S.id === 'blast') for (const a of [-0.36, -0.18, 0, 0.18, 0.36]) { const c = Math.cos(a), s = Math.sin(a); shots.push({ ...base, vx: (dx * c - dy * s) * 900, vy: (dx * s + dy * c) * 900, r: 7, life: 0.42 }) }
+    if (S.id === 'boomerang') shots.push({ ...base, vx: dx * 900, vy: dy * 900, ux: dx, uy: dy, boom: true, r: 13, pierce: true, life: 1.4 })
+    if (S.id === 'zigzag') shots.push({ ...base, vx: dx * 820, vy: dy * 820, cx: ox, cy: oy, wig: 1, amp: 16, sharp: true, r: 8, life: 1.2 })
+    if (S.id === 'twirl') for (const w of [1, -1]) shots.push({ ...base, vx: dx * 760, vy: dy * 760, cx: ox, cy: oy, wig: w, amp: 20, r: 6, life: 1.3 })
+    if (S.id === 'bubble') shots.push({ ...base, vx: dx * 460, vy: dy * 460 - 20, float: true, r: 16, life: 2.6 })
+    if (S.id === 'splitter') shots.push({ ...base, vx: dx * 700, vy: dy * 700, split: true, r: 12, life: 1.4 })
+    if (S.id === 'rocket') shots.push({ ...base, vx: dx * 200, vy: dy * 200, accel: true, r: 12, life: 1.8 })
   }
   function superShot(p) {
     if (p.card >= 5) { p.card = 0; p.supers++; megaSuper(p) }
@@ -165,7 +173,7 @@ export function createFight(canvas, opts) {
         p.x = Math.max(40, Math.min(W - 60, p.x)); p.y = Math.max(70, Math.min(FLOOR + 10, p.y))
         p.aim = [1, 0]; p.run = 0
         const J2 = held(p, 'jump'); if (J2 && !p.jumpHeld && live) tryBop(p); p.jumpHeld = J2
-        if (held(p, 'shoot') && p.cool <= 0 && live) { p.cool = p.small ? 0.12 : 0.085; shots.push({ x: p.x + 30, y: p.y - 30, vx: 980, vy: 0, r: p.small ? 5 : 7, dmg: p.small ? 2.2 : 4, life: 1.2, owner: p.k, kind: 'spark', t: 0 }) }
+        if (held(p, 'shoot') && p.cool <= 0 && live) { const n0 = shots.length; fire(p); for (let k = n0; k < shots.length; k++) { shots[k].y = p.y - 30 + (shots[k].y - (p.y - 46)); if (p.small) shots[k].dmg *= 0.6 } if (p.small) p.cool *= 1.3 }
         if (held(p, 'super') && !p.superHeld && live) { if (p.card >= 5) { p.card = 0; p.supers++; megaSuper(p) } else if (p.card >= 1) { p.card -= 1; p.supers++; shots.push({ x: p.x + 20, y: p.y - 20, vx: 380, vy: 60, grav: 900, r: 24, dmg: 28, life: 1.6, owner: p.k, kind: 'ex', pierce: true, t: 0 }); opts.sound?.('boom') } }
         p.superHeld = held(p, 'super')
         continue
@@ -227,8 +235,17 @@ export function createFight(canvas, opts) {
     for (let i = shots.length - 1; i >= 0; i--) {
       const s = shots[i]; s.t += dt; s.life -= dt
       if (s.homing) { const tg = B ? (bossHits()[0]) : nearestEnemy(s); if (tg) { const dx = tg[0] - s.x, dy = tg[1] - s.y, d = Math.hypot(dx, dy) || 1; s.vx += dx / d * 2600 * dt; s.vy += dy / d * 2600 * dt; const v = Math.hypot(s.vx, s.vy); s.vx = s.vx / v * 640; s.vy = s.vy / v * 640 } }
+      if (s.accel) { const v = Math.hypot(s.vx, s.vy) || 1, k = Math.min(1500, v * (1 + 3.5 * dt)) / v; s.vx *= k; s.vy *= k; if (Math.random() < 0.5) puffs.push({ x: s.x - s.vx * 0.02, y: s.y - s.vy * 0.02, life: 0.25, r: 7 }) }
+      if (s.float) { s.vy -= 55 * dt; s.vx *= 1 - 0.25 * dt }
+      if (s.boom && s.t > 0.3) { s.vx -= s.ux * 2600 * dt; s.vy -= s.uy * 2600 * dt }
       if (s.grav) s.vy += s.grav * dt
-      s.x += s.vx * dt; s.y += s.vy * dt
+      if (s.wig) { // zigzag and twirl: wiggle around a line that flies straight
+        s.cx += s.vx * dt; s.cy += s.vy * dt
+        const v = Math.hypot(s.vx, s.vy) || 1, px = -s.vy / v, py = s.vx / v
+        const w = Math.sin(s.t * (s.sharp ? 30 : 16)), off = (s.sharp ? Math.sign(w) * Math.min(1, Math.abs(w) * 3) : w) * s.amp * s.wig
+        s.x = s.cx + px * off; s.y = s.cy + py * off
+      } else { s.x += s.vx * dt; s.y += s.vy * dt }
+      if (s.split && s.t > 0.3) { s.life = 0; for (const a of [-0.3, 0, 0.3]) { const c = Math.cos(a), sn = Math.sin(a); shots.push({ x: s.x, y: s.y, vx: (s.vx * c - s.vy * sn), vy: (s.vx * sn + s.vy * c), r: 7, dmg: 3, life: 0.9, owner: s.owner, kind: 'pea', t: 0 }) } }
       if (s.bounce && s.y > FLOOR - s.r && s.vy > 0 && !pitAt(s.x)) { s.y = FLOOR - s.r; s.vy = -s.vy * 0.75 }
       let gone = s.life <= 0 || s.y > H + 50 || (!level && (s.x < -40 || s.x > W + 40))
       if (B && !gone && live) for (const [hx, hy, hr] of bossHits()) if (Math.hypot(s.x - hx, s.y - hy) < hr + s.r) { B.hp -= s.dmg * (freeze > 0 ? 2 : 1); B.flash = 0.06; if (Math.random() < 0.5) spark(s.x, s.y, '#ffe03a', 260, 3); for (const p of players) if (p.k === s.owner) p.card = Math.min(5, p.card + s.dmg * 0.0035); puffs.push({ x: s.x, y: s.y, life: 0.2, r: 8 }); if (!s.pierce) gone = true; else s.dmg *= 0.6; break }
@@ -387,6 +404,15 @@ export function createFight(canvas, opts) {
     else if (s.kind === 'bounce') blob(g, s.x, s.y, 11, 11, '#5ad86a', { seed: 502, line: 2.5 })
     else if (s.kind === 'homing') { const pts = []; for (let k = 0; k < 10; k++) { const a = k / 10 * Math.PI * 2 + s.t * 8, r = k % 2 ? 4 : 9; pts.push([Math.cos(a) * r, Math.sin(a) * r]) } poly(g, s.x, s.y, pts, '#ffd23a', { seed: 503, line: 2, wash: false }) }
     else if (s.kind === 'wave') blob(g, s.x, s.y, 26, 18, '#5a6ad8', { seed: 504, line: 3 })
+    else if (s.kind === 'laser') { const v = Math.hypot(s.vx, s.vy) || 1; ink(g, [[s.x - s.vx / v * 34, s.y - s.vy / v * 34], [s.x, s.y]], 9, '#2a2230'); ink(g, [[s.x - s.vx / v * 32, s.y - s.vy / v * 32], [s.x, s.y]], 5, '#c8ff3a') }
+    else if (s.kind === 'blast') blob(g, s.x, s.y, 7, 5, ['#e8504a', '#5ab8ff', '#ffd23a', '#7ae05a'][Math.floor(s.x) % 4], { seed: 507, line: 2, rot: Math.atan2(s.vy, s.vx), wash: false })
+    else if (s.kind === 'boomerang') { g.save(); g.translate(s.x, s.y); g.rotate(s.t * 18); poly(g, 0, 0, [[-14, -6], [14, -6], [14, 6], [-14, 6]], '#ff8ab8', { seed: 508, line: 2.5 }); poly(g, 7, 0, [[-7, -6], [7, -6], [7, 6], [-7, 6]], '#5a8aff', { seed: 509, line: 2 }); g.restore() }
+    else if (s.kind === 'zigzag') { ink(g, [[s.x - 10, s.y - 6], [s.x - 2, s.y + 4], [s.x + 4, s.y - 4], [s.x + 12, s.y + 6]], 5, '#2a2230'); ink(g, [[s.x - 10, s.y - 6], [s.x - 2, s.y + 4], [s.x + 4, s.y - 4], [s.x + 12, s.y + 6]], 2.5, '#9ae8ff') }
+    else if (s.kind === 'twirl') { const pts = []; for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2 + s.t * 10, r = k % 2 ? 3 : 8; pts.push([Math.cos(a) * r, Math.sin(a) * r]) } poly(g, s.x, s.y, pts, s.wig > 0 ? '#ff8ae8' : '#9a8aff', { seed: 510, line: 2, wash: false }) }
+    else if (s.kind === 'bubble') { g.save(); g.globalAlpha = 0.85; blob(g, s.x, s.y, 16, 16, 'rgba(200,235,255,0.55)', { seed: 511, line: 2.5 }); g.restore(); dot(g, s.x - 5, s.y - 6, 3.5, '#ffffff') }
+    else if (s.kind === 'splitter') blob(g, s.x, s.y, 12, 12, '#6ac83a', { seed: 512, line: 2.5 })
+    else if (s.kind === 'pea') blob(g, s.x, s.y, 7, 7, '#8ae05a', { seed: 513, line: 2 })
+    else if (s.kind === 'rocket') { g.save(); g.translate(s.x, s.y); g.rotate(Math.atan2(s.vy, s.vx)); poly(g, 0, 0, [[-16, -6], [10, -6], [20, 0], [10, 6], [-16, 6]], '#e8504a', { seed: 514, line: 2.5 }); blob(g, -22, 0, 8 + Math.random() * 4, 5, '#ffb02a', { seed: 515, line: 1.5 }); g.restore() }
     else blob(g, s.x, s.y, 24, 18, '#ff6ab0', { seed: 505, line: 3 })
   }
   step()

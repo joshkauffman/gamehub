@@ -27,6 +27,14 @@ export const SHOTS = [
   { id: 'bounce', name: 'Bouncy Ball', price: 4, rate: 0.32, dmg: 7.5, desc: 'Heavy balls that bounce along the floor.' },
   { id: 'homing', name: 'Seeker Stars', price: 5, rate: 0.13, dmg: 2.4, desc: 'Weak, but the stars chase the boss for you.' },
   { id: 'wave', name: 'Ink Wave', price: 6, rate: 0.42, dmg: 9, desc: 'A big slow wave of ink that goes through things.' },
+  { id: 'laser', name: 'Highlighter Laser', price: 5, rate: 0.14, dmg: 3.2, desc: 'A super fast laser that goes right through things.' },
+  { id: 'blast', name: 'Crayon Blast', price: 5, rate: 0.45, dmg: 3.4, desc: 'Five crayon bits at once. Very short, very strong up close.' },
+  { id: 'boomerang', name: 'Eraser Boomerang', price: 6, rate: 0.42, dmg: 7, desc: 'Flies out and comes back, hitting on the way there AND back.' },
+  { id: 'zigzag', name: 'Zig Zap', price: 6, rate: 0.16, dmg: 3.4, desc: 'Zigzag lightning that is hard to miss.' },
+  { id: 'twirl', name: 'Twirly Glitter', price: 7, rate: 0.13, dmg: 2.3, desc: 'Two glitter shots that spin around each other.' },
+  { id: 'bubble', name: 'Bubble Wand', price: 7, rate: 0.26, dmg: 5, desc: 'Big floaty bubbles that slowly drift up. Great for bosses up high.' },
+  { id: 'splitter', name: 'Split Pea', price: 8, rate: 0.3, dmg: 5, desc: 'One big pea that pops into three little ones.' },
+  { id: 'rocket', name: 'Rocket Pen', price: 9, rate: 0.55, dmg: 12, desc: 'Starts slow, then ZOOMS. Hits super hard.' },
   { id: 'golden', name: 'Golden Pencil', price: 0, rate: 0.08, dmg: 5.5, secret: true, desc: 'A secret from the Margin Vault. Fast, strong golden sparks.' },
 ]
 export const CHARMS = [
