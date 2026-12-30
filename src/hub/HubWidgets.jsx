@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import styles from './Hub.module.css'
 import { AVATARS } from './profiles.js'
+import { Avatar, GameArt, Piece } from './Art.jsx'
 import { averageOf } from './social.js'
 import { sfx } from './sound.js'
 
@@ -32,7 +33,7 @@ export function Modal({ title, onClose, children, wide }) {
 export function ProfileChip({ profile, onClick }) {
   return (
     <button className={styles.profileChip} onClick={onClick} title="Switch player">
-      <span className={styles.profileAvatar}>{profile.avatar}</span>
+      <span className={styles.profileAvatar}><Avatar value={profile.avatar} size={30} /></span>
       <span>{profile.name}</span>
       <span className={styles.caret}>▾</span>
     </button>
@@ -56,23 +57,23 @@ export function ProfilePicker({ profiles, extraAvatars = [], onPick, onAdd, onEd
   }
 
   return (
-    <Modal title={mode === 'add' ? 'New player' : editing ? `Edit ${editing.name}` : '👋 Who’s playing?'} onClose={onClose}>
+    <Modal title={mode === 'add' ? 'New player' : editing ? `Edit ${editing.name}` : 'Who’s playing?'} onClose={onClose}>
       {!mode && (
         <>
           <div className={styles.profileGrid}>
             {profiles.list.map(p => (
               <div key={p.id} className={`${styles.profileCard} ${p.id === profiles.active ? styles.profileOn : ''}`}>
                 <button className={styles.profileMain} onClick={() => onPick(p.id)}>
-                  <span className={styles.profileBig}>{p.avatar}</span>
+                  <span className={styles.profileBig}><Avatar value={p.avatar} size={64} /></span>
                   <span className={styles.profileName}>{p.name}</span>
                 </button>
-                <button className={styles.profileEdit} onClick={() => startEdit(p)} aria-label={`Edit ${p.name}`}>✏️</button>
-                {onCard && <button className={styles.profileCardBtn} onClick={() => onCard(p.id)} aria-label={`${p.name}'s player card`}>🪪</button>}
+                <button className={styles.profileEdit} onClick={() => startEdit(p)} aria-label={`Edit ${p.name}`}>Edit</button>
+                {onCard && <button className={styles.profileCardBtn} onClick={() => onCard(p.id)} aria-label={`${p.name}'s player card`}>Card</button>}
               </div>
             ))}
             {profiles.list.length < 8 && (
               <button className={`${styles.profileCard} ${styles.profileAdd}`} onClick={startAdd}>
-                <span className={styles.profileBig}>➕</span>
+                <span className={styles.profileBig}>+</span>
                 <span className={styles.profileName}>Add player</span>
               </button>
             )}
@@ -88,16 +89,16 @@ export function ProfilePicker({ profiles, extraAvatars = [], onPick, onAdd, onEd
           </label>
           <div className={styles.avatarGrid}>
             {[...AVATARS, ...extraAvatars.filter(a => !AVATARS.includes(a))].map(a => (
-              <button type="button" key={a} className={`${styles.avatarBtn} ${a === avatar ? styles.avatarOn : ''}`} onClick={() => setAvatar(a)}>{a}</button>
+              <button type="button" key={a} className={`${styles.avatarBtn} ${a === avatar ? styles.avatarOn : ''}`} onClick={() => setAvatar(a)}><Avatar value={a} size={44} /></button>
             ))}
           </div>
           <div className={styles.row}>
-            <button type="submit" className={styles.primary} disabled={!name.trim()}>{mode === 'add' ? `Add ${avatar} ${name.trim() || '…'}` : 'Save'}</button>
+            <button type="submit" className={styles.primary} disabled={!name.trim()}>{mode === 'add' ? `Add ${name.trim() || '…'}` : 'Save'}</button>
             <button type="button" className={styles.ghost} onClick={() => setMode(null)}>Back</button>
             {editing && profiles.list.length > 1 && (
               confirmDel
                 ? <button type="button" className={styles.danger} onClick={() => { onDelete(mode); setMode(null) }}>Really delete {editing.name}?</button>
-                : <button type="button" className={styles.ghost} onClick={() => setConfirmDel(true)}>🗑️ Delete</button>
+                : <button type="button" className={styles.ghost} onClick={() => setConfirmDel(true)}>Delete</button>
             )}
           </div>
         </form>
@@ -128,16 +129,16 @@ export function SurpriseSpin({ games, onClose, onPlay }) {
     return () => clearTimeout(timer)
   }, [spinKey, games])
   return (
-    <Modal title="🎲 Surprise me!" onClose={onClose}>
+    <Modal title="Surprise me!" onClose={onClose}>
       <div className={styles.slot}>
         <div className={`${styles.slotWindow} ${landed ? styles.slotLanded : ''}`}>
-          <span key={shown.id + landed} className={styles.slotEmoji}>{shown.emoji}</span>
+          <span key={shown.id + landed} className={styles.slotEmoji}><GameArt id={shown.id} title={shown.title} size={96} /></span>
         </div>
         <div className={styles.slotTitle}>{landed ? shown.title : 'Spinning…'}</div>
         {landed && <p className={styles.small}>{shown.description}</p>}
         <div className={styles.row}>
           <button className={styles.primary} disabled={!landed} onClick={() => { onPlay(shown); navigate(shown.path) }}>▶ Play it!</button>
-          <button className={styles.ghost} disabled={!landed} onClick={() => setSpinKey(k => k + 1)}>🔄 Spin again</button>
+          <button className={styles.ghost} disabled={!landed} onClick={() => setSpinKey(k => k + 1)}>Spin again</button>
         </div>
       </div>
     </Modal>
@@ -168,13 +169,13 @@ export function RatingDialog({ game, profile, existing, family, profilesById, on
   const [note, setNote] = useState(existing?.note || '')
   const others = Object.entries(family || {}).filter(([pid]) => pid !== profile.id && profilesById[pid])
   return (
-    <Modal title={afterPlay ? `How was ${game.emoji} ${game.title}?` : `Rate ${game.emoji} ${game.title}`} onClose={onClose}>
+    <Modal title={afterPlay ? `How was ${game.title}?` : `Rate ${game.title}`} onClose={onClose}>
       <div className={styles.rateBox}>
-        <div className={styles.rateWho}>{profile.avatar} {profile.name}’s rating</div>
+        <div className={styles.rateWho}><Avatar value={profile.avatar} size={22} /> {profile.name}’s rating</div>
         <Stars value={stars} onChange={setStars} />
         <input className={styles.noteInput} value={note} maxLength={140} onChange={e => setNote(e.target.value)} placeholder="Say something about it (optional)" />
         <div className={styles.row}>
-          <button className={styles.primary} disabled={!stars} onClick={() => onSave(stars, note)}>Save ⭐</button>
+          <button className={styles.primary} disabled={!stars} onClick={() => onSave(stars, note)}>Save</button>
           {afterPlay ? <button className={styles.ghost} onClick={onSkip}>Not now</button> : <button className={styles.ghost} onClick={onClose}>Cancel</button>}
         </div>
         {others.length > 0 && (
@@ -182,7 +183,7 @@ export function RatingDialog({ game, profile, existing, family, profilesById, on
             <div className={styles.small}>What everyone else thinks:</div>
             {others.map(([pid, r]) => (
               <div key={pid} className={styles.otherRow}>
-                <span>{profilesById[pid].avatar} {profilesById[pid].name}</span>
+                <span><Avatar value={profilesById[pid].avatar} size={20} /> {profilesById[pid].name}</span>
                 <span className={styles.goldStars}>{'★'.repeat(r.stars)}<span className={styles.dimStars}>{'★'.repeat(5 - r.stars)}</span></span>
                 {r.note && <span className={styles.quote}>“{r.note}”</span>}
               </div>
@@ -218,15 +219,15 @@ export function VoteDialog({ games, votesNext, profile, profilesById, onVote, on
   const shown = games.filter(g => g.title.toLowerCase().includes(q.trim().toLowerCase()))
     .sort((a, b) => (counts[b.id]?.length || 0) - (counts[a.id]?.length || 0))
   return (
-    <Modal title="🗳️ Vote for next week’s game" onClose={onClose} wide>
-      <p className={styles.small}>Each player gets one vote. The game with the most votes becomes next week’s Game of the Week. (No votes = a random pick.) Voting as <b>{profile.avatar} {profile.name}</b>.</p>
+    <Modal title="Vote for next week’s game" onClose={onClose} wide>
+      <p className={styles.small}>Each player gets one vote. The game with the most votes becomes next week’s Game of the Week. (No votes = a random pick.) Voting as <b>{profile.name}</b>.</p>
       <input className={styles.noteInput} value={q} onChange={e => setQ(e.target.value)} placeholder="Find a game…" />
       <div className={styles.voteGrid}>
         {shown.map(g => (
           <button key={g.id} className={`${styles.voteCard} ${mine === g.id ? styles.voteMine : ''}`} onClick={() => { sfx('click'); onVote(mine === g.id ? null : g.id) }}>
-            <span className={styles.voteEmoji}>{g.emoji}</span>
+            <span className={styles.voteEmoji}><GameArt id={g.id} title={g.title} size={44} /></span>
             <span className={styles.voteTitle}>{g.title}</span>
-            {counts[g.id] && <span className={styles.voters}>{counts[g.id].map(pid => profilesById[pid]?.avatar || '🙂').join('')}</span>}
+            {counts[g.id] && <span className={styles.voters}>{counts[g.id].map(pid => <Avatar key={pid} value={profilesById[pid]?.avatar} size={18} />)}</span>}
           </button>
         ))}
       </div>
@@ -240,19 +241,19 @@ export function DailyCard({ today, progress, streak, hint, gameLink, celebrate }
   const done = today.done
   return (
     <div className={`${styles.daily} ${done ? styles.dailyDone : ''} ${celebrate ? styles.dailyPop : ''}`}>
-      <span className={styles.dailyIcon}>{done ? '✅' : '🧩'}</span>
+      <span className={styles.dailyIcon}>{done ? <Piece e="star" size={34} /> : <GameArt id={today.game} title={today.text} size={40} />}</span>
       <span className={styles.dailyBody}>
         <span className={styles.dailyLabel}>Today’s challenge</span>
         <span className={styles.dailyText}>{today.ch.text}</span>
-        {hint && !done && <span className={styles.dailyHint}>💡 Hint: {hint}</span>}
+        {hint && !done && <span className={styles.dailyHint}>Hint: {hint}</span>}
         {!done && progress.need > 1 && (
           <span className={styles.bar}><span style={{ width: `${pct}%` }} /><em>{today.ch.type === 'time' ? `${Math.floor(progress.have / 60)}/${progress.need / 60} min` : `${progress.have}/${progress.need}`}</em></span>
         )}
         {done && <span className={styles.dailyHint}>Done! Come back tomorrow for a new one.</span>}
       </span>
       <span className={styles.dailyStats}>
-        <span>🔥 {streak.current} day{streak.current === 1 ? '' : 's'}</span>
-        <span>⭐ {streak.total} done</span>
+        <span>{streak.current} day{streak.current === 1 ? '' : 's'}</span>
+        <span>{streak.total} done</span>
         {gameLink && !done && <Link to={gameLink.path} className={styles.dailyGo}>Go →</Link>}
       </span>
     </div>

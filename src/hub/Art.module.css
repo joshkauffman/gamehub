@@ -1,0 +1,73 @@
+.art { display: inline-block; object-fit: cover; border-radius: 22%; vertical-align: middle; flex-shrink: 0; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35); background: #222; }
+.round { border-radius: 50% !important; }
+.token { display: inline-flex; align-items: center; justify-content: center; border-radius: 22%; color: #fff; font-weight: 800; letter-spacing: 0.02em; vertical-align: middle; flex-shrink: 0; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.4); box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35); font-family: system-ui, sans-serif; line-height: 1; }
+.lock { display: inline-block; position: relative; vertical-align: middle; }
+.lock::before { content: ''; position: absolute; left: 18%; right: 18%; top: 4%; height: 50%; border: 0.16em solid #c8c8d0; border-bottom: none; border-radius: 50% 50% 0 0; font-size: inherit; box-sizing: border-box; }
+.lock::after { content: ''; position: absolute; left: 6%; right: 6%; bottom: 2%; height: 52%; background: linear-gradient(#ffd23a, #d8a020); border-radius: 18%; }
+.coin { display: inline-block; vertical-align: middle; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #fff4b0, #ffd23a 45%, #c8901a); box-shadow: inset 0 0 0 2px #b8801a; }
+.star { display: inline-block; vertical-align: middle; background: linear-gradient(#fff4a0, #ffc83a); clip-path: polygon(50% 0, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%); }
+.medal { display: inline-block; vertical-align: middle; border-radius: 50%; box-shadow: inset 0 0 0 2px rgba(0, 0, 0, 0.18), 0 1px 3px rgba(0, 0, 0, 0.4); }
+.fill { width: 100% !important; height: 100% !important; border-radius: 0 !important; box-shadow: none !important; }
+.piece { display: inline-block; position: relative; vertical-align: middle; }
+.p_basket { background: repeating-linear-gradient(90deg, #b8782a 0 5px, #8a5418 5px 7px); clip-path: polygon(0 25%, 100% 25%, 85% 100%, 15% 100%); border-radius: 4px; }
+.p_bomb { background: radial-gradient(circle at 35% 35%, #6a6a72, #18181c 60%); border-radius: 50%; transform: scale(0.85); }
+.p_bomb::after { content: ''; position: absolute; right: 8%; top: -6%; width: 22%; height: 22%; background: radial-gradient(circle, #fff6a0, #ff8a1a 50%, transparent 70%); border-radius: 50%; }
+.p_star { background: linear-gradient(#fff4a0, #ffc83a); clip-path: polygon(50% 0, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%); }
+.p_planet { background: radial-gradient(circle at 35% 35%, #ffd8a0, #d87a3a 70%); border-radius: 50%; transform: scale(0.7); box-shadow: 0 0 0 0.18em rgba(255, 230, 180, 0.7); }
+.p_rock { background: radial-gradient(circle at 35% 30%, #a89888, #5a4a40 70%); border-radius: 46% 54% 40% 60% / 50% 40% 60% 50%; transform: scale(0.85); }
+.p_ufo { background: radial-gradient(ellipse at 50% 70%, #c8d0e0, #6a7a90 60%, transparent 62%), radial-gradient(circle at 50% 38%, #8af0ff 22%, transparent 24%); }
+.p_rocket { background: linear-gradient(90deg, #d8d8e8, #ffffff 50%, #b8b8c8); clip-path: polygon(50% 0, 68% 30%, 68% 72%, 88% 100%, 60% 88%, 40% 88%, 12% 100%, 32% 72%, 32% 30%); }
+.p_rocket::after { content: ''; position: absolute; left: 41%; top: 32%; width: 18%; height: 18%; border-radius: 50%; background: #3a8ad8; }
+.p_spiky { background: conic-gradient(from 0deg, #6a4a2a 0 10deg, transparent 10deg 20deg) , radial-gradient(circle, #8a6a4a 55%, transparent 57%); border-radius: 50%; }
+.p_heart, .p_heartEmpty { background: #ff3a5a; clip-path: path('M50 90 L12 52 A20 20 0 0 1 50 22 A20 20 0 0 1 88 52 Z'); transform: scale(0.01); }
+.p_heart { clip-path: polygon(50% 92%, 8% 50%, 8% 28%, 25% 12%, 42% 16%, 50% 28%, 58% 16%, 75% 12%, 92% 28%, 92% 50%); transform: none; }
+.p_heartEmpty { background: #3a2a30; clip-path: polygon(50% 92%, 8% 50%, 8% 28%, 25% 12%, 42% 16%, 50% 28%, 58% 16%, 75% 12%, 92% 28%, 92% 50%); transform: none; }
+.p_bubble { border-radius: 50%; background: radial-gradient(circle at 30% 30%, rgba(255, 255, 255, 0.9), rgba(140, 220, 255, 0.35) 40%, rgba(120, 180, 255, 0.15)); box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.6); }
+.p_goldBubble { border-radius: 50%; background: radial-gradient(circle at 30% 30%, #fff8c0, #ffd23a 50%, #c8901a); }
+.p_pepperoni { border-radius: 50%; background: radial-gradient(circle at 40% 40%, #e8503a, #a82a1a); transform: scale(0.6); }
+.p_mushroom { background: radial-gradient(ellipse at 50% 35%, #f4ece0 45%, transparent 47%), linear-gradient(transparent 50%, #e8dcc8 50%); clip-path: polygon(10% 45%, 50% 10%, 90% 45%, 62% 45%, 62% 90%, 38% 90%, 38% 45%); }
+.p_pepper { border-radius: 40%; background: #3aa83a; transform: scale(0.55, 0.7); }
+.p_cheese { background: #ffd23a; clip-path: polygon(0 100%, 100% 100%, 100% 30%); transform: scale(0.7); }
+.p_dizzy { background: linear-gradient(#fff4a0, #ffc83a); clip-path: polygon(50% 0, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%); animation: spin 0.4s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.pix { image-rendering: pixelated; vertical-align: middle; flex-shrink: 0; }
+.egg { display: inline-block; vertical-align: middle; border-radius: 50% 50% 46% 46% / 60% 60% 40% 40%; background: radial-gradient(circle at 35% 30%, #fffaf0, #f0dcb8 60%, #c8b088); box-shadow: inset -3px -4px 0 rgba(0, 0, 0, 0.08); }
+.swatch { display: inline-block; vertical-align: middle; border-radius: 22%; box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.35), 0 1px 4px rgba(0, 0, 0, 0.35); flex-shrink: 0; }
+.hatBox { display: inline-flex; align-items: center; justify-content: center; vertical-align: middle; }
+.hat { display: inline-block; position: relative; vertical-align: bottom; }
+.hat_crown { background: linear-gradient(#fff4a0, #e8b020); clip-path: polygon(0 100%, 0 25%, 22% 60%, 50% 0, 78% 60%, 100% 25%, 100% 100%); }
+.hat_tophat { background: linear-gradient(#3a3a4a, #18181e); clip-path: polygon(20% 0, 80% 0, 80% 80%, 100% 80%, 100% 100%, 0 100%, 0 80%, 20% 80%); box-shadow: inset 0 -6px 0 #c82a3a; }
+.hat_cap { background: #3a7aff; border-radius: 60% 60% 0 0; clip-path: polygon(0 100%, 0 30%, 30% 0, 70% 0, 100% 30%, 100% 80%, 130% 100%); }
+.hat_bow { background: #ff5aa8; clip-path: polygon(0 10%, 45% 45%, 45% 55%, 0 90%, 0 10%, 100% 10%, 55% 45%, 55% 55%, 100% 90%, 100% 10%); }
+.hat_shades { background: #18181e; clip-path: polygon(0 30%, 100% 30%, 100% 45%, 92% 90%, 58% 90%, 54% 50%, 46% 50%, 42% 90%, 8% 90%, 0 45%); }
+.hat_helmet { background: radial-gradient(circle at 40% 30%, #8a9a5a, #4a5a2a); border-radius: 50% 50% 8% 8% / 90% 90% 10% 10%; }
+.hat_grad { background: #1a1a22; clip-path: polygon(50% 0, 100% 30%, 50% 60%, 0 30%, 25% 45%, 25% 85%, 75% 85%, 75% 45%); }
+.hat_wizard { background: linear-gradient(#6a4ad8, #3a1a8a); clip-path: polygon(55% 0, 85% 85%, 100% 85%, 100% 100%, 0 100%, 0 85%, 15% 85%); }
+.hat_pizza { background: linear-gradient(#ffd23a 70%, #d8903a 70%); clip-path: polygon(0 0, 100% 0, 50% 100%); }
+/* floating things: sized by font-size (1em) so old layouts keep working */
+.fl { display: inline-block; width: 1em; height: 1em; vertical-align: middle; position: relative; }
+.fl_star, .fl_sparkle { background: linear-gradient(#fff4a0, #ffc83a); clip-path: polygon(50% 0, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%); }
+.fl_sparkle { background: #fffbe0; clip-path: polygon(50% 0, 60% 40%, 100% 50%, 60% 60%, 50% 100%, 40% 60%, 0 50%, 40% 40%); }
+.fl_heart { background: #ff4a7a; clip-path: polygon(50% 92%, 8% 50%, 8% 28%, 25% 12%, 42% 16%, 50% 28%, 58% 16%, 75% 12%, 92% 28%, 92% 50%); }
+.fl_snow { background: #fff; clip-path: polygon(45% 0, 55% 0, 55% 38%, 88% 18%, 93% 27%, 61% 50%, 93% 73%, 88% 82%, 55% 62%, 55% 100%, 45% 100%, 45% 62%, 12% 82%, 7% 73%, 39% 50%, 7% 27%, 12% 18%, 45% 38%); opacity: 0.9; }
+.fl_leaf { background: linear-gradient(135deg, #ffb040, #c8501a); border-radius: 0 70% 0 70%; transform: rotate(20deg); }
+.fl_bubble { border-radius: 50%; background: radial-gradient(circle at 30% 30%, rgba(255, 255, 255, 0.9), rgba(140, 220, 255, 0.3) 40%, rgba(120, 180, 255, 0.12)); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.6); }
+.fl_balloon { background: radial-gradient(circle at 35% 30%, #ffb0c0, #e8304a 70%); border-radius: 50% 50% 48% 48% / 55% 55% 45% 45%; transform: scaleX(0.8); }
+.fl_petal { background: radial-gradient(circle, #fff0a0 18%, #ffb8d8 20%, #ff8ab8); clip-path: polygon(50% 0, 63% 32%, 98% 35%, 70% 58%, 79% 92%, 50% 74%, 21% 92%, 30% 58%, 2% 35%, 37% 32%); border-radius: 50%; }
+.fl_fish { background: linear-gradient(90deg, #ffa83a, #ff6a2a); clip-path: polygon(0 20%, 22% 50%, 0 80%, 30% 62%, 60% 90%, 100% 50%, 60% 10%, 30% 38%); }
+.fl_ghost { background: rgba(255, 255, 255, 0.92); border-radius: 50% 50% 10% 10%; clip-path: polygon(0 0, 100% 0, 100% 100%, 83% 88%, 66% 100%, 50% 88%, 33% 100%, 17% 88%, 0 100%); }
+.fl_pumpkin { background: radial-gradient(ellipse at 50% 55%, #ffa030, #d8601a 70%); border-radius: 46%; transform: scaleY(0.85); }
+.fl_candy { background: repeating-linear-gradient(45deg, #ff5aa8 0 0.15em, #fff 0.15em 0.3em); border-radius: 50%; transform: scale(0.8); }
+.fl_gift { background: linear-gradient(90deg, transparent 42%, #ffd23a 42% 58%, transparent 58%), linear-gradient(transparent 30%, #ffd23a 30% 42%, transparent 42%), #e8304a; transform: scale(0.8); border-radius: 8%; }
+.fl_clover { background: #3ab84a; clip-path: polygon(50% 50%, 20% 0, 0 30%, 50% 50%, 0 70%, 20% 100%, 50% 50%, 80% 100%, 100% 70%, 50% 50%, 100% 30%, 80% 0); border-radius: 30%; }
+.fl_bat { background: #2a1a3a; clip-path: polygon(50% 30%, 60% 15%, 62% 35%, 100% 20%, 85% 55%, 70% 50%, 50% 75%, 30% 50%, 15% 55%, 0 20%, 38% 35%, 40% 15%); }
+.fl_butterfly { background: linear-gradient(90deg, #5ab8ff, #c85aff 50%, #5ab8ff); clip-path: polygon(50% 40%, 85% 5%, 100% 35%, 70% 55%, 90% 90%, 55% 70%, 50% 95%, 45% 70%, 10% 90%, 30% 55%, 0 35%, 15% 5%); }
+.fl_confetti { background: conic-gradient(#ff5a5a 0 25%, #ffd23a 0 50%, #5ae05a 0 75%, #5a8aff 0); transform: scale(0.45) rotate(30deg); }
+.fl_rocket { background: linear-gradient(90deg, #d8d8e8, #fff 50%, #b8b8c8); clip-path: polygon(50% 0, 68% 30%, 68% 72%, 88% 100%, 60% 88%, 40% 88%, 12% 100%, 32% 72%, 32% 30%); }
+.fl_ball { background: radial-gradient(circle at 35% 30%, #ffe0b0, #e88a3a 70%); border-radius: 50%; transform: scale(0.8); }
+.fl_fire { background: radial-gradient(ellipse at 50% 75%, #fff4a0, #ffa020 45%, #e8301a 75%); border-radius: 50% 50% 45% 45% / 70% 70% 30% 30%; clip-path: polygon(50% 0, 75% 35%, 100% 60%, 85% 100%, 15% 100%, 0 60%, 25% 35%); }
+.fl_coin { border-radius: 50%; background: radial-gradient(circle at 35% 35%, #fff4b0, #ffd23a 45%, #c8901a); box-shadow: inset 0 0 0 0.08em #b8801a; transform: scale(0.8); }
+.fl_slime { border-radius: 50% 50% 40% 40%; background: radial-gradient(circle at 35% 30%, #c8ff8a, #3ac83a 70%); transform: scale(0.7); }
+.badge { display: inline-block; position: relative; vertical-align: middle; flex-shrink: 0; }
+.ribbon { position: absolute; left: 28%; width: 44%; top: 0; height: 45%; clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 80%, 0 100%); }
+.badgeDisc { position: absolute; left: 12%; right: 12%; bottom: 0; height: 76%; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: #fff; font-weight: 800; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5); box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.4), 0 1px 3px rgba(0, 0, 0, 0.4); font-family: system-ui, sans-serif; }

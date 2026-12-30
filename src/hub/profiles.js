@@ -8,9 +8,10 @@
 // save, and the games themselves don't know who's playing.
 
 const KEY = 'gamehub-profiles'
-export const AVATARS = ['🦊', '🐸', '🐼', '🦁', '🐯', '🐙', '🦄', '🐲', '🐵', '🐧', '🦖', '🐻', '🐶', '🐱', '🦉', '🐝', '👽', '🤖', '🧙', '🦸']
+// avatars are pictures from the games (game ids); old saves may still hold an emoji, which Art.jsx maps to a game
+export const AVATARS = ['zombie-cats', 'glimmerdeep-clicker', 'hollowstar', 'nitro-ball', 'wizard-wars', 'glow-bug-galaxy', 'redline', 'shrink-ray-backyard', 'snowball-fort', 'gravity-goo', 'volcano-surfer', 'ghost-train', 'caves-to-cosmos', 'board-games', 'capeville', 'dino-suit-up', 'pixel-pets', 'tailbound', 'rootdeep-clicker', 'glow-bug-galaxy']
 
-const DEFAULT = { list: [{ id: 'p1', name: 'Player 1', avatar: '🦊' }], active: 'p1' }
+const DEFAULT = { list: [{ id: 'p1', name: 'Player 1', avatar: 'shrink-ray-backyard' }], active: 'p1' }
 
 export function loadProfiles() {
   try {

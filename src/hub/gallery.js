@@ -1,5 +1,5 @@
 // ── Photo gallery ────────────────────────────────────────────────────────
-// The 📸 button on game pages (GameOverlay.jsx) saves a small JPEG of the
+// The button on game pages (GameOverlay.jsx) saves a small JPEG of the
 // screen here. Canvas games are copied straight from their canvases (see
 // canvasCapture.js for why WebGL ones work); everything else is drawn with
 // html2canvas, which is only loaded the first time it's needed.

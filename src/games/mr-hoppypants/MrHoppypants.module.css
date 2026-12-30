@@ -529,7 +529,7 @@ kbd {
 
 .packs { display: flex; flex-wrap: wrap; gap: 6px 14px; justify-content: center; font-size: 14px; font-weight: 700; color: #ffd76a; margin-top: 10px; }
 
-/* ── compact hotbar + 🎒 weapons menu ── */
+/* ── compact hotbar + weapons menu ── */
 .heldSlot { flex-direction: row !important; gap: 8px; max-width: 260px !important; height: 58px !important; padding: 0 12px; }
 .heldText { display: flex; flex-direction: column; align-items: flex-start; }
 .heldStats { font-size: 11px; opacity: 0.85; }

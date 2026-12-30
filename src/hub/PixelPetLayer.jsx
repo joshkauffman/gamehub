@@ -79,7 +79,7 @@ function Pet({ id }) {
   // chatter, presents, coins, jokes and break reminders
   useEffect(() => {
     const day = dayKey(), born = Date.now()
-    if (P.gift && earn(`pixelpet-gift-${day}`, P.gift)) setTimeout(() => { say(`🎁 ${P.name} brought you a present: ${P.gift} coins!`, 6000); sfx('win') }, 1500)
+    if (P.gift && earn(`pixelpet-gift-${day}`, P.gift)) setTimeout(() => { say(`${P.name} brought you a present: ${P.gift} coins!`, 6000); sfx('win') }, 1500)
     else setTimeout(() => say(P.lines[0], 3000), 1200)
     const talk = () => say(P.jokes && Math.random() < 0.6 ? PET_JOKES[Math.floor(Math.random() * PET_JOKES.length)] : P.lines[Math.floor(Math.random() * P.lines.length)], P.jokes ? 6500 : 3500)
     const chat = setInterval(talk, P.jokes ? 35000 : 55000)
@@ -88,15 +88,15 @@ function Pet({ id }) {
       if (earnedToday('pixelpet-coin-') >= 10) return
       const p = pos.current
       setCoin({ x: Math.min(window.innerWidth - 40, Math.max(10, p.x + (Math.random() - 0.5) * 200)), y: Math.min(window.innerHeight - 40, Math.max(10, p.y + (Math.random() - 0.5) * 160)), id: Date.now() })
-      say('Psst! I found something shiny! ✨', 3500)
+      say('Psst! I found something shiny!', 3500)
     }, 45000)
-    if (P.clock) clockIv = setInterval(() => { const m = Math.round((Date.now() - born) / 60000); say(`⏰ We've been playing for ${m} minutes! Time for a stretch and a drink of water?`, 8000) }, 20 * 60000)
+    if (P.clock) clockIv = setInterval(() => { const m = Math.round((Date.now() - born) / 60000); say(`We've been playing for ${m} minutes! Time for a stretch and a drink of water?`, 8000) }, 20 * 60000)
     return () => { clearInterval(chat); clearInterval(coinIv); clearInterval(clockIv); clearTimeout(timer.current) }
   }, [id]) // eslint-disable-line react-hooks/exhaustive-deps
   // cheering you on inside games
   useEffect(() => {
     if (!P.cheer || HUB_PAGES.includes(pathname)) return
-    const iv = setInterval(() => say('📣 ' + PET_CHEERS[Math.floor(Math.random() * PET_CHEERS.length)], 3000), 40000)
+    const iv = setInterval(() => say('' + PET_CHEERS[Math.floor(Math.random() * PET_CHEERS.length)], 3000), 40000)
     return () => clearInterval(iv)
   }, [id, pathname]) // eslint-disable-line react-hooks/exhaustive-deps
   // finding games you haven't played (on the GameHub home screen)
@@ -107,13 +107,13 @@ function Pet({ id }) {
       const all = CATEGORIES.flatMap(c => c.games).filter(g => !played[g.id])
       if (!all.length) { say('You have played EVERY game. Wow!', 5000); return }
       const g = all[Math.floor(Math.random() * all.length)]
-      say(`${id === 'robo' ? 'Beep boop! ' : ''}You haven't played ${g.emoji || ''} ${g.title} yet. Try it!`, 7000)
+      say(`${id === 'robo' ? 'Beep boop! ' : ''}You haven't played ${g.title} yet. Try it!`, 7000)
     }
     const first = setTimeout(tip, 4000), iv = setInterval(tip, 40000)
     return () => { clearTimeout(first); clearInterval(iv) }
   }, [id, pathname]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (!coin) return; const h = setTimeout(() => setCoin(null), 15000); return () => clearTimeout(h) }, [coin])
-  const grab = () => { if (earn(`pixelpet-coin-${coin.id}`, 1)) { say('+1 coin! Good job! 🪙', 2500); sfx('win') } setCoin(null) }
+  const grab = () => { if (earn(`pixelpet-coin-${coin.id}`, 1)) { say('+1 coin! Good job!', 2500); sfx('win') } setCoin(null) }
   return <div data-hub-overlay style={{ position: 'fixed', inset: 0, pointerEvents: 'none', zIndex: 9998 }}>
     <div ref={trailBox} style={{ position: 'absolute', inset: 0 }} />
     <div ref={el} style={{ position: 'absolute', left: 0, top: 0, width: SIZE, height: SIZE, willChange: 'transform', opacity: P.see ? 0.75 : 1 }}>

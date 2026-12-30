@@ -1,3 +1,4 @@
+import './shared/noEmojiPatches.js'
 import './hub/canvasCapture.js'
 import React from 'react'
 import ReactDOM from 'react-dom/client'

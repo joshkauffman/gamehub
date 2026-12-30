@@ -4,6 +4,8 @@
 import * as THREE from 'three'
 import { SECRETS } from './secrets.js'
 import { ISLANDS, islandById, lookOf } from './islands.js'
+import { shotOf, islandGame, BOSS_GAME } from '../Art.jsx'
+import { bossOfWeek } from '../fun.js'
 
 const PIXEL = 3 // how chunky the pixels are
 const matCache = new Map()
@@ -22,23 +24,45 @@ function canvasTex(w, h, draw) {
   t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestFilter; t.colorSpace = THREE.SRGBColorSpace
   return t
 }
-const emojiTexCache = new Map()
-function emojiTex(e, size = 32) {
-  const k = e + size
-  if (!emojiTexCache.has(k)) emojiTexCache.set(k, canvasTex(size, size, (g) => { g.font = `${Math.floor(size * 0.8)}px serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(e, size / 2, size / 2 + size * 0.06) }))
-  return emojiTexCache.get(k)
+// little drawn icons (no emojis): lock, house, heart, sparkle, face
+const ICONS = {
+  lock: (g, n) => { g.strokeStyle = '#c8c8d0'; g.lineWidth = n * 0.1; g.beginPath(); g.arc(n / 2, n * 0.42, n * 0.2, Math.PI, 0); g.stroke(); g.fillStyle = '#ffd23a'; g.fillRect(n * 0.22, n * 0.42, n * 0.56, n * 0.44); g.fillStyle = '#8a6a10'; g.fillRect(n * 0.47, n * 0.55, n * 0.06, n * 0.16) },
+  house: (g, n) => { g.fillStyle = '#ffe0b0'; g.fillRect(n * 0.22, n * 0.45, n * 0.56, n * 0.42); g.fillStyle = '#d84a3a'; g.beginPath(); g.moveTo(n * 0.1, n * 0.48); g.lineTo(n / 2, n * 0.12); g.lineTo(n * 0.9, n * 0.48); g.fill(); g.fillStyle = '#7a4a2a'; g.fillRect(n * 0.43, n * 0.62, n * 0.15, n * 0.25) },
+  heart: (g, n) => { g.fillStyle = '#ff3a5a'; g.beginPath(); g.moveTo(n / 2, n * 0.85); g.bezierCurveTo(n * 0.05, n * 0.5, n * 0.2, n * 0.1, n / 2, n * 0.32); g.bezierCurveTo(n * 0.8, n * 0.1, n * 0.95, n * 0.5, n / 2, n * 0.85); g.fill() },
+  sparkle: (g, n) => { g.fillStyle = '#fff4a0'; g.beginPath(); const c = n / 2; for (let i = 0; i < 8; i++) { const r = i % 2 ? n * 0.1 : n * 0.45, a = i / 8 * Math.PI * 2; g.lineTo(c + Math.cos(a) * r, c + Math.sin(a) * r) } g.fill() },
+  face: (g, n) => { g.fillStyle = '#1a1c2c'; g.fillRect(n * 0.28, n * 0.35, n * 0.1, n * 0.14); g.fillRect(n * 0.62, n * 0.35, n * 0.1, n * 0.14); g.strokeStyle = '#1a1c2c'; g.lineWidth = n * 0.07; g.beginPath(); g.arc(n / 2, n * 0.52, n * 0.2, 0.2 * Math.PI, 0.8 * Math.PI); g.stroke() },
 }
-function emojiSprite(e, s = 1, size = 32) {
-  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: emojiTex(e, size), transparent: true }))
+const iconTexCache = new Map()
+function iconTex(kind, size = 32) {
+  const k = kind + size
+  if (!iconTexCache.has(k)) iconTexCache.set(k, canvasTex(size, size, (g) => (ICONS[kind] || ICONS.sparkle)(g, size)))
+  return iconTexCache.get(k)
+}
+function iconSprite(kind, s = 1, size = 32) {
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: iconTex(kind, size), transparent: true }))
   sp.scale.setScalar(s)
   return sp
 }
-function screenTex(emoji, color) {
-  return canvasTex(40, 32, (g) => {
+// a game's real screenshot, as a texture (or a plain color card if we don't have one)
+const shotTexCache = new Map(), loader = new THREE.TextureLoader()
+function shotTex(id) {
+  const src = shotOf(id)
+  if (!src) return null
+  if (!shotTexCache.has(src)) { const t = loader.load(src); t.colorSpace = THREE.SRGBColorSpace; shotTexCache.set(src, t) }
+  return shotTexCache.get(src)
+}
+function shotSprite(id, s = 1) {
+  const t = shotTex(id)
+  if (!t) return iconSprite('sparkle', s * 0.6)
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: t }))
+  sp.scale.set(s * 1.3, s * 0.82, 1)
+  return sp
+}
+function screenTex(id, color) {
+  return shotTex(id) || canvasTex(40, 32, (g) => {
     g.fillStyle = '#10142a'; g.fillRect(0, 0, 40, 32)
     g.fillStyle = color; g.globalAlpha = 0.35; g.fillRect(0, 26, 40, 6); g.globalAlpha = 1
-    g.font = '22px serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(emoji, 20, 15)
-    g.fillStyle = 'rgba(0,0,0,0.25)'; for (let y = 0; y < 32; y += 2) g.fillRect(0, y, 40, 1)
+    g.fillStyle = 'rgba(255,255,255,0.12)'; for (let y = 0; y < 32; y += 2) g.fillRect(0, y, 40, 1)
   })
 }
 function labelSprite(text, color = '#fff', bg = 'rgba(16,20,42,0.85)') {
@@ -137,7 +161,7 @@ const DECOR = {
 function gameModel(game, look, accent) {
   const g = new THREE.Group()
   const col = new THREE.Color().setHSL((hash(game.id) % 360) / 360, 0.6, 0.5).getHex()
-  const scr = new THREE.MeshBasicMaterial({ map: screenTex(game.emoji, accent) })
+  const scr = new THREE.MeshBasicMaterial({ map: screenTex(game.id, accent) })
   if (look === 'arcade') {
     g.add(at(M(new THREE.BoxGeometry(1.4, 2.4, 1.1), col), 0, 1.2, 0))
     const s = new THREE.Mesh(new THREE.PlaneGeometry(1.05, 0.85), scr); s.position.set(0, 1.65, 0.56); g.add(s)
@@ -149,7 +173,7 @@ function gameModel(game, look, accent) {
     const lid = M(new THREE.BoxGeometry(1.6, 0.3, 1.1), 0x9a6a3a); lid.position.set(0, 1.05, -0.45); lid.rotation.x = -0.9; g.add(lid)
     for (const x of [-0.6, 0.6]) g.add(at(M(new THREE.BoxGeometry(0.12, 0.92, 1.12), 0xffd23f), x, 0.45, 0))
     g.add(at(new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.05, 0.9), new THREE.MeshBasicMaterial({ color: 0xffe88a })), 0, 0.91, 0))
-    const e = emojiSprite(game.emoji, 1.3); e.position.y = 1.9; g.add(e); g.userData.bob = e
+    const e = shotSprite(game.id, 1.3); e.position.y = 1.9; g.add(e); g.userData.bob = e
   } else {
     g.add(at(M(new THREE.BoxGeometry(1.7, 1.3, 1), 0x5a4a3a), 0, 1.25, 0))
     const s = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 1), scr); s.position.set(0, 1.25, 0.51); g.add(s)
@@ -168,14 +192,14 @@ function portalModel(color, locked) {
   return g
 }
 const BUILDINGS = {
-  shop: { name: 'Coin Shop', emoji: '🛍️', build: () => { const g = new THREE.Group(); g.add(at(M(new THREE.BoxGeometry(5, 3.4, 4), 0xffe0a8), 0, 1.7, 0)); for (let i = 0; i < 5; i++) { const a = M(new THREE.BoxGeometry(1, 0.15, 1.8), i % 2 ? 0xffffff : 0xe83a3a); a.position.set(-2 + i, 3.1, 2.6); a.rotation.x = 0.4; g.add(a) } g.add(at(M(new THREE.BoxGeometry(1.4, 2, 0.1), 0x8a5a2a), 0, 1, 2.02)); return g } },
-  arena: { name: 'Boss Arena', emoji: '👹', build: () => { const g = new THREE.Group(); for (let i = 0; i < 12; i++) { if (i === 3) continue; const a = i / 12 * Math.PI * 2; g.add(at(M(new THREE.BoxGeometry(1.2, 3 + (i % 2), 1), 0xc8b89a), Math.cos(a) * 3.4, 1.6, Math.sin(a) * 3.4)) } g.add(at(M(new THREE.CylinderGeometry(3, 3, 0.2, 14), 0xd8a868), 0, 0.1, 0)); const b = emojiSprite('👹', 2.4); b.position.y = 2; g.add(b); return g } },
-  trophies: { name: 'Trophy Hall', emoji: '🏆', build: () => { const g = new THREE.Group(); g.add(at(M(new THREE.BoxGeometry(6, 0.6, 4), 0xe8e8f0), 0, 0.3, 0)); for (const x of [-2.4, -0.8, 0.8, 2.4]) g.add(at(M(new THREE.CylinderGeometry(0.3, 0.3, 3, 8), 0xffffff), x, 2.1, 1.6)); g.add(at(M(new THREE.BoxGeometry(6, 3.2, 3), 0xd8d8e8), 0, 2.2, -0.4)); const r = M(new THREE.ConeGeometry(4.2, 1.6, 4), 0xc8c8d8); r.rotation.y = Math.PI / 4; r.scale.z = 0.7; r.position.y = 4.6; g.add(r); g.add(at(M(new THREE.CylinderGeometry(0.4, 0.15, 0.8, 8), 0xffd23f, { emissive: 0xaa8a00, emissiveIntensity: 0.4 }), 0, 5.8, 0)); return g } },
-  house: { name: 'Your House', emoji: '🏡', build: () => { const g = new THREE.Group(); g.add(at(M(new THREE.BoxGeometry(5, 3.4, 4.4), 0xffd8a8), 0, 1.7, 0)); const r = M(new THREE.ConeGeometry(4.2, 2.6, 4), 0xd8483a); r.rotation.y = Math.PI / 4; r.position.y = 4.7; g.add(r); g.add(at(M(new THREE.BoxGeometry(1.2, 2, 0.1), 0x8a4a2a), 0, 1, 2.22)); for (const x of [-1.6, 1.6]) g.add(at(new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.9, 0.05), new THREE.MeshBasicMaterial({ color: 0xaee0ff })), x, 2, 2.22)); g.add(at(M(new THREE.BoxGeometry(0.6, 1.4, 0.6), 0x8a4a3a), 1.4, 5, 0)); return g } },
-  workshop: { name: 'Workshop', emoji: '🛠️', build: () => { const g = new THREE.Group(); g.add(at(M(new THREE.BoxGeometry(5, 3, 4), 0x8aa8c8), 0, 1.5, 0)); g.add(at(M(new THREE.BoxGeometry(5.4, 0.4, 4.4), 0x4a5a7a), 0, 3.2, 0)); const gear = M(new THREE.TorusGeometry(0.8, 0.25, 4, 8), 0xffd23f); gear.position.set(0, 2, 2.1); g.add(gear); g.userData.spin = gear; return g } },
-  mystery: { name: 'Mystery Box', emoji: '🎁', build: () => { const g = new THREE.Group(); g.add(at(M(new THREE.BoxGeometry(2.6, 2.6, 2.6), 0xb87aff), 0, 1.3, 0)); g.add(at(M(new THREE.BoxGeometry(2.7, 2.7, 0.5), 0xffd23f), 0, 1.3, 0)); g.add(at(M(new THREE.BoxGeometry(0.5, 2.7, 2.7), 0xffd23f), 0, 1.3, 0)); const q = emojiSprite('❓', 1.4); q.position.y = 3.6; g.add(q); g.userData.bob = q; return g } },
-  daily: { name: 'Challenge Board', emoji: '📅', build: () => { const g = new THREE.Group(); for (const x of [-1.6, 1.6]) g.add(at(M(new THREE.CylinderGeometry(0.12, 0.12, 3, 5), 0x7a4a2a), x, 1.5, 0)); g.add(at(M(new THREE.BoxGeometry(3.6, 2.2, 0.2), 0x9a6a3a), 0, 2.2, 0)); g.add(at(new THREE.Mesh(new THREE.PlaneGeometry(3, 1.6), new THREE.MeshBasicMaterial({ map: emojiTex('🧩', 32) })), 0, 2.2, 0.11)); return g } },
-  gotw: { name: 'Game of the Week', emoji: '🏅', build: (opts) => { const g = new THREE.Group(); g.add(at(M(new THREE.BoxGeometry(4.4, 3.2, 0.6), 0x2a2a3a), 0, 3, 0)); for (const x of [-1.4, 1.4]) g.add(at(M(new THREE.BoxGeometry(0.25, 1.6, 0.25), 0x3a3a4a), x, 0.8, 0)); const s = new THREE.Mesh(new THREE.PlaneGeometry(3.8, 2.6), new THREE.MeshBasicMaterial({ map: screenTex(opts?.gotwEmoji || '🏅', '#ffd23f') })); s.position.set(0, 3, 0.31); g.add(s); g.userData.screen = s; return g } },
+  shop: { name: 'Coin Shop', emoji: '', build: () => { const g = new THREE.Group(); g.add(at(M(new THREE.BoxGeometry(5, 3.4, 4), 0xffe0a8), 0, 1.7, 0)); for (let i = 0; i < 5; i++) { const a = M(new THREE.BoxGeometry(1, 0.15, 1.8), i % 2 ? 0xffffff : 0xe83a3a); a.position.set(-2 + i, 3.1, 2.6); a.rotation.x = 0.4; g.add(a) } g.add(at(M(new THREE.BoxGeometry(1.4, 2, 0.1), 0x8a5a2a), 0, 1, 2.02)); return g } },
+  arena: { name: 'Boss Arena', emoji: '', build: () => { const g = new THREE.Group(); for (let i = 0; i < 12; i++) { if (i === 3) continue; const a = i / 12 * Math.PI * 2; g.add(at(M(new THREE.BoxGeometry(1.2, 3 + (i % 2), 1), 0xc8b89a), Math.cos(a) * 3.4, 1.6, Math.sin(a) * 3.4)) } g.add(at(M(new THREE.CylinderGeometry(3, 3, 0.2, 14), 0xd8a868), 0, 0.1, 0)); const b = shotSprite(BOSS_GAME[bossOfWeek().id], 2.4); b.position.y = 2; g.add(b); return g } },
+  trophies: { name: 'Trophy Hall', emoji: '', build: () => { const g = new THREE.Group(); g.add(at(M(new THREE.BoxGeometry(6, 0.6, 4), 0xe8e8f0), 0, 0.3, 0)); for (const x of [-2.4, -0.8, 0.8, 2.4]) g.add(at(M(new THREE.CylinderGeometry(0.3, 0.3, 3, 8), 0xffffff), x, 2.1, 1.6)); g.add(at(M(new THREE.BoxGeometry(6, 3.2, 3), 0xd8d8e8), 0, 2.2, -0.4)); const r = M(new THREE.ConeGeometry(4.2, 1.6, 4), 0xc8c8d8); r.rotation.y = Math.PI / 4; r.scale.z = 0.7; r.position.y = 4.6; g.add(r); g.add(at(M(new THREE.CylinderGeometry(0.4, 0.15, 0.8, 8), 0xffd23f, { emissive: 0xaa8a00, emissiveIntensity: 0.4 }), 0, 5.8, 0)); return g } },
+  house: { name: 'Your House', emoji: '', build: () => { const g = new THREE.Group(); g.add(at(M(new THREE.BoxGeometry(5, 3.4, 4.4), 0xffd8a8), 0, 1.7, 0)); const r = M(new THREE.ConeGeometry(4.2, 2.6, 4), 0xd8483a); r.rotation.y = Math.PI / 4; r.position.y = 4.7; g.add(r); g.add(at(M(new THREE.BoxGeometry(1.2, 2, 0.1), 0x8a4a2a), 0, 1, 2.22)); for (const x of [-1.6, 1.6]) g.add(at(new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.9, 0.05), new THREE.MeshBasicMaterial({ color: 0xaee0ff })), x, 2, 2.22)); g.add(at(M(new THREE.BoxGeometry(0.6, 1.4, 0.6), 0x8a4a3a), 1.4, 5, 0)); return g } },
+  workshop: { name: 'Workshop', emoji: '', build: () => { const g = new THREE.Group(); g.add(at(M(new THREE.BoxGeometry(5, 3, 4), 0x8aa8c8), 0, 1.5, 0)); g.add(at(M(new THREE.BoxGeometry(5.4, 0.4, 4.4), 0x4a5a7a), 0, 3.2, 0)); const gear = M(new THREE.TorusGeometry(0.8, 0.25, 4, 8), 0xffd23f); gear.position.set(0, 2, 2.1); g.add(gear); g.userData.spin = gear; return g } },
+  mystery: { name: 'Mystery Box', emoji: '', build: () => { const g = new THREE.Group(); g.add(at(M(new THREE.BoxGeometry(2.6, 2.6, 2.6), 0xb87aff), 0, 1.3, 0)); g.add(at(M(new THREE.BoxGeometry(2.7, 2.7, 0.5), 0xffd23f), 0, 1.3, 0)); g.add(at(M(new THREE.BoxGeometry(0.5, 2.7, 2.7), 0xffd23f), 0, 1.3, 0)); const q = iconSprite('sparkle', 1.4); q.position.y = 3.6; g.add(q); g.userData.bob = q; return g } },
+  daily: { name: 'Challenge Board', emoji: '', build: () => { const g = new THREE.Group(); for (const x of [-1.6, 1.6]) g.add(at(M(new THREE.CylinderGeometry(0.12, 0.12, 3, 5), 0x7a4a2a), x, 1.5, 0)); g.add(at(M(new THREE.BoxGeometry(3.6, 2.2, 0.2), 0x9a6a3a), 0, 2.2, 0)); g.add(at(new THREE.Mesh(new THREE.PlaneGeometry(3, 1.6), new THREE.MeshBasicMaterial({ map: iconTex('sparkle', 32) })), 0, 2.2, 0.11)); return g } },
+  gotw: { name: 'Game of the Week', emoji: '', build: (opts) => { const g = new THREE.Group(); g.add(at(M(new THREE.BoxGeometry(4.4, 3.2, 0.6), 0x2a2a3a), 0, 3, 0)); for (const x of [-1.4, 1.4]) g.add(at(M(new THREE.BoxGeometry(0.25, 1.6, 0.25), 0x3a3a4a), x, 0.8, 0)); const s = new THREE.Mesh(new THREE.PlaneGeometry(3.8, 2.6), new THREE.MeshBasicMaterial({ map: screenTex(opts?.gotwEmoji || '', '#ffd23f') })); s.position.set(0, 3, 0.31); g.add(s); g.userData.screen = s; return g } },
 }
 
 // ── weather: a cloud of points that follows you around ──
@@ -225,7 +249,7 @@ function avatarModel(color, face) {
   const arms = []
   for (const x of [-0.6, 0.6]) { const a = M(new THREE.BoxGeometry(0.25, 0.8, 0.3), color); a.position.set(x, 1.05, 0); g.add(a); arms.push(a) }
   const head = M(new THREE.BoxGeometry(0.85, 0.8, 0.8), 0xffd8b0); head.position.y = 1.9; g.add(head)
-  const faceSp = emojiSprite(face || '🙂', 0.95, 32); faceSp.position.set(0, 1.92, 0.45); g.add(faceSp)
+  const faceSp = iconSprite('face', 0.95, 32); faceSp.position.set(0, 1.92, 0.45); g.add(faceSp)
   g.userData = { legs, arms }
   return g
 }
@@ -281,8 +305,8 @@ export function createWorld(canvas, opts) {
         const x = Math.cos(a) * 10.5, z = Math.sin(a) * 10.5
         const open = st.open[id]
         const p = add(portalModel(new THREE.Color(to.accent === '#ffffff' ? '#a8d8ff' : to.accent).getHex(), !open), x, z, 0, Math.atan2(-x, -z) + Math.PI)
-        const e = emojiSprite(open ? to.emoji : '🔒', 1.1); e.position.y = 3.3; p.add(e)
-        const lab = labelSprite(open ? to.name : `${to.name} 🔒`, open ? '#fff' : '#aaa'); lab.position.y = 4.3; lab.scale.set(5, 0.8, 1); p.add(lab)
+        const e = open ? shotSprite(islandGame(id), 1.1) : iconSprite('lock', 1.1); e.position.y = 3.3; p.add(e)
+        const lab = labelSprite(open ? to.name : `${to.name} (locked)`, open ? '#fff' : '#aaa'); lab.position.y = 4.3; lab.scale.set(5, 0.8, 1); p.add(lab)
         p.userData.lab = lab
         things.push({ kind: 'portal', id, to: id, obj: p, x, z, r: 1.6 })
         keep.push([x, z, 2.5])
@@ -294,7 +318,7 @@ export function createWorld(canvas, opts) {
         const x = Math.cos(a) * 19, z = Math.sin(a) * 19
         const b = add(BUILDINGS[id].build(st), x, z, id === 'daily' || id === 'gotw' ? 1.6 : 2.8, Math.atan2(-x, -z) + Math.PI)
         b.rotation.y = Math.atan2(-x, -z)
-        const lab = labelSprite(`${BUILDINGS[id].emoji} ${BUILDINGS[id].name}`, '#ffe88a'); lab.position.y = 6.4; b.add(lab)
+        const lab = labelSprite(`${BUILDINGS[id].name}`, '#ffe88a'); lab.position.y = 6.4; b.add(lab)
         // you use it from its front (the side facing the fountain)
         const fx = x - Math.cos(a) * 3.4, fz = z - Math.sin(a) * 3.4
         things.push({ kind: 'building', id, obj: b, x: fx, z: fz, r: 0, name: BUILDINGS[id].name, emoji: BUILDINGS[id].emoji })
@@ -311,10 +335,10 @@ export function createWorld(canvas, opts) {
       // a portal back home, and a welcome sign
       const px = -4.5, pz = R - 3.5
       const p = add(portalModel(0xffd23f, false), px, pz, 0)
-      const e = emojiSprite('🏠', 1.1); e.position.y = 3.3; p.add(e)
+      const e = iconSprite('house', 1.1); e.position.y = 3.3; p.add(e)
       const lab = labelSprite('Home Island'); lab.position.y = 4.3; lab.scale.set(5, 0.8, 1); p.add(lab); p.userData.lab = lab
       things.push({ kind: 'portal', id: 'home-' + isl.id, to: 'home', obj: p, x: px, z: pz, r: 1.6 })
-      const sign = new THREE.Group(); sign.add(at(M(new THREE.CylinderGeometry(0.12, 0.12, 2.4, 5), 0x7a4a2a), 0, 1.2, 0)); const sl = labelSprite(`${isl.emoji} ${isl.name}`, isl.accent); sl.position.y = 2.7; sl.scale.set(6, 0.95, 1); sign.add(sl); add(sign, 4.5, R - 3.5, 0.3)
+      const sign = new THREE.Group(); sign.add(at(M(new THREE.CylinderGeometry(0.12, 0.12, 2.4, 5), 0x7a4a2a), 0, 1.2, 0)); const sl = labelSprite(`${isl.name}`, isl.accent); sl.position.y = 2.7; sl.scale.set(6, 0.95, 1); sign.add(sl); add(sign, 4.5, R - 3.5, 0.3)
       keep.push([0, R - 4, 5])
       // the games, in rows in front of you: favorites first
       games.forEach((g, k) => {
@@ -322,14 +346,14 @@ export function createWorld(canvas, opts) {
         const x = (col - (inRow - 1) / 2) * 4.6, z = R - 10.5 - row * 5.5
         const m = add(gameModel(g, lookOf(g), isl.accent), x, z, 1.5)
         const gl = labelSprite(g.title.length > 22 ? g.title.slice(0, 21) + '…' : g.title, '#fff'); gl.position.y = 3; gl.scale.set(3.4, 0.55, 1); m.add(gl)
-        if (st.favorites.includes(g.id)) { const h = emojiSprite('❤️', 0.6); h.position.set(0.8, 2.9, 0.4); m.add(h) }
+        if (st.favorites.includes(g.id)) { const h = iconSprite('heart', 0.6); h.position.set(0.8, 2.9, 0.4); m.add(h) }
         if (st.season === 'october' || st.season === 'halloween') add(P.pumpkin(), x + 1.6, z + 0.6, 0)
         things.push({ kind: 'game', id: g.id, game: g, obj: m, x, z: z + 2.1, r: 0, label: gl })
       })
       keep.push([0, R - 10.5 - (rows - 1) * 2.75, Math.max(10, rows * 3.4)])
       if (isl.id === 'pirate') { const x = add(P.treasureX(), 7.5, R - 7, 0); things.push({ kind: 'x', id: 'map', obj: x, x: 7.5, z: R - 7, r: 0 }); keep.push([7.5, R - 7, 3]) }
       if (isl.id === 'haunted') { const sx = -R * 0.55, sz = -R * 0.5; const p2 = add(portalModel(0x3a2a4a, false), sx, sz, 0, 0.5); p2.scale.setScalar(0.8); things.push({ kind: 'portal', id: 'secret-door', to: 'secret', obj: p2, x: sx, z: sz, r: 1.4, secret: true }); keep.push([sx, sz, 3]) }
-      if (isl.id === 'secret' && !games.length) { const s2 = labelSprite('🔒 Secret games sleep here. Find the secret codes!', '#ffd23f'); s2.position.set(0, 3, 4); s2.scale.set(9, 1, 1); group.add(s2) }
+      if (isl.id === 'secret' && !games.length) { const s2 = labelSprite('Secret games sleep here. Find the secret codes!', '#ffd23f'); s2.position.set(0, 3, 4); s2.scale.set(9, 1, 1); group.add(s2) }
     }
     // decorations
     const D = DECOR[isl.props] || DECOR.home
@@ -350,7 +374,7 @@ export function createWorld(canvas, opts) {
         door.add(at(M(new THREE.BoxGeometry(1.8, 2.5, 0.3), new THREE.Color(isl.cliff).getHex()), 0, 1.25, -0.2))
         door.add(at(new THREE.Mesh(new THREE.PlaneGeometry(1.2, 2), new THREE.MeshBasicMaterial({ color: new THREE.Color(S.light).multiplyScalar(0.22) })), 0, 1.05, -0.04))
       }
-      const glint = emojiSprite('✨', 0.5); glint.position.set(0.6, 2.6, 0); door.add(glint); door.userData.bob = glint
+      const glint = iconSprite('sparkle', 0.5); glint.position.set(0.6, 2.6, 0); door.add(glint); door.userData.bob = glint
       add(door, ex, ez, 0)
       things.push({ kind: 'secret', id: isl.id, obj: door, x: ex, z: ez + 0.9, r: 0, name: S.name, where: S.where })
       keep.push([ex, ez, 3])
@@ -389,7 +413,7 @@ export function createWorld(canvas, opts) {
     const chest = gameModel({ id: 'secret-' + id, emoji: S.treasure.split(' ')[0] }, 'chest', '#' + new THREE.Color(S.light).getHexString())
     add(chest, 0, -5.5, 1.4); chest.rotation.y = 0
     things.push({ kind: 'secretChest', id, obj: chest, x: 0, z: -3.6, r: 0, name: S.name, treasure: S.treasure })
-    const title = labelSprite(`${S.emoji} ${S.name}`, '#ffe88a'); title.position.set(0, 5.2, -6); title.scale.set(7, 1.1, 1); group.add(title)
+    const title = labelSprite(`${S.name}`, '#ffe88a'); title.position.set(0, 5.2, -6); title.scale.set(7, 1.1, 1); group.add(title)
     // the way out
     const out = portalModel(0xffd23f, false); out.scale.setScalar(0.85); add(out, 0, 7.4, 0); out.rotation.y = Math.PI
     things.push({ kind: 'secretExit', id, obj: out, x: 0, z: 6.2, r: 0 })
@@ -417,8 +441,8 @@ export function createWorld(canvas, opts) {
   if (st0.petSprites) {
     petFrames = st0.petSprites.map(u => { const t = new THREE.TextureLoader().load(u); t.magFilter = t.minFilter = THREE.NearestFilter; t.colorSpace = THREE.SRGBColorSpace; return t })
     pet = new THREE.Sprite(new THREE.SpriteMaterial({ map: petFrames[0], transparent: true })); pet.scale.setScalar(1); scene.add(pet)
-  } else if (st0.petEmoji) { pet = emojiSprite(st0.petEmoji, 1.1); scene.add(pet) }
-  const pip = emojiSprite('🦜', 1.1); scene.add(pip)
+  } else if (st0.petGame) { pet = shotSprite(st0.petGame, 0.9); scene.add(pet) }
+  const pip = iconSprite('sparkle', 0.8); scene.add(pip)
   const pipAt = new THREE.Vector3()
 
   // ── state ──
@@ -465,9 +489,9 @@ export function createWorld(canvas, opts) {
     for (const n of p.npcs) p.group.remove(n.sp)
     p.npcs = []
     const games = opts.getState().games[p.isl.id] || []
-    const emojis = p.isl.id === 'home' ? ['🐕', '🐈', '🐿️'] : p.isl.id === 'dino' ? ['🦕', '🦖', ...games.map(g => g.emoji)] : p.isl.id === 'ice' ? ['🐧', '🐧', ...games.map(g => g.emoji)] : games.map(g => g.emoji)
-    for (let i = 0; i < Math.min(5, emojis.length); i++) {
-      const s = emojiSprite(emojis[i], 1.2)
+    const ids = games.map(g => g.id).filter(shotOf)
+    for (let i = 0; i < Math.min(5, ids.length); i++) {
+      const s = shotSprite(ids[i], 1.1)
       const a = Math.random() * 6.28, d = Math.random() * p.R * 0.6
       s.position.set(Math.cos(a) * d, 0.7, Math.sin(a) * d)
       p.group.add(s)

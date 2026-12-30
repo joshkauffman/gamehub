@@ -11,6 +11,7 @@ import { pkey } from '../profiles.js'
 import { SECRETS, SECRET_IDS, SECRET_COINS } from './secrets.js'
 import { earn, loadWallet } from '../coins.js'
 import { activePixelPet, petSprite } from '../pixelPet.js'
+import { GameArt, Token, Lock, Coin, Floaty, Avatar, IslandArt } from '../Art.jsx'
 
 const POS_KEY = 'hub-world-pos'
 const loadWorld = () => { try { return { ...blankWorld(), ...JSON.parse(localStorage.getItem(pkey(WORLD_KEY)) || '{}') } } catch { return blankWorld() } }
@@ -21,7 +22,7 @@ export const worldPostcards = () => Object.keys(loadWorld().visited)
 const colorFor = (id) => { let h = 0; for (const c of String(id)) h = (h * 31 + c.charCodeAt(0)) % 360; return `hsl(${h}, 70%, 55%)` }
 
 export default function HubWorld(props) {
-  const { games, favorites, stats, tried, unlockAll, profile, wallet, season, sound, onSound, onPlay, onOpen, onList, onFav, onRate, ratings, onPostcard, onSecret, onIsland, blocked, gotw, petEmoji, toast } = props
+  const { games, favorites, stats, tried, unlockAll, profile, wallet, season, sound, onSound, onPlay, onOpen, onList, onFav, onRate, ratings, onPostcard, onSecret, onIsland, blocked, gotw, petPic, toast } = props
   const wrap = useRef(null)
   const W = useRef(null)
   const navigate = useNavigate()
@@ -53,7 +54,7 @@ export default function HubWorld(props) {
     let w
     try {
       w = createWorld(cv, {
-        getState: () => ({ secrets: live.current.world.secrets || {}, games: live.current.byIsland, open: live.current.open, favorites: live.current.props.favorites, season: live.current.props.season, face: profile.avatar, color: colorFor(profile.id), petSprites: petId ? [petSprite(petId, 0), petSprite(petId, 1)] : null, petEmoji: petId ? null : petEmoji, gotwEmoji: gotw?.emoji }),
+        getState: () => ({ secrets: live.current.world.secrets || {}, games: live.current.byIsland, open: live.current.open, favorites: live.current.props.favorites, season: live.current.props.season, face: profile.avatar, color: colorFor(profile.id), petSprites: petId ? [petSprite(petId, 0), petSprite(petId, 1)] : petPic && petPic !== 'egg' ? [petSprite(petPic, 0), petSprite(petPic, 1)] : null, petGame: null, gotwEmoji: gotw?.emoji }),
         start: loadPos() || { island: loadWorld().last },
         blocked: () => blockedRef.current,
         onNear: setNear,
@@ -120,7 +121,7 @@ export default function HubWorld(props) {
   // the secret rooms on every island
   function secret(e) {
     const S = SECRETS[e.id], wd = live.current.world
-    if (e.kind === 'enter') { sayPip(`${S.emoji} Whoa… ${S.name}! Nobody's been in here for ages.`); return }
+    if (e.kind === 'enter') { sayPip(`Whoa… ${S.name}! Nobody's been in here for ages.`); return }
     if (e.kind === 'chest') {
       if (wd.secrets?.[e.id]) { live.current.props.toast?.(`${S.treasure} is already yours. The chest is empty now.`); return }
       const next = { ...wd, secrets: { ...(wd.secrets || {}), [e.id]: new Date().toISOString().slice(0, 10) } }
@@ -142,8 +143,8 @@ export default function HubWorld(props) {
     if (th.kind === 'game') play(th.game)
     else if (th.kind === 'building') p.onOpen(th.id)
     else if (th.kind === 'x') p.onOpen('map')
-    else if (th.kind === 'gift') { if (earn(GIFT_KEY, 100000)) setGift(true); else p.toast?.('🎁 You already opened your present from the creators. Enjoy the coins!') }
-    else if (th.kind === 'locked') { const isl = islandById(th.id); p.toast?.(`🔒 ${isl.name} opens when you've tried ${isl.need} different games. You've tried ${p.tried}!`) }
+    else if (th.kind === 'gift') { if (earn(GIFT_KEY, 100000)) setGift(true); else p.toast?.('You already opened your present from the creators. Enjoy the coins!') }
+    else if (th.kind === 'locked') { const isl = islandById(th.id); p.toast?.(`${isl.name} opens when you've tried ${isl.need} different games. You've tried ${p.tried}!`) }
   }
 
   if (failed) return null
@@ -154,74 +155,74 @@ export default function HubWorld(props) {
   return (
     <div className={styles.world} ref={wrap} style={{ '--accent': isl.accent }}>
       <div className={styles.topLeft}>
-        <div className={styles.here}><span>{isl.emoji}</span>{isl.name}</div>
-        <button className={styles.chip} onClick={() => setMenu(true)}>🗺️ Islands</button>
-        <button className={styles.chip} onClick={() => onOpen('house')}>📮 {Object.keys(world.visited).length}/{ISLANDS.filter(i => !i.hidden).length + (world.secret ? 1 : 0)}</button>
+        <div className={styles.here}><span><IslandArt isl={isl} size={22} /></span>{isl.name}</div>
+        <button className={styles.chip} onClick={() => setMenu(true)}>Islands</button>
+        <button className={styles.chip} onClick={() => onOpen('house')}>{Object.keys(world.visited).length}/{ISLANDS.filter(i => !i.hidden).length + (world.secret ? 1 : 0)}</button>
       </div>
       <div className={styles.topRight}>
-        <button className={styles.chip} onClick={() => onOpen('card')}><span>{profile.avatar}</span>{profile.name}</button>
-        <button className={styles.chip} onClick={() => onOpen('shop')}>🪙 {wallet.balance}</button>
-        <button className={styles.chip} onClick={() => setSearch('')} title="Find a game (/)">🔍 Find a game</button>
-        <button className={`${styles.chip} ${sound.music ? styles.on : ''}`} onClick={() => onSound({ ...sound, music: !sound.music })} title="Music">🎵</button>
-        <button className={`${styles.chip} ${sound.sfx ? styles.on : ''}`} onClick={() => onSound({ ...sound, sfx: !sound.sfx })} title="Sounds">{sound.sfx ? '🔊' : '🔇'}</button>
+        <button className={styles.chip} onClick={() => onOpen('card')}><span><Avatar value={profile.avatar} size={20} /></span>{profile.name}</button>
+        <button className={styles.chip} onClick={() => onOpen('shop')}><Coin size={14} /> {wallet.balance}</button>
+        <button className={styles.chip} onClick={() => setSearch('')} title="Find a game (/)">Find a game</button>
+        <button className={`${styles.chip} ${sound.music ? styles.on : ''}`} onClick={() => onSound({ ...sound, music: !sound.music })} title="Music">Music</button>
+        <button className={`${styles.chip} ${sound.sfx ? styles.on : ''}`} onClick={() => onSound({ ...sound, sfx: !sound.sfx })} title="Sounds">{sound.sfx ? 'Sound on' : 'Sound off'}</button>
       </div>
-      {pip && !flying && <div className={styles.pip}><b>🦜 Pip:</b> {pip}</div>}
-      {flying && <div className={styles.flying}>✈️ Flying to {flying.emoji} {flying.name}…</div>}
-      {welcome && <div key={welcome.id} className={styles.welcome}><small>Welcome to</small><b>{welcome.isl.emoji} {welcome.isl.name}</b></div>}
+      {pip && !flying && <div className={styles.pip}><b>Pip:</b> {pip}</div>}
+      {flying && <div className={styles.flying}>Flying to {flying.name}…</div>}
+      {welcome && <div key={welcome.id} className={styles.welcome}><small>Welcome to</small><b>{welcome.isl.name}</b></div>}
 
       {nearGame && (
         <div className={styles.card}>
-          <span className={styles.cardEmoji}>{nearGame.emoji}</span>
+          <span className={styles.cardEmoji}><GameArt id={nearGame.id} title={nearGame.title} size={56} /></span>
           <div className={styles.cardBody}>
             <b>{nearGame.title}</b>
             <p>{nearGame.description}</p>
             <div className={styles.cardRow}>
               <button className={styles.play} onClick={() => play(nearGame)}>{nearGame.external ? 'Open ↗' : '▶ Play'} <kbd>E</kbd></button>
-              <button className={styles.small} onClick={() => onFav(nearGame)}>{favorites.includes(nearGame.id) ? '❤️' : '🤍'}</button>
-              {!nearGame.external && <button className={styles.small} onClick={() => onRate(nearGame)}>{myStars ? '⭐'.repeat(myStars) : '☆ Rate'}</button>}
+              <button className={styles.small} onClick={() => onFav(nearGame)}>{favorites.includes(nearGame.id) ? 'Favorite' : 'Add to favorites'}</button>
+              {!nearGame.external && <button className={styles.small} onClick={() => onRate(nearGame)}>{myStars ? '★'.repeat(myStars) : '☆ Rate'}</button>}
             </div>
           </div>
         </div>
       )}
-      {near?.kind === 'building' && <div className={styles.card}><span className={styles.cardEmoji}>{near.emoji}</span><div className={styles.cardBody}><b>{near.name}</b><div className={styles.cardRow}><button className={styles.play} onClick={() => onOpen(near.id)}>Go in <kbd>E</kbd></button></div></div></div>}
+      {near?.kind === 'building' && <div className={styles.card}><span className={styles.cardEmoji}><Token label={near.name} size={56} /></span><div className={styles.cardBody}><b>{near.name}</b><div className={styles.cardRow}><button className={styles.play} onClick={() => onOpen(near.id)}>Go in <kbd>E</kbd></button></div></div></div>}
       {near?.kind === 'portal' && (() => {
         const to = islandById(near.to), ok = near.to === 'home' || near.to === 'secret' || open[near.to]
-        return <div className={styles.card}><span className={styles.cardEmoji}>{near.secret ? '❓' : ok ? to.emoji : '🔒'}</span><div className={styles.cardBody}><b>{near.secret ? 'A strange, dark portal…' : `Portal to ${to.name}`}</b>{!ok && <p>Opens when you've tried {to.need} different games. You've tried {tried}.</p>}<div className={styles.cardRow}><button className={styles.play} onClick={() => W.current?.use()} disabled={!ok}>{ok ? 'Jump in' : 'Locked'} <kbd>E</kbd></button></div></div></div>
+        return <div className={styles.card}><span className={styles.cardEmoji}>{near.secret ? <Token label="?" size={56} color={260} /> : ok ? <IslandArt isl={to} size={56} /> : <Lock size={44} />}</span><div className={styles.cardBody}><b>{near.secret ? 'A strange, dark portal…' : `Portal to ${to.name}`}</b>{!ok && <p>Opens when you've tried {to.need} different games. You've tried {tried}.</p>}<div className={styles.cardRow}><button className={styles.play} onClick={() => W.current?.use()} disabled={!ok}>{ok ? 'Jump in' : 'Locked'} <kbd>E</kbd></button></div></div></div>
       })()}
-      {near?.kind === 'x' && <div className={styles.card}><span className={styles.cardEmoji}>❌</span><div className={styles.cardBody}><b>A big red X on the sand!</b><p>X marks the spot. Is this where the treasure map leads?</p><div className={styles.cardRow}><button className={styles.play} onClick={() => onOpen('map')}>Look closer <kbd>E</kbd></button></div></div></div>}
+      {near?.kind === 'x' && <div className={styles.card}><span className={styles.cardEmoji}><Token label="X" size={56} color={0} /></span><div className={styles.cardBody}><b>A big red X on the sand!</b><p>X marks the spot. Is this where the treasure map leads?</p><div className={styles.cardRow}><button className={styles.play} onClick={() => onOpen('map')}>Look closer <kbd>E</kbd></button></div></div></div>}
 
-      {near?.kind === 'secret' && <div className={styles.card}><span className={styles.cardEmoji}>🔍</span><div className={styles.cardBody}><b>{world.secrets?.[near.id] ? SECRETS[near.id].name : 'Something is hidden here…'}</b><p>{near.where}</p><div className={styles.cardRow}><button className={styles.play} onClick={() => W.current?.use()}>Go in <kbd>E</kbd></button></div></div></div>}
-      {near?.kind === 'secretChest' && <div className={styles.card}><span className={styles.cardEmoji}>{world.secrets?.[near.id] ? '📭' : '🧰'}</span><div className={styles.cardBody}><b>{world.secrets?.[near.id] ? 'An empty treasure chest' : 'A treasure chest!'}</b><p>{world.secrets?.[near.id] ? `You already took ${near.treasure}.` : 'It looks like nobody has opened it in a very long time.'}</p><div className={styles.cardRow}><button className={styles.play} onClick={() => W.current?.use()}>{world.secrets?.[near.id] ? 'Look inside' : 'Open it'} <kbd>E</kbd></button></div></div></div>}
-      {near?.kind === 'secretExit' && <div className={styles.card}><span className={styles.cardEmoji}>🚪</span><div className={styles.cardBody}><b>The way back out</b><div className={styles.cardRow}><button className={styles.play} onClick={() => W.current?.use()}>Go outside <kbd>E</kbd></button></div></div></div>}
-      {near?.kind === 'gift' && <div className={styles.card}><span className={styles.cardEmoji}>🎁</span><div className={styles.cardBody}><b>{loadWallet().earned[GIFT_KEY] ? 'Your opened present' : 'A present under the tree!'}</b><p>{loadWallet().earned[GIFT_KEY] ? 'You already opened it. Thanks for playing GameHub!' : 'The tag says: "To you, from the creators of GameHub." 🎄'}</p><div className={styles.cardRow}><button className={styles.play} onClick={() => W.current?.use()}>Open it <kbd>E</kbd></button></div></div></div>}
+      {near?.kind === 'secret' && <div className={styles.card}><span className={styles.cardEmoji}><Floaty e="sparkle" size={52} /></span><div className={styles.cardBody}><b>{world.secrets?.[near.id] ? SECRETS[near.id].name : 'Something is hidden here…'}</b><p>{near.where}</p><div className={styles.cardRow}><button className={styles.play} onClick={() => W.current?.use()}>Go in <kbd>E</kbd></button></div></div></div>}
+      {near?.kind === 'secretChest' && <div className={styles.card}><span className={styles.cardEmoji}><Floaty e="gift" size={52} /></span><div className={styles.cardBody}><b>{world.secrets?.[near.id] ? 'An empty treasure chest' : 'A treasure chest!'}</b><p>{world.secrets?.[near.id] ? `You already took ${near.treasure}.` : 'It looks like nobody has opened it in a very long time.'}</p><div className={styles.cardRow}><button className={styles.play} onClick={() => W.current?.use()}>{world.secrets?.[near.id] ? 'Look inside' : 'Open it'} <kbd>E</kbd></button></div></div></div>}
+      {near?.kind === 'secretExit' && <div className={styles.card}><span className={styles.cardEmoji}><Token label="Exit" size={56} color={30} /></span><div className={styles.cardBody}><b>The way back out</b><div className={styles.cardRow}><button className={styles.play} onClick={() => W.current?.use()}>Go outside <kbd>E</kbd></button></div></div></div>}
+      {near?.kind === 'gift' && <div className={styles.card}><span className={styles.cardEmoji}><Floaty e="gift" size={52} /></span><div className={styles.cardBody}><b>{loadWallet().earned[GIFT_KEY] ? 'Your opened present' : 'A present under the tree!'}</b><p>{loadWallet().earned[GIFT_KEY] ? 'You already opened it. Thanks for playing GameHub!' : 'The tag says: "To you, from the creators of GameHub."'}</p><div className={styles.cardRow}><button className={styles.play} onClick={() => W.current?.use()}>Open it <kbd>E</kbd></button></div></div></div>}
       {gift && <div className={styles.menuWrap} onClick={() => setGift(false)}><div className={styles.menu} onClick={e => e.stopPropagation()}>
-        <h2>🎁 A gift from the creators!</h2>
-        <p style={{ fontSize: 40, margin: '6px 0' }}>🪙🎉🪙</p>
+        <h2>A gift from the creators!</h2>
+        <p style={{ margin: '6px 0' }}><Coin size={40} /> <Coin size={40} /> <Coin size={40} /></p>
         <p><b>100,000 GameHub coins!</b></p>
-        <p>Thank you for playing GameHub. Happy holidays from the creators! 🎄</p>
+        <p>Thank you for playing GameHub. Happy holidays from the creators!</p>
         <button className={styles.play} onClick={() => setGift(false)}>Thank you!</button>
       </div></div>}
       {found && <div className={styles.menuWrap} onClick={() => setFound(null)}><div className={styles.menu} onClick={e => e.stopPropagation()}>
-        <h2>{found.S.emoji} You found a secret!</h2>
+        <h2>You found a secret!</h2>
         <p><b>{found.S.name}</b></p>
-        <p>Inside the chest: <b>{found.S.treasure}</b> and 🪙 {SECRET_COINS} coins!</p>
-        <p>Secrets found: <b>{found.n} of {SECRET_IDS.length}</b>{found.n === SECRET_IDS.length ? ' · 🏆 You found EVERY secret! +50 bonus coins!' : '. Every island has one…'}</p>
+        <p>Inside the chest: <b>{found.S.treasure}</b> and {SECRET_COINS} coins!</p>
+        <p>Secrets found: <b>{found.n} of {SECRET_IDS.length}</b>{found.n === SECRET_IDS.length ? ' · You found EVERY secret! +50 bonus coins!' : '. Every island has one…'}</p>
         <button className={styles.play} onClick={() => setFound(null)}>Awesome!</button>
       </div></div>}
-      {!near && !flying && <div className={styles.help}><kbd>W</kbd><kbd>S</kbd> walk · <kbd>A</kbd><kbd>D</kbd> step · drag or <kbd>←</kbd><kbd>→</kbd> to look · tap the ground to walk there · walk up to a game and press <kbd>E</kbd> · 🗝️ secrets found {Object.keys(world.secrets || {}).length}/{SECRET_IDS.length}</div>}
+      {!near && !flying && <div className={styles.help}><kbd>W</kbd><kbd>S</kbd> walk · <kbd>A</kbd><kbd>D</kbd> step · drag or <kbd>←</kbd><kbd>→</kbd> to look · tap the ground to walk there · walk up to a game and press <kbd>E</kbd> · secrets found {Object.keys(world.secrets || {}).length}/{SECRET_IDS.length}</div>}
 
       {search != null && <Finder q={search} setQ={setSearch} games={games} open={open} onPlay={(g) => { setSearch(null); play(g) }} onFly={(id) => { setSearch(null); W.current?.go(id) }} here={island} />}
       {menu && (
         <div className={styles.menuWrap} onClick={() => setMenu(false)}>
           <div className={styles.menu} onClick={e => e.stopPropagation()}>
-            <h3>🗺️ Where to?</h3>
+            <h3>Where to?</h3>
             <div className={styles.isles}>
               {cards.map(i => {
                 const ok = i.id === 'home' || i.id === 'secret' || open[i.id]
                 return (
                   <button key={i.id} className={`${styles.isle} ${i.id === island ? styles.here2 : ''}`} disabled={!ok || i.id === island} style={{ '--c': i.accent }} onClick={() => { setMenu(false); W.current?.go(i.id) }}>
-                    <span>{ok ? i.emoji : '🔒'}</span><b>{i.name}</b>
-                    <small>{ok ? `${(byIsland[i.id] || []).length || (i.id === 'home' ? 'shop, arena, house' : 0)}${i.id === 'home' ? '' : ' games'}${world.visited[i.id] ? ' · 📮' : ''}` : `try ${i.need} different games (${tried} so far)`}</small>
+                    <span>{ok ? <IslandArt isl={i} size={40} /> : <Lock size={30} />}</span><b>{i.name}</b>
+                    <small>{ok ? `${(byIsland[i.id] || []).length || (i.id === 'home' ? 'shop, arena, house' : 0)}${i.id === 'home' ? '' : ' games'}${world.visited[i.id] ? ' ·' : ''}` : `try ${i.need} different games (${tried} so far)`}</small>
                   </button>
                 )
               })}
@@ -241,14 +242,14 @@ function Finder({ q, setQ, games, open, onPlay, onFly, here }) {
   return (
     <div className={styles.menuWrap} onClick={() => setQ(null)}>
       <div className={styles.menu} onClick={e => e.stopPropagation()}>
-        <h3>🔍 Find a game</h3>
+        <h3>Find a game</h3>
         <input className={styles.find} autoFocus value={q} placeholder="Type a game's name…" onChange={e => setQ(e.target.value)} onKeyDown={e => { if (e.key === 'Escape') setQ(null); if (e.key === 'Enter' && list[0]) onPlay(list[0]) }} />
         <div className={styles.found}>
           {list.map(g => { const isl = islandById(islandOf(g)), ok = isl.id === 'secret' || open[isl.id]; return (
             <div key={g.id} className={styles.foundRow}>
-              <span>{g.emoji}</span><b>{g.title}</b><small>{isl.emoji} {isl.name}</small>
+              <span><GameArt id={g.id} title={g.title} size={36} /></span><b>{g.title}</b><small>{isl.name}</small>
               <button className={styles.play} onClick={() => onPlay(g)}>▶ Play</button>
-              {isl.id !== here && <button className={styles.small} disabled={!ok} onClick={() => onFly(isl.id)} title={ok ? `Fly to ${isl.name}` : 'That island is still locked'}>{ok ? '🌀 Go there' : '🔒'}</button>}
+              {isl.id !== here && <button className={styles.small} disabled={!ok} onClick={() => onFly(isl.id)} title={ok ? `Fly to ${isl.name}` : 'That island is still locked'}>{ok ? 'Go there' : 'Locked'}</button>}
             </div>) })}
           {!list.length && <p>No games match that. Try another word?</p>}
         </div>
@@ -267,7 +268,7 @@ export function Postcards() {
         const got = w.visited[i.id]
         return (
           <div key={i.id} className={`${styles.postcard} ${got ? '' : styles.blank}`} style={{ '--c': '#' + i.sky.toString(16).padStart(6, '0'), '--g': '#' + i.ground.toString(16).padStart(6, '0') }}>
-            <span>{got ? i.emoji : '❔'}</span>
+            <span>{got ? <IslandArt isl={i} size={48} /> : '?'}</span>
             <b>{got ? i.name : '???'}</b>
             <small>{got ? `Visited ${got}` : 'Not visited yet'}</small>
           </div>

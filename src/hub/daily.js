@@ -38,15 +38,15 @@ function pick(pid, pool, sections) {
   const solo = pool.filter(g => g.category !== 'Tools & Hangouts') // not much of a challenge to sit in the dice roller
 
   const kinds = [
-    () => { const g = one(solo); return { type: 'play', game: g.id, text: `Play ${g.emoji} ${g.title}` } },
-    () => { const g = one(solo); return { type: 'time', game: g.id, need: 300, text: `Spend 5 minutes playing ${g.emoji} ${g.title}` } },
+    () => { const g = one(solo); return { type: 'play', game: g.id, text: `Play ${g.title}` } },
+    () => { const g = one(solo); return { type: 'time', game: g.id, need: 300, text: `Spend 5 minutes playing ${g.title}` } },
     () => untried.length && { type: 'new', text: 'Try a game you have never played before' },
     () => ({ type: 'three', need: 3, text: 'Play 3 different games today' }),
     () => { const c = cats.length && one(cats); return c && { type: 'category', cat: c.name, need: 2, text: `Play 2 different ${c.name} games` } },
-    () => { const g = trophyPool.length && one(trophyPool); return g && { type: 'record', game: g.id, text: readTrophy(g.id) ? `Beat your best (or improve your trophy) in ${g.emoji} ${g.title}` : `Get ${g.emoji} ${g.title} onto your Trophy Shelf` } },
+    () => { const g = trophyPool.length && one(trophyPool); return g && { type: 'record', game: g.id, text: readTrophy(g.id) ? `Beat your best (or improve your trophy) in ${g.title}` : `Get ${g.title} onto your Trophy Shelf` } },
     () => ({ type: 'rate', need: 2, text: 'Give star ratings to 2 games' }),
     () => unfound.length && { type: 'secret', secret: one(unfound).id, text: 'Find a hub secret you haven’t found yet' },
-    () => loadFavorites().length < 4 && { type: 'favorite', text: 'Add a game to your ❤️ favorites' },
+    () => loadFavorites().length < 4 && { type: 'favorite', text: 'Add a game to your favorites' },
   ]
   for (let tries = 0; tries < 20; tries++) {
     const c = one(kinds)()

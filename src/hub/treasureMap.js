@@ -5,14 +5,14 @@
 // home to dig up the treasure: the secret Treasure Dig game. Per player.
 import { pkey } from './profiles.js'
 
-export const FIRST_CLUE = 'The first piece is hiding where a goose wears a propeller hat. 🪿'
+export const FIRST_CLUE = 'The first piece is hiding where a goose wears a propeller hat.'
 export const PIECES = [
-  { game: 'flappy-goose', clue: 'Piece 2 is where a long snake eats fruit in the ocean. 🐍' },
-  { game: 'snake-clash', clue: 'Piece 3: hop over roads and rivers… and watch out for the hawk. 🐔' },
-  { game: 'obvious-crossyroad-knockoff', clue: 'Piece 4: tilt the whole board and let gravity roll the ball. 🔮' },
-  { game: 'orbit-maze', clue: 'Piece 5: roll some dice! Any dice. Even a d100. 🎲' },
-  { game: 'dice-roller', clue: 'The last piece: X marks the spot… 🏝️' },
-  { game: 'x-marks-the-spot', clue: 'That’s every piece! Go back to the GameHub and open the 🗺️ treasure map.' },
+  { game: 'flappy-goose', clue: 'Piece 2 is where a long snake eats fruit in the ocean.' },
+  { game: 'snake-clash', clue: 'Piece 3: hop over roads and rivers… and watch out for the hawk.' },
+  { game: 'obvious-crossyroad-knockoff', clue: 'Piece 4: tilt the whole board and let gravity roll the ball.' },
+  { game: 'orbit-maze', clue: 'Piece 5: roll some dice! Any dice. Even a d100.' },
+  { game: 'dice-roller', clue: 'The last piece: X marks the spot…' },
+  { game: 'x-marks-the-spot', clue: 'That’s every piece! Go back to the GameHub and open the treasure map.' },
 ]
 
 const KEY = 'gamehub-map'

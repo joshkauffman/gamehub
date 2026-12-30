@@ -10,7 +10,7 @@ export default function PackLine({ game, className }) {
     <div className={className}>
       {all.map(p => (
         <span key={p.id} style={{ opacity: owned.has(p.flag) ? 1 : 0.6 }}>
-          {p.icon} {p.name} {owned.has(p.flag) ? '✓ installed' : `(🪙 ${p.price} in the GameHub Shop)`}
+          {p.name} {owned.has(p.flag) ? '✓ installed' : `(${p.price} coins in the GameHub Shop)`}
         </span>
       ))}
     </div>

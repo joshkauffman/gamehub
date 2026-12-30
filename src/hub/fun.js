@@ -18,14 +18,14 @@ export const daysLeftInWeek = () => 7 - ((new Date().getDay() + 6) % 7)
 export const BOSS_HP = 1500
 export const NEW_GAME_HIT = 120
 export const BOSSES = [
-  { id: 'broccoli', name: 'MEGA BROCCOLI', emoji: '🥦', color: '#3a9a3a', taunt: 'Eat your vegetables! ALL OF THEM! FOREVER!', hit: 'Bob would be proud!' },
-  { id: 'sock', name: 'The Sock Monster', emoji: '🧦', color: '#c85ad8', taunt: 'I ate every left sock in the world. You\'re next!', hit: 'The Sock Monster is unravelling!' },
-  { id: 'kraken', name: 'The Glitch Kraken', emoji: '🐙', color: '#29c4ff', taunt: 'I wIlL gLiTcH aLl YoUr GaMeS!', hit: 'Its tentacles are going pixelly!' },
-  { id: 'toaster', name: 'Robo-Toaster 3000', emoji: '🤖', color: '#ff8a2a', taunt: 'BEEP BOOP. I WILL TOAST YOUR HIGH SCORES.', hit: 'Its toast is getting burnt!' },
-  { id: 'sneeze', name: 'The Giant Sneeze Cloud', emoji: '🤧', color: '#9ab8d8', taunt: 'AH… AH… AHHH… I\'m gonna sneeze on the whole GameHub!', hit: 'It\'s running out of sneezes!' },
-  { id: 'kingcat', name: 'King Zombie Cat', emoji: '😼', color: '#7bd13a', taunt: 'Mrrrraaaains… I mean MEOW. Bow to your king!', hit: 'Mr. Chubbs is cheering for you!' },
-  { id: 'homework', name: 'The Homework Dragon', emoji: '🐉', color: '#d82a1a', taunt: 'ROAR! Do 10,000 math problems before bedtime!', hit: 'Its homework pile is shrinking!' },
-  { id: 'cobweb', name: 'Captain Cobweb', emoji: '🕷️', color: '#5a5a6a', taunt: 'I\'ll cover every game in sticky webs!', hit: 'The webs are breaking!' },
+  { id: 'broccoli', name: 'MEGA BROCCOLI', emoji: '', color: '#3a9a3a', taunt: 'Eat your vegetables! ALL OF THEM! FOREVER!', hit: 'Bob would be proud!' },
+  { id: 'sock', name: 'The Sock Monster', emoji: '', color: '#c85ad8', taunt: 'I ate every left sock in the world. You\'re next!', hit: 'The Sock Monster is unravelling!' },
+  { id: 'kraken', name: 'The Glitch Kraken', emoji: '', color: '#29c4ff', taunt: 'I wIlL gLiTcH aLl YoUr GaMeS!', hit: 'Its tentacles are going pixelly!' },
+  { id: 'toaster', name: 'Robo-Toaster 3000', emoji: '', color: '#ff8a2a', taunt: 'BEEP BOOP. I WILL TOAST YOUR HIGH SCORES.', hit: 'Its toast is getting burnt!' },
+  { id: 'sneeze', name: 'The Giant Sneeze Cloud', emoji: '', color: '#9ab8d8', taunt: 'AH… AH… AHHH… I\'m gonna sneeze on the whole GameHub!', hit: 'It\'s running out of sneezes!' },
+  { id: 'kingcat', name: 'King Zombie Cat', emoji: '', color: '#7bd13a', taunt: 'Mrrrraaaains… I mean MEOW. Bow to your king!', hit: 'Mr. Chubbs is cheering for you!' },
+  { id: 'homework', name: 'The Homework Dragon', emoji: '', color: '#d82a1a', taunt: 'ROAR! Do 10,000 math problems before bedtime!', hit: 'Its homework pile is shrinking!' },
+  { id: 'cobweb', name: 'Captain Cobweb', emoji: '', color: '#5a5a6a', taunt: 'I\'ll cover every game in sticky webs!', hit: 'The webs are breaking!' },
 ]
 export const bossOfWeek = (w = weekNo()) => BOSSES[((w % BOSSES.length) + BOSSES.length) % BOSSES.length]
 const BOSS_KEY = 'gamehub-boss'
@@ -58,22 +58,22 @@ export function claimBoss() { const s = loadBoss(); s.claimed = true; store(BOSS
 // ── Crossover cameos ──
 // While you play, characters from OTHER games sometimes peek in. Catch them!
 export const CAMEOS = [
-  { id: 'chubbs', name: 'Mr. Chubbs', emoji: '🐱', from: 'zombie-cats', line: 'Have you seen any zombie cats around here?' },
-  { id: 'bob', name: 'Bob', emoji: '🍔', from: 'bob-vs-health-food', line: 'Hide me! The broccoli is coming!' },
-  { id: 'sock', name: 'Soggy Sock', emoji: '🧦', from: 'soggy-sock', line: 'Squish squish. I\'m the ugliest pet ever!' },
-  { id: 'pidgy', name: 'Mr. Pidgy Boi', emoji: '🐦', from: 'mr-pidgy-boi', line: 'Coo! I\'m on a break from building New York.' },
-  { id: 'hoppy', name: 'Mr. Hoppypants', emoji: '🐰', from: 'mr-hoppypants', line: 'Wrong moon! Which way to the forge?' },
-  { id: 'goose', name: 'Flappy Goose', emoji: '🪿', from: 'flappy-goose', line: 'HONK! Flap flap flap!' },
-  { id: 'fen', name: 'Fen the Frog Knight', emoji: '🐸', from: 'deep-trilogy', line: 'Ribbit! Is this another Deep world?' },
-  { id: 'nova', name: 'Nova the Glow Wizard', emoji: '🧙', from: 'glow-bug-galaxy', line: 'My glow bugs got lost. Have you seen them?' },
-  { id: 'firefly', name: 'The Funland Firefly', emoji: '✨', from: 'lights-out-funland', line: 'Shhh… the lights are off over in Funland.' },
-  { id: 'dino', name: 'Suit-Up Dino', emoji: '🦖', from: 'dino-suit-up', line: 'RAWR! Like my new suit?' },
-  { id: 'dogman', name: 'Dog Man', emoji: '🐶', from: 'dog-man-dash', line: 'Woof! Supa Buddies, assemble!' },
-  { id: 'snake', name: 'Snake Clash Snake', emoji: '🐍', from: 'snake-clash', line: 'Sssso many games! I want to eat them all!' },
-  { id: 'monster', name: 'Nobody Knows Glitch Monster', emoji: '👾', from: 'nobody-knows', line: 'Nobody knows I\'m here… except you!' },
-  { id: 'wizard', name: 'Wizard Wars Wizard', emoji: '🪄', from: 'wizard-wars', line: 'Fire + ice = steam! Wanna see?' },
-  { id: 'racer', name: 'Racer Rex', emoji: '🏎️', from: 'redline', line: 'Vroom! Race you to the summit!' },
-  { id: 'ghost', name: 'The Hub Ghost', emoji: '👻', from: null, line: 'Boo! I go EVERYWHERE.' },
+  { id: 'chubbs', name: 'Mr. Chubbs', emoji: '', from: 'zombie-cats', line: 'Have you seen any zombie cats around here?' },
+  { id: 'bob', name: 'Bob', emoji: '', from: 'bob-vs-health-food', line: 'Hide me! The broccoli is coming!' },
+  { id: 'sock', name: 'Soggy Sock', emoji: '', from: 'soggy-sock', line: 'Squish squish. I\'m the ugliest pet ever!' },
+  { id: 'pidgy', name: 'Mr. Pidgy Boi', emoji: '', from: 'mr-pidgy-boi', line: 'Coo! I\'m on a break from building New York.' },
+  { id: 'hoppy', name: 'Mr. Hoppypants', emoji: '', from: 'mr-hoppypants', line: 'Wrong moon! Which way to the forge?' },
+  { id: 'goose', name: 'Flappy Goose', emoji: '', from: 'flappy-goose', line: 'HONK! Flap flap flap!' },
+  { id: 'fen', name: 'Fen the Frog Knight', emoji: '', from: 'deep-trilogy', line: 'Ribbit! Is this another Deep world?' },
+  { id: 'nova', name: 'Nova the Glow Wizard', emoji: '', from: 'glow-bug-galaxy', line: 'My glow bugs got lost. Have you seen them?' },
+  { id: 'firefly', name: 'The Funland Firefly', emoji: '', from: 'lights-out-funland', line: 'Shhh… the lights are off over in Funland.' },
+  { id: 'dino', name: 'Suit-Up Dino', emoji: '', from: 'dino-suit-up', line: 'RAWR! Like my new suit?' },
+  { id: 'dogman', name: 'Dog Man', emoji: '', from: 'dog-man-dash', line: 'Woof! Supa Buddies, assemble!' },
+  { id: 'snake', name: 'Snake Clash Snake', emoji: '', from: 'snake-clash', line: 'Sssso many games! I want to eat them all!' },
+  { id: 'monster', name: 'Nobody Knows Glitch Monster', emoji: '', from: 'nobody-knows', line: 'Nobody knows I\'m here… except you!' },
+  { id: 'wizard', name: 'Wizard Wars Wizard', emoji: '', from: 'wizard-wars', line: 'Fire + ice = steam! Wanna see?' },
+  { id: 'racer', name: 'Racer Rex', emoji: '', from: 'redline', line: 'Vroom! Race you to the summit!' },
+  { id: 'ghost', name: 'The Hub Ghost', emoji: '', from: null, line: 'Boo! I go EVERYWHERE.' },
 ]
 const CAMEO_KEY = 'gamehub-cameos'
 export const loadCameos = () => load(CAMEO_KEY, {})
@@ -82,14 +82,14 @@ export const cameoFor = (game) => pick(CAMEOS.filter(c => c.from !== game))
 
 // ── Mystery Box of the Day ──
 export const TWISTS = [
-  { id: 'upside', name: 'Upside down', icon: '🙃', desc: 'The whole game is upside down!' },
-  { id: 'mirror', name: 'Mirror world', icon: '🪞', desc: 'Everything is flipped left-to-right.' },
-  { id: 'rainbow', name: 'Rainbow mode', icon: '🌈', desc: 'The colours keep changing.' },
-  { id: 'oldmovie', name: 'Old movie', icon: '🎞️', desc: 'Like a really old black-and-white film.' },
-  { id: 'tiny', name: 'Tiny TV', icon: '📺', desc: 'The game shrank onto a tiny TV!' },
-  { id: 'wobbly', name: 'Wobbly', icon: '🍮', desc: 'The screen wobbles like jelly.' },
-  { id: 'underwater', name: 'Underwater', icon: '🐠', desc: 'Blub blub. Everything is under the sea.' },
-  { id: 'inverted', name: 'Opposite colours', icon: '🔄', desc: 'Black is white and white is black!' },
+  { id: 'upside', name: 'Upside down', icon: '', desc: 'The whole game is upside down!' },
+  { id: 'mirror', name: 'Mirror world', icon: '', desc: 'Everything is flipped left-to-right.' },
+  { id: 'rainbow', name: 'Rainbow mode', icon: '', desc: 'The colours keep changing.' },
+  { id: 'oldmovie', name: 'Old movie', icon: '', desc: 'Like a really old black-and-white film.' },
+  { id: 'tiny', name: 'Tiny TV', icon: '', desc: 'The game shrank onto a tiny TV!' },
+  { id: 'wobbly', name: 'Wobbly', icon: '', desc: 'The screen wobbles like jelly.' },
+  { id: 'underwater', name: 'Underwater', icon: '', desc: 'Blub blub. Everything is under the sea.' },
+  { id: 'inverted', name: 'Opposite colours', icon: '', desc: 'Black is white and white is black!' },
 ]
 export const MYSTERY_SECONDS = 120, MYSTERY_COINS = 25
 const MYSTERY_KEY = 'gamehub-mystery'

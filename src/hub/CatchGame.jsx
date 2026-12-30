@@ -1,3 +1,4 @@
+import { Piece } from './Art.jsx'
 import { useEffect, useRef, useState } from 'react'
 import styles from './Hub.module.css'
 import { Modal } from './HubWidgets.jsx'
@@ -54,7 +55,7 @@ export default function CatchGame({ cfg, best = 0, onScore, onClose, title }) {
           const bad = cfg.bad.length > 0 && Math.random() < Math.min(0.34, 0.14 + s.t / 200)
           const gold = !bad && Math.random() < 0.07
           const pick = (arr) => arr[Math.floor(Math.random() * arr.length)]
-          s.items.push({ u: -0.05, v: 0.06 + Math.random() * 0.88, vel: (0.22 + Math.random() * 0.12) * ramp * speedK, e: bad ? pick(cfg.bad) : gold ? '🌟' : pick(cfg.good), bad, gold, id: Math.random() })
+          s.items.push({ u: -0.05, v: 0.06 + Math.random() * 0.88, vel: (0.22 + Math.random() * 0.12) * ramp * speedK, e: bad ? pick(cfg.bad) : gold ? 'star' : pick(cfg.good), bad, gold, id: Math.random() })
         }
         for (const it of s.items) it.u += it.vel * dt
         for (const it of s.items) {
@@ -86,18 +87,18 @@ export default function CatchGame({ cfg, best = 0, onScore, onClose, title }) {
   const bg = BACKGROUNDS[cfg.bg]
   const goalText = goal.type === 'score' ? `Catch ${goal.n} to win` : goal.type === 'survive' ? `Survive ${goal.n}s to win` : 'Get the best score you can'
   return (
-    <Modal title={title || `${cfg.hero} ${cfg.name}`} onClose={onClose} wide>
+    <Modal title={title || cfg.name} onClose={onClose} wide>
       <div className={styles.catchHud}>
-        <span>{goal.type === 'survive' ? <>⏱️ <b>{Math.min(goal.n, Math.floor(hud.t))}/{goal.n}s</b> · </> : null}Score <b>{hud.score}</b>{goal.type === 'score' ? ` / ${goal.n}` : ''}</span>
-        <span>{'❤️'.repeat(Math.max(0, hud.lives))}{'🖤'.repeat(3 - Math.max(0, hud.lives))}</span>
+        <span>{goal.type === 'survive' ? <>Time <b>{Math.min(goal.n, Math.floor(hud.t))}/{goal.n}s</b> · </> : null}Score <b>{hud.score}</b>{goal.type === 'score' ? ` / ${goal.n}` : ''}</span>
+        <span>{[0, 1, 2].map(k => <Piece key={k} e={k < hud.lives ? 'heart' : 'heartEmpty'} size={18} />)}</span>
         <span>Best <b>{Math.max(best, hud.over ? hud.score : 0)}</b></span>
       </div>
       <div ref={boxRef} className={`${styles.catchBox} ${bg && !bg.dark ? styles.catchLight : ''}`} style={bg ? { background: bg.css } : undefined} onPointerMove={onMove} onPointerDown={onMove}>
-        {s?.items.map(it => <span key={it.id} className={styles.fall} style={pos(it.u, it.v)}>{it.e}</span>)}
-        <span className={styles.basket} style={pos(HIT_U, s?.p ?? 0.5)}>{cfg.hero}</span>
+        {s?.items.map(it => <span key={it.id} className={styles.fall} style={pos(it.u, it.v)}><Piece e={it.e} size={40} /></span>)}
+        <span className={styles.basket} style={pos(HIT_U, s?.p ?? 0.5)}><Piece e={cfg.hero} size={56} /></span>
         {hud.over && (
           <div className={styles.catchOver}>
-            <div className={styles.slotTitle}>{hud.won ? '🎉 You win! 🎉' : 'Game over!'} {!hud.won && hud.score > best ? '⭐ New best!' : ''}</div>
+            <div className={styles.slotTitle}>{hud.won ? 'You win!' : 'Game over!'} {!hud.won && hud.score > best ? 'New best!' : ''}</div>
             <div className={styles.row}>
               <button className={styles.primary} onClick={() => setRun(r => r + 1)}>Play again</button>
               <button className={styles.ghost} onClick={onClose}>Done</button>
@@ -106,7 +107,7 @@ export default function CatchGame({ cfg, best = 0, onScore, onClose, title }) {
         )}
       </div>
       <p className={styles.small}>
-        {goalText}. Move with the mouse (or {fly ? '↑ ↓' : '← →'}). Catch {cfg.good.slice(0, 4).join(' ')}{cfg.good.length > 4 ? '…' : ''}, 🌟 is worth 5{cfg.bad.length ? <>, dodge {cfg.bad.join(' ')}</> : ''}!
+        {goalText}. Move with the mouse (or {fly ? '↑ ↓' : '← →'}). Catch the good things, gold stars are worth 5{cfg.bad.length ? ', and dodge the bad ones' : ''}!
       </p>
     </Modal>
   )

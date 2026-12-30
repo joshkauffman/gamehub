@@ -3,12 +3,12 @@
 // it comes from git history (see gameDates.js / scripts/game-dates.mjs).
 
 export const TAGS = [
-  { id: '2p', label: '👥 2+ players', hue: 200 },
-  { id: 'quick', label: '⚡ Quick (under 5 min)', hue: 50 },
-  { id: '3d', label: '🧊 3D', hue: 180 },
-  { id: 'little', label: '🧸 Good for little kids', hue: 330 },
-  { id: 'kids', label: '🧒 Designed by kids', hue: 120 },
-  { id: 'new', label: '🆕 New or updated', hue: 280 },
+  { id: '2p', label: '2+ players', hue: 200 },
+  { id: 'quick', label: 'Quick (under 5 min)', hue: 50 },
+  { id: '3d', label: '3D', hue: 180 },
+  { id: 'little', label: 'Good for little kids', hue: 330 },
+  { id: 'kids', label: 'Designed by kids', hue: 120 },
+  { id: 'new', label: 'New or updated', hue: 280 },
 ]
 
 const LISTS = {

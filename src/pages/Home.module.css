@@ -623,7 +623,7 @@
   100% { transform: translate(115vw, 1vh) scale(0.8); }
 }
 .page[data-theme='spooky'] .backdrop::after {
-  content: '🕸️';
+  content: '';
   position: absolute;
   top: 40px; right: 12px;
   font-size: 7rem;
@@ -1004,3 +1004,4 @@
 @media (max-width: 600px) {
   .themes { flex-wrap: wrap; justify-content: center; border-radius: 20px; }
 }
+.heart:not(.heartOn) > span { filter: grayscale(1) brightness(1.6) opacity(0.7); }

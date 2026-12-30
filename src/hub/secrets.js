@@ -12,7 +12,7 @@ export const HUB_SECRETS = [
   { id: '123secret', name: 'The secret games', hint: 'Type 1, 2, 3 and then a word that means "hidden"… anywhere on this page.' },
   { id: 'logo', name: 'The logo door', hint: 'The big GameHub logo at the top is a door. Click it!' },
   { id: 'konami', name: 'The famous code', hint: 'The most famous cheat code ever works here: ↑ ↑ ↓ ↓ ← → ← → B A' },
-  { id: 'disco', name: 'Disco time', hint: 'Click the "🎮 games" bubble under the logo 10 times in a row.' },
+  { id: 'disco', name: 'Disco time', hint: 'Click the "games" bubble under the logo 10 times in a row.' },
   { id: 'gravity', name: 'Gravity', hint: 'Type the word for the thing that makes everything fall down. (Starts with G!)' },
   { id: 'flip', name: 'Topsy-turvy', hint: 'Type a 4-letter word that means "turn over" (like a pancake).' },
   { id: 'bubble', name: 'Bubble Pop', hint: 'Type the name of a round, soapy thing that floats and pops.' },

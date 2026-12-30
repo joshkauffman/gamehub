@@ -123,6 +123,9 @@ import RootdeepClicker from './games/rootdeep-clicker/RootdeepClicker.jsx'
 // Dev-only tool for comparing every 3D game's characters (never in the production build).
 const CharacterLab = import.meta.env.DEV ? lazy(() => import('./dev/CharacterLab.jsx')) : null
 
+// ?shot in the address hides the hub's floating extras (used when taking game screenshots)
+const SHOT = typeof location !== 'undefined' && new URLSearchParams(location.search).has('shot')
+
 export default function App() {
   usePlayTracker()
   useAutoUpdate()
@@ -246,9 +249,9 @@ export default function App() {
         <Route path="/bolt-buddies" element={<BoltBuddies />} />
         <Route path="/hollowish-night" element={<HollowishNight />} />
       </Routes>
-      <GameOverlay />
-      <CursorTrail />
-      <PixelPetLayer />
+      {!SHOT && <GameOverlay />}
+      {!SHOT && <CursorTrail />}
+      {!SHOT && <PixelPetLayer />}
     </HorrorModeProvider>
   )
 }

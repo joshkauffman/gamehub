@@ -6,11 +6,12 @@ import { pkey } from './profiles.js'
 import { loadStats, dayKey } from './playStats.js'
 
 export const SPECIES = {
-  bird: { name: 'Birdy', stages: ['🐣', '🐥', '🐤', '🦜', '🦚'] },
-  dino: { name: 'Dino', stages: ['🦎', '🐊', '🦕', '🦖', '🐉'] },
-  bug: { name: 'Buggy', stages: ['🐛', '🐌', '🐞', '🐝', '🦋'] },
-  sea: { name: 'Splash', stages: ['🦐', '🐟', '🐠', '🐬', '🐳'] },
-  cat: { name: 'Whiskers', stages: ['🐱', '🐈', '🐆', '🐯', '🦁'] },
+  // each stage is drawn with one of the hub's pixel-pet sprites (see pixelPet.js)
+  bird: { name: 'Birdy', stages: ['owl', 'owl', 'owl', 'phoenix', 'phoenix'] },
+  dino: { name: 'Dino', stages: ['dino', 'dino', 'dino', 'dragon', 'dragon'] },
+  bug: { name: 'Buggy', stages: ['glowbug', 'bee', 'bee', 'butterfly', 'butterfly'] },
+  sea: { name: 'Splash', stages: ['axolotl', 'turtle', 'turtle', 'octopus', 'octopus'] },
+  cat: { name: 'Whiskers', stages: ['cat', 'cat', 'fox', 'fox', 'fox'] },
 }
 // XP needed to reach each stage after hatching (index = stage; 0 is the egg).
 export const STAGE_XP = [0, 6, 30, 80, 160, 300]
@@ -45,7 +46,7 @@ export function petInfo(pet, pid) {
   let stage = 0
   while (stage < 5 && xp >= STAGE_XP[stage + 1]) stage++
   const sp = SPECIES[pet.species]
-  const emoji = stage === 0 ? '🥚' : sp.stages[stage - 1]
+  const sprite = stage === 0 ? 'egg' : sp.stages[stage - 1]
   const next = stage < 5 ? STAGE_XP[stage + 1] : null
   const prev = STAGE_XP[stage]
   const today = dayKey()
@@ -55,7 +56,7 @@ export function petInfo(pet, pid) {
   const fedToday = pet.fed?.[today] || 0
   const mood = stage === 0 ? 'egg' : playedToday ? (fedToday ? 'full' : 'happy') : daysAway >= 3 ? 'lonely' : 'sleepy'
   return {
-    xp, stage, emoji, next, prev,
+    xp, stage, sprite, next, prev,
     pct: next ? Math.round(((xp - prev) / (next - prev)) * 100) : 100,
     level: 1 + Math.floor(xp / 20),
     name: pet.name || (stage === 0 ? 'Mystery egg' : sp.name),
@@ -75,7 +76,7 @@ export function feed(pet) {
 export const PET_LINES = {
   egg: ['*wobble*', '*tap tap*', '…', '*crack?*'],
   happy: ['Yay, games!', 'Play another one!', 'I like this one!', 'Wheee!', 'You’re the best!', 'Can I watch?'],
-  full: ['Yum! 😋', 'So full…', 'Thanks for the treat!'],
-  sleepy: ['💤', 'zzz…', '*yawn* play something?'],
+  full: ['Yum!', 'So full…', 'Thanks for the treat!'],
+  sleepy: ['', 'zzz…', '*yawn* play something?'],
   lonely: ['I missed you!', 'Where did you go?', 'Play with me?'],
 }

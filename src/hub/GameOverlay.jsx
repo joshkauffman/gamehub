@@ -10,7 +10,7 @@ import { sfx } from './sound.js'
 import { FunOverlay } from './Fun.jsx'
 
 // ── Hub layer on top of every game page ──────────────────────────────────
-// A small 📸 button (saves a photo to the home page gallery) and, in the
+// A small button (saves a photo to the home page gallery) and, in the
 // right game, a torn treasure-map piece that peeks out now and then.
 // Everything here is marked data-hub-overlay so photos leave it out.
 
@@ -45,9 +45,9 @@ function Overlay({ game }) {
       setFlash(true)
       setTimeout(() => setFlash(false), 350)
       sfx('click')
-      say('📸 Saved to the GameHub photo gallery!')
+      say('Saved to the GameHub photo gallery!')
     } catch {
-      say('📸 Couldn’t take a photo of this game, sorry!')
+      say('Couldn’t take a photo of this game, sorry!')
     }
     setBusy(false)
   }
@@ -73,14 +73,14 @@ function Overlay({ game }) {
     earn(`map:${m.found}`, 5)
     setPiece(null)
     sfx('secret')
-    say(`🗺️ Map piece ${m.found}/${PIECES.length}! ${PIECES[m.found - 1].clue}`, 9000)
+    say(`Map piece ${m.found}/${PIECES.length}! ${PIECES[m.found - 1].clue}`, 9000)
   }
 
   return (
     <div data-hub-overlay className={styles.overlayRoot}>
       {!NO_CAMERA.includes(game) && (
         <button className={styles.camera} onClick={snap} onPointerDown={e => e.stopPropagation()} onMouseDown={e => e.stopPropagation()} title="Take a photo for the GameHub gallery" aria-label="Take a photo">
-          {busy ? '⏳' : '📸'}
+          {busy ? '...' : 'Photo'}
         </button>
       )}
       {piece && (
@@ -91,7 +91,7 @@ function Overlay({ game }) {
           onMouseDown={e => e.stopPropagation()}
           onClick={e => e.stopPropagation()}
           aria-label="A torn piece of a treasure map!"
-        >🗺️</button>
+        >Map</button>
       )}
       <FunOverlay game={game} say={say} />
       {flash && <div className={styles.flash} />}

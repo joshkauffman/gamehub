@@ -239,7 +239,7 @@
 .bigPhoto { width: 100%; border-radius: 12px; display: block; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3); }
 .photoMeta { margin-top: 0.6rem; text-align: center; font-weight: 700; font-size: 0.85rem; color: var(--muted); }
 
-/* ── Game page overlay (📸 + map pieces) ── */
+/* ── Game page overlay (+ map pieces) ── */
 .overlayRoot { position: fixed; inset: 0; pointer-events: none; z-index: 2147483000; }
 .overlayRoot > * { pointer-events: auto; }
 .camera {

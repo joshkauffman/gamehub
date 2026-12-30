@@ -5,14 +5,14 @@
 import { pkey } from './profiles.js'
 
 export const PRESETS = {
-  ocean: { name: '🌊 Ocean', light: false, bg: '#031627', accent: '#29b6f6', glowA: '#0077ff', glowB: '#00e5c0', glowC: '#3d5afe', pattern: 'dots', floaters: ['🐟', '🐠', '🫧', '🐡'] },
-  candy: { name: '🍭 Candy', light: true, bg: '#fff0f7', accent: '#e8338a', glowA: '#ffb3d9', glowB: '#b3e5ff', glowC: '#fff3a3', pattern: 'stripes', floaters: ['🍬', '🍭', '🧁', '🍩'] },
-  jungle: { name: '🌴 Jungle', light: false, bg: '#06140b', accent: '#4cd964', glowA: '#1faa59', glowB: '#ffd23f', glowC: '#0d7a4a', pattern: 'dots', floaters: ['🦜', '🍃', '🦋', '🌿'] },
-  galaxy: { name: '🪐 Galaxy', light: false, bg: '#07021a', accent: '#b388ff', glowA: '#6a1bff', glowB: '#ff3dc8', glowC: '#2979ff', pattern: 'stars', floaters: ['⭐', '🪐', '✨', '☄️'] },
+  ocean: { name: 'Ocean', light: false, bg: '#031627', accent: '#29b6f6', glowA: '#0077ff', glowB: '#00e5c0', glowC: '#3d5afe', pattern: 'dots', floaters: ['fish', 'fish', 'bubble', 'fish'] },
+  candy: { name: 'Candy', light: true, bg: '#fff0f7', accent: '#e8338a', glowA: '#ffb3d9', glowB: '#b3e5ff', glowC: '#fff3a3', pattern: 'stripes', floaters: ['candy', 'candy', 'candy', 'candy'] },
+  jungle: { name: 'Jungle', light: false, bg: '#06140b', accent: '#4cd964', glowA: '#1faa59', glowB: '#ffd23f', glowC: '#0d7a4a', pattern: 'dots', floaters: ['butterfly', 'leaf', 'butterfly', 'leaf'] },
+  galaxy: { name: 'Galaxy', light: false, bg: '#07021a', accent: '#b388ff', glowA: '#6a1bff', glowB: '#ff3dc8', glowC: '#2979ff', pattern: 'stars', floaters: ['star', 'ball', 'sparkle', 'rocket'] },
 }
 
-export const DEFAULT_CUSTOM = { name: '🎨 My theme', light: false, bg: '#120a22', accent: '#ff7a59', glowA: '#ff3d77', glowB: '#ffc400', glowC: '#00c2ff', pattern: 'dots', floaters: ['⭐'] }
-export const FLOATER_CHOICES = ['', '⭐', '❤️', '🦋', '🎈', '🐟', '👾', '🍕', '⚽', '🌸', '🦖', '🐝', '❄️', '👻', '🚀', '🌈']
+export const DEFAULT_CUSTOM = { name: 'My theme', light: false, bg: '#120a22', accent: '#ff7a59', glowA: '#ff3d77', glowB: '#ffc400', glowC: '#00c2ff', pattern: 'dots', floaters: ['star'] }
+export const FLOATER_CHOICES = ['', 'star', 'heart', 'butterfly', 'balloon', 'fish', 'slime', 'candy', 'ball', 'petal', 'leaf', 'bubble', 'snow', 'ghost', 'rocket', 'confetti', 'bat', 'pumpkin', 'clover', 'sparkle']
 export const PATTERNS = [
   { id: 'dots', label: '• Dots' },
   { id: 'grid', label: '# Grid' },

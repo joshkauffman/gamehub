@@ -1,5 +1,5 @@
 // WebGL canvases normally clear their picture right after it's shown, so
-// copying one later (for the 📸 photo button) gives a blank image. Asking
+// copying one later (for the photo button) gives a blank image. Asking
 // every WebGL context to keep its last frame fixes that for all the 3D games
 // at once. Must run before any game creates a canvas, so main.jsx imports
 // this first.

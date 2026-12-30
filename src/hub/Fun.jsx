@@ -10,6 +10,7 @@ import CatchGame from './CatchGame.jsx'
 import { loadWallet, earn } from './coins.js'
 import { dayKey } from './playStats.js'
 import { sfx } from './sound.js'
+import { GameArt, Token, Piece, Floaty, floatClass, BOSS_GAME, CameoArt } from './Art.jsx'
 import {
   BOSS_HP, NEW_GAME_HIT, POKES_PER_DAY, bossOfWeek, loadBoss, hitBoss, pokeBoss, markBossSeen, claimBoss, daysLeftInWeek, BOSSES,
   CAMEOS, loadCameos, catchCameo, cameoFor, TWISTS, MYSTERY_SECONDS, MYSTERY_COINS, loadMystery, openMystery, saveMystery,
@@ -37,25 +38,25 @@ export function BossCard({ onReward }) {
   const pokesLeft = POKES_PER_DAY - (s.pokes.day === dayKey() ? s.pokes.n : 0)
   return (
     <div className={`${styles.bossCard} ${dead ? styles.bossDead : ''}`} style={{ '--c': boss.color }} data-fall>
-      <div className={styles.bossBadge}>👹 HUB BOSS OF THE WEEK</div>
+      <div className={styles.bossBadge}>HUB BOSS OF THE WEEK</div>
       <button key={shake} className={`${styles.bossArt} ${shake ? styles.bossHit : ''}`} onClick={poke} title={dead ? 'Defeated!' : 'Poke it!'} aria-label={`Poke ${boss.name}`}>
-        {dead ? '💫' : boss.emoji}
+        {dead ? <Piece e="dizzy" size={90} /> : <GameArt id={BOSS_GAME[boss.id]} title={boss.name} size={110} round />}
         {pops.map(p => <span key={p.id} className={styles.dmgPop} style={{ left: p.x, top: p.y }}>-1</span>)}
       </button>
       <div className={styles.bossBody}>
         <div className={styles.bossName}>{boss.name}</div>
         {!dead && <div className={styles.bossTaunt}>“{boss.taunt}”</div>}
         <div className={styles.hpBar}><span style={{ width: `${(hp / BOSS_HP) * 100}%` }} /><b>{dead ? 'DEFEATED!' : `${hp} / ${BOSS_HP} HP`}</b></div>
-        {fresh.current > 0 && !dead && <div className={styles.bossNews}>💥 You did <b>{fresh.current}</b> damage while you were playing! {boss.hit}</div>}
+        {fresh.current > 0 && !dead && <div className={styles.bossNews}>You did <b>{fresh.current}</b> damage while you were playing! {boss.hit}</div>}
         {dead ? (
-          s.claimed ? <div className={styles.bossNews}>🏆 You beat {boss.name}! A new boss shows up in {daysLeftInWeek()} day{daysLeftInWeek() === 1 ? '' : 's'}.</div>
-            : <button className={hub.primary} onClick={() => { setS(claimBoss()); onReward?.([[`boss:${s.week}`, 75, `beating ${boss.name}`]]); sfx('win') }}>🏆 Claim your 75 🪙 reward!</button>
+          s.claimed ? <div className={styles.bossNews}>You beat {boss.name}! A new boss shows up in {daysLeftInWeek()} day{daysLeftInWeek() === 1 ? '' : 's'}.</div>
+            : <button className={hub.primary} onClick={() => { setS(claimBoss()); onReward?.([[`boss:${s.week}`, 75, `beating ${boss.name}`]]); sfx('win') }}>Claim your 75 reward!</button>
         ) : (
           <div className={styles.bossHow}>
-            Every minute you play <b>any</b> game hurts it, and each <b>different</b> game this week is a {NEW_GAME_HIT}-damage combo ({s.games.length} so far). Poke it for extra hits ({Math.max(0, pokesLeft)} pokes left today). ⏳ {daysLeftInWeek()} day{daysLeftInWeek() === 1 ? '' : 's'} left!
+            Every minute you play <b>any</b> game hurts it, and each <b>different</b> game this week is a {NEW_GAME_HIT}-damage combo ({s.games.length} so far). Poke it for extra hits ({Math.max(0, pokesLeft)} pokes left today). {daysLeftInWeek()} day{daysLeftInWeek() === 1 ? '' : 's'} left!
           </div>
         )}
-        {s.lastWeek && <div className={styles.bossLast}>Last week: {BOSSES.find(b => b.id === s.lastWeek.boss)?.name} {s.lastWeek.won ? 'was defeated! 🎉' : 'got away… 😤'}</div>}
+        {s.lastWeek && <div className={styles.bossLast}>Last week: {BOSSES.find(b => b.id === s.lastWeek.boss)?.name} {s.lastWeek.won ? 'was defeated!' : 'got away…'}</div>}
       </div>
     </div>
   )
@@ -65,32 +66,32 @@ export function BossCard({ onReward }) {
 export function MysteryCard({ games, catalog, onPlay }) {
   const [s, setS] = useState(loadMystery)
   const [spinning, setSpinning] = useState(false)
-  const [face, setFace] = useState('🎁')
+  const [face, setFace] = useState(null)
   function open() {
     if (spinning) return
     setSpinning(true); sfx('click')
     let k = 0
-    const iv = setInterval(() => { setFace(games[Math.floor(Math.random() * games.length)].emoji); if (++k % 3 === 0) sfx('tick') }, 80)
+    const iv = setInterval(() => { setFace(games[Math.floor(Math.random() * games.length)].id); if (++k % 3 === 0) sfx('tick') }, 80)
     setTimeout(() => { clearInterval(iv); setS(openMystery(games)); setSpinning(false); sfx('secret') }, 1500)
   }
   const game = s.opened && catalog[s.game], twist = TWISTS.find(t => t.id === s.twist)
   return (
     <div className={styles.mysteryCard} data-fall>
-      <div className={styles.bossBadge} style={{ background: '#8a5cff' }}>🎁 MYSTERY BOX OF THE DAY</div>
+      <div className={styles.bossBadge} style={{ background: '#8a5cff' }}>MYSTERY BOX OF THE DAY</div>
       {!s.opened || !game ? (
         <button className={`${styles.mysteryBox} ${spinning ? styles.mysterySpin : ''}`} onClick={open} disabled={spinning}>
-          <span className={styles.mysteryFace}>{spinning ? face : '🎁'}</span>
+          <span className={styles.mysteryFace}>{spinning && face ? <GameArt id={face} size={72} /> : <Floaty e="gift" size={72} />}</span>
           <span>{spinning ? 'Opening…' : 'Open today\'s Mystery Box!'}</span>
-          <small>A random game… with a SILLY twist. Play it for 2 minutes to win {MYSTERY_COINS} 🪙</small>
+          <small>A random game… with a SILLY twist. Play it for 2 minutes to win {MYSTERY_COINS}</small>
         </button>
       ) : (
         <div className={styles.mysteryOpen}>
-          <span className={styles.mysteryFace}>{game.emoji}</span>
+          <span className={styles.mysteryFace}><GameArt id={game.id} title={game.title} size={72} /></span>
           <div>
             <b>{game.title}</b>
-            <div className={styles.twistTag}>{twist.icon} Twist: {twist.name}</div>
+            <div className={styles.twistTag}>Twist: {twist.name}</div>
             <small>{twist.desc}</small>
-            {s.done ? <div className={styles.bossNews}>✓ Done! You got {MYSTERY_COINS} 🪙. A new box tomorrow!</div>
+            {s.done ? <div className={styles.bossNews}>✓ Done! You got {MYSTERY_COINS}. A new box tomorrow!</div>
               : <>
                 <div className={styles.hpBar} style={{ '--c': '#8a5cff' }}><span style={{ width: `${Math.min(1, (s.played || 0) / MYSTERY_SECONDS) * 100}%` }} /><b>{Math.floor((s.played || 0) / 60)}:{String(Math.floor((s.played || 0) % 60)).padStart(2, '0')} / 2:00</b></div>
                 <Link to={game.path} className={hub.primary} onClick={() => { saveMystery({ ...s, on: true }); onPlay?.(game) }}>▶ Play it with the twist!</Link>
@@ -107,13 +108,13 @@ export function CameoAlbum({ onClose, catalog }) {
   const got = loadCameos()
   const n = CAMEOS.filter(c => got[c.id]).length
   return (
-    <Modal title={`📸 Cameo Album: ${n}/${CAMEOS.length}`} onClose={onClose} wide>
-      <p className={hub.small}>While you play a game, characters from <b>other</b> games sometimes sneak in and peek at you. Click them before they hide! Each new one is worth 10 🪙.</p>
+    <Modal title={`Cameo Album: ${n}/${CAMEOS.length}`} onClose={onClose} wide>
+      <p className={hub.small}>While you play a game, characters from <b>other</b> games sometimes sneak in and peek at you. Click them before they hide! Each new one is worth 10.</p>
       <div className={styles.cameoGrid}>
         {CAMEOS.map(c => got[c.id] ? (
-          <div key={c.id} className={styles.cameoTile}><span>{c.emoji}</span><b>{c.name}</b><small>caught in {catalog[got[c.id].game]?.title || 'a game'}</small></div>
+          <div key={c.id} className={styles.cameoTile}><span><CameoArt c={c} size={56} /></span><b>{c.name}</b><small>caught in {catalog[got[c.id].game]?.title || 'a game'}</small></div>
         ) : (
-          <div key={c.id} className={`${styles.cameoTile} ${styles.cameoMissing}`}><span>❓</span><b>???</b><small>{c.from ? `from ${catalog[c.from]?.title || 'somewhere'}` : 'from… everywhere?'}</small></div>
+          <div key={c.id} className={`${styles.cameoTile} ${styles.cameoMissing}`}><span><Token label="?" size={56} round color={250} /></span><b>???</b><small>{c.from ? `from ${catalog[c.from]?.title || 'somewhere'}` : 'from… everywhere?'}</small></div>
         ))}
       </div>
     </Modal>
@@ -122,10 +123,10 @@ export function CameoAlbum({ onClose, catalog }) {
 
 // ══ Secret mini-games ════════════════════════════════════════════════════
 export const MINI_GAMES = {
-  bubble: { title: '🫧 Secret: Bubble Pop', how: 'Pop as many bubbles as you can in 30 seconds! 🌟 golden bubbles are worth 5. Don\'t pop the 💣 ones!' },
-  moles: { title: '🔨 Secret: Bonk-a-Buddy', how: 'Characters pop out of the holes: bonk them! Don\'t bonk the 🦔 hedgehog, he\'s spiky!' },
-  rocket: { title: '🚀 Secret: Rocket Dodge', how: 'Steer your rocket, grab ⭐ stars and dodge the ☄️ space rocks!' },
-  pizza: { title: '🍕 Secret: Pizza Tower', how: 'Click (or press Space) to drop each slice. Stack them as high as you can. Only the part that lands on the tower stays!' },
+  bubble: { title: 'Secret: Bubble Pop', how: 'Pop as many bubbles as you can in 30 seconds! golden bubbles are worth 5. Don\'t pop the ones!' },
+  moles: { title: 'Secret: Bonk-a-Buddy', how: 'Characters pop out of the holes: bonk them! Don\'t bonk the hedgehog, he\'s spiky!' },
+  rocket: { title: 'Secret: Rocket Dodge', how: 'Steer your rocket, grab stars and dodge the space rocks!' },
+  pizza: { title: 'Secret: Pizza Tower', how: 'Click (or press Space) to drop each slice. Stack them as high as you can. Only the part that lands on the tower stays!' },
 }
 export function MiniGameModal({ id, onClose, onReward }) {
   const [bests, setBests] = useState(loadBests)
@@ -137,7 +138,7 @@ export function MiniGameModal({ id, onClose, onReward }) {
     onReward?.(list)
   }
   if (id === 'rocket') {
-    const cfg = { name: 'Rocket Dodge', hero: '🚀', good: ['⭐', '⭐', '🪐'], bad: ['☄️', '🪨', '🛸'], mode: 'fall', speed: 'fast', goal: { type: 'endless' }, bg: 'space' }
+    const cfg = { name: 'Rocket Dodge', hero: '', good: ['', '', ''], bad: ['', '', ''], mode: 'fall', speed: 'fast', goal: { type: 'endless' }, bg: 'space' }
     return <CatchGame title={MINI_GAMES.rocket.title} cfg={cfg} best={best} onScore={(n) => done(n)} onClose={onClose} />
   }
   return (
@@ -152,7 +153,7 @@ export function MiniGameModal({ id, onClose, onReward }) {
 function Over({ score, best, onAgain, onClose, label = 'Score' }) {
   return (
     <div className={hub.catchOver}>
-      <div className={hub.slotTitle}>{label}: {score} {score > best ? '⭐ New best!' : ''}</div>
+      <div className={hub.slotTitle}>{label}: {score} {score > best ? 'New best!' : ''}</div>
       <div className={hub.row}><button className={hub.primary} onClick={onAgain}>Play again</button><button className={hub.ghost} onClick={onClose}>Done</button></div>
     </div>
   )
@@ -184,9 +185,9 @@ function BubblePop({ best, onDone, onClose }) {
   const pop = (b) => { if (s.over || b.dead) return; b.dead = true; if (b.kind === 'bomb') { s.score = Math.max(0, s.score - 3); sfx('boom') } else { s.score += b.kind === 'gold' ? 5 : 1; sfx(b.kind === 'gold' ? 'heart' : 'tick') } }
   return (
     <>
-      <div className={hub.catchHud}><span>⏱️ <b>{Math.ceil(s.t)}</b>s</span><span>Score <b>{s.score}</b></span><span>Best <b>{Math.max(best, s.over ? s.score : 0)}</b></span></div>
+      <div className={hub.catchHud}><span><b>{Math.ceil(s.t)}</b>s</span><span>Score <b>{s.score}</b></span><span>Best <b>{Math.max(best, s.over ? s.score : 0)}</b></span></div>
       <div className={`${hub.catchBox} ${styles.bubbleBox}`}>
-        {s.items.map(b => <button key={b.id} className={`${styles.bubble} ${styles['b_' + b.kind]}`} style={{ left: `${(b.x + Math.sin(b.ph) * 0.02) * 100}%`, top: `${b.y * 100}%`, width: b.size, height: b.size }} onPointerDown={() => pop(b)}>{b.kind === 'gold' ? '🌟' : b.kind === 'bomb' ? '💣' : ''}</button>)}
+        {s.items.map(b => <button key={b.id} className={`${styles.bubble} ${styles['b_' + b.kind]}`} style={{ left: `${(b.x + Math.sin(b.ph) * 0.02) * 100}%`, top: `${b.y * 100}%`, width: b.size, height: b.size }} onPointerDown={() => pop(b)}>{b.kind === 'gold' ? '' : b.kind === 'bomb' ? '' : ''}</button>)}
         {s.over && <Over score={s.score} best={best} onAgain={() => setRun(r => r + 1)} onClose={onClose} />}
       </div>
     </>
@@ -206,7 +207,7 @@ function BonkABuddy({ best, onDone, onClose }) {
     if (s.spawn <= 0) {
       s.spawn = Math.max(0.32, 0.8 - elapsed / 50)
       const free = s.holes.map((h, k) => (h ? -1 : k)).filter(k => k >= 0)
-      if (free.length) { const k = free[Math.floor(Math.random() * free.length)], bad = Math.random() < 0.16; s.holes[k] = { e: bad ? '🦔' : CAMEOS[Math.floor(Math.random() * CAMEOS.length)].emoji, bad, left: Math.max(0.55, 1.1 - elapsed / 45), id: Math.random() } }
+      if (free.length) { const k = free[Math.floor(Math.random() * free.length)], bad = Math.random() < 0.16; s.holes[k] = { e: bad ? 'spiky' : CAMEOS[Math.floor(Math.random() * CAMEOS.length)], bad, left: Math.max(0.55, 1.1 - elapsed / 45), id: Math.random() } }
     }
     if (s.t <= 0) { s.t = 0; s.over = true; onDone(s.score); sfx('win') }
     force(n => n + 1)
@@ -215,11 +216,11 @@ function BonkABuddy({ best, onDone, onClose }) {
   const bonk = (k) => { const h = s.holes[k]; if (s.over || !h || h.hit) return; h.hit = true; h.left = 0.25; if (h.bad) { s.score = Math.max(0, s.score - 2); sfx('boom') } else { s.score++; sfx('click') } }
   return (
     <>
-      <div className={hub.catchHud}><span>⏱️ <b>{Math.ceil(s.t)}</b>s</span><span>Bonks <b>{s.score}</b></span><span>Best <b>{Math.max(best, s.over ? s.score : 0)}</b></span></div>
+      <div className={hub.catchHud}><span><b>{Math.ceil(s.t)}</b>s</span><span>Bonks <b>{s.score}</b></span><span>Best <b>{Math.max(best, s.over ? s.score : 0)}</b></span></div>
       <div className={`${hub.catchBox} ${styles.moleBox}`}>
         {s.holes.map((h, k) => (
           <button key={k} className={styles.hole} onPointerDown={() => bonk(k)}>
-            {h && <span key={h.id} className={`${styles.moleUp} ${h.hit ? styles.moleHit : ''}`}>{h.hit ? (h.bad ? '😵' : '💫') : h.e}</span>}
+            {h && <span key={h.id} className={`${styles.moleUp} ${h.hit ? styles.moleHit : ''}`}>{h.hit ? <Piece e="dizzy" size={48} /> : h.bad ? <Piece e="spiky" size={56} /> : <CameoArt c={h.e} size={60} />}</span>}
           </button>
         ))}
         {s.over && <Over score={s.score} best={best} label="Bonks" onAgain={() => setRun(r => r + 1)} onClose={onClose} />}
@@ -227,7 +228,7 @@ function BonkABuddy({ best, onDone, onClose }) {
     </>
   )
 }
-const TOPPINGS = ['🍕', '🧀', '🍄', '🫑', '🍅', '🌶️', '🥓', '🍍']
+const TOPPINGS = ['pepperoni', 'mushroom', 'pepper', 'cheese']
 function PizzaTower({ best, onDone, onClose }) {
   const [run, setRun] = useState(0)
   const st = useRef(null)
@@ -253,7 +254,7 @@ function PizzaTower({ best, onDone, onClose }) {
     const slab = perfect ? { x: top.x, w: top.w } : { x: l, w: r - l }
     if (!perfect) s.fall = { x: c.x < top.x ? c.x : r, w: c.w - (r - l), y: 0 }
     s.stack.push(slab)
-    s.msg = perfect ? '✨ PERFECT!' : ''; s.msgT = 1
+    s.msg = perfect ? 'PERFECT!' : ''; s.msgT = 1
     s.cur = { x: Math.random() < 0.5 ? 0 : 1 - slab.w, w: slab.w, dir: Math.random() < 0.5 ? 1 : -1 }
     s.speed = Math.min(1.4, s.speed + 0.04)
     sfx(perfect ? 'heart' : 'tick')
@@ -264,8 +265,8 @@ function PizzaTower({ best, onDone, onClose }) {
     <>
       <div className={hub.catchHud}><span>Height <b>{s.stack.length - 1}</b></span><span>{s.msgT > 0 ? s.msg : ''}</span><span>Best <b>{Math.max(best, s.over ? s.stack.length - 1 : 0)}</b></span></div>
       <div className={`${hub.catchBox} ${styles.pizzaBox}`} onPointerDown={drop}>
-        {shown.map((p, k) => <div key={base + k} className={styles.slab} style={{ left: `${p.x * 100}%`, width: `${p.w * 100}%`, bottom: k * H, '--t': `'${TOPPINGS[(base + k) % TOPPINGS.length]}'` }}>{TOPPINGS[(base + k) % TOPPINGS.length]}</div>)}
-        {!s.over && <div className={`${styles.slab} ${styles.slabLive}`} style={{ left: `${s.cur.x * 100}%`, width: `${s.cur.w * 100}%`, bottom: shown.length * H + 40 }}>{TOPPINGS[s.stack.length % TOPPINGS.length]}</div>}
+        {shown.map((p, k) => <div key={base + k} className={styles.slab} style={{ left: `${p.x * 100}%`, width: `${p.w * 100}%`, bottom: k * H, }}><Piece e={TOPPINGS[(base + k) % TOPPINGS.length]} size={22} /></div>)}
+        {!s.over && <div className={`${styles.slab} ${styles.slabLive}`} style={{ left: `${s.cur.x * 100}%`, width: `${s.cur.w * 100}%`, bottom: shown.length * H + 40 }}><Piece e={TOPPINGS[s.stack.length % TOPPINGS.length]} size={22} /></div>}
         {s.fall && <div className={styles.slab} style={{ left: `${s.fall.x * 100}%`, width: `${s.fall.w * 100}%`, bottom: shown.length * H + 40 - s.fall.y * 300, opacity: 0.7 }} />}
         {s.over && <Over score={s.stack.length - 1} best={best} label="Height" onAgain={() => setRun(r => r + 1)} onClose={onClose} />}
       </div>
@@ -275,10 +276,10 @@ function PizzaTower({ best, onDone, onClose }) {
 
 // ══ April-Fools Mode ═════════════════════════════════════════════════════
 const JOKES = [
-  '⚠️ All your games have been replaced with broccoli.', '🐔 A chicken is now in charge of the GameHub.', '📉 Coins are now worth 0.0001 bananas.',
-  '🙈 The buttons are feeling shy today.', '🦆 Quack.', '🍕 Your computer just ordered 400 pizzas.', '🔄 Is it just me, or is everything upside down?',
-  '🧦 Somebody stole your left sock.', '👽 Aliens have borrowed the Surprise Me button.', '🐌 Loading… loading… still loading… (just kidding)',
-  '🎉 You are visitor number 1,000,000! (not really)', '🦖 A dinosaur is reading over your shoulder.',
+  'All your games have been replaced with broccoli.', 'A chicken is now in charge of the GameHub.', 'Coins are now worth 0.0001 bananas.',
+  'The buttons are feeling shy today.', 'Quack.', 'Your computer just ordered 400 pizzas.', 'Is it just me, or is everything upside down?',
+  'Somebody stole your left sock.', 'Aliens have borrowed the Surprise Me button.', 'Loading… loading… still loading… (just kidding)',
+  'You are visitor number 1,000,000! (not really)', 'A dinosaur is reading over your shoulder.',
 ]
 export function FoolsLayer({ onOff }) {
   const [joke, setJoke] = useState(null)
@@ -318,7 +319,7 @@ export function FoolsLayer({ onOff }) {
       <button data-no-run className={styles.foolsOff} style={{ left: `${offPos[0]}%`, top: `${offPos[1]}%` }}
         onPointerEnter={() => { if (runs < 3) { setRuns(r => r + 1); sfx('tick') } }}
         onClick={() => { if (runs >= 3) { sfx('win'); onOff() } }}>
-        {runs < 3 ? '😜 APRIL FOOLS! Click to turn it off' : '😅 OK OK, you got me. Click to turn it off'}
+        {runs < 3 ? 'APRIL FOOLS! Click to turn it off' : 'OK OK, you got me. Click to turn it off'}
       </button>
     </div>,
     document.body,
@@ -326,7 +327,7 @@ export function FoolsLayer({ onOff }) {
 }
 
 // ══ Cursor trails (Hub Shop) ═════════════════════════════════════════════
-const TRAILS = { 'trail:stars': ['✨', '⭐', '🌟'], 'trail:hearts': ['💖', '💗', '💕'], 'trail:fire': ['🔥'], 'trail:bubbles': ['🫧'], 'trail:snow': ['❄️', '❅'], 'trail:coins': ['🪙'], 'trail:slime': ['🟢'], 'trail:rainbow': null }
+const TRAILS = { 'trail:stars': ['star', 'sparkle'], 'trail:hearts': ['heart'], 'trail:fire': ['fire'], 'trail:bubbles': ['bubble'], 'trail:snow': ['snow'], 'trail:coins': ['coin'], 'trail:slime': ['slime'], 'trail:rainbow': null }
 export function CursorTrail() {
   const [trail, setTrail] = useState(() => loadWallet().trail)
   const layer = useRef(null)
@@ -342,7 +343,7 @@ export function CursorTrail() {
       const p = document.createElement('span')
       p.className = `${styles.trail} ${styles['trail_' + kind] || ''}`
       const set = TRAILS[trail]
-      if (set) p.textContent = set[Math.floor(Math.random() * set.length)]
+      if (set) { const f = document.createElement('span'); f.className = floatClass(set[Math.floor(Math.random() * set.length)]); p.appendChild(f) }
       else { hue = (hue + 24) % 360; p.style.background = `hsl(${hue} 100% 60%)` }
       p.style.left = `${e.clientX + (Math.random() - 0.5) * 10}px`; p.style.top = `${e.clientY + (Math.random() - 0.5) * 10}px`
       p.style.setProperty('--dx', `${(Math.random() - 0.5) * 40}px`)
@@ -367,9 +368,9 @@ export function FunOverlay({ game, say }) {
       if (document.hidden) return
       const before = loadBoss()
       const s = hitBoss(5, game)
-      if (before.dmg < BOSS_HP && s.dmg >= BOSS_HP) say(`🏆 You defeated ${bossOfWeek(s.week).name}! Go to the home page for your reward!`, 7000)
+      if (before.dmg < BOSS_HP && s.dmg >= BOSS_HP) say(`You defeated ${bossOfWeek(s.week).name}! Go to the home page for your reward!`, 7000)
     }, 5000)
-    if (isNew) { const t = setTimeout(() => say(`💥 COMBO! First time playing this game this week: ${NEW_GAME_HIT} damage to ${bossOfWeek().name} ${bossOfWeek().emoji}!`, 5000), 6000); return () => { clearInterval(iv); clearTimeout(t) } }
+    if (isNew) { const t = setTimeout(() => say(`COMBO! First time playing this game this week: ${NEW_GAME_HIT} damage to ${bossOfWeek().name}!`, 5000), 6000); return () => { clearInterval(iv); clearTimeout(t) } }
     return () => clearInterval(iv)
   }, [game]) // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -385,7 +386,7 @@ export function FunOverlay({ game, say }) {
       if (document.hidden) return
       const s = loadMystery(); if (s.done || s.game !== game) return
       s.played = (s.played || 0) + 1
-      if (s.played >= MYSTERY_SECONDS) { s.done = true; if (earn(`mystery:${s.day}`, MYSTERY_COINS)) say(`🎁 Mystery Box complete! +${MYSTERY_COINS} 🪙`, 6000); sfx('win') }
+      if (s.played >= MYSTERY_SECONDS) { s.done = true; if (earn(`mystery:${s.day}`, MYSTERY_COINS)) say(`Mystery Box complete! +${MYSTERY_COINS}`, 6000); sfx('win') }
       saveMystery(s); setM(s)
     }, 1000)
     return () => { clearInterval(iv); document.documentElement.classList.remove(cls, 'twisted') }
@@ -408,22 +409,22 @@ export function FunOverlay({ game, say }) {
     const c = cameo; setCameo(null)
     const first = catchCameo(c.id, game)
     const n = Object.keys(loadCameos()).length
-    if (first && earn(`cameo:${c.id}`, 10)) say(`📸 You caught ${c.name}! +10 🪙 (${n}/${CAMEOS.length} in your Cameo Album)`, 6000)
-    else say(`👋 ${c.name} says hi again!`, 3000)
+    if (first && earn(`cameo:${c.id}`, 10)) say(`You caught ${c.name}! +10 (${n}/${CAMEOS.length} in your Cameo Album)`, 6000)
+    else say(`${c.name} says hi again!`, 3000)
     sfx('secret')
   }
   return createPortal(
     <div data-hub-overlay className={styles.funOverlay}>
       {twistOn && twist && (
         <div className={styles.twistBadge}>
-          🎁 {twist.icon} {twist.name} · {Math.max(0, MYSTERY_SECONDS - (m.played || 0))}s to go
+          Mystery twist: {twist.name} · {Math.max(0, MYSTERY_SECONDS - (m.played || 0))}s to go
           <button onClick={() => { const s = { ...loadMystery(), on: false }; saveMystery(s); setM(s) }}>turn off</button>
         </div>
       )}
       {cameo && (
         <button className={`${styles.cameo} ${styles['cameo_' + cameo.side]}`} style={cameo.side === 'bottom' ? { left: `${cameo.at}%` } : { top: `${cameo.at}%` }}
           onPointerDown={grab} onMouseDown={e => e.stopPropagation()} onClick={e => e.stopPropagation()} aria-label={`${cameo.name} is peeking in! Click to catch them`}>
-          <span className={styles.cameoFace}>{cameo.emoji}</span>
+          <span className={styles.cameoFace}><CameoArt c={cameo} size={64} /></span>
           <span className={styles.cameoSay}>{cameo.line}</span>
         </button>
       )}
