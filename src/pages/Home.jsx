@@ -273,6 +273,20 @@ export const CATEGORIES = [
         path: '/lil-monster-battles',
       },
       {
+        id: 'sketchbook-showdown',
+        title: 'Sketchbook Showdown',
+        description: 'Run-and-gun boss fights drawn in ink and watercolor on notebook paper. Play as Bulb, Scribs, Volt or Rubby (1 or 2 players), walk the world map, run through Doodle Woods for gold coins and beat The Grumpy Cake, a clockwork crow, a thundercloud and a ghost pirate ship. Jump, dash, shoot, and BOP the pink things to charge your super. Buy new shots and charms in the shop.',
+        emoji: '',
+        path: '/sketchbook-showdown',
+      },
+      {
+        id: 'owl-house',
+        title: 'Witch of the Boiling Isles',
+        description: 'An Owl House fan game in 3D. Make your own witch, pick one of the nine covens and carve a palisman, then explore the Boiling Isles: Bonesborough market, the Owl House with Eda, King and Hooty, Hexside School, the Titan bones and the Knee. Draw glyphs (light, fire, ice, plant and two secret ones) to fight monsters, fly on your palisman staff, take Hexside classes, find human treasures, earn snails and beat the Snaggleback King.',
+        emoji: '',
+        path: '/owl-house',
+      },
+      {
         id: 'wings-of-fire',
         title: 'Wings of Fire: Talon Clash',
         description: 'Pick a dragon tribe and fly anywhere in 3D: Pyrrhia, laid out like the map from the books (the Ice Kingdom, the Sky Kingdom mountains, the Kingdom of Sand, the Mud Kingdom, the Rainforest and the Sea Kingdom), then fly across the ocean to Pantala and its giant hives, or south over the stormy sea to the Dungeon Isles, a prison of rocky islands with a kraken in the water. Hatch your OWN dragon (or a hybrid of two tribes), choose its colors, horns and wing pattern, level it up for new powers, find 5 animus treasures, and maybe be born with a super rare gift: animus magic, seeing the future, reading minds, or hatching on the brightest night. Go to Jade Mountain Academy for lessons and make friends who fly with you, visit the volcano of the NightWings, dive underwater to a sunken palace, find 8 secret caves, decorate your own den, and hunt and fish so you do not get hungry. Fight giant bosses (the Great Sea Serpent, the Lava Beast and the Shadow Dragon), pick a side in the war between the Sun and Moon Alliances, and play the 7-chapter story of the prophecy of the three moons. Day turns to night under three moons, with snow, sandstorms and thunderstorms. Play as any of 14 tribes, including the NightWings, including the HiveWings, SilkWings and LeafWings from Pantala and the WildWings and SharpWings from the isles. Fly into each kingdom\'s palace to meet the queen and do her quest, race through rings in the mountains, pop targets with your breath, find 40 treasures, and fight in Scarlet\'s Arena. Or jump into solo CPU waves or a 2-player duel.',

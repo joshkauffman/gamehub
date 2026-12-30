@@ -23,15 +23,19 @@ const GROUPS = {
 }
 // more matches (added after the first list; same icon names can appear in both)
 const MORE = {
-  muscle: '🥊', globe: '🧭', rock: '💩', scroll: '🪧🔤🔢', car: '🅿🚡', clock: '🕛', tool: '⚖', hand: '☝✍', shoe: '🛼🩰', shirt: '🦺🩲', bug: '🪰', dog: '🦨', heart: '🫀', person: '💇', music: '🪈', mute: '📵',
   bubble: '🫧', ball: '⚽🏀🏈⚾🥎🎾🏐🏉🎱🏓🏸🥏🪀', snake: '🐍', city: '🏙🌆🌃🌉🏟🌇', pumpkin: '🎃', ferris: '🎡🎢🎠🎪', broom: '🧹', brain: '🧠', ticket: '🎟🎫🪪🏷', mask: '🎭🤡🥸', ladder: '🪜', hedgehog: '🦔', spiky: '🦠🌰', can: '🥫🛢🧴', cheese: '🧀🧈', chain: '⛓🪢', teddy: '🧸🪆', yarn: '🧶🧵', shell: '🐚🦪🪸', fuel: '⛽', mirror: '🪞', dna: '🧬', trident: '🔱', pin: '📍📌', bandage: '🩹💊💉🩺', window: '🪟', bucket: '🪣', fountain: '⛲', vase: '🏺⚱', briefcase: '💼🗂📂', tombstone: '🪦⚰', popcorn: '🍿',
   circle: '🔵⚪🟡🟣🟠🟪⬛⬜🟤🔘⭕🟨🟦🟧🔲🔸', heart: '💔🤎', boom: '🔫', speech: '🗣🤫🤭', happy: '🙃😜🤪😅🫠😑😐🙄😶🫥😳🫣🤗', sad: '🤢🥵🤧', person: '🦸🦹💃🏋🧕🧜👷🤵🧛🫃🫂👣', castle: '🗳', question: 'ℹ', exclaim: '🆕🆘🆙🔜🔰', eye: '👄👅👃👂', hat: '🪖⛑🎀', bed: '🛁🛝', water: '🤿🏊', cup: '🍾🍯', apple: '🍈', burger: '🍣🍢🍱🍟🥜🫘🫕', sun: '⛅🌥🌦⛱', snow: '🛷⛷⛸', plus: '➕➖➗♾', repeat: '↩↪↔⏫', scroll: '📬📤📮✉🗒🖨📼', flag: '🇺🇸🇫🇷🇳🇱', card: '♟🁢', dot: '⏺', target: '⛳🏌🥍🏏🏒', boat: '🪁🪃', tool: '🪤🪠🪏🧽🧼🪥🛞🦿🎛', wand: '📿🧿🪭✝✡☸⚜☢',
+}
+// a third list, so names already used above can get more emojis without overwriting them
+const LAST = {
+  muscle: '🥊', globe: '🧭', rock: '💩', scroll: '🪧🔤🔢', car: '🅿🚡', clock: '🕛', tool: '⚖', hand: '☝✍', shoe: '🛼🩰', shirt: '🦺🩲', bug: '🪰', dog: '🦨', heart: '🫀', person: '💇', music: '🪈', mute: '📵',
+  circle: '▫', wave: '〰',
 }
 // one emoji cluster (with skin tones, joiners, variation selectors)
 const CLUSTER = /(?:\p{Regional_Indicator}{2}|[\p{Extended_Pictographic}\u{1F3FB}-\u{1F3FF}](?:️|‍[\p{Extended_Pictographic}♀♂⚕⚖✈❤\u{1F3FB}-\u{1F3FF}]️?|[\u{1F3FB}-\u{1F3FF}])*|[☀-➿⬀-⯿]️?)/gu
 const MAP = new Map()
 const norm = (e) => String(e).replace(/[️\u{1F3FB}-\u{1F3FF}]/gu, '')
-for (const [name, list] of [...Object.entries(GROUPS), ...Object.entries(MORE)]) for (const e of list.match(CLUSTER) || []) { const k = norm(e); if (!MAP.has(k)) MAP.set(k, name) }
+for (const [name, list] of [...Object.entries(GROUPS), ...Object.entries(MORE), ...Object.entries(LAST)]) for (const e of list.match(CLUSTER) || []) { const k = norm(e); if (!MAP.has(k)) MAP.set(k, name) }
 
 // the drawn icon name for an emoji (or a plain name that's already an icon)
 import { ICONS } from './icons.js'

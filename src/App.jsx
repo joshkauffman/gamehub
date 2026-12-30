@@ -53,6 +53,8 @@ import ShirbyAndTheForgottenPlace from './games/shirby-and-the-forgotten-place/S
 import RetroArcade from './games/retro-arcade/RetroArcade.jsx'
 import LootAndScoot from './games/loot-and-scoot/LootAndScoot.jsx'
 import WingsOfFire from './games/wings-of-fire/WingsOfFire.jsx'
+import OwlHouse from './games/owl-house/OwlHouse.jsx'
+import SketchbookShowdown from './games/sketchbook-showdown/SketchbookShowdown.jsx'
 import Avatar from './games/avatar/Avatar.jsx'
 import DinoSuitUp from './games/dino-suit-up/DinoSuitUp.jsx'
 import EasyGame from './games/easy-game/EasyGame.jsx'
@@ -163,6 +165,8 @@ export default function App() {
         <Route path="/retro-arcade" element={<RetroArcade />} />
         <Route path="/loot-and-scoot" element={<LootAndScoot />} />
         <Route path="/wings-of-fire" element={<WingsOfFire />} />
+        <Route path="/owl-house" element={<OwlHouse />} />
+        <Route path="/sketchbook-showdown" element={<SketchbookShowdown />} />
         <Route path="/avatar" element={<Avatar />} />
         <Route path="/dino-suit-up" element={<DinoSuitUp />} />
         <Route path="/easy-game" element={<EasyGame />} />
