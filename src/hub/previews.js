@@ -82,6 +82,7 @@ export const PREVIEW_FRAMES = {
   'simpsons-tcg': 3,
   'snack-squad': 1,
   'sketchbook-showdown': 2,
+  'starship-glitch': 2,
   'snake-clash': 3,
   'snowball-fort': 2,
   'soggy-sock': 2,

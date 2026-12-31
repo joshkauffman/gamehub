@@ -273,6 +273,13 @@ export const CATEGORIES = [
         path: '/lil-monster-battles',
       },
       {
+        id: 'starship-glitch',
+        title: 'Starship Glitch',
+        description: 'Little robots fix a spaceship, but a sneaky Glitch is spreading! Find who is secretly the Glitch before it takes over: every robot it infects joins its team. Do tasks like fixing wires and swiping cards, report Glitch sparks, call emergency meetings and vote. As the Glitch, sneak through vents, put on a disguise, and turn off the lights or set off the reactor alarm. Play against bots or online with a room code.',
+        emoji: '',
+        path: '/starship-glitch',
+      },
+      {
         id: 'sketchbook-showdown',
         title: 'Sketchbook Showdown',
         description: 'Run-and-gun boss fights drawn in ink and watercolor on notebook paper. The Doodlers Shadow peeled off the page and is drawing bosses! Play as 8 living-object heroes (1 or 2 players), walk a world map with talking characters, quests and secret chests, run through 3 run-and-gun levels, fly a paper airplane against 4 flying bosses, beat 26 bosses on three islands, then roll the dice against Count Checkers and his surprise bosses. DLC: dive down to the Sunken City for 4 new sea heroes, 8 underwater bosses, a swimming level, a seahorse ride, the Clam Shop, a story with a final boss (Blotto the Ink Kraken), and a Boss Rush mode that transform as they get mad, up to the final boss. Double jump, dash, aim, shoot, BOP the pink things and fire your super. Normal or Expert for every boss.',
