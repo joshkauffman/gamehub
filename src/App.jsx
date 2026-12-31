@@ -56,6 +56,7 @@ import WingsOfFire from './games/wings-of-fire/WingsOfFire.jsx'
 import OwlHouse from './games/owl-house/OwlHouse.jsx'
 import SketchbookShowdown from './games/sketchbook-showdown/SketchbookShowdown.jsx'
 import StarshipGlitch from './games/starship-glitch/StarshipGlitch.jsx'
+import PebbleValley from './games/pebble-valley/PebbleValley.jsx'
 import Avatar from './games/avatar/Avatar.jsx'
 import DinoSuitUp from './games/dino-suit-up/DinoSuitUp.jsx'
 import EasyGame from './games/easy-game/EasyGame.jsx'
@@ -169,6 +170,7 @@ export default function App() {
         <Route path="/owl-house" element={<OwlHouse />} />
         <Route path="/sketchbook-showdown" element={<SketchbookShowdown />} />
         <Route path="/starship-glitch" element={<StarshipGlitch />} />
+        <Route path="/pebble-valley" element={<PebbleValley />} />
         <Route path="/avatar" element={<Avatar />} />
         <Route path="/dino-suit-up" element={<DinoSuitUp />} />
         <Route path="/easy-game" element={<EasyGame />} />

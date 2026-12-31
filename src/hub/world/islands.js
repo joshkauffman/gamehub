@@ -43,7 +43,7 @@ export const BY_GAME = {
   space: ['starship-glitch', 'caves-to-cosmos', 'world-maker-2', 'planet-pet', 'hollowstar', 'glow-bug-galaxy', 'obvious-metroid-knockoff', 'intergalactic-poker', 'orbit-maze', 'space-station', 'mr-hoppypants', 'guugle'],
   sea: ['deep-trilogy', 'glimmerdeep-clicker', 'rootdeep-clicker', 'gravity-goo', 'soggy-sock', 'sound-lab', 'music-maker'],
   ice: ['snowball-fort', 'avatar', 'ultimate-ttt', 'hangman', 'easy-game', 'hudson-school-practice'],
-  jungle: ['shrink-ray-backyard', 'obvious-donkeykong-knockoff', 'tailbound', 'rabbit-hole', 'obvious-pvz-knockoff', 'dog-man-dash', 'pet-hatchery', 'pixel-pets'],
+  jungle: ['pebble-valley', 'shrink-ray-backyard', 'obvious-donkeykong-knockoff', 'tailbound', 'rabbit-hole', 'obvious-pvz-knockoff', 'dog-man-dash', 'pet-hatchery', 'pixel-pets'],
   volcano: ['volcano-surfer', 'wings-of-fire', 'lil-monster-battles', 'twisted-fort', 'pixel-beasts', 'monster-builder'],
   candy: ['sketchbook-showdown', 'board-games', 'obvious-mario-knockoff', 'shirby-and-the-forgotten-place', 'bob-vs-health-food', 'simpsons-tcg', 'card-designer', 'obvious-guitar-hero-knockoff', 'dice-roller'],
   castle: ['owl-house', 'blacksmith', 'questing-kingdom', 'wizard-wars', 'obvious-zelda-knockoff', 'pixelvale-legends', 'dungeon-crawler-max', 'dungeon-crawler-free-roam', 'hogwarts-spellbound'],

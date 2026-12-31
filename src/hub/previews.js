@@ -83,6 +83,7 @@ export const PREVIEW_FRAMES = {
   'snack-squad': 1,
   'sketchbook-showdown': 2,
   'starship-glitch': 2,
+  'pebble-valley': 2,
   'snake-clash': 3,
   'snowball-fort': 2,
   'soggy-sock': 2,

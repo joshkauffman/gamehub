@@ -273,6 +273,13 @@ export const CATEGORIES = [
         path: '/lil-monster-battles',
       },
       {
+        id: 'pebble-valley',
+        title: 'Pebble Valley',
+        description: 'An 8-bit farming life in a cozy valley town. Make your farmer, clear your grandpas old farm, and grow turnips, strawberries, corn, pumpkins and more through spring, summer, fall and winter. Water every day (rain does it for you), sell your harvest in the shipping bin, buy seeds at the market, chop trees, break rocks, forage, and make friends with the townspeople by talking and giving gifts.',
+        emoji: '',
+        path: '/pebble-valley',
+      },
+      {
         id: 'starship-glitch',
         title: 'Starship Glitch',
         description: 'Little robots fix a spaceship, but a sneaky Glitch is spreading! Find who is secretly the Glitch before it takes over: every robot it infects joins its team. Do tasks like fixing wires and swiping cards, report Glitch sparks, call emergency meetings and vote. As the Glitch, sneak through vents, put on a disguise, and turn off the lights or set off the reactor alarm. Play against bots or online with a room code.',
