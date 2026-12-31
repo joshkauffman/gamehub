@@ -149,7 +149,7 @@ export function bossDefeated(G, B, drop, say) {
   G.enemies = G.enemies.filter(e => e.boss !== B); G.boss = null
   G.bosses = { ...(G.bosses || {}), [B.kind]: true }
   const x = B.x ?? B.segs[0].x, y = B.y ?? B.segs[0].y
-  if (B.kind === 'wyrm') { drop('wyrm_scale', 22, x, y); G.coins += 2000 }
+  if (B.kind === 'wyrm') { drop('wyrm_scale', 22, x, y); drop('pet_wyrm', 1, x, y); G.coins += 2000 }
   if (B.kind === 'hornet') { drop('royal_jelly', 1, x, y); drop('stinger_bow', 1, x, y); drop('greater_potion', 5, x, y); G.coins += 4000 }
   if (B.kind === 'magmaw') { drop('titan_core', 1, x, y); drop('hellstone_bar', 15, x, y); G.coins += 8000 }
   drop('life_crystal', 1, x, y)

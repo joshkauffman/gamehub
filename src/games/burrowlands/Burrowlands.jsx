@@ -7,6 +7,7 @@ import { sfx, unlockAudio } from '../../hub/sound.js'
 import { earn } from '../../hub/coins.js'
 import { makeWorld, pack, unpack, WW, WH, addBiomes, rng } from './gen.js'
 import { checkRoom, npcDef } from './part2.js'
+import * as P3 from './part3.js'
 import { newGame, step, draw, useItem, interact, nearStations, give, count, take, defense, isNight, VW, VH } from './engine.js'
 import { ITEMS, RECIPES, itemName, stackMax } from './items.js'
 import { iconURL } from './icons.js'
@@ -60,7 +61,7 @@ function Game({ save, onQuit }) {
   const panelRef = useRef(null); panelRef.current = panel
   const doSave = () => {
     const g = G.current; if (!g) return null
-    const S = { name: save.name, look: save.look, seed: g.w.seed, tiles: pack(g.w.tiles), walls: pack(g.w.walls), surface: Array.from(g.w.surface), chests: g.w.chests, spawn0: g.w.spawn, open: [...g.open], time: g.time, coins: g.coins, inv: g.p.inv, armor: g.p.armor, hp: g.p.hp, spawn: g.p.spawn, x: g.p.x, y: g.p.y, cursor: g.cursor || null, maxHp: g.p.maxHp, npcs: g.npcs.map(n => ({ id: n.id, x: n.x, y: n.y, home: n.home, w: 12, h: 26, vx: 0, vy: 0, t: 0 })), bosses: g.bosses, biomes: g.w.biomes || 0, jungle: g.w.jungle }
+    const S = { name: save.name, look: save.look, seed: g.w.seed, tiles: pack(g.w.tiles), walls: pack(g.w.walls), surface: Array.from(g.w.surface), chests: g.w.chests, spawn0: g.w.spawn, open: [...g.open], time: g.time, coins: g.coins, inv: g.p.inv, armor: g.p.armor, hp: g.p.hp, spawn: g.p.spawn, x: g.p.x, y: g.p.y, cursor: g.cursor || null, maxHp: g.p.maxHp, mana: g.p.mana, maxMana: g.p.maxMana, equip: g.p.equip, mounted: g.p.mounted, event: g.event, goblinsBeaten: g.goblinsBeaten, nights: g.nights, npcs: g.npcs.map(n => ({ id: n.id, x: n.x, y: n.y, home: n.home, w: 12, h: 26, vx: 0, vy: 0, t: 0 })), bosses: g.bosses, biomes: g.w.biomes || 0, jungle: g.w.jungle }
     try { localStorage.setItem(KEY(), JSON.stringify(S)) } catch { /* too big or private mode */ }
     return S
   }
@@ -73,7 +74,7 @@ function Game({ save, onQuit }) {
       const g = newGame(world, save.fresh ? null : save); g.look = save.look
       if (!save.fresh && save.x) { g.p.x = save.x; g.p.y = save.y }
       if (save.cursor) give(g, save.cursor.id, save.cursor.n)
-      G.current = g; window.__burrow = g; window.__burrowEngine = { useItem }; setLoading(false)
+      G.current = g; window.__burrow = g; window.__burrowEngine = { useItem, meteor: P3.meteor }; setLoading(false)
       if (save.fresh) { delete save.fresh; doSave() }
     }, 30)
     return () => clearTimeout(tm)
@@ -88,6 +89,7 @@ function Game({ save, onQuit }) {
       const n = { Digit1: 0, Digit2: 1, Digit3: 2, Digit4: 3, Digit5: 4, Digit6: 5, Digit7: 6, Digit8: 7, Digit9: 8, Digit0: 9 }[e.code]
       if (n !== undefined) { G.current.p.sel = n; setTick(x => x + 1) }
       if (e.code === 'Space') e.preventDefault()
+      if (e.code === 'KeyR') { const p2 = G.current.p; if (p2.equip?.mount) { p2.mounted = !p2.mounted; G.current.msgs.push({ text: p2.mounted ? 'Giddy up!' : 'You got off.', t: 2 }) } }
     }
     const ku = (e) => { keys[e.code] = false }
     const toGame = (e) => { const r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width * VW, y: (e.clientY - r.top) / r.height * VH } }
@@ -139,6 +141,9 @@ function Game({ save, onQuit }) {
     <div className={styles.gameWrap}>
       <canvas ref={ref} width={VW} height={VH} className={styles.canvas} />
       <div className={styles.hearts}>{Array.from({ length: hearts }, (_, k) => { const f = Math.max(0, Math.min(1, (p.hp - k * 20) / 20)); return <span key={k} className={styles.heart}><span style={{ width: `${f * 100}%` }} /></span> })}<small>{Math.ceil(p.hp)}/{p.maxHp} · armor {defense(g)}</small></div>
+      <div className={styles.mana}>{Array.from({ length: Math.ceil(p.maxMana / 20) }, (_, k) => { const f = Math.max(0, Math.min(1, (p.mana - k * 20) / 20)); return <span key={k} style={{ opacity: 0.35 + f * 0.65, transform: `scale(${0.7 + f * 0.3})` }} /> })}</div>
+      {g.event?.kind === 'goblins' && <div className={styles.bossBar}><b>The Goblin Army: {g.event.total - g.event.left} / {g.event.total} beaten</b><div><span style={{ width: `${(g.event.total - g.event.left) / g.event.total * 100}%`, background: 'linear-gradient(#8ac85a, #4a8a2a)' }} /></div></div>}
+      {g.event?.kind === 'blood' && <div className={styles.blood}>BLOOD MOON</div>}
       <div className={styles.time}>{(() => { const h = Math.floor(g.time), mm = Math.floor((g.time % 1) * 6) * 10; return `${((h + 11) % 12) + 1}:${String(mm).padStart(2, '0')} ${h < 12 ? 'am' : 'pm'}` })()}<small>{coinText(g.coins)}</small></div>
       <div className={styles.hotbar}>{p.inv.slice(0, 10).map((s, k) => slot(p.inv, k, { sel: p.sel === k, num: (k + 1) % 10 }))}</div>
       <div className={styles.helper}>{it ? itemName(it.id) : ''}</div>
@@ -162,6 +167,7 @@ function Game({ save, onQuit }) {
               <div className={styles.armorRow}><span>Armor:</span>{['Head', 'Body', 'Legs'].map((l, k) => <button key={l} className={styles.slot} onClick={() => { setArmor(k); setTick(x => x + 1) }} title={armorArr[k] ? itemName(armorArr[k]) : l}>{armorArr[k] ? <img src={iconURL(armorArr[k])} alt="" /> : <i>{l}</i>}</button>)}</div>
               <button className={styles.ghost} onClick={() => { const r = checkRoom(g, Math.floor(p.x / 16), Math.floor((p.y - 8) / 16)); setPanel({ ...panel, room: r.good ? 'This room is perfect! Someone can move in here.' : `Not a home yet. It still needs: ${r.missing.join(', ')}.` }) }}>Is this room good for a friend?</button>
               {panel.room && <p className={styles.small}>{panel.room}</p>}
+              <p className={styles.small}>Gear (use an item to put it on or take it off): pet: {p.equip?.pet ? itemName(p.equip.pet) : 'none'} · mount: {p.equip?.mount ? `${itemName(p.equip.mount)}${p.mounted ? ' (riding, R to get off)' : ' (R to ride)'}` : 'none'} · accessories: {[p.equip?.acc1, p.equip?.acc2].filter(Boolean).map(itemName).join(', ') || 'none'} · mana {Math.floor(p.mana)}/{p.maxMana}</p>
               {g.cursor && <p className={styles.small}>Holding: {itemName(g.cursor.id)} x{g.cursor.n}. Click a slot to put it down.</p>}
             </div>
             {panel.kind === 'chest' ? (

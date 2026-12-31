@@ -52,3 +52,6 @@
 .bossBar span { display: block; height: 100%; background: linear-gradient(#ff5a3a, #c82a1a); }
 .shop { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 6px; margin: 10px 0; }
 .recipe:disabled { opacity: 0.45; cursor: default; }
+.mana { position: absolute; right: 14px; top: 96px; display: flex; flex-direction: column; gap: 2px; pointer-events: none; }
+.mana span { width: 14px; height: 14px; background: #3a7aff; clip-path: polygon(50% 0, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%); }
+.blood { position: absolute; left: 50%; top: 40px; transform: translateX(-50%); font-family: 'Press Start 2P', monospace; font-size: 0.7rem; color: #ff3a3a; text-shadow: 2px 2px 0 #000; pointer-events: none; }

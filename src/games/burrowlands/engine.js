@@ -3,8 +3,11 @@ import { TS, TILES, WALLS, isSolid, tileSprite, drawGrassTop } from './tiles.js'
 import { ITEMS, stackMax } from './items.js'
 import { WW, WH } from './gen.js'
 import { drawItemIcon } from './icons.js'
+import { moveStats, jumpExtras, cast, shotMove, explode, drawShot3, updatePet, drawPet, drawMount, mountLift, fallingStars, eventsTick, startGoblins, GOBLINS, goblinSpawns, thinkGoblin, goblinDefeated, drawGoblin, NPCS3 } from './part3.js'
+import { NPCS } from './part2.js'
 import { biomeAt, KINDS2, pickKind, think2, updateBullets, drawBullets, drawMonster2, drops2, summon, updateBoss, bossDefeated, drawBoss, housing, drawNPC, npcDef } from './part2.js'
 
+NPCS.push(...NPCS3) // the wizard and the goblin tinkerer can move in too
 export const VW = 480, VH = 270 // the game is drawn this big, then scaled up (pixel art!)
 const GRAV = 1500, WALK = 150, JUMP = 430, MAXFALL = 760, REACH = 6 * TS
 export const DAY_SECONDS = 720 // one whole day is 12 real minutes
@@ -13,9 +16,9 @@ const R = Math.random
 export function newGame(world, save) {
   const G = {
     w: world, open: new Set(save?.open || []), time: save?.time ?? 7, coins: save?.coins || 0,
-    p: { x: world.spawn.x * TS + 8, y: world.spawn.y * TS, vx: 0, vy: 0, w: 12, h: 26, hp: save?.hp ?? 100, maxHp: save?.maxHp ?? 100, face: 1, ground: false, inv: save?.inv || startInv(), armor: save?.armor || { head: null, body: null, legs: null }, sel: 0, swing: 0, swingT: 0, use: 0, inv0: 0, mine: null, spawn: save?.spawn || { ...world.spawn }, dead: 0, anim: 0 },
+    p: { x: world.spawn.x * TS + 8, y: world.spawn.y * TS, vx: 0, vy: 0, w: 12, h: 26, hp: save?.hp ?? 100, maxHp: save?.maxHp ?? 100, mana: save?.mana ?? 20, maxMana: save?.maxMana ?? 20, manaT: 0, equip: save?.equip || {}, mounted: !!save?.mounted, face: 1, ground: false, inv: save?.inv || startInv(), armor: save?.armor || { head: null, body: null, legs: null }, sel: 0, swing: 0, swingT: 0, use: 0, inv0: 0, mine: null, spawn: save?.spawn || { ...world.spawn }, dead: 0, anim: 0 },
     enemies: [], drops: [], shots: [], parts: [], msgs: [], spawnT: 2, t: 0,
-    eb: [], npcs: save?.npcs || [], bosses: save?.bosses || {}, boss: null, houseT: 2, lavaT: 0,
+    eb: [], npcs: save?.npcs || [], bosses: save?.bosses || {}, event: save?.event || null, goblinsBeaten: !!save?.goblinsBeaten, nights: save?.nights || 0, pet: null, boss: null, houseT: 2, lavaT: 0,
   }
   return G
 }
@@ -144,6 +147,18 @@ export function useItem(G, mx, my, dt, first) {
     if (it.n <= 0) p.inv[p.sel] = null
     return
   }
+  if (I.mirror && first) { p.x = p.spawn.x * TS + 8; p.y = p.spawn.y * TS + TS; p.vx = p.vy = 0; puff(G, p.x, p.y - 13, '#bfe8ff', 20); say(G, 'Whoosh! Back home.'); return }
+  if (I.manaUp && first) { if (p.maxMana >= 200) { say(G, 'Your mana is already full of stars!'); return } p.maxMana += I.manaUp; p.mana = p.maxMana; it.n--; if (it.n <= 0) p.inv[p.sel] = null; say(G, 'You feel more magical!'); return }
+  if (I.manaHeal && first) { p.mana = Math.min(p.maxMana, p.mana + I.manaHeal); it.n--; if (it.n <= 0) p.inv[p.sel] = null; return }
+  if (I.event && first) { if (startGoblins(G, (t2) => say(G, t2))) { it.n--; if (it.n <= 0) p.inv[p.sel] = null } return }
+  if ((I.pet || I.mount || I.acc) && first) {
+    p.equip = p.equip || {}
+    if (I.pet) { p.equip.pet = p.equip.pet === it.id ? null : it.id; say(G, p.equip.pet ? 'Your pet is here!' : 'Your pet went home.') }
+    if (I.mount) { if (p.equip.mount === it.id && p.mounted) { p.mounted = false; say(G, 'You got off.') } else { p.equip.mount = it.id; p.mounted = true; say(G, 'Giddy up!') } }
+    if (I.acc) { if (p.equip.acc1 === it.id) p.equip.acc1 = null; else if (p.equip.acc2 === it.id) p.equip.acc2 = null; else if (!p.equip.acc1) p.equip.acc1 = it.id; else p.equip.acc2 = it.id; say(G, [p.equip.acc1, p.equip.acc2].includes(it.id) ? `Wearing the ${ITEMS[it.id].name}.` : `Took off the ${ITEMS[it.id].name}.`) }
+    return
+  }
+  if (I.spell) { if (p.swing > 0) return; if (cast(G, I, mx, my, (t2) => say(G, t2))) p.swing = I.swing; return }
   if (I.dmg) {
     if (p.swing > 0) return
     p.swing = I.swing
@@ -183,6 +198,7 @@ function hit(G, e, dmg, dir) {
     if (e.kind === 'slime') dropItem(G, e.x, e.y - 8, 'gel', 1 + Math.floor(R() * 2))
     if (e.kind === 'bat' && R() < 0.3) dropItem(G, e.x, e.y - 8, 'lens', 1)
     drops2(e, (id, n) => dropItem(G, e.x, e.y - 8, id, n))
+    goblinDefeated(G, e, (id, n) => dropItem(G, e.x, e.y - 8, id, n), (t2) => say(G, t2))
   }
 }
 
@@ -197,7 +213,9 @@ function spawnEnemies(G, dt) {
   G.spawnT -= dt; if (G.spawnT > 0) return
   G.spawnT = 1.4 + R() * 2
   const p = G.p, px = Math.floor(p.x / TS), py = Math.floor(p.y / TS)
-  if (G.enemies.filter(e => !e.boss).length >= (isNight(G.time) ? 9 : 6)) return
+  const blood = G.event?.kind === 'blood'
+  if (blood) G.spawnT *= 0.5
+  if (G.enemies.filter(e => !e.boss).length >= (blood ? 15 : isNight(G.time) ? 9 : 6)) return
   const side = R() < 0.5 ? -1 : 1, x = px + side * (28 + Math.floor(R() * 14))
   if (x < 2 || x >= WW - 2) return
   const under = py > G.w.surface[Math.max(0, Math.min(WW - 1, px))] + 12
@@ -221,13 +239,13 @@ function updateEnemies(G, dt) {
     e.t += dt; if (e.flash > 0) e.flash -= dt
     const dx = p.x - e.x, dy = (p.y - 13) - (e.y - e.h / 2)
     if (e.boss) { touch(G, e, dx, dy); continue }
-    if (think2(G, e, dt, dx, dy)) { /* new monsters */ }
+    if (think2(G, e, dt, dx, dy) || thinkGoblin(G, e, dt, dx, dy)) { /* new monsters */ }
     else if (e.kind === 'slime') { e.jumpT -= dt; if (e.ground) { e.vx *= 0.8; if (e.jumpT <= 0) { e.jumpT = 1 + R() * 1.2; e.vy = -300 - R() * 120; e.vx = Math.sign(dx) * (90 + R() * 50) } } }
     else if (e.kind === 'zombie') { e.vx = Math.sign(dx) * 55; if (e.ground && e.blockedX) e.vy = -360 }
     else if (e.kind === 'bat') { const d = Math.hypot(dx, dy) || 1; e.vx += (dx / d * 220 - e.vx) * dt * 1.5; e.vy = (dy / d * 160 + Math.sin(e.t * 6) * 60) }
     collide(G, e, dt, { fly: e.fly })
     touch(G, e, dx, dy)
-    if (Math.abs(dx) > 70 * TS) e.dead = true
+    if (Math.abs(dx) > 70 * TS && !GOBLINS[e.kind]) e.dead = true
     if (e.kind === 'zombie' && !isNight(G.time) && G.p.y / TS < G.w.surface[Math.floor(e.x / TS)] + 5 && R() < dt * 0.2) e.dead = true // zombies wander off in the morning
   }
   G.enemies = G.enemies.filter(e => !e.dead)
@@ -246,15 +264,20 @@ export function step(G, dt, input) {
   if (p.inv0 > 0) p.inv0 -= dt; if (p.swing > 0) p.swing -= dt; if (p.use > 0) p.use -= dt
   // walking and jumping
   const want = (input.right ? 1 : 0) - (input.left ? 1 : 0)
-  p.vx += (want * WALK - p.vx) * Math.min(1, dt * (p.ground ? 14 : 5))
+  const st = moveStats(p)
+  p.vx += (want * WALK * st.walk - p.vx) * Math.min(1, dt * (p.ground ? 14 : 5))
   if (want) p.face = want
-  if (input.jump && p.ground) { p.vy = -JUMP; p.ground = false }
+  if (input.jump && p.ground && !p.jumpHeld) { p.vy = -JUMP * st.jump; p.ground = false; p.jumpHeld = true } else jumpExtras(p, input, dt, st, JUMP)
   if (!input.jump && p.vy < -150) p.vy += GRAV * dt * 0.8 // let go early for a little hop
   collide(G, p, dt, { drop: input.down })
+  if (st.noFall || st.rocket || st.fly) p.landV = 0
   if (p.ground && p.landV > 950) { const d = Math.round((p.landV - 950) / 12); if (d > 0) { p.hp -= d; G.parts.push({ x: p.x, y: p.y - 30, vx: 0, vy: -40, t: 0.7, text: String(d), hurt: true }); if (p.hp <= 0) die(G) } p.landV = 0 } else if (p.ground) p.landV = 0
   p.x = Math.max(20, Math.min(WW * TS - 20, p.x)); p.y = Math.min(WH * TS - 2, p.y)
   if (p.ground && Math.abs(p.vx) > 10) p.anim += dt * 10
   if (!input.use) p.mine = null
+  p.manaT -= dt; if (p.manaT <= 0 && p.mana < p.maxMana) p.mana = Math.min(p.maxMana, p.mana + dt * 7 * st.manaRegen)
+  { const n2 = isNight(G.time); fallingStars(G, dt, n2); eventsTick(G, dt, (t2) => say(G, t2), G.wasNight ?? n2, n2); G.wasNight = n2 }
+  updatePet(G, dt)
   // a little health comes back over time
   if (p.hp < p.maxHp && p.inv0 <= 0) p.hp = Math.min(p.maxHp, p.hp + dt * 1.2)
   // things on the ground fly to you
@@ -268,10 +291,22 @@ export function step(G, dt, input) {
   }
   G.drops = G.drops.filter(d => !d.gone)
   // magic bolts
-  for (const s of G.shots) { s.t -= dt; s.x += s.vx * dt; s.y += s.vy * dt; if (solidAt(G, Math.floor(s.x / TS), Math.floor(s.y / TS))) s.t = 0; for (const e of G.enemies) if (Math.abs(e.x - s.x) < e.w / 2 + 4 && Math.abs(e.y - e.h / 2 - s.y) < e.h / 2 + 4) { hit(G, e, s.dmg, Math.sign(s.vx)); s.t = 0; break } if (R() < 0.6) G.parts.push({ x: s.x, y: s.y, vx: 0, vy: 0, t: 0.25, color: '#c88aff' }) }
+  for (const s of G.shots) {
+    s.t -= dt
+    const wall = s.spell ? shotMove(G, s, dt) : ((s.x += s.vx * dt, s.y += s.vy * dt), solidAt(G, Math.floor(s.x / TS), Math.floor(s.y / TS)))
+    if (wall) { if (s.explode) explode(G, s, (e, d, dir) => hit(G, e, d, dir)); s.t = 0 }
+    if (s.t > 0) for (const e of G.enemies) if (Math.abs(e.x - s.x) < e.w / 2 + 4 && Math.abs(e.y - e.h / 2 - s.y) < e.h / 2 + 4) {
+      if (s.explode) { explode(G, s, (e2, d, dir) => hit(G, e2, d, dir)); s.t = 0; break }
+      if (s.pierce) { if (!s.hitT || s.hitT < G.t) { hit(G, e, s.dmg, Math.sign(s.vx)); s.hitT = G.t + 0.15 } continue }
+      hit(G, e, s.dmg, Math.sign(s.vx)); s.t = 0; break
+    }
+    if (!s.spell && R() < 0.6) G.parts.push({ x: s.x, y: s.y, vx: 0, vy: 0, t: 0.25, color: '#c88aff' })
+    if (s.spell === 'spark' && R() < 0.5) G.parts.push({ x: s.x, y: s.y, vx: 0, vy: 0, t: 0.2, color: '#ffe680' })
+  }
   G.shots = G.shots.filter(s => s.t > 0)
   for (const q of G.parts) { q.t -= dt; q.x += q.vx * dt; q.y += q.vy * dt; if (!q.text) q.vy += 500 * dt }
   G.parts = G.parts.filter(q => q.t > 0)
+  goblinSpawns(G, dt, (e) => G.enemies.push(e))
   spawnEnemies(G, dt); updateEnemies(G, dt)
   updateBoss(G, dt, (t2) => say(G, t2), (kind, x, y) => { const K = KINDS[kind]; G.enemies.push({ kind, x, y, vx: 0, vy: 0, w: K.w, h: K.h, hp: K.hp, maxHp: K.hp, dmg: K.dmg, coins: K.coins, fly: K.fly, jumpT: 1, t: 0, color: K.color }) })
   updateBullets(G, dt, (dmg, dir) => hurt(G, dmg, dir))
@@ -304,7 +339,7 @@ export function draw(g, G, mouse) {
   if (night > 0.4) { g.fillStyle = `rgba(255,255,255,${(night - 0.4) * 1.4})`; for (let k = 0; k < 50; k++) g.fillRect((k * 97 - cx * 0.05 + 10000) % VW, (k * 53) % (VH * 0.6), 1, 1) }
   const sunA = ((G.time - 6) / 12) * Math.PI, moonA = ((G.time - 18 + 24) % 24 / 12) * Math.PI
   if (G.time > 5 && G.time < 19) { g.fillStyle = '#ffe680'; g.fillRect(VW / 2 - Math.cos(sunA) * VW * 0.45 - 8, VH * 0.55 - Math.sin(sunA) * VH * 0.5 - 8, 16, 16) }
-  else { g.fillStyle = '#f0f0ff'; g.fillRect(VW / 2 - Math.cos(moonA) * VW * 0.45 - 6, VH * 0.55 - Math.sin(moonA) * VH * 0.5 - 6, 12, 12); g.fillStyle = mix('#5aa8ff', '#0a0e28', night); g.fillRect(VW / 2 - Math.cos(moonA) * VW * 0.45 - 2, VH * 0.55 - Math.sin(moonA) * VH * 0.5 - 6, 8, 8) }
+  else { g.fillStyle = G.event?.kind === 'blood' ? '#ff3a3a' : '#f0f0ff'; g.fillRect(VW / 2 - Math.cos(moonA) * VW * 0.45 - 6, VH * 0.55 - Math.sin(moonA) * VH * 0.5 - 6, 12, 12); g.fillStyle = mix('#5aa8ff', '#0a0e28', night); g.fillRect(VW / 2 - Math.cos(moonA) * VW * 0.45 - 2, VH * 0.55 - Math.sin(moonA) * VH * 0.5 - 6, 8, 8) }
   // far-away hills
   for (const [k, col, sp] of [[0, mix('#7ab88a', '#1a2a3a', night), 0.2], [1, mix('#5a9a6a', '#14202e', night), 0.4]]) { g.fillStyle = col; for (let x = 0; x < VW; x += 4) { const wx = (x + cx * sp) / 40; const h = 140 + k * 30 + Math.sin(wx * (0.7 + k * 0.3)) * 22 + Math.sin(wx * 2.1 + k) * 8 - (cy - 1000) * sp * 0.6; g.fillRect(x, h, 4, VH) } }
   g.save(); g.translate(-cx, -cy)
@@ -328,16 +363,18 @@ export function draw(g, G, mouse) {
   }
   // the block you're digging cracks
   if (p.mine) { const T = TILES[tile(G, p.mine.x, p.mine.y)], k = Math.min(1, p.mine.t / ((T?.hard || 1) * 0.42)); g.fillStyle = 'rgba(0,0,0,0.5)'; for (let n = 0; n < k * 6; n++) g.fillRect(p.mine.x * TS + 2 + (n * 5) % 12, p.mine.y * TS + 3 + (n * 7) % 10, 4, 1) }
-  for (const d of G.drops) drawItemIcon(g, d.id, Math.round(d.x - 6), Math.round(d.y - 6 + Math.sin(d.t * 4) * 1.5), 12)
+  for (const d of G.drops) { if (d.id === 'fallen_star') { g.fillStyle = 'rgba(255,240,150,0.5)'; g.fillRect(d.x - 7, d.y - 7, 14, 14); if (d.vy > 100) { g.fillStyle = 'rgba(255,230,120,0.5)'; g.fillRect(d.x - 1, d.y - 30, 2, 24) } } drawItemIcon(g, d.id, Math.round(d.x - 6), Math.round(d.y - 6 + Math.sin(d.t * 4) * 1.5), 12) }
   for (const n of G.npcs) drawNPC(g, n, (g2, ent, look) => drawPerson(g2, G, ent, look))
   for (const e of G.enemies) if (!e.boss) drawEnemy(g, e)
   drawBullets(g, G)
-  if (!p.dead) drawPlayer(g, G)
-  for (const s of G.shots) { if (s.arrow) { g.fillStyle = '#2a2a2a'; g.fillRect(s.x - 4, s.y - 1, 8, 2); g.fillStyle = '#f4c82a'; g.fillRect(s.x - 5, s.y - 2, 2, 4); continue } g.fillStyle = '#e8b0ff'; g.fillRect(s.x - 3, s.y - 3, 6, 6); g.fillStyle = '#ffffff'; g.fillRect(s.x - 1, s.y - 1, 2, 2) }
+  drawPet(g, G)
+  if (!p.dead) { drawMount(g, G); const lift = mountLift(p); p.y -= lift; drawPlayer(g, G); p.y += lift }
+  for (const s of G.shots) { if (drawShot3(g, s)) continue; if (s.arrow) { g.fillStyle = '#2a2a2a'; g.fillRect(s.x - 4, s.y - 1, 8, 2); g.fillStyle = '#f4c82a'; g.fillRect(s.x - 5, s.y - 2, 2, 4); continue } g.fillStyle = '#e8b0ff'; g.fillRect(s.x - 3, s.y - 3, 6, 6); g.fillStyle = '#ffffff'; g.fillRect(s.x - 1, s.y - 1, 2, 2) }
   for (const q of G.parts) { if (q.text) { g.font = 'bold 8px monospace'; g.textAlign = 'center'; g.fillStyle = '#000'; g.fillText(q.text, q.x + 1, q.y + 1); g.fillStyle = q.hurt ? '#ff5a5a' : '#ffe680'; g.fillText(q.text, q.x, q.y) } else { g.fillStyle = q.color; g.fillRect(q.x, q.y, 2, 2) } }
   g.restore()
   drawLight(g, G, cx, cy, dl)
   g.save(); g.translate(-cx, -cy); drawBoss(g, G); g.restore() // bosses glow, so you can always see them
+  if (G.event?.kind === 'blood' && isNight(G.time)) { g.fillStyle = 'rgba(160,0,20,0.18)'; g.fillRect(0, 0, VW, VH) }
   { const b = biomeAt(G, Math.floor(p.x / TS), Math.floor(p.y / TS)); if (b === 'jungle') { g.fillStyle = 'rgba(40,120,30,0.12)'; g.fillRect(0, 0, VW, VH) } else if (b === 'underworld') { g.fillStyle = 'rgba(255,80,20,0.16)'; g.fillRect(0, 0, VW, VH) } }
   // the block under the mouse
   if (mouse) { const mx = Math.floor((mouse.x + cx) / TS), my = Math.floor((mouse.y + cy) / TS), ok = Math.hypot(mx * TS + 8 - p.x, my * TS + 8 - (p.y - 13)) < REACH + 8; g.strokeStyle = ok ? 'rgba(255,255,255,0.7)' : 'rgba(255,90,90,0.5)'; g.lineWidth = 1; g.strokeRect(mx * TS - cx + 0.5, my * TS - cy + 0.5, TS - 1, TS - 1) }
@@ -361,6 +398,7 @@ function drawLight(g, G, cx, cy, dl) {
     if (T?.glow) v = Math.max(v, T.glow)
     L[k] = v
   }
+  if (G.pet?.kind === 'sprite') { const i = Math.floor(G.pet.x / TS) - x0, j = Math.floor(G.pet.y / TS) - y0; if (i >= 0 && j >= 0 && i < LW && j < LH) L[j * LW + i] = Math.max(L[j * LW + i], 0.95) }
   if (held === 'torch') { const i = Math.floor(p.x / TS) - x0, j = Math.floor((p.y - 14) / TS) - y0; if (i >= 0 && j >= 0 && i < LW && j < LH) L[j * LW + i] = Math.max(L[j * LW + i], 0.95) }
   { const i = Math.floor(p.x / TS) - x0, j = Math.floor((p.y - 14) / TS) - y0; if (i >= 0 && j >= 0 && i < LW && j < LH) L[j * LW + i] = Math.max(L[j * LW + i], 0.5) } // you can always see around yourself a little
   for (let pass = 0; pass < 2; pass++) {
@@ -400,7 +438,7 @@ function drawPlayer(g, G) {
 function drawEnemy(g, e) {
   const x = Math.round(e.x), y = Math.round(e.y)
   g.save(); if (e.flash > 0) g.globalAlpha = 0.6
-  if (drawMonster2(g, e)) { g.restore(); if (e.hp < e.maxHp) { g.fillStyle = '#3a0a0a'; g.fillRect(x - 8, y + 2, 16, 2); g.fillStyle = '#5ae85a'; g.fillRect(x - 8, y + 2, 16 * Math.max(0, e.hp / e.maxHp), 2) } return }
+  if (drawGoblin(g, e) || drawMonster2(g, e)) { g.restore(); if (e.hp < e.maxHp) { g.fillStyle = '#3a0a0a'; g.fillRect(x - 8, y + 2, 16, 2); g.fillStyle = '#5ae85a'; g.fillRect(x - 8, y + 2, 16 * Math.max(0, e.hp / e.maxHp), 2) } return }
   if (e.kind === 'slime') { const sq = e.ground ? 1 : 0.85; g.fillStyle = e.color; g.fillRect(x - 8, y - 12 * sq, 16, 12 * sq); g.fillRect(x - 6, y - 14 * sq, 12, 2); g.fillStyle = 'rgba(255,255,255,0.5)'; g.fillRect(x - 5, y - 10, 3, 3); g.fillStyle = '#1a1a2a'; g.fillRect(x - 3, y - 8, 2, 2); g.fillRect(x + 2, y - 8, 2, 2) }
   else if (e.kind === 'zombie') { const s = Math.sin(e.t * 6) * 2, d = Math.sign(e.vx) || 1; g.fillStyle = '#4a4a6a'; g.fillRect(x - 4 + s, y - 8, 3, 8); g.fillRect(x + 1 - s, y - 8, 3, 8); g.fillStyle = '#6a5a3a'; g.fillRect(x - 4, y - 18, 8, 10); g.fillStyle = e.color; g.fillRect(x - 4, y - 26, 8, 8); g.fillRect(x + d * 4 - (d < 0 ? 8 : 0), y - 17, 8, 3); g.fillStyle = '#ff3a3a'; g.fillRect(x + d * 1, y - 23, 2, 2) }
   else { const wing = Math.sin(e.t * 20) * 4; g.fillStyle = e.color; g.fillRect(x - 3, y - 9, 6, 7); g.fillRect(x - 9, y - 8 + wing, 6, 3); g.fillRect(x + 3, y - 8 + wing, 6, 3); g.fillStyle = '#ffe03a'; g.fillRect(x - 2, y - 7, 1, 1); g.fillRect(x + 1, y - 7, 1, 1) }

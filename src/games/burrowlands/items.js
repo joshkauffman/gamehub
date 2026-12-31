@@ -30,6 +30,20 @@ export const ITEMS = {
   wyrmfang: { name: 'Wyrmfang', dmg: 24, swing: 0.3, reach: 46, tool: true }, stinger_bow: { name: 'Stinger Bow', dmg: 18, swing: 0.32, ranged: true, tool: true, desc: 'Shoots stingers.' },
   molten_helm: { name: 'Molten Helmet', armor: 'head', def: 5 }, molten_shirt: { name: 'Molten Breastplate', armor: 'body', def: 7 }, molten_legs: { name: 'Molten Greaves', armor: 'legs', def: 5 },
   wyrm_helm: { name: 'Wyrmscale Helmet', armor: 'head', def: 4 }, wyrm_shirt: { name: 'Wyrmscale Mail', armor: 'body', def: 6 }, wyrm_legs: { name: 'Wyrmscale Greaves', armor: 'legs', def: 4 },
+  // Part 3: magic, pets, mounts, events
+  fallen_star: { name: 'Fallen Star', desc: 'Falls from the sky at night. Used for magic.' }, mana_crystal: { name: 'Mana Crystal', manaUp: 20, desc: 'Use it for more mana (up to 200).' }, mana_potion: { name: 'Mana Potion', manaHeal: 80, desc: 'Gives back 80 mana.' },
+  meteorite: { name: 'Meteorite', block: 34 }, meteor_bar: { name: 'Meteorite Bar' }, goblin_cloth: { name: 'Goblin Cloth' }, goblin_horn: { name: 'Goblin War Horn', event: 'goblins', desc: 'Blow it to call the Goblin Army!' },
+  spark_wand: { name: 'Spark Wand', dmg: 9, swing: 0.28, spell: 'spark', mana: 3, tool: true, desc: 'Shoots little sparks.' },
+  water_bolt: { name: 'Water Bolt', dmg: 18, swing: 0.4, spell: 'water', mana: 8, tool: true, desc: 'A spell book. The bolt bounces off walls!' },
+  flame_wand: { name: 'Flame Wand', dmg: 30, swing: 0.55, spell: 'flame', mana: 12, tool: true, desc: 'Shoots fireballs that explode.' },
+  magic_missile: { name: 'Magic Missile', dmg: 24, swing: 0.5, spell: 'missile', mana: 10, tool: true, desc: 'A missile that chases monsters for you.' },
+  space_gun: { name: 'Space Gun', dmg: 22, swing: 0.16, spell: 'laser', mana: 5, tool: true, desc: 'Pew pew! Fast lasers.' },
+  magic_mirror: { name: 'Magic Mirror', mirror: true, tool: true, desc: 'Look into it to go back home.' },
+  pet_bunny: { name: 'Fuzzy Carrot', pet: 'bunny', desc: 'Calls a pet bunny who follows you.' }, pet_slime: { name: 'Slime Toy', pet: 'slime', desc: 'Calls a little pet slime.' },
+  pet_sprite: { name: 'Glow Seed', pet: 'sprite', desc: 'Calls a glowing sprite that lights the way!' }, pet_wyrm: { name: 'Wyrm Egg', pet: 'wyrm', desc: 'A tiny friendly Wyrm follows you around.' },
+  mount_slime: { name: 'Slimy Saddle', mount: 'slime', desc: 'Ride a big bouncy slime! Super high jumps.' }, mount_bunny: { name: 'Bunny Saddle', mount: 'bunny', desc: 'Ride a giant bunny. Very fast!' }, mount_board: { name: 'Hoverboard', mount: 'board', desc: 'Hold jump to fly!' },
+  cloud_bottle: { name: 'Cloud in a Bottle', acc: 'double', desc: 'Jump again in the air.' }, rocket_boots: { name: 'Rocket Boots', acc: 'rocket', desc: 'Hold jump in the air to fly up for a bit.' }, mana_flower: { name: 'Mana Flower', acc: 'mana', desc: 'Your mana comes back twice as fast.' },
+  meteor_helm: { name: 'Meteor Helmet', armor: 'head', def: 3, magicArmor: true }, meteor_shirt: { name: 'Meteor Suit', armor: 'body', def: 4, magicArmor: true }, meteor_legs: { name: 'Meteor Leggings', armor: 'legs', def: 3, magicArmor: true },
   gold_helm: { name: 'Gold Helmet', armor: 'head', def: 3 }, gold_shirt: { name: 'Gold Chainmail', armor: 'body', def: 5 }, gold_legs: { name: 'Gold Greaves', armor: 'legs', def: 3 },
 }
 export const itemName = (id) => ITEMS[id]?.name || id
@@ -71,5 +85,16 @@ export const RECIPES = [
   { out: 'molten_pick', ins: { hellstone_bar: 15 }, at: 'anvil' }, { out: 'flame_sword', ins: { hellstone_bar: 18 }, at: 'anvil' },
   { out: 'molten_helm', ins: { hellstone_bar: 12 }, at: 'anvil' }, { out: 'molten_shirt', ins: { hellstone_bar: 20 }, at: 'anvil' }, { out: 'molten_legs', ins: { hellstone_bar: 16 }, at: 'anvil' },
   { out: 'wyrmfang', ins: { wyrm_scale: 12, iron_bar: 6 }, at: 'anvil' },
+  // Part 3
+  { out: 'mana_crystal', ins: { fallen_star: 5 } }, { out: 'mana_potion', n: 2, ins: { fallen_star: 1, glowbloom: 1 } },
+  { out: 'spark_wand', ins: { wood: 10, fallen_star: 2 }, at: 'workbench' },
+  { out: 'flame_wand', ins: { hellstone_bar: 10, fallen_star: 5 }, at: 'anvil' },
+  { out: 'meteor_bar', ins: { meteorite: 3 }, at: 'furnace' },
+  { out: 'space_gun', ins: { meteor_bar: 20 }, at: 'anvil' },
+  { out: 'meteor_helm', ins: { meteor_bar: 15 }, at: 'anvil' }, { out: 'meteor_shirt', ins: { meteor_bar: 25 }, at: 'anvil' }, { out: 'meteor_legs', ins: { meteor_bar: 20 }, at: 'anvil' },
+  { out: 'pet_slime', ins: { gel: 40 }, at: 'workbench' }, { out: 'pet_sprite', ins: { glowbloom: 8, fallen_star: 3 }, at: 'workbench' },
+  { out: 'mount_slime', ins: { gel: 99, wood: 10 }, at: 'workbench' }, { out: 'mount_board', ins: { titan_core: 1, fallen_star: 10, meteor_bar: 10 }, at: 'anvil' },
+  { out: 'cloud_bottle', ins: { fallen_star: 6, glowbloom: 4 }, at: 'workbench' }, { out: 'mana_flower', ins: { glowbloom: 12, fallen_star: 4 }, at: 'workbench' },
+  { out: 'goblin_horn', ins: { goblin_cloth: 3, iron_bar: 5 }, at: 'anvil' },
   { out: 'wyrm_helm', ins: { wyrm_scale: 8 }, at: 'anvil' }, { out: 'wyrm_shirt', ins: { wyrm_scale: 14 }, at: 'anvil' }, { out: 'wyrm_legs', ins: { wyrm_scale: 10 }, at: 'anvil' },
 ]

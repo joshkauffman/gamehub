@@ -275,7 +275,7 @@ export const CATEGORIES = [
       {
         id: 'burrowlands',
         title: 'Burrowlands',
-        description: 'A huge 2D world to dig, build and explore, with an underground jungle, a fiery underworld, three bosses and friends who move into your houses. Chop trees, dig down through dirt and stone into deep dark caves, mine copper, iron, gold and amethyst, and craft at a workbench, furnace and anvil to make better pickaxes, swords and armor. Build a house with doors, walls, platforms, chests and a bed, light the caves with torches, find treasure chests, and fight slimes, zombies and bats when night falls.',
+        description: 'A huge 2D world to dig, build and explore, with an underground jungle, a fiery underworld, three bosses, friends who move into your houses, magic spells, pets, mounts, blood moons, goblin armies and meteors. Chop trees, dig down through dirt and stone into deep dark caves, mine copper, iron, gold and amethyst, and craft at a workbench, furnace and anvil to make better pickaxes, swords and armor. Build a house with doors, walls, platforms, chests and a bed, light the caves with torches, find treasure chests, and fight slimes, zombies and bats when night falls.',
         emoji: '',
         path: '/burrowlands',
       },

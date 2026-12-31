@@ -37,6 +37,7 @@ export const TILES = {
   31: { name: 'Table', hard: 0.6, drop: 'table', table: true },
   32: { name: 'Life Crystal', hard: 2, drop: 'life_crystal', crystal: true, glow: 0.45, need: 1 },
   33: { name: 'Glowbloom', hard: 0.1, drop: 'glowbloom', plant: true, bloom: true, glow: 0.5 },
+  34: { name: 'Meteorite', solid: true, hard: 3.6, drop: 'meteorite', c: ['#5a3a4a', '#4a2a3a', '#6a4a5a'], ore: '#ff6ad8', need: 2, glow: 0.4 },
 }
 export const WALLS = {
   0: null,
