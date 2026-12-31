@@ -273,6 +273,13 @@ export const CATEGORIES = [
         path: '/lil-monster-battles',
       },
       {
+        id: 'burrowlands',
+        title: 'Burrowlands',
+        description: 'A huge 2D world to dig, build and explore. Chop trees, dig down through dirt and stone into deep dark caves, mine copper, iron, gold and amethyst, and craft at a workbench, furnace and anvil to make better pickaxes, swords and armor. Build a house with doors, walls, platforms, chests and a bed, light the caves with torches, find treasure chests, and fight slimes, zombies and bats when night falls.',
+        emoji: '',
+        path: '/burrowlands',
+      },
+      {
         id: 'pebble-valley',
         title: 'Pebble Valley',
         description: 'An 8-bit farming life in a cozy valley town. Make your farmer, clear your grandpas old farm, and grow turnips, strawberries, corn, pumpkins and more through spring, summer, fall and winter. Water every day (rain does it for you), sell your harvest in the shipping bin, buy seeds at the market, chop trees, break rocks, forage, and make friends with the townspeople by talking and giving gifts.',
