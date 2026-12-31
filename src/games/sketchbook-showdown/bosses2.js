@@ -16,7 +16,7 @@ export const MORE_BOSSES = [
     id: 'burger', name: 'Mega Burger', kind: 'Giant food', hp: 720, sky: ['#ffe4c0', '#fff4e4'], intro: 'You want fries with that? TOO BAD!',
     setup(B) { Object.assign(B, { x: 770, y: 470, chipT: 1.4, ringT: 3, bunT: 4, mouth: 0 }) },
     update(B, dt, G) {
-      B.chipT -= dt; B.ringT -= dt; B.bunT -= dt; B.mouth = Math.max(0, B.mouth - dt * 60)
+      B.chipT -= dt; B.ringT -= dt; B.bunT -= dt; B.mouth = Math.max(0, B.mouth - dt * 24)
       if (B.chipT <= 0) { B.chipT = 1.7 - B.phase * 0.3; B.mouth = 30; for (let k = 0; k < 3; k++) G.bullet({ x: B.x - 100, y: B.y - 140, vx: -(180 + k * 140), vy: -380, grav: 800, r: 14, bounce: 0.6, life: 5, pink: k === 1 && R() < 0.45, draw: pickleChip }) }
       if (B.phase >= 1 && B.ringT <= 0) { B.ringT = 2.4; G.bullet({ x: B.x - 130, y: 448, vx: -400, vy: 0, r: 22, life: 4, draw: onionRing }) }
       if (B.phase === 2 && B.bunT <= 0) { B.bunT = 3.2; const x = tx(G); G.warn({ x, w: 140, t: 1, then: () => { G.bullet({ x, y: -80, vx: 0, vy: 1300, r: 62, life: 0.7, draw: bunSlam }); G.shake(12) } }) }
@@ -68,7 +68,7 @@ export const MORE_BOSSES = [
     update(B, dt, G) {
       B.bunT -= dt; B.pullT -= dt; B.cordT -= dt; B.junkT -= dt; B.pulling = Math.max(0, B.pulling - dt)
       if (B.bunT <= 0) { B.bunT = 2.2 - B.phase * 0.4; G.enemy(marcher(B.x - 150, dustBunny, { speed: 170, high: 30, hop: 6 })) }
-      if (B.pullT <= 0) { B.pullT = 5 - B.phase * 0.8; B.pulling = 1.8; G.gust(230, 1.8) }
+      if (B.pullT <= 0) { B.pullT = 5 - B.phase * 0.8; B.pulling = 2.4; G.gust(230, 1.8) }
       if (B.phase >= 1 && B.cordT <= 0) { B.cordT = 3.4; G.warn({ y: 452, h: 34, t: 1, horizontal: true, then: () => G.strike(0, 0, { y: 452, h: 34 }) }) }
       if (B.phase === 2 && B.junkT <= 0) { B.junkT = 2.6; for (let k = 0; k < 5; k++) G.bullet({ x: B.x - 120, y: B.y - 60, vx: -(150 + k * 90), vy: -300 - R() * 200, grav: 800, r: 12, bounce: 0.5, life: 5, pink: k === 2, color: ['#e8504a', '#5ab8ff', '#ffd23a', '#7ae05a', '#c85aff'][k], draw: toyBlock }) }
     },

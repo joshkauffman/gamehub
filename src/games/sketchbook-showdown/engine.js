@@ -3,6 +3,7 @@
 import { setBoil, paper, blob, poly, ink, dot, eye, words, washBand, burst, INK } from './art.js'
 import { drawBackdrop } from './backdrops.js'
 import { FORMS } from './forms.js'
+import { TRICKS } from './tricks.js'
 import { drawHero, drawGhost, SHOTS, heroById, SUPERS } from './heroes.js'
 import { bossById } from './bosses.js'
 import { RUN_LEVELS } from './levels.js'
@@ -52,6 +53,16 @@ export function createFight(canvas, opts) {
   const cracks = [] // { x, w, warm (seconds until it burns) }
   let dark = 0, wind = 0, windT = 0, gust = null, minionT = 4, darkCanvas = null
   if (boss) boss.setup(B)
+  // ── the boss's trick (see tricks.js) ──
+  const TRICK = boss ? TRICKS[boss.id] : null
+  const TR = { open: 0, targets: [] }
+  function spawnTargets() { TR.targets = TRICK.targets.map(o => ({ ...o, r: o.r || 24, hp: o.hp || 14, a: o.a || 0, flash: 0, px: 0, py: 0 })); placeTargets(); for (const tg of TR.targets) puffs.push({ x: tg.px, y: tg.py, life: 0.5, r: 30 }) }
+  function placeTargets() { for (const tg of TR.targets) { if (tg.attach) { tg.px = B.x + tg.x * SCALE; tg.py = B.y + tg.y * SCALE } else if (tg.orbit) { tg.px = B.x + Math.cos(tg.a) * tg.orbit.r; tg.py = B.y + tg.orbit.cy + Math.sin(tg.a) * tg.orbit.r * 0.45 } else { tg.px = tg.x; tg.py = tg.y } } }
+  const shielded = () => !!TRICK && TRICK.type !== 'weak' && (TRICK.type === 'when' ? !TRICK.open(B) : TR.open <= 0)
+  const weakSpots = () => TRICK.spots(B).map(([x, y, r]) => [B.x + (x - B.x) * SCALE, B.y + (y - B.y) * SCALE, r * SCALE])
+  function shieldDown() { TR.open = TRICK.openFor; phaseText = { text: 'SHIELD DOWN!', life: 1.3 }; opts.sound?.('boom'); for (let j = 0; j < 24; j++) spark(B.x, B.y - 150, ['#9ae8ff', '#fffdf4'][j % 2], 500) }
+  if (TRICK?.type === 'break') spawnTargets()
+  function clink(s) { spark(s.x, s.y, '#c8d8e8', 220, 3); puffs.push({ x: s.x, y: s.y, life: 0.15, r: 6 }) }
   const platforms = boss?.platforms || level?.platforms || []
   // run levels: enemies and coins placed in the level
   if (level) { for (const e of level.enemies) enemies.push(makeRunEnemy(e)); for (const [x, y] of level.coins) coins.push({ x, y, got: false }) }
@@ -223,6 +234,7 @@ export function createFight(canvas, opts) {
     }
     hazards.length = 0 // (bosses add their hazards again every frame)
     if (B) SCALE += (scaleWant() - SCALE) * Math.min(1, dt * 2)
+    if (TRICK && B) { if (live && TR.open > 0) { TR.open -= dt; if (TR.open <= 0 && TRICK.type === 'break') spawnTargets() } for (const tg of TR.targets) { if (tg.orbit && live) tg.a += tg.orbit.speed * dt; tg.flash = Math.max(0, tg.flash - dt) } placeTargets() }
     if (B && live && FORM && B.phase >= 1 && freeze <= 0 && trap <= 0) {
       minionT -= dt
       if (minionT <= 0) { minionT = B.phase === 2 ? 3 : 4.5; const M2 = FORM.minion; if (FLY) G.enemy({ x: 1000, y: 80 + Math.random() * 380, r: 20, hp: M2.hp, t: 0, update: (e, d2) => { e.t += d2; e.x -= M2.speed * d2; e.y += Math.sin(e.t * 3) * 60 * d2; if (e.x < -60) e.dead = true }, draw: M2.draw }); else G.enemy({ x: B.x - 140, y: FLOOR, r: 20, hp: M2.hp, t: 0, update: (e, d2) => { e.t += d2; const tg = G.target(); if (tg) e.x += Math.sign(tg.x - e.x) * M2.speed * d2; e.y = FLOOR - Math.abs(Math.sin(e.t * 8)) * 6 }, draw: M2.draw }) }
@@ -248,7 +260,9 @@ export function createFight(canvas, opts) {
       if (s.split && s.t > 0.3) { s.life = 0; for (const a of [-0.3, 0, 0.3]) { const c = Math.cos(a), sn = Math.sin(a); shots.push({ x: s.x, y: s.y, vx: (s.vx * c - s.vy * sn), vy: (s.vx * sn + s.vy * c), r: 7, dmg: 3, life: 0.9, owner: s.owner, kind: 'pea', t: 0 }) } }
       if (s.bounce && s.y > FLOOR - s.r && s.vy > 0 && !pitAt(s.x)) { s.y = FLOOR - s.r; s.vy = -s.vy * 0.75 }
       let gone = s.life <= 0 || s.y > H + 50 || (!level && (s.x < -40 || s.x > W + 40))
-      if (B && !gone && live) for (const [hx, hy, hr] of bossHits()) if (Math.hypot(s.x - hx, s.y - hy) < hr + s.r) { B.hp -= s.dmg * (freeze > 0 ? 2 : 1); B.flash = 0.06; if (Math.random() < 0.5) spark(s.x, s.y, '#ffe03a', 260, 3); for (const p of players) if (p.k === s.owner) p.card = Math.min(5, p.card + s.dmg * 0.0035); puffs.push({ x: s.x, y: s.y, life: 0.2, r: 8 }); if (!s.pierce) gone = true; else s.dmg *= 0.6; break }
+      if (TRICK?.type === 'break' && !gone && live && TR.open <= 0) for (const tg of TR.targets) if (!tg.dead && Math.hypot(s.x - tg.px, s.y - tg.py) < tg.r + s.r) { tg.hp -= s.dmg; tg.flash = 0.08; spark(s.x, s.y, '#ffe03a', 200, 3); if (tg.hp <= 0) { tg.dead = true; puffs.push({ x: tg.px, y: tg.py, life: 0.5, r: 34 }); for (let j = 0; j < 14; j++) spark(tg.px, tg.py, ['#ffe03a', '#fffdf4', '#ff6ab0'][j % 3], 420); opts.sound?.('tick'); if (TR.targets.every(q => q.dead)) shieldDown() } if (!s.pierce) gone = true; break }
+      const weakHit = B && !gone && live && TRICK?.type === 'weak' && weakSpots().some(([x, y, r]) => Math.hypot(s.x - x, s.y - y) < r + s.r)
+      if (B && !gone && live) for (const [hx, hy, hr] of (weakHit ? [[s.x, s.y, 99]] : bossHits())) if (Math.hypot(s.x - hx, s.y - hy) < hr + s.r) { if (s.kind !== 'ex' && !weakHit && (shielded() || TRICK?.type === 'weak')) { clink(s); gone = true; break } B.hp -= s.dmg * (freeze > 0 ? 2 : 1); B.flash = 0.06; if (Math.random() < 0.5) spark(s.x, s.y, '#ffe03a', 260, 3); for (const p of players) if (p.k === s.owner) p.card = Math.min(5, p.card + s.dmg * 0.0035); puffs.push({ x: s.x, y: s.y, life: 0.2, r: 8 }); if (!s.pierce) gone = true; else s.dmg *= 0.6; break }
       if (!gone) for (const e of enemies) if (!e.dead && !e.pink && Math.hypot(s.x - e.x, s.y - (e.y - e.r)) < e.r + s.r) { e.hp -= s.dmg; e.flash = 0.08; if (e.hp <= 0) { e.dead = true; puffs.push({ x: e.x, y: e.y - e.r, life: 0.5, r: 30 }); for (let j = 0; j < 10; j++) spark(e.x, e.y - e.r, ['#ffe03a', '#fffdf4', '#ff8a2a'][j % 3], 380); opts.sound?.('tick') } if (!s.pierce) gone = true; break }
       if (gone) shots.splice(i, 1)
     }
@@ -300,7 +314,9 @@ export function createFight(canvas, opts) {
     for (const e of enemies) if (e.pink && Math.hypot(e.x - p.x, e.y - e.r - (p.y - 30)) < e.r + 45) { bopOk(p); return true }
     return false
   }
-  function bopOk(p) { p.vy = -JUMP * 0.85; p.jumps = 0; p.card = Math.min(5, p.card + 1); p.bops++; for (let j = 0; j < 14; j++) spark(p.x, p.y - 10, '#ff6ab0', 360); p.inv = Math.max(p.inv, 0.25); puffs.push({ x: p.x, y: p.y - 10, life: 0.35, r: 26, pink: true }); opts.sound?.('heart') }
+  function bopOk(p) {
+    if (TRICK?.type === 'bop' && TR.open <= 0 && phase === 'fight') shieldDown()
+  p.vy = -JUMP * 0.85; p.jumps = 0; p.card = Math.min(5, p.card + 1); p.bops++; for (let j = 0; j < 14; j++) spark(p.x, p.y - 10, '#ff6ab0', 360); p.inv = Math.max(p.inv, 0.25); puffs.push({ x: p.x, y: p.y - 10, life: 0.35, r: 26, pink: true }); opts.sound?.('heart') }
   // ── drawing ──
   function draw() {
     g.save()
@@ -333,7 +349,7 @@ export function createFight(canvas, opts) {
       else { const zig = [[s.x, 0], [s.x - 20, 120], [s.x + 15, 220], [s.x - 15, 330], [s.x + 10, FLOOR]]; ink(g, zig, 14, s.color || '#ffe03a'); ink(g, zig, 5, '#fffdf4') }
       g.restore()
     }
-    if (B) { g.save(); if (B.flash > 0) g.filter = 'brightness(1.6)'; if (freeze > 0) g.filter = 'saturate(0.2) brightness(1.1)'; const br = Math.sin(t * 2.2) * 0.02, hit = B.flash > 0 ? 0.03 : 0; g.translate(B.x, B.y); g.scale(SCALE * (1 - br + hit), SCALE * (1 + br - hit)); g.translate(-B.x, -B.y); boss.draw(g, B, G); if (FORM && B.phase >= 1) FORM.form(g, B, G, B.phase); g.restore(); if (trap > 0) for (let k = 0; k < 4; k++) poly(g, B.x, B.y - 80 - k * 70, [[-130, -10], [130, 6], [130, 22], [-130, 8]], 'rgba(220,235,250,0.85)', { seed: 1100 + k, rot: (k % 2 ? 0.2 : -0.2), line: 2 }) }
+    if (B) { g.save(); if (B.flash > 0) g.filter = 'brightness(1.6)'; if (freeze > 0) g.filter = 'saturate(0.2) brightness(1.1)'; const br = Math.sin(t * 2.2) * 0.02, hit = B.flash > 0 ? 0.03 : 0; g.translate(B.x, B.y); g.scale(SCALE * (1 - br + hit), SCALE * (1 + br - hit)); g.translate(-B.x, -B.y); boss.draw(g, B, G); if (FORM && B.phase >= 1) FORM.form(g, B, G, B.phase); g.restore(); drawTrick(); if (trap > 0) for (let k = 0; k < 4; k++) poly(g, B.x, B.y - 80 - k * 70, [[-130, -10], [130, 6], [130, 22], [-130, 8]], 'rgba(220,235,250,0.85)', { seed: 1100 + k, rot: (k % 2 ? 0.2 : -0.2), line: 2 }) }
     for (const e of enemies) { if (e.dead && !e.pink) continue; g.save(); if (e.flash > 0) g.filter = 'brightness(1.7)'; e.draw(g, e, G); g.restore() }
     for (const b of bullets) b.draw(g, b)
     for (const s of shots) drawShot(s)
@@ -362,7 +378,7 @@ export function createFight(canvas, opts) {
       if (twoP) words(g, `P${p.k + 1}`, x0 + 12, 474, 15, p.k ? '#5a8aff' : '#e8504a')
       for (let c = 0; c < 5; c++) { const full = Math.min(1, Math.max(0, p.card - c)); poly(g, x0 + 104 + c * 24, 500, [[-9, -14], [9, -14], [9, 14], [-9, 14]], full >= 1 ? '#ff6ab0' : '#fffdf4', { seed: 410 + c, line: 2, wash: false }); if (full > 0 && full < 1) { g.save(); g.fillStyle = '#ff6ab0'; g.globalAlpha = 0.8; g.fillRect(x0 + 95 + c * 24, 514 - 28 * full, 18, 28 * full); g.restore() } }
     })
-    if (B) { const k = Math.max(0, B.hp / B.max); poly(g, W / 2, 26, [[-200, -11], [200, -11], [200, 11], [-200, 11]], '#fffdf4', { seed: 420, line: 3, wash: false }); g.fillStyle = '#e8304a'; g.fillRect(W / 2 - 197, 17, 394 * k, 18); words(g, boss.name + (expert ? ' (EXPERT)' : ''), W / 2, 56, 22) }
+    if (B) { const k = Math.max(0, B.hp / B.max); poly(g, W / 2, 26, [[-200, -11], [200, -11], [200, 11], [-200, 11]], '#fffdf4', { seed: 420, line: 3, wash: false }); g.fillStyle = '#e8304a'; g.fillRect(W / 2 - 197, 17, 394 * k, 18); words(g, boss.name + (expert ? ' (EXPERT)' : ''), W / 2, 56, 22); if (TRICK) { const op = !shielded() && TRICK.type !== 'weak'; words(g, op ? (TRICK.type === 'when' ? 'NOW! Shoot him!' : 'SHIELD DOWN! Shoot now!') : TRICK.hint, W / 2, 84, 18, op ? '#7ae05a' : '#ffd23a'); if (op && TR.open > 0) { g.fillStyle = '#7ae05a'; g.fillRect(W / 2 - 100, 96, 200 * TR.open / TRICK.openFor, 6) } } }
     if (phaseText) { const a = Math.min(1, phaseText.life * 2); g.save(); g.globalAlpha = a; words(g, phaseText.text, W / 2, 140, 56, '#ffe03a'); g.restore() }
     if (flashT > 0) { g.save(); g.globalAlpha = flashT * 2.4; g.fillStyle = '#fffdf4'; g.fillRect(0, 0, W, H); g.restore() }
     if (phase === 'card') drawCard()
@@ -380,9 +396,16 @@ export function createFight(canvas, opts) {
     poly(g, W / 2, H / 2, [[-356, -178], [356, -178], [364, 178], [-364, 178]], null, { seed: 1201, line: 3 })
     words(g, boss.kind.toUpperCase(), W / 2, H / 2 - 135, 22, '#8a5cff')
     words(g, boss.name, W / 2, H / 2 - 60, boss.name.length > 22 ? 42 : 54, '#e8504a')
-    words(g, `"${boss.intro}"`, W / 2, H / 2 + 20, 24, INK)
-    words(g, expert ? 'EXPERT MODE' : 'Get ready to fight!', W / 2, H / 2 + 110, 28, expert ? '#ff6ab0' : '#3a8aff')
+    words(g, `"${boss.intro}"`, W / 2, H / 2 + 10, 24, INK)
+    if (TRICK) { words(g, 'TRICK:', W / 2, H / 2 + 52, 20, '#8a5cff'); words(g, TRICK.hint, W / 2, H / 2 + 80, 24, '#3aa84a') }
+    words(g, expert ? 'EXPERT MODE' : 'Get ready to fight!', W / 2, H / 2 + 135, 28, expert ? '#ff6ab0' : '#3a8aff')
     g.restore()
+  }
+  function drawTrick() {
+    if (!TRICK) return
+    if (TRICK.type === 'break' && TR.open <= 0) for (const tg of TR.targets) if (!tg.dead) { g.save(); g.globalAlpha = 0.55 + Math.sin(t * 5) * 0.2; blob(g, tg.px, tg.py, tg.r + 14, tg.r + 14, '#fffbd0', { seed: 4101, line: 0, wash: false }); g.restore(); g.save(); if (tg.flash > 0) g.filter = 'brightness(1.7)'; TRICK.draw(g, tg, G); g.restore(); g.save(); g.globalAlpha = 0.6 + Math.sin(t * 6) * 0.3; g.setLineDash([6, 6]); g.beginPath(); g.arc(tg.px, tg.py, tg.r + 10, t, t + Math.PI * 2); g.strokeStyle = '#ffd23a'; g.lineWidth = 3; g.stroke(); g.restore() }
+    if (shielded()) { g.save(); g.globalAlpha = 0.28 + Math.sin(t * 4) * 0.06; for (const [x, y, r] of bossHits()) blob(g, x, y, r + 16, r + 16, '#9ae8ff', { seed: 4100, line: 3, wash: false }); g.restore() }
+    if (TRICK.type === 'weak') for (const [x, y, r] of weakSpots()) { g.save(); g.globalAlpha = 0.65 + Math.sin(t * 6) * 0.3; g.setLineDash([8, 6]); g.beginPath(); g.arc(x, y, r, -t, -t + Math.PI * 2); g.strokeStyle = '#ffd23a'; g.lineWidth = 4; g.stroke(); g.restore() }
   }
   // a paper airplane with the hero riding it
   function drawPlane(p) {
@@ -419,7 +442,7 @@ export function createFight(canvas, opts) {
   return {
     destroy() { cancelAnimationFrame(raf); window.removeEventListener('keydown', kd); window.removeEventListener('keyup', ku) },
     setPaused(v) { paused = v },
-    debug: { players, B, bullets, enemies, win, get phase() { return phase } },
+    debug: { players, B, bullets, enemies, win, TR, shielded: () => shielded(), drop: () => { if (TRICK && TRICK.type !== 'when') shieldDown() }, get phase() { return phase } },
   }
 }
 
