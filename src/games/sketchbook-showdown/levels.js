@@ -34,4 +34,30 @@ export const RUN_LEVELS = [
     ],
     coins: [[850, 330], [1760, 240], [2650, 250], [4550, 250], [6480, 250]],
   },
+  // ── DLC: The Sunken City ──
+  // a swimming level: swim anywhere (like the paper airplane) through a reef full of jellyfish
+  {
+    id: 'reef', name: 'Reef Rush', sea: true, underwater: true, swim: true, sky: ['#2a7ab0', '#8ac8e8'], length: 7200,
+    pits: [], platforms: [],
+    enemies: [
+      { kind: 'jelly', x: 800, y: 200 }, { kind: 'fish', x: 1000, y: 380 }, { kind: 'urchin', x: 1300, y: 300 }, { kind: 'jelly', x: 1500, y: 120 }, { kind: 'pinkbubble', x: 1700, y: 260 },
+      { kind: 'puffer', x: 2000, y: 360 }, { kind: 'fish', x: 2200, y: 150 }, { kind: 'urchin', x: 2450, y: 200 }, { kind: 'urchin', x: 2450, y: 420 }, { kind: 'jelly', x: 2800, y: 300 },
+      { kind: 'pinkbubble', x: 3000, y: 140 }, { kind: 'puffer', x: 3300, y: 220 }, { kind: 'fish', x: 3500, y: 420 }, { kind: 'jelly', x: 3800, y: 160 }, { kind: 'urchin', x: 4100, y: 320 },
+      { kind: 'fish', x: 4300, y: 200 }, { kind: 'pinkbubble', x: 4600, y: 380 }, { kind: 'puffer', x: 4900, y: 280 }, { kind: 'jelly', x: 5200, y: 400 }, { kind: 'urchin', x: 5500, y: 150 },
+      { kind: 'urchin', x: 5500, y: 450 }, { kind: 'fish', x: 5800, y: 300 }, { kind: 'jelly', x: 6100, y: 200 }, { kind: 'pinkbubble', x: 6400, y: 300 }, { kind: 'puffer', x: 6700, y: 380 },
+    ],
+    coins: [[1300, 160], [2450, 310], [4100, 440], [5500, 300], [6600, 120]],
+  },
+  // a riding level: the screen keeps moving, ride your seahorse and jump the trenches and urchins
+  {
+    id: 'stampede', name: 'Seahorse Stampede', sea: true, underwater: true, ride: true, auto: 290, sky: ['#3a8ab8', '#a8d8f0'], length: 8200,
+    pits: [[1100, 1300], [2100, 2320], [3200, 3420], [4300, 4560], [5400, 5640], [6500, 6760], [7300, 7520]],
+    platforms: [[1200, 360, 120], [2210, 340, 130], [3310, 360, 120], [3900, 330, 140], [4430, 340, 120], [5520, 350, 130], [6000, 300, 140], [6630, 340, 130], [7410, 350, 120]],
+    enemies: [
+      { kind: 'urchin', x: 800, y: 455 }, { kind: 'fish', x: 1500, y: 330 }, { kind: 'urchin', x: 1800, y: 455 }, { kind: 'pinkbubble', x: 2210, y: 260 }, { kind: 'urchin', x: 2700, y: 455 },
+      { kind: 'fish', x: 3000, y: 360 }, { kind: 'jelly', x: 3600, y: 300 }, { kind: 'urchin', x: 3950, y: 455 }, { kind: 'pinkbubble', x: 4430, y: 260 }, { kind: 'fish', x: 4900, y: 340 },
+      { kind: 'urchin', x: 5100, y: 455 }, { kind: 'jelly', x: 5800, y: 280 }, { kind: 'urchin', x: 6200, y: 455 }, { kind: 'pinkbubble', x: 6630, y: 260 }, { kind: 'fish', x: 7000, y: 340 }, { kind: 'urchin', x: 7700, y: 455 },
+    ],
+    coins: [[1200, 300], [3310, 300], [4430, 280], [6000, 240], [7410, 290]],
+  },
 ]

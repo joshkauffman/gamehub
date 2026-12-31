@@ -23,7 +23,8 @@ export function createFight(canvas, opts) {
   const twoP = opts.heroes.length > 1
   const charms = opts.charms || []
   const maxHp = 3 + (charms.includes('heart') ? 1 : 0)
-  const players = opts.heroes.map((id, k) => ({ k, id, color: heroById(id).color, x: 160 + k * 70, y: FLOOR, vx: 0, vy: 0, face: 1, air: false, hp: maxHp, inv: 0, cool: 0, dash: 0, dashCd: 0, airDash: true, card: 0, dead: false, ghost: null, run: 0, duck: false, aim: [1, 0], shot: opts.shots[k] || 'spark', jumpHeld: false, bops: 0, supers: 0, sx: 1, sy: 1, jumps: 0 }))
+  const startCards = charms.includes('pearl') ? 2 : 0, runSpeed = charms.includes('fins') ? 1.2 : 1
+  const players = opts.heroes.map((id, k) => ({ k, id, color: heroById(id).color, x: 160 + k * 70, y: FLOOR, vx: 0, vy: 0, face: 1, air: false, hp: maxHp, inv: 0, cool: 0, dash: 0, dashCd: 0, airDash: true, card: startCards, dead: false, ghost: null, run: 0, duck: false, aim: [1, 0], shot: opts.shots[k] || 'spark', jumpHeld: false, bops: 0, supers: 0, sx: 1, sy: 1, jumps: 0 }))
   const keys = {}
   const kd = (e) => { keys[e.code] = true; if (['Space', 'ArrowUp', 'ArrowDown', 'Slash', 'Quote'].includes(e.code)) e.preventDefault(); if (e.code === 'Escape') opts.onPause?.() }
   const ku = (e) => { keys[e.code] = false }
@@ -37,7 +38,8 @@ export function createFight(canvas, opts) {
   const BOSS_HP = boss ? Math.round(boss.hp * (expert ? 1.35 : 1)) : 0
   const B = boss ? { hp: BOSS_HP, max: BOSS_HP, phase: 0, flash: 0 } : null
   // bosses are drawn bigger than they were first made, and grow each phase (flying ones a bit less)
-  const FORM = boss ? FORMS[boss.id] : null, FLY = !!boss?.fly
+  const FORM = boss ? FORMS[boss.id] : null, FLY = !!boss?.fly || !!level?.swim
+  const WET = !!boss?.underwater || !!level?.underwater, GRV = WET ? GRAV * 0.78 : GRAV // under the sea, jumps are floatier
   let SCALE = FLY || boss?.noGrow ? 1 : 1.18
   // how tall the boss is, so growing never pushes its head off the top of the screen
   let TALL = 0
@@ -83,6 +85,11 @@ export function createFight(canvas, opts) {
     if (e.kind === 'sock') return { ...e, r: 22, hp: 10, vx: -70, t: 0, draw: drawSock, update: (q, dt) => { q.t += dt; q.x += q.vx * dt; if (Math.abs(q.x - e.x) > 140) q.vx *= -1 } }
     if (e.kind === 'toast') return { ...e, r: 22, hp: 8, t: Math.random() * 2, base: e.y, draw: drawToast, update: (q, dt) => { q.t += dt; q.y = q.base - Math.abs(Math.sin(q.t * 2.6)) * 140 } }
     if (e.kind === 'plane') return { ...e, r: 20, hp: 6, t: 0, base: e.y, draw: drawPlane, update: (q, dt) => { q.t += dt; q.y = q.base + Math.sin(q.t * 3) * 40; const pl = players.find(p => !p.dead); if (pl && Math.abs(pl.x - q.x) < 600) q.x -= 130 * dt } }
+    if (e.kind === 'jelly') return { ...e, r: 20, hp: 8, t: Math.random() * 3, base: e.y, draw: drawJellyE, update: (q, dt) => { q.t += dt; q.y = q.base + Math.sin(q.t * 1.6) * 70 } }
+    if (e.kind === 'fish') return { ...e, r: 18, hp: 6, t: 0, base: e.y, draw: drawFishE, update: (q, dt) => { q.t += dt; const pl = players.find(p => !p.dead); if (pl && Math.abs(pl.x - q.x) < 700) q.x -= 160 * dt; q.y = q.base + Math.sin(q.t * 3) * 20 } }
+    if (e.kind === 'puffer') return { ...e, r: 22, hp: 14, t: 0, base: e.y, draw: drawPufferE, update: (q, dt) => { q.t += dt; q.r = 20 + Math.abs(Math.sin(q.t * 1.3)) * 18; q.y = q.base + Math.sin(q.t) * 30 } }
+    if (e.kind === 'urchin') return { ...e, r: 18, hp: 30, t: 0, draw: drawUrchinE, update: (q, dt) => { q.t += dt } }
+    if (e.kind === 'pinkbubble') return { ...e, r: 18, hp: 99, pink: true, t: 0, base: e.y, draw: drawPinkBubble, update: (q, dt) => { q.t += dt; q.y = q.base + Math.sin(q.t * 2) * 24 } }
     if (e.kind === 'pinkbird') return { ...e, r: 18, hp: 99, pink: true, t: 0, base: e.y, draw: drawPinkBird, update: (q, dt) => { q.t += dt; q.y = q.base + Math.sin(q.t * 2) * 20 } }
     return { ...e, r: 20, hp: 10, draw: drawSock, update: () => {} }
   }
@@ -101,6 +108,9 @@ export function createFight(canvas, opts) {
     const base = { x: ox, y: oy, life: 1.6, dmg: S.dmg, owner: p.k, kind: S.id, t: 0 }
     if (S.id === 'spark') shots.push({ ...base, vx: dx * 950, vy: dy * 950, r: 7 })
     if (S.id === 'luckydice') { const n = 1 + Math.floor(Math.random() * 6); shots.push({ ...base, vx: dx * 820, vy: dy * 820 - 60, grav: 300, r: 11, face: n, dmg: n === 6 ? 16 : n * 1.8, kind: 'luckydice' }) }
+    if (S.id === 'harpoon') shots.push({ ...base, vx: dx * 1250, vy: dy * 1250, r: 9, pierce: true, life: 0.9, kind: 'harpoon' })
+    if (S.id === 'inkspray') for (const a of [-0.3, -0.1, 0.1, 0.3]) { const c = Math.cos(a), sn = Math.sin(a); shots.push({ ...base, vx: (dx * c - dy * sn) * (700 + Math.random() * 200), vy: (dx * sn + dy * c) * (700 + Math.random() * 200), r: 6, life: 0.34, kind: 'inkspray' }) }
+    if (S.id === 'starfish') shots.push({ ...base, vx: dx * 640, vy: dy * 640 - 80, r: 12, life: 2.2, edges: true, kind: 'starfish' })
     if (S.id === 'golden') shots.push({ ...base, vx: dx * 1000, vy: dy * 1000, r: 8, kind: 'golden' })
     if (S.id === 'spread') for (const a of [-0.22, 0, 0.22]) { const c = Math.cos(a), s = Math.sin(a); shots.push({ ...base, vx: (dx * c - dy * s) * 820, vy: (dx * s + dy * c) * 820, r: 6, life: 0.45 }) }
     if (S.id === 'bounce') shots.push({ ...base, vx: dx * 520, vy: dy * 520 - 180, r: 11, grav: 1400, bounce: true, life: 2 })
@@ -148,6 +158,10 @@ export function createFight(canvas, opts) {
     else if (p.id === 'key') { TR.forced = 8; if (B) B.hp -= 30; phaseText = { text: 'UNLOCKED!', life: 1.4 } }
     else if (p.id === 'spoon') { p.rushUntil = t + 5 }
     else if (p.id === 'dice') { const n = 1 + Math.floor(Math.random() * 6); phaseText = { text: n === 6 ? 'LUCKY 6!!!' : 'You rolled a ' + n + '!', life: 1.6 }; if (B) B.hp -= n === 6 ? 170 : n * 22; for (let j = 0; j < 10 * n; j++) spark(tx, ty, ['#fffdf4', '#e8304a'][j % 2], 600, 6) }
+    else if (p.id === 'shelly') shots.push({ x: p.x + 30, y: p.y - 50, vx: 760 * (p.face || 1), vy: 0, r: 40, dmg: 52, life: 2, owner: p.k, kind: 'pearl', pierce: true, mega: true, t: 0 })
+    else if (p.id === 'anchor') { if (B) { G.warn({ x: B.x, w: 160, t: 0.6, then: () => { if (!B || phase !== 'fight') return; B.hp -= 120; B.flash = 0.2; G.shake(24); for (let j = 0; j < 30; j++) spark(B.x, B.y - 60, ['#8a8aa0', '#fffdf4'][j % 2], 600, 7) } }) } }
+    else if (p.id === 'ducky') for (let k = 0; k < 20; k++) shots.push({ x: -40 - k * 46, y: 440 - (k % 3) * 40, vx: 520, vy: 0, r: 14, dmg: 6, life: 5, owner: p.k, kind: 'duck', pierce: true, mega: true, t: 0 })
+    else if (p.id === 'bottle') for (let k = 0; k < 8; k++) shots.push({ x: p.x, y: p.y - 50, vx: (Math.random() - 0.2) * 500, vy: -300 - Math.random() * 300, r: 10, dmg: 13, life: 3, owner: p.k, kind: 'missile', homing: true, mega: true, t: 0 })
     else if (p.id === 'gummy') { for (const q of players) if (!q.dead) q.hp = Math.min(maxHp, q.hp + 1); if (B) B.hp -= 40; for (let j = 0; j < 30; j++) spark(p.x, p.y - 40, '#ff6a8a', 400, 6) }
   }
   function spark(x, y, color, speed = 300, size = 4) { const a = Math.random() * Math.PI * 2, v = speed * (0.4 + Math.random() * 0.6); parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 120, life: 0.5 + Math.random() * 0.4, color, size: size * (0.6 + Math.random() * 0.8) }) }
@@ -193,7 +207,7 @@ export function createFight(canvas, opts) {
         const sp = p.small ? 420 : 330
         p.vx = live ? ((Rt ? 1 : 0) - (L ? 1 : 0)) * sp : 0; p.vy = live ? ((D ? 1 : 0) - (U ? 1 : 0)) * sp : 0
         p.x += p.vx * dt; p.y += p.vy * dt; p.face = 1; p.air = true
-        p.x = Math.max(40, Math.min(W - 60, p.x)); p.y = Math.max(70, Math.min(FLOOR + 10, p.y))
+        p.x = level ? Math.max(camX + 40, Math.min(Math.min(level.length - 30, camX + W - 60), p.x)) : Math.max(40, Math.min(W - 60, p.x)); p.y = Math.max(70, Math.min(FLOOR + 10, p.y))
         p.aim = [1, 0]; p.run = 0
         const J2 = held(p, 'jump'); if (J2 && !p.jumpHeld && live) tryBop(p); p.jumpHeld = J2
         if (held(p, 'shoot') && p.cool <= 0 && live) { const n0 = shots.length; fire(p); for (let k = n0; k < shots.length; k++) { shots[k].y = p.y - 30 + (shots[k].y - (p.y - 46)); if (p.small) shots[k].dmg *= 0.6 } if (p.small) p.cool *= 1.3 }
@@ -204,11 +218,11 @@ export function createFight(canvas, opts) {
       const prevY = p.y
       if (p.dash > 0) { p.dash -= dt; p.x += p.face * 760 * dt; p.vy = 0; puffs.push({ x: p.x - p.face * 20, y: p.y - 30, life: 0.3, r: 10 }) }
       else {
-        p.vx = live && !p.duck && !lock ? ((Rt ? 1 : 0) - (L ? 1 : 0)) * SPEED : 0
+        p.vx = live && !p.duck && !lock ? ((Rt ? 1 : 0) - (L ? 1 : 0)) * SPEED * runSpeed * (level?.ride ? 1.45 : 1) : 0
         if (p.vx) p.face = Math.sign(p.vx)
         if (lock && (L || Rt)) p.face = Rt ? 1 : -1
         p.x += p.vx * dt
-        p.y += p.vy * dt + 0.5 * GRAV * dt * dt; p.vy += GRAV * dt // (exact for gravity: a jump is the same height at any frame rate)
+        p.y += p.vy * dt + 0.5 * GRV * dt * dt; p.vy += GRV * dt // (exact for gravity: a jump is the same height at any frame rate)
       }
       p.run = p.vx ? 1 : 0
       // aim: up, up-forward, forward, and down (in the air)
@@ -223,7 +237,7 @@ export function createFight(canvas, opts) {
         if (!p.air) { p.vy = -JUMP; p.air = true; p.sx = 0.8; p.sy = 1.22; opts.sound?.('click') }
         else if (!tryBop(p) && p.jumps < 1) { p.jumps++; p.vy = -JUMP * 0.82; p.sx = 0.85; p.sy = 1.15; puffs.push({ x: p.x, y: p.y, life: 0.3, r: 18 }); opts.sound?.('click') }
       }
-      if (!J && p.vy < -420) p.vy += GRAV * dt * 0.35 // a little shorter when you let go early (but a quick tap still reaches the platforms)
+      if (!J && p.vy < -420) p.vy += GRV * dt * 0.35 // a little shorter when you let go early (but a quick tap still reaches the platforms)
       p.jumpHeld = J
       if (held(p, 'dash') && p.dashCd <= 0 && live && (!p.air || p.airDash)) { p.dash = 0.17; p.dashCd = 0.55; if (p.air) p.airDash = false; opts.sound?.('tick') }
       if (held(p, 'shoot') && p.cool <= 0 && live) fire(p)
@@ -237,7 +251,8 @@ export function createFight(canvas, opts) {
     // a living friend can bop a ghost to bring them back
     for (const p of players) if (p.dead && p.ghost) for (const q of players) if (!q.dead && q.air && held(q, 'jump') && !q.jumpHeldGhost && Math.hypot(q.x - p.ghost.x, q.y - 40 - p.ghost.y) < 50) { p.dead = false; p.hp = 1; p.inv = 2; p.x = p.ghost.x; p.y = p.ghost.y; p.vy = -300; p.ghost = null; q.vy = -JUMP * 0.7; opts.sound?.('secret') }
     // the camera in run levels
-    if (level) { const lead = Math.max(...players.filter(p => !p.dead).map(p => p.x), camX + 300); camX = Math.max(camX, Math.min(level.length - W, lead - W * 0.4)) }
+    if (level && level.auto) { if (live) camX = Math.min(level.length - W, camX + level.auto * dt) } // the screen keeps moving: keep up!
+    else if (level) { const lead = Math.max(...players.filter(p => !p.dead).map(p => p.x), camX + 300); camX = Math.max(camX, Math.min(level.length - W, lead - W * 0.4)) }
     // ── the boss ──
     if (B && live) {
       if (freeze <= 0 && trap <= 0) boss.update(B, dt * (expert ? 1.3 : 1), G)
@@ -270,6 +285,7 @@ export function createFight(canvas, opts) {
         const w = Math.sin(s.t * (s.sharp ? 30 : 16)), off = (s.sharp ? Math.sign(w) * Math.min(1, Math.abs(w) * 3) : w) * s.amp * s.wig
         s.x = s.cx + px * off; s.y = s.cy + py * off
       } else { s.x += s.vx * dt; s.y += s.vy * dt }
+      if (s.edges) { if (s.y < 20 && s.vy < 0) s.vy *= -1; if (s.y > FLOOR - 8 && s.vy > 0) s.vy *= -1; if (!level && s.x > W - 12 && s.vx > 0) s.vx *= -1 }
       if (s.split && s.t > 0.3) { s.life = 0; for (const a of [-0.3, 0, 0.3]) { const c = Math.cos(a), sn = Math.sin(a); shots.push({ x: s.x, y: s.y, vx: (s.vx * c - s.vy * sn), vy: (s.vx * sn + s.vy * c), r: 7, dmg: 3, life: 0.9, owner: s.owner, kind: 'pea', t: 0 }) } }
       if (s.bounce && s.y > FLOOR - s.r && s.vy > 0 && !pitAt(s.x)) { s.y = FLOOR - s.r; s.vy = -s.vy * 0.75 }
       let gone = s.life <= 0 || s.y > H + 50 || (!level && (s.x < -40 || s.x > W + 40))
@@ -339,18 +355,19 @@ export function createFight(canvas, opts) {
     const sky = boss?.sky || level?.sky || ['#cfe8d8', '#eef6ea']
     washBand(g, 0, 300, sky[0], 0.55); washBand(g, 200, 200, sky[1], 0.5)
     if (boss) drawBackdrop(g, boss.id, t)
-    if (FLY) for (let k = 0; k < 9; k++) { const x = ((k * 240 - t * (60 + (k % 3) * 50)) % 1300 + 1300) % 1300 - 150, y = 60 + (k * 97) % 380; g.save(); g.globalAlpha = 0.6; blob(g, x, y, 70 + (k % 3) * 30, 28, '#ffffff', { seed: 1620 + k, line: 2 }); g.restore() }
+    if (FLY && !WET) for (let k = 0; k < 9; k++) { const x = ((k * 240 - t * (60 + (k % 3) * 50)) % 1300 + 1300) % 1300 - 150, y = 60 + (k * 97) % 380; g.save(); g.globalAlpha = 0.6; blob(g, x, y, 70 + (k % 3) * 30, 28, '#ffffff', { seed: 1620 + k, line: 2 }); g.restore() }
     if (level) for (let k = 0; k < 8; k++) {
       const hx = ((k * 420 - camX * 0.3) % 3400 + 3400) % 3400 - 200
       if (level.id === 'kitchen') { poly(g, hx, 470, [[-150, 0], [150, 0], [150, -230], [-150, -230]], '#e8c8a8', { seed: 300 + k, line: 2 }); poly(g, hx - 70, 330, [[-50, -40], [50, -40], [50, 40], [-50, 40]], '#d8b090', { seed: 310 + k, line: 2 }); poly(g, hx + 70, 330, [[-50, -40], [50, -40], [50, 40], [-50, 40]], '#d8b090', { seed: 320 + k, line: 2 }); dot(g, hx - 30, 330, 5); dot(g, hx + 30, 330, 5) }
       else if (level.id === 'clouds') { blob(g, hx, 380 - (k % 3) * 40, 200, 70, '#f4f8ff', { seed: 300 + k, line: 2 }); blob(g, hx + 90, 340 - (k % 3) * 40, 90, 50, '#ffffff', { seed: 330 + k, line: 2 }) }
+      else if (level.underwater) { for (let j = 0; j < 3; j++) ink(g, [[hx + j * 40, 470], [hx + j * 40 + Math.sin(t + k + j) * 14, 370], [hx + j * 40 + 6, 270 + j * 20]], 9, ['#3a8a5a', '#4a9a62', '#2e7a4a'][j], k + j); blob(g, hx + 140, 450, 70, 40, ['#ff8a9a', '#ffa05a', '#c88aff'][k % 3], { seed: 300 + k, line: 2 }) }
       else blob(g, hx, 400, 220, 120, '#a8d0a0', { seed: 300 + k, line: 2 })
     }
     else blob(g, 480, 470, 600, 50, 'rgba(120,150,110,0.25)', { seed: 301, line: 0, wash: false })
     g.save(); if (level) g.translate(-camX, 0)
     // the ground
     const segs = level ? groundSegments() : [[-20, W + 20]]
-    for (const [a, b] of segs) { poly(g, 0, 0, [[a, FLOOR], [b, FLOOR], [b, H + 20], [a, H + 20]], level?.id === 'kitchen' ? '#c8b8a8' : level?.id === 'clouds' ? '#e8f0fc' : level ? '#9a8a5a' : '#b8a878', { seed: 310 + a, line: 3 }); if (!level || level.id === 'woods') for (let x = a + 10; x < b; x += 26) ink(g, [[x, FLOOR], [x + 4, FLOOR - 8]], 2, '#4a6a3a', x); else if (level.id === 'kitchen') for (let x = a; x < b; x += 60) ink(g, [[x, FLOOR], [x, H]], 1.5, '#a89888', x) }
+    for (const [a, b] of segs) { poly(g, 0, 0, [[a, FLOOR], [b, FLOOR], [b, H + 20], [a, H + 20]], level?.id === 'kitchen' ? '#c8b8a8' : level?.id === 'clouds' ? '#e8f0fc' : level?.underwater ? '#e0d0a8' : level ? '#9a8a5a' : '#b8a878', { seed: 310 + a, line: 3 }); if (!level || level.id === 'woods') for (let x = a + 10; x < b; x += 26) ink(g, [[x, FLOOR], [x + 4, FLOOR - 8]], 2, '#4a6a3a', x); else if (level.id === 'kitchen') for (let x = a; x < b; x += 60) ink(g, [[x, FLOOR], [x, H]], 1.5, '#a89888', x) }
     for (const c of cracks) { g.save(); if (c.warm > 0) { g.globalAlpha = 0.5 + Math.sin(t * 20) * 0.3; ink(g, [[c.x - c.w / 2, FLOOR + 4], [c.x - 10, FLOOR + 12], [c.x + 8, FLOOR + 2], [c.x + c.w / 2, FLOOR + 10]], 4) } else { poly(g, c.x, FLOOR + 8, [[-c.w / 2, -6], [c.w / 2, -6], [c.w / 2 - 8, 14], [-c.w / 2 + 8, 14]], '#ff6a2a', { seed: 1600, line: 3 }); for (let k = 0; k < 3; k++) blob(g, c.x - 30 + k * 30, FLOOR - 10 - Math.abs(Math.sin(t * 7 + k)) * 18, 9, 14, '#ffb02a', { seed: 1601 + k, line: 1.5 }) } g.restore() }
     for (const [px, py, pw] of platforms) { if (level && Math.abs(px - camX - W / 2) > W) continue; poly(g, px, py, [[-pw / 2, 0], [pw / 2, 0], [pw / 2 - 8, 16], [-pw / 2 + 8, 16]], boss?.id === 'cloud' ? '#e8ecf8' : '#c89a5a', { seed: 320 + px, line: 3 }) }
     if (level) { const fx = level.length - 110; ink(g, [[fx, FLOOR], [fx, FLOOR - 160]], 5); poly(g, fx + 40, FLOOR - 140, [[-40, -20], [40, 0], [-40, 20]], '#ff6ab0', { seed: 330 }); words(g, 'FINISH', fx, FLOOR - 190, 26) }
@@ -370,9 +387,14 @@ export function createFight(canvas, opts) {
     for (const p of players) {
       if (p.dead) { if (p.ghost) drawGhost(g, p.ghost.x, p.ghost.y, t, p.color); continue }
       if (FLY) drawPlane(p)
+      else if (level?.ride) { drawSeahorse(p); drawHero(g, p.id, { x: p.x - 4 * p.face, y: p.y - 34, face: p.face, run: 0, t: t + p.k, air: true, duck: p.duck, hurt: p.inv > 0, aim: p.aim, lookX: p.aim[0] * p.face, lookY: p.aim[1], sx: p.sx, sy: p.sy }) }
       else drawHero(g, p.id, { x: p.x, y: p.y, face: p.face, run: p.run, t: t + p.k, air: p.air, duck: p.duck, hurt: p.inv > 0, aim: p.aim, lookX: p.aim[0] * p.face, lookY: p.aim[1], sx: p.sx, sy: p.sy })
       if (twoP) words(g, `P${p.k + 1}`, p.x, p.y - 112, 18, p.k ? '#5a8aff' : '#e8504a')
       if (p.mega > 0) { g.save(); g.globalAlpha = 0.85; const y0 = p.y - 46; poly(g, p.x, y0, [[0, -24], [W * p.face, -60], [W * p.face, 60], [0, 24]], '#ffe46a', { seed: 350, line: 4 }); g.restore() }
+    }
+    if (WET) { // under the sea: light rays, a blue tint and bubbles floating up
+      g.save(); g.globalAlpha = 0.07; for (let k = 0; k < 5; k++) { const x = k * 220 + Math.sin(t * 0.4 + k) * 30; poly(g, x, 0, [[-24, 0], [24, 0], [110, 470], [50, 470]], '#ffffff', { seed: 1650 + k, line: 0, wash: false }) } g.restore()
+      g.save(); g.fillStyle = 'rgba(30,110,190,0.10)'; g.fillRect(0, 0, W, H); g.globalAlpha = 0.6; for (let k = 0; k < 26; k++) { const x = (k * 137) % W + Math.sin(t * 2 + k) * 8, y = H - ((t * (40 + (k % 4) * 15) + k * 71) % H); g.beginPath(); g.arc(x, y, 2 + (k % 3), 0, Math.PI * 2); g.strokeStyle = '#e8ffff'; g.lineWidth = 1.5; g.stroke() } g.restore()
     }
     if (dark > 0) { // the lights go out: you can only see around the heroes (and the boss's eyes)
       g.save(); const dc = darkCanvas || (darkCanvas = Object.assign(document.createElement('canvas'), { width: W, height: H })); const d2 = dc.getContext('2d'); d2.globalCompositeOperation = 'source-over'; d2.clearRect(0, 0, W, H)
@@ -421,11 +443,22 @@ export function createFight(canvas, opts) {
     if (shielded()) { g.save(); g.globalAlpha = 0.28 + Math.sin(t * 4) * 0.06; for (const [x, y, r] of bossHits()) blob(g, x, y, r + 16, r + 16, '#9ae8ff', { seed: 4100, line: 3, wash: false }); g.restore() }
     if (TRICK.type === 'weak') for (const [x, y, r] of weakSpots()) { g.save(); g.globalAlpha = 0.65 + Math.sin(t * 6) * 0.3; g.setLineDash([8, 6]); g.beginPath(); g.arc(x, y, r, -t, -t + Math.PI * 2); g.strokeStyle = '#ffd23a'; g.lineWidth = 4; g.stroke(); g.restore() }
   }
-  // a paper airplane with the hero riding it
+  // a seahorse to ride (Seahorse Stampede)
+  function drawSeahorse(p) {
+    const f = p.face || 1, gal = Math.sin(t * 14) * (p.air ? 0 : 4)
+    g.save(); g.translate(p.x, p.y); g.scale(f, 1); if (p.inv > 0 && Math.floor(t * 20) % 2) g.globalAlpha = 0.45
+    ink(g, [[-20, -10], [-30, 0 + gal], [-24, 10], [-14, 4]], 7, '#ff8ab8')
+    blob(g, 0, -26, 22, 20, '#ff8ab8', { seed: 1660 }); for (let k = 0; k < 4; k++) dot(g, -6 + k * 5, -18, 2, '#ffd8e8')
+    ink(g, [[10, -40], [18, -56], [14, -66]], 10, '#ff8ab8'); blob(g, 22, -70, 14, 10, '#ff8ab8', { seed: 1661 }); poly(g, 34, -70, [[0, -3], [12, 0], [0, 4]], '#ff8ab8', { seed: 1662, line: 2 }); dot(g, 24, -74, 2.5)
+    for (let k = 0; k < 4; k++) poly(g, 2 - k * 6, -52 + k * 10, [[0, 0], [-8, -4], [-2, 6]], '#ffb8d8', { seed: 1663 + k, line: 1.5 })
+    g.restore()
+  }
+  // a paper airplane with the hero riding it (under the sea: a bubble scooter)
   function drawPlane(p) {
     const k = p.small ? 0.55 : 1, tilt = Math.max(-0.35, Math.min(0.35, p.vy / 1200))
     g.save(); g.translate(p.x, p.y - 30); g.rotate(tilt); g.scale(k, k)
     if (p.inv > 0 && Math.floor(t * 20) % 2) g.globalAlpha = 0.45
+    if (WET) { blob(g, 0, 6, 40, 14, '#ffd23a', { seed: 1670 + p.k, line: 3 }); blob(g, 10, -14, 22, 16, 'rgba(200,240,255,0.55)', { seed: 1672, line: 2 }); g.save(); g.translate(-44, 6); g.rotate(t * 30); for (let n = 0; n < 3; n++) poly(g, 0, 0, [[0, 0], [12 * Math.cos(n * 2.1), 12 * Math.sin(n * 2.1)], [12 * Math.cos(n * 2.1 + 0.6), 12 * Math.sin(n * 2.1 + 0.6)]], '#8a8a98', { seed: 1673 + n, line: 1.2 }); g.restore(); for (let n = 0; n < 3; n++) { g.beginPath(); g.arc(-56 - n * 12 - Math.random() * 6, 4 + Math.sin(t * 9 + n) * 4, 3 + n, 0, Math.PI * 2); g.strokeStyle = '#e8ffff'; g.lineWidth = 1.5; g.stroke() } g.save(); g.translate(4, -6); g.scale(0.5, 0.5); drawHero(g, p.id, { x: 0, y: 0, face: 1, t: t + p.k, aim: [1, 0] }); g.restore(); g.restore(); return }
     poly(g, 0, 0, [[-46, -10], [44, 4], [-46, 18], [-28, 4]], '#fffdf4', { seed: 1610 + p.k, line: 3 })
     poly(g, 0, 0, [[-28, 4], [44, 4], [-40, -4]], '#e8e0cc', { seed: 1612 + p.k, line: 2 })
     ink(g, [[-46, 4], [-62 - Math.random() * 10, 2]], 2, 'rgba(90,140,210,0.6)')
@@ -450,6 +483,12 @@ export function createFight(canvas, opts) {
     else if (s.kind === 'splitter') blob(g, s.x, s.y, 12, 12, '#6ac83a', { seed: 512, line: 2.5 })
     else if (s.kind === 'pea') blob(g, s.x, s.y, 7, 7, '#8ae05a', { seed: 513, line: 2 })
     else if (s.kind === 'luckydice') { g.save(); g.translate(s.x, s.y); g.rotate(s.t * 12); poly(g, 0, 0, [[-10, -10], [10, -10], [10, 10], [-10, 10]], s.face === 6 ? '#ffd23a' : '#fffdf4', { seed: 518, line: 2.5 }); const P = { 1: [[0, 0]], 2: [[-1, -1], [1, 1]], 3: [[-1, -1], [0, 0], [1, 1]], 4: [[-1, -1], [1, -1], [-1, 1], [1, 1]], 5: [[-1, -1], [1, -1], [0, 0], [-1, 1], [1, 1]], 6: [[-1, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [1, 1]] }[s.face]; for (const [a, b] of P) dot(g, a * 5, b * 5, 1.8, s.face === 1 ? '#e8304a' : '#2a2230'); g.restore() }
+    else if (s.kind === 'harpoon') { g.save(); g.translate(s.x, s.y); g.rotate(Math.atan2(s.vy, s.vx)); ink(g, [[-34, 0], [10, 0]], 4, '#8a6a3a'); poly(g, 14, 0, [[-8, -7], [10, 0], [-8, 7]], '#c8c8d8', { seed: 519, line: 2 }); g.restore() }
+    else if (s.kind === 'inkspray') blob(g, s.x, s.y, 6, 5, '#3a2a5a', { seed: 520, line: 1.5, wash: false })
+    else if (s.kind === 'starfish') { const pts = []; for (let k = 0; k < 10; k++) { const a = k / 10 * Math.PI * 2 + s.t * 9, r = k % 2 ? 6 : 14; pts.push([Math.cos(a) * r, Math.sin(a) * r]) } poly(g, s.x, s.y, pts, '#ff8a6a', { seed: 521, line: 2.5 }) }
+    else if (s.kind === 'pearl') { blob(g, s.x, s.y, 40, 40, '#fff4f8', { seed: 522, line: 4 }); blob(g, s.x - 12, s.y - 12, 12, 10, '#ffffff', { seed: 523, line: 0 }) }
+    else if (s.kind === 'duck') { blob(g, s.x, s.y, 16, 12, '#ffd23a', { seed: 524, line: 2.5 }); blob(g, s.x + 8, s.y - 14, 9, 9, '#ffd23a', { seed: 525, line: 2 }); poly(g, s.x + 18, s.y - 12, [[0, -3], [8, 0], [0, 4]], '#ff8a2a', { seed: 526, line: 1.5 }); dot(g, s.x + 10, s.y - 16, 2) }
+    else if (s.kind === 'missile') { g.save(); g.translate(s.x, s.y); g.rotate(Math.atan2(s.vy, s.vx)); poly(g, 0, 0, [[-12, -6], [8, -6], [14, 0], [8, 6], [-12, 6]], 'rgba(138,216,168,0.9)', { seed: 527, line: 2 }); blob(g, -16, 0, 6, 4, '#ffb02a', { seed: 528, line: 1 }); g.restore() }
     else if (s.kind === 'fist') { g.save(); g.translate(s.x, s.y); blob(g, 0, 0, 46, 38, '#e8504a', { seed: 516, line: 4 }); for (let k = 0; k < 3; k++) poly(g, -10, -30 + k * 20, [[-36, 0], [36, 0], [36, 7], [-36, 7]], '#fffdf4', { seed: 517 + k, line: 1.5 }); dot(g, 18, -10, 6); dot(g, 30, -10, 6); g.restore() }
     else if (s.kind === 'rocket') { g.save(); g.translate(s.x, s.y); g.rotate(Math.atan2(s.vy, s.vx)); poly(g, 0, 0, [[-16, -6], [10, -6], [20, 0], [10, 6], [-16, 6]], '#e8504a', { seed: 514, line: 2.5 }); blob(g, -22, 0, 8 + Math.random() * 4, 5, '#ffb02a', { seed: 515, line: 1.5 }); g.restore() }
     else blob(g, s.x, s.y, 24, 18, '#ff6ab0', { seed: 505, line: 3 })
@@ -467,3 +506,10 @@ function drawSock(g, e) { poly(g, e.x, e.y, [[-14, 0], [16, 0], [18, -14], [6, -
 function drawToast(g, e) { poly(g, e.x, e.y, [[-20, 0], [20, 0], [20, -30], [12, -40], [-12, -40], [-20, -30]], '#d8a050', { seed: 602 }); poly(g, e.x, e.y - 4, [[-15, 0], [15, 0], [15, -26], [-15, -26]], '#f4dca0', { seed: 603, line: 1.5 }); eye(g, e.x - 6, e.y - 22, 4, 0, 1, { seed: 604 }); eye(g, e.x + 6, e.y - 22, 4, 0, 1, { seed: 605 }) }
 function drawPlane(g, e) { poly(g, e.x, e.y, [[-26, -6], [22, 0], [-26, 8], [-14, 0]], '#fffdf4', { seed: 606 }); ink(g, [[-14, 0], [22, 0]], 1.5) }
 function drawPinkBird(g, e) { blob(g, e.x, e.y - 18, 18, 14, '#ff6ab0', { seed: 607 }); dot(g, e.x + 8, e.y - 22, 3); poly(g, e.x + 18, e.y - 18, [[0, -3], [10, 0], [0, 3]], '#ffb02a', { seed: 608 }) }
+
+// ── Sunken City baddies ──
+function drawJellyE(g, e) { g.save(); g.globalAlpha = 0.9; blob(g, e.x, e.y - 26, 20, 16, '#d8b8ff', { seed: 640 }); g.restore(); for (let k = 0; k < 4; k++) ink(g, [[e.x - 12 + k * 8, e.y - 14], [e.x - 12 + k * 8 + Math.sin(e.t * 6 + k) * 4, e.y + 10]], 2.5, '#ff8ae8'); dot(g, e.x - 5, e.y - 28, 2.5); dot(g, e.x + 5, e.y - 28, 2.5) }
+function drawFishE(g, e) { blob(g, e.x, e.y - 18, 20, 12, '#ff9a3a', { seed: 641 }); poly(g, e.x + 20, e.y - 18, [[0, 0], [12, -10], [12, 10]], '#ff9a3a', { seed: 642, line: 2 }); for (let k = 0; k < 3; k++) poly(g, e.x - 16 + k * 5, e.y - 12, [[-2, 0], [2, 0], [0, 4]], '#fffdf4', { seed: 643 + k, line: 1 }); eye(g, e.x - 8, e.y - 22, 4, -1, 0, { angry: 0.8, seed: 646 }) }
+function drawPufferE(g, e) { blob(g, e.x, e.y - e.r, e.r, e.r, '#ffd23a', { seed: 647 }); for (let k = 0; k < 10; k++) { const a = k / 10 * Math.PI * 2; ink(g, [[e.x + Math.cos(a) * e.r, e.y - e.r + Math.sin(a) * e.r], [e.x + Math.cos(a) * (e.r + 7), e.y - e.r + Math.sin(a) * (e.r + 7)]], 2) } eye(g, e.x - 7, e.y - e.r - 4, 4, -1, 0, { angry: 0.6, seed: 648 }); eye(g, e.x + 7, e.y - e.r - 4, 4, -1, 0, { angry: 0.6, seed: 649 }) }
+function drawUrchinE(g, e) { for (let k = 0; k < 14; k++) { const a = k / 14 * Math.PI * 2 + Math.sin(e.t * 2) * 0.05; ink(g, [[e.x, e.y - 18], [e.x + Math.cos(a) * 30, e.y - 18 + Math.sin(a) * 30]], 3, '#3a1a4a') } blob(g, e.x, e.y - 18, 16, 16, '#6a3a8a', { seed: 650 }) }
+function drawPinkBubble(g, e) { g.save(); g.globalAlpha = 0.85; blob(g, e.x, e.y - 18, 18, 18, '#ff8ac8', { seed: 651, line: 2.5 }); g.restore(); dot(g, e.x - 6, e.y - 25, 4, '#ffffff') }

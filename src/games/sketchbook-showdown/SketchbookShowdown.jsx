@@ -12,8 +12,11 @@ import { earn } from '../../hub/coins.js'
 import { HEROES, SHOTS, CHARMS, SUPERS, heroById, drawHero } from './heroes.js'
 import { BOSSES, bossById } from './bosses.js'
 import { MORE_NODES, MORE_TIPS, drawMini } from './bosses2.js'
-import { buildTerrain, drawLive, drawPad } from './mapart.js'
+import { buildTerrain, drawLive, drawPad, MS, MAP_H, BRIDGES, BRIDGE_Y, ISLANDS, CELL } from './mapart.js'
 import { COUNT_TIP, COUNT_BACKDROP, drawCount, drawCounter } from './bosses3.js'
+import { SEA_TIPS } from './bosses4.js'
+import { SEA_TIPS_2 } from './bosses5.js'
+import { buildSeaTerrain, drawSeaLive, SEA_W, SEA_H, SEA_CELL, SEA_BRIDGES } from './seaart.js'
 import { RUN_LEVELS } from './levels.js'
 import { createFight, W, H } from './engine.js'
 import { paper, blob, poly, ink, dot, words, setBoil, washBand, burst } from './art.js'
@@ -45,6 +48,7 @@ const NODES = [
   { id: 'clouds', kind: 'run', name: 'Cloudtop Dash (run and gun)', x: 1720, y: 170 },
   { id: 'sun', kind: 'boss', name: 'The Angry Sun', x: 1800, y: 330 },
   { id: 'dog', kind: 'boss', name: 'Tri-Pup the Three-Headed Dog', x: 1860, y: 470 },
+  { id: 'dock', kind: 'dock', to: 'sea', name: 'Submarine Dock: dive down to THE SUNKEN CITY (DLC)', x: 430, y: 488 },
   { id: 'shredder', kind: 'boss', fly: true, name: 'Shredda the Paper Shredder (flying)', x: 600, y: 460 },
   { id: 'kite', kind: 'boss', fly: true, name: 'Big Kite Kev (flying)', x: 1260, y: 470 },
   // the third island (Toybox Island): 13 more bosses
@@ -56,19 +60,19 @@ const NODES = [
   { id: 'chest1', kind: 'chest', secret: 'chest1', name: 'A secret chest!', x: 175, y: 215 },
   { id: 'chest2', kind: 'chest', secret: 'chest2', name: 'The Margin Vault!', x: 1700, y: 485 },
 ]
-const MAP_W = 3420
+const MAP_W = 3420 * MS
 // the roads on each island, joining its places in order and ending at the bridges
 let TERRAIN = null
 function mapRoads() {
-  const isle = (q) => (q.x < 950 ? 0 : q.x < 1990 ? 1 : q.x < 2960 ? 2 : 3)
-  const R = { 0: [], 1: [[1055, 300]], 2: [[2070, 300]], 3: [[3060, 300]] }
-  for (const nd of NODES) if (!nd.secret && !nd.fly && nd.kind !== 'chest') R[isle(nd)].push([nd.x, nd.y])
-  R[0].push([915, 300]); R[1].push([1930, 300]); R[2].push([2920, 300])
+  const shore = (k, side) => [ISLANDS[k].x + side * (ISLANDS[k].rx - 30), BRIDGE_Y]
+  const R = { 0: [], 1: [shore(1, -1)], 2: [shore(2, -1)], 3: [shore(3, -1)] }
+  for (const nd of NODES) if (!nd.secret && !nd.fly && nd.kind !== 'chest' && nd.kind !== 'dock') R[isleOf(nd)].push([nd.x, nd.y])
+  R[0].push(shore(0, 1)); R[1].push(shore(1, 1)); R[2].push(shore(2, 1))
   return R
 }
 const FINAL_NEEDS = 8 // bosses to beat before the gate to the dark island opens
 // the gate opens after 8 bosses (always open on localhost, where everything is unlocked)
-const finalOpen = (S) => UNLOCK_ALL || Object.keys(S.beaten).filter(k => k !== 'shadow').length >= FINAL_NEEDS
+const finalOpen = (S) => UNLOCK_ALL || isleBeaten(S, 2) >= 6
 // the characters who live on the map
 export const FOLKS = [
   { id: 'pip', name: 'Pip the Paperclip', x: 270, y: 440, color: '#c8c8d0', lines: ['Why did the paperclip go to school? To get attached to its friends!', 'Psst! There\'s a SECRET chest hidden up in the top left corner of this island. Go look!'], secret: 'chest1' },
@@ -78,9 +82,52 @@ export const FOLKS = [
   { id: 'marker', name: 'Mr. Marker', x: 1560, y: 300, color: '#3aa84a', tips: ['coach', 'chef', 'pickle', 'gumball', 'sun', 'dog', 'kite'], lines: ['I never come off. I\'m PERMANENT.'], quest: { id: 'expert3', text: 'Beat 3 bosses on Expert and I\'ll give you 5 coins!', done: (S) => Object.keys(S.expert || {}).length >= 3, reward: 5 } },
   { id: 'notebook', name: 'Old Notebook', x: 1880, y: 240, color: '#e8d0a0', lines: ['I was the Doodler\'s very first sketchbook. The Doodler was kind... but his shadow peeled off the page one night.', 'The Shadow draws a new boss every time he gets angry. Beat them and take back their pages!', 'There\'s a vault down by the bottom of this island. Nobody remembers it but me.'], secret: 'chest2', quest: { id: 'beat6', text: 'Beat 6 bosses and I\'ll give you 4 coins!', done: (S) => Object.keys(S.beaten).filter(k => k !== 'shadow').length >= 6, reward: 4 } },
   { id: 'gus', name: 'Glue Stick Gus', x: 2110, y: 240, color: '#8a5aff', tips: MORE_NODES.map(n => n[0]), lines: ['Welcome to Toybox Island! Everything here sticks together. Mostly because of me.', 'Why did the glue stick get an A? It really stuck to its homework!'] },
-  { id: 'tack', name: 'Tack the Gatekeeper', x: 2900, y: 230, color: '#e8504a', lines: [`The Doodler's Shadow is past this gate. Beat ${FINAL_NEEDS} bosses and I'll open it.`, 'Watch out for Count Checkers over there. He is the Shadow\'s right-hand man, and he LOVES games. Nobody knows what he will make you fight!'] },
+  { id: 'tack', name: 'Tack the Gatekeeper', x: 2900, y: 230, color: '#e8504a', lines: ['The Doodler\'s Shadow is past this bridge. Beat 6 bosses here on Toybox Island and the gate will open.', 'Watch out for Count Checkers over there. He is the Shadow\'s right-hand man, and he LOVES games. Nobody knows what he will make you fight!'] },
 ]
+// everything on the map was laid out small, then the islands grew 1.6x bigger
+for (const q of [...NODES, ...FOLKS]) { q.x *= MS; q.y *= MS }
+// the locked gates on the bridges: beat enough bosses on an island to open the way to the next one
+const isleOf = (q) => (q.x < 950 * MS ? 0 : q.x < 1990 * MS ? 1 : q.x < 2960 * MS ? 2 : 3)
+const GATES = [{ k: 0, need: 3 }, { k: 1, need: 4 }, { k: 2, need: 6 }].map(G2 => ({ ...G2, x: BRIDGES[G2.k], y: BRIDGE_Y }))
+const isleBeaten = (S, k) => NODES.filter(nd => nd.kind === 'boss' && isleOf(nd) === k && S.beaten[nd.id]).length
+const gateOpenFor = (S, G2) => UNLOCK_ALL || isleBeaten(S, G2.k) >= G2.need
+// ── the two maps you can walk around ──
+const WORLD_MAIN = { id: 'main', w: MAP_W, h: MAP_H, cell: CELL, nodes: NODES, folks: FOLKS, gates: GATES, get pos() { return mapPos }, start: 'shop', live: drawLive,
+  build: () => buildTerrain(MAP_W, MAP_H, [...NODES, ...FOLKS], mapRoads()),
+  gateOpen: (S, G2) => gateOpenFor(S, G2), gateHave: (S, G2) => isleBeaten(S, G2.k),
+  gateText: (S, G2) => `Locked! Beat ${G2.need} bosses on ${ISLANDS[G2.k].name} to open this bridge (${isleBeaten(S, G2.k)}/${G2.need})` }
+export const SEA_NODES = [
+  { id: 'dockup', kind: 'dock', to: 'map', name: 'Submarine: back up to the islands', x: 230, y: 450 },
+  { id: 'clamshop', kind: 'shop', sea: true, name: 'The Clam Shop', x: 430, y: 290 },
+  { id: 'sushi', kind: 'boss', mini: true, name: 'Rollo the Sushi Roll', x: 640, y: 600 },
+  { id: 'angler', kind: 'boss', mini: true, name: 'Mama Glowfin', x: 1010, y: 250 },
+  { id: 'crab', kind: 'boss', mini: true, name: 'Sir Shellington the Crab Knight', x: 1520, y: 620 },
+  { id: 'bell', kind: 'boss', mini: true, name: 'The Diving Bell 9000', x: 1960, y: 300 },
+  // the Pearl Palace grounds (DLC Part 2)
+  { id: 'reef', kind: 'run', sea: true, name: 'Reef Rush (a swimming level)', x: 2330, y: 300 },
+  { id: 'stampede', kind: 'run', sea: true, name: 'Seahorse Stampede (a riding level)', x: 2470, y: 170 },
+  { id: 'whale', kind: 'boss', mini: true, name: 'Wind-Up Wally', x: 2400, y: 620 },
+  { id: 'eel', kind: 'boss', mini: true, fly: true, name: 'Eelectra (a swimming fight)', x: 2610, y: 720 },
+  { id: 'jelly', kind: 'boss', mini: true, name: 'Duchess Jellybelle', x: 2830, y: 620 },
+  { id: 'claw', kind: 'boss', mini: true, name: 'Clawdia the Claw Machine', x: 2960, y: 470 },
+]
+export const SEA_FOLKS = [
+  { id: 'captain', name: 'Captain Barnacle', x: 330, y: 640, color: '#5a8aff', lines: ['Ahoy! Welcome to the Sunken City, little doodle.', 'Long ago this was the Pearl Queen\'s happy kingdom. Now something strange lurks in her palace...', 'Down here you float a little higher when you jump. Use it!'] },
+  { id: 'puffer', name: 'Pufferfish Pat', x: 820, y: 360, color: '#ffd23a', lines: ['Why are fish so smart? They live in SCHOOLS!', 'What do you call a fish with no eyes? A FSH!', 'Don\'t make me nervous... I PUFF UP!'] },
+  { id: 'hermit', name: 'Hermit Herman', x: 1330, y: 380, color: '#e8503a', lines: ['I am looking for a new shell. This one is a bit tight.'], quest: { id: 'sea2', text: 'Beat 2 bosses down here in the Sunken City and I\'ll give you 5 coins!', done: (S) => ['sushi', 'angler', 'crab', 'bell'].filter(k => S.beaten[k]).length >= 2, reward: 5 } },
+  { id: 'seahorse', name: 'Seahorse Sally', x: 1860, y: 560, color: '#ff8ab8', tips: ['sushi', 'angler', 'crab', 'bell', 'whale', 'eel', 'jelly', 'claw'], lines: ['Giddy-up! Er... I mean, good luck!', 'My cousins race in the Seahorse Stampede. Hold on tight: the screen never stops!'] },
+  { id: 'clamguard', name: 'Pearl Guard Pearlie', x: 2290, y: 520, color: '#ffd8f0', lines: ['Halt! ...Oh, you beat those bullies outside? Welcome to the Pearl Palace grounds!', 'The Pearl Queen locked herself inside the palace. Something is very wrong in there...', 'In Reef Rush you can SWIM anywhere. Hold dash to make yourself small!'] },
+]
+const seaPos = { x: 0, y: 0, face: 1 }
+const SEA_PART1 = ['sushi', 'angler', 'crab', 'bell']
+const seaBeaten = (S) => SEA_PART1.filter(k => S.beaten[k]).length
+const SEA_GATES = [{ k: 9, need: 3, x: SEA_BRIDGES[1].x, y: SEA_BRIDGES[1].y }]
+const WORLD_SEA = { id: 'sea', title: 'THE SUNKEN CITY', w: SEA_W, h: SEA_H, cell: SEA_CELL, nodes: SEA_NODES, folks: SEA_FOLKS, gates: SEA_GATES, pos: seaPos, start: 'dockup', live: drawSeaLive,
+  build: () => buildSeaTerrain([...SEA_NODES, ...SEA_FOLKS], SEA_NODES.flatMap(nd => (nd.id === 'crab' ? [[SEA_BRIDGES[0].x, SEA_BRIDGES[0].y], [nd.x, nd.y]] : nd.id === 'reef' ? [[SEA_BRIDGES[1].x, SEA_BRIDGES[1].y], [nd.x, nd.y]] : [[nd.x, nd.y]]))),
+  gateOpen: (S) => UNLOCK_ALL || seaBeaten(S) >= 3, gateHave: (S) => seaBeaten(S), gateText: (S) => `The Pearl Palace gate is locked! Beat 3 bosses in the Sunken City to open it (${seaBeaten(S)}/3)` }
 const TIPS = {
+  ...SEA_TIPS,
+  ...SEA_TIPS_2,
   ...MORE_TIPS,
   baron: COUNT_TIP,
   cake: 'The Grumpy Cake hops toward you. Dash under it, and jump the frosting waves!', crow: 'When the screen flashes red across the middle, the crow is about to swoop. Jump or get low!', cloud: 'Stand on the cloud platforms to get away from the floor. Watch for the red columns: lightning!', ship: 'Shoot the ghost pirates before they reach you, and run from the anchor warnings.', shredder: 'Hold dash to shrink your plane. Small planes are much harder to hit!',
@@ -94,6 +141,8 @@ export default function SketchbookShowdown() {
   const [fight, setFight] = useState(null) // { mode, bossId | levelId }
   const [after, setAfter] = useState(null)
   const save = (fn) => setS(old => { const n = { ...old }; fn(n); store(n); return n })
+  // the map to go back to (the islands, or the Sunken City for its bosses)
+  const home = (id) => (id && (bossById(id)?.sea || RUN_LEVELS.find(l => l.id === id)?.sea) ? 'sea' : 'map')
   // for testing: window.__sketchGo('cake') jumps straight into a fight
   useEffect(() => { window.__sketchGo = (id, two) => { setHeroes(two ? ['bulb', 'scribs'] : ['bulb']); setFight(RUN_LEVELS.some(l => l.id === id) ? { mode: 'run', levelId: id, n: Math.random() } : { mode: 'boss', bossId: id, n: Math.random() }); setScreen('fight') } }, [])
   return (
@@ -102,18 +151,20 @@ export default function SketchbookShowdown() {
       {screen === 'story' && <Story pages={STORY} onDone={() => { save(n => { n.storySeen = true }); setScreen('map') }} />}
       {screen === 'ending' && <Story pages={ENDING} onDone={() => setScreen('map')} />}
       {screen === 'pick' && <Pick heroes={heroes} setHeroes={setHeroes} onGo={() => setScreen(S.storySeen ? 'map' : 'story')} onBack={() => setScreen('title')} />}
-      {screen === 'map' && <WorldMap S={S} save={save} heroes={heroes} onEnter={(node) => {
-        if (node.kind === 'shop') setScreen('shop')
+      {(screen === 'map' || screen === 'sea') && <WorldMap key={screen} world={screen === 'sea' ? WORLD_SEA : WORLD_MAIN} S={S} save={save} heroes={heroes} onEnter={(node) => {
+        if (node.kind === 'dock') { sfx('secret'); setScreen(node.to) }
+        else if (node.kind === 'shop') setScreen(node.sea ? 'clamshop' : 'shop')
         else if (node.kind === 'chest') { if (!S.opened[node.id]) { sfx('secret'); save(n => { n.opened = { ...n.opened, [node.id]: true }; n.coins += 5; if (node.id === 'chest2' && !n.shots.includes('golden')) n.shots = [...n.shots, 'golden'] }) } }
         else if (node.final && (!finalOpen(S) || (!UNLOCK_ALL && !S.beaten.baron))) { sfx('boom') }
         else if (node.kind === 'run') { setFight({ mode: 'run', levelId: node.id }); setScreen('fight') }
         else if (node.id === 'baron' && heroes.includes('dice')) setScreen('pass')
         else setScreen('choose:' + node.id)
       }} onBack={() => setScreen('title')} />}
-      {screen.startsWith('choose:') && <Choose id={screen.slice(7)} S={S} onBack={() => setScreen('map')} onGo={(expert) => { setFight({ mode: 'boss', bossId: screen.slice(7), expert }); setScreen('fight') }} />}
+      {screen.startsWith('choose:') && <Choose id={screen.slice(7)} S={S} onBack={() => setScreen(home(screen.slice(7)))} onGo={(expert) => { setFight({ mode: 'boss', bossId: screen.slice(7), expert }); setScreen('fight') }} />}
       {screen === 'pass' && <CountPass S={S} heroes={heroes} onPass={() => { sfx('secret'); save(n => { n.beaten = { ...n.beaten, baron: n.beaten.baron || 'A' }; if (!n.shots.includes('luckydice')) n.shots = [...n.shots, 'luckydice'] }); setScreen('map') }} onFight={() => setScreen('choose:baron')} />}
       {screen === 'shop' && <Shop S={S} save={save} players={heroes.length} onBack={() => setScreen('map')} />}
-      {screen === 'fight' && fight && <Fight key={JSON.stringify(fight)} fight={fight} heroes={heroes} S={S} onQuit={() => setScreen('map')} onEnd={(r) => {
+      {screen === 'clamshop' && <Shop sea S={S} save={save} players={heroes.length} onBack={() => setScreen('sea')} />}
+      {screen === 'fight' && fight && <Fight key={JSON.stringify(fight)} fight={fight} heroes={heroes} S={S} onQuit={() => setScreen(home(fight.bossId || fight.levelId))} onEnd={(r) => {
         if (r.won) save(n => {
           if (fight.mode === 'boss' && fight.expert) n.expert = { ...(n.expert || {}), [fight.bossId]: r.grade }
           if (fight.mode === 'boss') { const first = !n.beaten[fight.bossId]; const g = r.grade; if (first || rank(g) > rank(n.beaten[fight.bossId])) n.beaten = { ...n.beaten, [fight.bossId]: g }; if (first) { n.coins += 2; earn(`sketchbook:${fight.bossId}`, 15) } }
@@ -122,7 +173,7 @@ export default function SketchbookShowdown() {
         setAfter({ ...r, fight }); setScreen(r.won && fight.bossId === 'shadow' && !S.ended ? 'ending' : 'after')
         if (r.won && fight.bossId === 'shadow') save(n => { n.ended = true })
       }} />}
-      {screen === 'after' && after && <After r={after} onMap={() => setScreen('map')} onAgain={() => setScreen('fight')} />}
+      {screen === 'after' && after && <After r={after} onMap={() => setScreen(home(after.fight?.bossId || after.fight?.levelId))} onAgain={() => setScreen('fight')} />}
     </div>
   )
 }
@@ -178,9 +229,9 @@ function Pick({ heroes, setHeroes, onGo, onBack }) {
 }
 
 // ── the world map: walk around, step on a place and press Space ──
-const mapPos = { x: 200, y: 400, face: 1 } // where you were on the map (kept between visits)
-const shownNodes = (S) => NODES.filter(nd => !nd.secret || UNLOCK_ALL || S.secrets?.[nd.secret])
-function WorldMap({ S, save, heroes, onEnter, onBack }) {
+const mapPos = { x: 0, y: 0, face: 1 } // where you were on the map (kept between visits)
+const shownNodes = (S, nodes = NODES) => nodes.filter(nd => !nd.secret || UNLOCK_ALL || S.secrets?.[nd.secret])
+function WorldMap({ S, save, heroes, onEnter, onBack, world: WD }) {
   const ref = useRef(null), [near, setNear] = useState(null), [talk, setTalk] = useState(null)
   const nearRef = useRef(null); nearRef.current = near
   const talkRef = useRef(null); talkRef.current = talk
@@ -188,12 +239,18 @@ function WorldMap({ S, save, heroes, onEnter, onBack }) {
   const open = finalOpen(S)
   useEffect(() => {
     const g = ref.current.getContext('2d'), keys = {}
-    const pos = mapPos; window.__sketchMap = pos
-    let raf, last = performance.now(), t = 0, cam = Math.max(0, Math.min(MAP_W - W, pos.x - W / 2))
+    const pos = WD.pos; window.__sketchMap = pos
+    if (!pos.x) { const st = WD.nodes.find(nd => nd.id === WD.start); pos.x = st.x + 20; pos.y = st.y + 40 }
+    if (!WD.T) WD.T = WD.build(); const TERRAIN = WD.T; window.__sketchTerrain = TERRAIN; window.__sketchPlaces = [...WD.nodes, ...WD.folks].map(q => [q.id, q.x, q.y])
+    const camFor = () => [Math.max(0, Math.min(WD.w - W, pos.x - W / 2)), Math.max(0, Math.min(WD.h - H, pos.y - H / 2))]
+    let raf, last = performance.now(), t = 0, [cam, camY] = camFor()
+    // can you stand here? (on open ground, and not in a locked gate)
+    const canWalk = (x, y) => { const T = TERRAIN, cx = Math.floor(x / WD.cell), cy = Math.floor(y / WD.cell); if (cx < 0 || cy < 0 || cx >= T.gw || cy >= T.gh || !T.walk[cy * T.gw + cx]) return false; for (const G2 of WD.gates) if (!WD.gateOpen(SRef.current, G2) && Math.abs(x - G2.x) < 26 && Math.abs(y - G2.y) < 40) return false; return true }
     const press = () => {
       const n = nearRef.current
       if (talkRef.current) { const T = talkRef.current; if (T.i + 1 < T.lines.length) setTalk({ ...T, i: T.i + 1 }); else setTalk(null); sfx('tick'); return }
       if (!n) return
+      if (n.gate) { sfx('boom'); return }
       sfx('click')
       if (n.folk) { const F = n.folk, lines = folkLines(F, SRef.current, save); setTalk({ name: F.name, lines, i: 0 }); if (F.secret && !SRef.current.secrets?.[F.secret]) save(s2 => { s2.secrets = { ...s2.secrets, [F.secret]: true } }) }
       else onEnter(n)
@@ -203,28 +260,28 @@ function WorldMap({ S, save, heroes, onEnter, onBack }) {
     const loop = (now) => {
       raf = requestAnimationFrame(loop)
       const dt = Math.min(0.05, (now - last) / 1000); last = now; t += dt; setBoil(t)
-      const S2 = SRef.current, gateOpen = finalOpen(S2)
+      const S2 = SRef.current
       const dx = talkRef.current ? 0 : (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0), dy = talkRef.current ? 0 : (keys.KeyS || keys.ArrowDown ? 1 : 0) - (keys.KeyW || keys.ArrowUp ? 1 : 0)
-      pos.x = Math.max(110, Math.min(MAP_W - 60, pos.x + dx * 240 * dt)); pos.y = Math.max(120, Math.min(490, pos.y + dy * 240 * dt)); if (dx) pos.face = dx
-      // keep out of the sea: between the islands there are only bridges (and the last one has a gate)
-      if (pos.x > 930 && pos.x < 1040 && Math.abs(pos.y - 300) > 26) pos.y += (300 - pos.y) * Math.min(1, dt * 8)
-      if (pos.x > 1960 && pos.x < 2080 && Math.abs(pos.y - 300) > 26) pos.y += (300 - pos.y) * Math.min(1, dt * 8)
-      if (pos.x > 2900 && pos.x < 3060 && Math.abs(pos.y - 300) > 26) pos.y += (300 - pos.y) * Math.min(1, dt * 8)
-      if (!gateOpen && pos.x > 2960) pos.x = 2960
-      cam += ((Math.max(0, Math.min(MAP_W - W, pos.x - W / 2))) - cam) * Math.min(1, dt * 5)
-      const places = [...shownNodes(S2), ...FOLKS.map(F => ({ id: 'folk:' + F.id, x: F.x, y: F.y, folk: F, name: F.name }))]
-      const n = places.find(nd => Math.hypot(nd.x - pos.x, nd.y - pos.y) < 46) || null
+      // walk, one direction at a time, so you slide along walls instead of sticking to them
+      const sp = 250 * dt, len = Math.hypot(dx, dy) || 1
+      const nx = pos.x + dx / len * sp, ny = pos.y + dy / len * sp
+      const stuck = !canWalk(pos.x, pos.y) // (never trap you inside something)
+      if (stuck || canWalk(nx, pos.y)) pos.x = nx
+      if (stuck || canWalk(pos.x, ny)) pos.y = ny
+      if (dx) pos.face = dx
+      const [wantX, wantY] = camFor(); cam += (wantX - cam) * Math.min(1, dt * 5); camY += (wantY - camY) * Math.min(1, dt * 5)
+      const places = [...shownNodes(S2, WD.nodes), ...WD.folks.map(F => ({ id: 'folk:' + F.id, x: F.x, y: F.y, folk: F, name: F.name })), ...WD.gates.filter(G2 => !WD.gateOpen(S2, G2)).map(G2 => ({ id: 'gate' + G2.k, x: G2.x - 60, y: G2.y, gate: G2 }))]
+      const n = places.find(nd => Math.hypot(nd.x - pos.x, nd.y - pos.y) < (nd.gate ? 70 : 46)) || null
       if (n?.id !== nearRef.current?.id) setNear(n)
       // draw
-      if (!TERRAIN) TERRAIN = buildTerrain(MAP_W, H, [...NODES, ...FOLKS], mapRoads())
       setBoil(t)
-      g.drawImage(TERRAIN, cam, 0, W, H, 0, 0, W, H)
-      g.save(); g.translate(-cam, 0)
-      drawLive(g, t, cam, W)
-      if (!gateOpen) { for (let k = -1; k <= 1; k++) ink(g, [[3000 + k * 4, 270], [3000 + k * 4, 330]], 6, '#5a5a6a'); poly(g, 3000, 300, [[-14, -14], [14, -14], [14, 14], [-14, 14]], '#ffd23a', { seed: 705 }) }
-      for (const nd of shownNodes(S2)) if (nd.kind !== 'chest') drawPad(g, nd)
-      for (const nd of shownNodes(S2)) drawNode(g, nd, S2, t)
-      for (const F of FOLKS) drawFolk(g, F, t, S2)
+      g.drawImage(TERRAIN.canvas, cam, camY, W, H, 0, 0, W, H)
+      g.save(); g.translate(-cam, -camY)
+      WD.live(g, t, cam, W)
+      for (const G2 of WD.gates) drawGate(g, G2, WD.gateOpen(S2, G2), WD.gateHave(S2, G2), t)
+      for (const nd of shownNodes(S2, WD.nodes)) if (nd.kind !== 'chest') drawPad(g, nd)
+      for (const nd of shownNodes(S2, WD.nodes)) drawNode(g, nd, S2, t)
+      for (const F of WD.folks) drawFolk(g, F, t, S2)
       drawHero(g, heroes[0], { x: pos.x, y: pos.y + 20, face: pos.face, run: dx || dy ? 1 : 0, t, aim: [1, 0] })
       if (heroes[1]) drawHero(g, heroes[1], { x: pos.x - 34 * pos.face, y: pos.y + 26, face: pos.face, run: dx || dy ? 1 : 0, t: t + 0.4, aim: [1, 0] })
       g.restore()
@@ -234,12 +291,12 @@ function WorldMap({ S, save, heroes, onEnter, onBack }) {
     return () => { cancelAnimationFrame(raf); window.removeEventListener('keydown', kd); window.removeEventListener('keyup', ku) }
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
   const beaten = Object.keys(S.beaten).length
-  const nearText = !near ? null : near.folk ? `${near.name}: press Space to talk` : near.kind === 'chest' ? (S.opened[near.id] ? 'An empty chest' : `${near.name} Press Space to open it`) : near.final && !open ? `${near.name}: beat ${FINAL_NEEDS} bosses first!` : near.final && !UNLOCK_ALL && !S.beaten.baron ? `${near.name}: beat Count Checkers first!` : `${near.name}${near.kind === 'boss' && S.beaten[near.id] ? ` (best grade ${S.beaten[near.id]})` : ''}: press Space`
+  const nearText = !near ? null : near.gate ? WD.gateText(S, near.gate) : near.folk ? `${near.name}: press Space to talk` : near.kind === 'chest' ? (S.opened[near.id] ? 'An empty chest' : `${near.name} Press Space to open it`) : near.final && !open ? `${near.name}: beat 6 bosses on Toybox Island first!` : near.final && !UNLOCK_ALL && !S.beaten.baron ? `${near.name}: beat Count Checkers first!` : `${near.name}${near.kind === 'boss' && S.beaten[near.id] ? ` (best grade ${S.beaten[near.id]})` : ''}: press Space`
   return (
     <div className={styles.fightWrap}>
       <canvas ref={ref} width={W} height={H} className={styles.canvas} />
       <div className={styles.mapBar}>
-        <span>{S.coins} coins · {beaten}/{BOSSES.length} bosses beaten</span>
+        <span>{WD.title ? `${WD.title} · ` : ''}{S.coins} coins · {beaten}/{BOSSES.length} bosses beaten</span>
         {nearText && <span className={styles.near}>{nearText}</span>}
         <button className={styles.ghost} onClick={onBack}>Menu</button>
       </div>
@@ -259,6 +316,18 @@ function folkLines(F, S, save) {
   }
   return out
 }
+// a wooden gate on a bridge, with a padlock and how many bosses you still need
+function drawGate(g, G2, open, have, t) {
+  const { x, y } = G2
+  for (const s2 of [-1, 1]) { poly(g, x, y + s2 * 34, [[-8, -12], [8, -12], [8, 14], [-8, 14]], '#6a4a2a', { seed: 1500 + s2, line: 2.5 }); dot(g, x, y + s2 * 34 - 14, 6, '#ffd23a') }
+  if (open) { for (const s2 of [-1, 1]) poly(g, x - 22, y + s2 * 20, [[-20, -4], [20, -4], [20, 4], [-20, 4]], '#a8703a', { seed: 1502 + s2, line: 2, rot: s2 * 0.5 }); return }
+  for (let k = -1; k <= 1; k++) poly(g, x, y + k * 14, [[-6, -8], [6, -8], [6, 8], [-6, 8]], '#a8703a', { seed: 1504 + k, line: 2 })
+  ink(g, [[x - 6, y - 30], [x - 6, y + 30]], 3, '#6a4a2a'); ink(g, [[x + 6, y - 30], [x + 6, y + 30]], 3, '#6a4a2a')
+  const b = Math.sin(t * 3) * 2
+  g.save(); g.beginPath(); g.arc(x, y - 6 + b, 8, Math.PI, 0); g.lineWidth = 4; g.strokeStyle = '#8a8a98'; g.stroke(); g.restore()
+  poly(g, x, y + 4 + b, [[-12, -8], [12, -8], [12, 10], [-12, 10]], '#ffd23a', { seed: 1507, line: 2.5 }); dot(g, x, y + 3 + b, 3)
+  words(g, G2.label || `${have}/${G2.need}`, x, y - 52, 18, '#ffd23a')
+}
 function drawFolk(g, F, t, S) {
   const { x, y } = F, bob = Math.sin(t * 3 + x) * 2
   blob(g, x, y + 22, 22, 7, 'rgba(0,0,0,0.15)', { seed: 790, line: 0, wash: false })
@@ -268,6 +337,11 @@ function drawFolk(g, F, t, S) {
   else if (F.id === 'crayon') { poly(g, x, y + bob, [[-8, 20], [8, 20], [8, -20], [-8, -20]], '#ff6ab0', { seed: 793 }); poly(g, x, y - 20 + bob, [[-8, 0], [8, 0], [0, -14]], '#ff6ab0', { seed: 794 }) }
   else if (F.id === 'marker') { poly(g, x, y + bob, [[-9, 20], [9, 20], [9, -24], [-9, -24]], '#fffdf4', { seed: 795 }); poly(g, x, y - 24 + bob, [[-9, 0], [9, 0], [9, -12], [-9, -12]], '#3aa84a', { seed: 796 }) }
   else if (F.id === 'notebook') { poly(g, x, y + bob, [[-18, 20], [18, 20], [18, -24], [-18, -24]], '#e8d0a0', { seed: 797 }); for (let k = 0; k < 4; k++) ink(g, [[x - 12, y - 14 + k * 9 + bob], [x + 12, y - 14 + k * 9 + bob]], 1.2, 'rgba(90,140,210,0.6)') }
+  else if (F.id === 'captain') { blob(g, x, y + 4 + bob, 14, 18, '#5a8aff', { seed: 1620 }); blob(g, x, y - 18 + bob, 12, 12, '#f0c8a0', { seed: 1621 }); poly(g, x, y - 30 + bob, [[-14, 0], [14, 0], [10, -10], [-10, -10]], '#2a2230', { seed: 1622 }); blob(g, x, y - 8 + bob, 10, 6, '#fffdf4', { seed: 1623, line: 1.5 }) }
+  else if (F.id === 'puffer') { const pf = 15 + Math.abs(Math.sin(t * 1.5)) * 6; blob(g, x, y - 6 + bob, pf, pf, '#ffd23a', { seed: 1624 }); for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2; ink(g, [[x + Math.cos(a) * pf, y - 6 + bob + Math.sin(a) * pf], [x + Math.cos(a) * (pf + 6), y - 6 + bob + Math.sin(a) * (pf + 6)]], 2) } }
+  else if (F.id === 'hermit') { blob(g, x + 4, y - 4 + bob, 18, 16, '#c8a07a', { seed: 1625 }); g.save(); g.beginPath(); g.arc(x + 4, y - 4 + bob, 10, 0, 5); g.strokeStyle = '#8a6a4a'; g.lineWidth = 2; g.stroke(); g.restore(); blob(g, x - 14, y + 4 + bob, 9, 7, '#e8503a', { seed: 1626 }) }
+  else if (F.id === 'seahorse') { ink(g, [[x, y + 16], [x + 6, y + 6], [x, y - 6], [x + 4, y - 20]], 7, '#ff8ab8'); blob(g, x + 6, y - 24 + bob, 9, 7, '#ff8ab8', { seed: 1627 }); poly(g, x + 14, y - 24 + bob, [[0, -2], [8, 0], [0, 3]], '#ff8ab8', { seed: 1628, line: 1.5 }) }
+  else if (F.id === 'clamguard') { blob(g, x, y - 4 + bob, 16, 16, '#fff4f8', { seed: 1690 }); blob(g, x - 5, y - 9 + bob, 5, 4, '#ffffff', { seed: 1691, line: 0 }); poly(g, x, y - 22 + bob, [[-12, 4], [12, 4], [10, -6], [0, -12], [-10, -6]], '#ffd23a', { seed: 1692 }); ink(g, [[x + 16, y + 16], [x + 18, y - 34]], 3, '#8a6a4a'); poly(g, x + 18, y - 38, [[-5, 4], [5, 4], [0, -10]], '#c8c8d8', { seed: 1693 }) }
   else if (F.id === 'gus') { poly(g, x, y + bob, [[-11, 20], [11, 20], [11, -18], [-11, -18]], '#8a5aff', { seed: 799 }); poly(g, x, y - 18 + bob, [[-11, 0], [11, 0], [9, -16], [-9, -16]], '#fffdf4', { seed: 800 }) }
   else { ink(g, [[x, y + 18], [x, y - 8]], 3, '#8a8a98'); blob(g, x, y - 14 + bob, 14, 9, '#e8504a', { seed: 798 }) }
   dot(g, x - 4, y - 8 + bob, 2.5); dot(g, x + 4, y - 8 + bob, 2.5)
@@ -317,8 +391,12 @@ const INK_TEXT = '#2a2230'
 function drawNode(g, nd, S, t) {
   const { x, y } = nd, bob = Math.sin(t * 2 + x) * 3
   blob(g, x, y + 22, 40, 12, 'rgba(0,0,0,0.15)', { seed: 730, line: 0, wash: false })
-  if (nd.kind === 'shop') { poly(g, x, y + 10, [[-36, 10], [36, 10], [30, -30], [-30, -30]], '#e8d0a0', { seed: 731 }); poly(g, x, y - 20, [[-44, 0], [0, -40], [44, 0]], '#e8504a', { seed: 732 }); words(g, 'SHOP', x, y - 2, 18) }
-  if (nd.kind === 'run') { for (let k = -1; k <= 1; k++) { ink(g, [[x + k * 26, y + 20], [x + k * 26, y - 6]], 4); blob(g, x + k * 26, y - 22 + bob, 18, 22, '#5a9a4a', { seed: 733 + k, line: 2.5 }) } }
+  if (nd.kind === 'dock') { poly(g, x, y + 18, [[-40, -6], [40, -6], [40, 6], [-40, 6]], '#a8703a', { seed: 1600, line: 2.5 }); for (const s2 of [-30, 30]) ink(g, [[x + s2, y + 24], [x + s2, y + 40]], 4, '#6a4a2a'); g.save(); g.translate(x, y - 6 + bob); blob(g, 0, 0, 36, 18, '#ffd23a', { seed: 1601, line: 3 }); poly(g, 4, -16, [[-10, 0], [10, 0], [8, -14], [-8, -14]], '#ffd23a', { seed: 1602, line: 2.5 }); ink(g, [[6, -30], [6, -40], [14, -40]], 3); for (let k = -1; k <= 1; k++) { blob(g, k * 16, 0, 6, 6, '#8ad8ff', { seed: 1603 + k, line: 2 }) } poly(g, -38, 0, [[0, -8], [-10, -12], [-10, 12], [0, 8]], '#e8b020', { seed: 1606, line: 2 }); g.restore(); words(g, nd.to === 'sea' ? 'DIVE!' : 'UP!', x, y - 50 + bob, 16, '#5ab8ff') }
+  if (nd.kind === 'shop' && nd.sea) { g.save(); g.translate(x, y); blob(g, 0, 6, 44, 18, '#ff9ab8', { seed: 1610, line: 3 }); g.beginPath(); g.moveTo(-44, 0); g.quadraticCurveTo(0, -70 - Math.sin(t * 2) * 6, 44, 0); g.closePath(); g.fillStyle = '#ffb8d0'; g.fill(); g.lineWidth = 3; g.strokeStyle = '#2a2230'; g.stroke(); for (let k = -2; k <= 2; k++) ink(g, [[0, -2], [k * 18, -40 + Math.abs(k) * 8]], 1.5, '#e88aa8'); blob(g, 0, -4, 12, 12, '#fff4f8', { seed: 1611, line: 2 }); g.restore(); words(g, 'SHOP', x, y + 34, 14, '#fffdf4') }
+  if (nd.kind === 'shop' && !nd.sea) { poly(g, x, y + 10, [[-36, 10], [36, 10], [30, -30], [-30, -30]], '#e8d0a0', { seed: 731 }); poly(g, x, y - 20, [[-44, 0], [0, -40], [44, 0]], '#e8504a', { seed: 732 }); words(g, 'SHOP', x, y - 2, 18) }
+  if (nd.id === 'reef') { for (let k = -1; k <= 1; k++) ink(g, [[x + k * 22, y + 16], [x + k * 22 + 6, y - 6], [x + k * 22 - 4, y - 24 + bob]], 6, ['#ff7a8a', '#ffa05a', '#ff8ad8'][k + 1]); blob(g, x + 30, y - 30 + bob, 12, 7, '#ffb03a', { seed: 1680, line: 2 }); poly(g, x + 42, y - 30 + bob, [[0, 0], [8, -6], [8, 6]], '#ffb03a', { seed: 1681, line: 1.5 }) }
+  if (nd.id === 'stampede') { ink(g, [[x - 6, y + 16], [x + 2, y + 2], [x - 4, y - 10]], 7, '#ff8ab8'); blob(g, x + 2, y - 18 + bob, 12, 12, '#ff8ab8', { seed: 1682 }); ink(g, [[x + 6, y - 28 + bob], [x + 10, y - 40 + bob]], 6, '#ff8ab8'); blob(g, x + 16, y - 44 + bob, 9, 7, '#ff8ab8', { seed: 1683 }); dot(g, x + 18, y - 46 + bob, 2) }
+  if (nd.kind === 'run' && !nd.sea) { for (let k = -1; k <= 1; k++) { ink(g, [[x + k * 26, y + 20], [x + k * 26, y - 6]], 4); blob(g, x + k * 26, y - 22 + bob, 18, 22, '#5a9a4a', { seed: 733 + k, line: 2.5 }) } }
   if (nd.id === 'cake') { poly(g, x, y + bob, [[-30, 10], [30, 10], [26, -20], [-26, -20]], '#f0b8c8', { seed: 740 }); poly(g, x, y - 20 + bob, [[-20, 0], [20, 0], [18, -20], [-18, -20]], '#c87a4a', { seed: 741 }); dot(g, x, y - 46 + bob, 6, '#e8304a') }
   if (nd.id === 'crow') { blob(g, x, y + bob, 30, 22, '#3a3a4a', { seed: 742 }); blob(g, x - 26, y - 14 + bob, 14, 12, '#3a3a4a', { seed: 743 }); poly(g, x - 40, y - 12 + bob, [[0, -4], [-16, 0], [0, 4]], '#ffb02a', { seed: 744 }) }
   if (nd.id === 'cloud') for (let k = 0; k < 3; k++) blob(g, x - 24 + k * 24, y + bob + (k % 2) * -8, 24, 18, '#8a90a8', { seed: 745 + k, line: 2.5 })
@@ -427,19 +505,19 @@ function Choose({ id, S, onGo, onBack }) {
 }
 
 // ── the shop: shots and charms ──
-function Shop({ S, save, players, onBack }) {
+function Shop({ S, save, players, onBack, sea }) {
   return (
     <div className={styles.panel}>
-      <h2>The Sharpener Shop <small>{S.coins} coins</small></h2>
-      <p className={styles.small}>Get coins from the gold coins in Doodle Woods and from beating each boss for the first time.</p>
+      <h2>{sea ? 'The Clam Shop' : 'The Sharpener Shop'} <small>{S.coins} coins</small></h2>
+      <p className={styles.small}>{sea ? 'Treasures from the Sunken City! Everything you buy works everywhere.' : 'Get coins from the gold coins in Doodle Woods and from beating each boss for the first time.'}</p>
       <h3>Shots</h3>
-      <div className={styles.shopGrid}>{SHOTS.filter(s => !s.secret || UNLOCK_ALL || S.shots.includes(s.id)).map(s => { const own = S.shots.includes(s.id); return (
+      <div className={styles.shopGrid}>{SHOTS.filter(s => !!s.sea === !!sea && (!s.secret || UNLOCK_ALL || S.shots.includes(s.id))).map(s => { const own = S.shots.includes(s.id); return (
         <div key={s.id} className={styles.item}><b>{s.name}</b><small>{s.desc}</small>
           {own ? <div className={styles.row}>{Array.from({ length: players }, (_, k) => <button key={k} className={S.equip.shots[k] === s.id ? styles.big : styles.ghost} onClick={() => save(n => { n.equip = { ...n.equip, shots: n.equip.shots.map((x, j) => (j === k ? s.id : x)) } })}>{S.equip.shots[k] === s.id ? `P${k + 1} using` : `P${k + 1} use`}</button>)}</div>
             : <button className={styles.big} disabled={S.coins < s.price} onClick={() => { sfx('win'); save(n => { n.coins -= s.price; n.shots = [...n.shots, s.id] }) }}>Buy: {s.price} coins</button>}
         </div>) })}</div>
       <h3>Charms (pick one)</h3>
-      <div className={styles.shopGrid}>{CHARMS.map(c => { const own = S.charms.includes(c.id); return (
+      <div className={styles.shopGrid}>{CHARMS.filter(c => !!c.sea === !!sea).map(c => { const own = S.charms.includes(c.id); return (
         <div key={c.id} className={styles.item}><b>{c.name}</b><small>{c.desc}</small>
           {own ? <button className={S.equip.charm === c.id ? styles.big : styles.ghost} onClick={() => save(n => { n.equip = { ...n.equip, charm: n.equip.charm === c.id ? null : c.id } })}>{S.equip.charm === c.id ? 'Wearing' : 'Wear'}</button>
             : <button className={styles.big} disabled={S.coins < c.price} onClick={() => { sfx('win'); save(n => { n.coins -= c.price; n.charms = [...n.charms, c.id] }) }}>Buy: {c.price} coins</button>}

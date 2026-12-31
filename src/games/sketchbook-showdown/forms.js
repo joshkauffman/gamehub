@@ -4,6 +4,8 @@
 // arena: 'cracks' (cracks open in the floor and burn), 'dark' (the lights go out), 'wind' (wind pushes you)
 import { blob, poly, ink, dot, eye } from './art.js'
 import { MORE_FORMS } from './bosses2.js'
+import { SEA_FORMS } from './bosses4.js'
+import { SEA_FORMS_2 } from './bosses5.js'
 
 const helper = (draw, hp = 10, speed = 140) => ({ draw, hp, speed })
 export const FORMS = {
@@ -33,7 +35,7 @@ export const FORMS = {
     form(g, B, G, ph) { for (let k = 0; k < ph + 1; k++) poly(g, B.x + 60 + k * 50, B.y - 140 - k * 30, [[0, -30], [20, 0], [0, 30], [-20, 0]], ['#ff6ab0', '#5ab8ff', '#ffd23a'][k % 3], { seed: 1410 + k }) } },
 }
 
-Object.assign(FORMS, MORE_FORMS)
+Object.assign(FORMS, MORE_FORMS, SEA_FORMS, SEA_FORMS_2)
 
 function walker(g, e, body, face = true) { body(g, e); if (face) { eye(g, e.x - 6, e.y - 24, 4, -1, 0, { angry: 0.7, seed: 1420 }); eye(g, e.x + 6, e.y - 24, 4, -1, 0, { angry: 0.7, seed: 1421 }) } }
 function candleKid(g, e) { walker(g, e, () => { poly(g, e.x, e.y, [[-10, 0], [10, 0], [10, -36], [-10, -36]], '#7ac8ff', { seed: 1430 }); blob(g, e.x, e.y - 46 + Math.sin(e.t * 12) * 2, 7, 11, '#ffb02a', { seed: 1431, line: 1.5 }) }) }

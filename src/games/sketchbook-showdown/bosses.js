@@ -4,6 +4,8 @@
 import { blob, poly, ink, dot, eye, words } from './art.js'
 import { MORE_BOSSES } from './bosses2.js'
 import { COUNT } from './bosses3.js'
+import { SEA_BOSSES } from './bosses4.js'
+import { SEA_BOSSES_2 } from './bosses5.js'
 
 const R = Math.random
 const pink = '#ff6ab0'
@@ -373,6 +375,7 @@ export const BOSSES = [
   },
 ]
 BOSSES.splice(BOSSES.findIndex(b => b.id === 'shadow'), 0, ...MORE_BOSSES, COUNT)
+BOSSES.push(...SEA_BOSSES, ...SEA_BOSSES_2)
 export const bossById = (id) => BOSSES.find(b => b.id === id)
 
 // ── little drawings for attacks ──
