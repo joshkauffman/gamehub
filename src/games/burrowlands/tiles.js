@@ -26,10 +26,21 @@ export const TILES = {
   21: { name: 'Sand', solid: true, hard: 0.9, drop: 'sand', c: ['#e8d090', '#d8c080', '#f0dca0'] },
   22: { name: 'Flower', hard: 0.1, drop: null, plant: true },
   23: { name: 'Bed', hard: 0.8, drop: 'bed', bed: true },
+  // Part 2: the underground jungle and the underworld, furniture, life crystals
+  24: { name: 'Mud', solid: true, hard: 1, drop: 'mud', c: ['#5a3a2e', '#4a2e24', '#6a4636'] },
+  25: { name: 'Jungle Grass', solid: true, hard: 1, drop: 'mud', c: ['#5a3a2e', '#4a2e24', '#6a4636'], jgrass: true },
+  26: { name: 'Vine', vine: true, hard: 0.1 },
+  27: { name: 'Ash', solid: true, hard: 1.4, drop: 'ash', c: ['#4a4448', '#3a3438', '#5a5458'] },
+  28: { name: 'Lava', lava: true, light: 0.85 },
+  29: { name: 'Hellstone', solid: true, hard: 4.5, drop: 'hellstone', c: ['#4a2a2a', '#3a1e1e', '#5a3232'], ore: '#ff5a2a', need: 3, glow: 0.35 },
+  30: { name: 'Chair', hard: 0.6, drop: 'chair', chair: true },
+  31: { name: 'Table', hard: 0.6, drop: 'table', table: true },
+  32: { name: 'Life Crystal', hard: 2, drop: 'life_crystal', crystal: true, glow: 0.45, need: 1 },
+  33: { name: 'Glowbloom', hard: 0.1, drop: 'glowbloom', plant: true, bloom: true, glow: 0.5 },
 }
 export const WALLS = {
   0: null,
-  1: { name: 'Dirt Wall', c: '#4a3020' }, 2: { name: 'Stone Wall', c: '#3a3a44' }, 3: { name: 'Wood Wall', c: '#6a4a2a', drop: 'wood_wall' }, 4: { name: 'Brick Wall', c: '#4a4a58', drop: 'brick_wall' },
+  1: { name: 'Dirt Wall', c: '#4a3020' }, 2: { name: 'Stone Wall', c: '#3a3a44' }, 5: { name: 'Mud Wall', c: '#3a2620' }, 3: { name: 'Wood Wall', c: '#6a4a2a', drop: 'wood_wall' }, 4: { name: 'Brick Wall', c: '#4a4a58', drop: 'brick_wall' },
 }
 export const isSolid = (id) => !!TILES[id]?.solid
 
@@ -57,13 +68,20 @@ export function tileSprite(id, v) {
   else if (T.door) { px(3, 0, 10, 16, '#8a5a32'); px(4, 1, 8, 6, '#a8743e'); px(4, 9, 8, 6, '#a8743e'); px(10, 8, 2, 2, '#f4c82a') }
   else if (T.platform) { px(0, 0, 16, 4, '#a8743e'); px(0, 0, 16, 1, '#c8945a'); px(2, 4, 2, 2, '#7a5232'); px(12, 4, 2, 2, '#7a5232') }
   else if (T.chest) { px(1, 5, 14, 11, '#a8743e'); px(1, 5, 14, 3, '#8a5a32'); px(1, 9, 14, 1, '#6a4a2a'); px(7, 8, 2, 3, '#f4c82a') }
+  else if (T.vine) { for (let k = 0; k < 16; k += 2) px(7 + (k % 4 === 0 ? 1 : 0), k, 2, 2, '#3a8a2a'); px(5, 5, 3, 2, '#4aa838'); px(9, 11, 3, 2, '#4aa838') }
+  else if (T.lava) { px(0, 0, 16, 16, '#ff6a1a'); for (let k = 0; k < 8; k++) px(Math.floor(R() * 14), Math.floor(R() * 14), 3, 2, R() < 0.5 ? '#ffb03a' : '#e8401a'); px(0, 0, 16, 2, '#ffd23a') }
+  else if (T.chair) { px(4, 1, 2, 15, '#8a5a32'); px(4, 8, 9, 2, '#a8743e'); px(11, 10, 2, 6, '#8a5a32'); px(4, 1, 2, 7, '#a8743e') }
+  else if (T.table) { px(0, 5, 16, 3, '#a8743e'); px(0, 5, 16, 1, '#c8945a'); px(1, 8, 2, 8, '#8a5a32'); px(13, 8, 2, 8, '#8a5a32') }
+  else if (T.crystal) { px(5, 4, 6, 10, '#ff5a8a'); px(3, 6, 10, 6, '#ff5a8a'); px(6, 5, 2, 4, '#ffd0e0'); px(4, 12, 8, 4, '#7a7a84') }
+  else if (T.bloom) { px(7, 8, 2, 8, '#3a8a3a'); px(4, 3, 8, 6, '#7affd8'); px(6, 4, 4, 4, '#e8fff8'); px(3, 9, 4, 2, '#3a8a3a') }
   else if (T.plant && id === 19) { px(7, 10, 2, 6, '#e8dcc8'); px(4, 6, 8, 4, '#c8503a'); px(5, 6, 2, 2, '#fff0f0'); px(9, 7, 1, 1, '#fff0f0') }
   else if (T.plant) { px(7, 8, 1, 8, '#3a8a3a'); px(5, 5, 5, 4, ['#ff8ab8', '#ffe066', '#c8a8ff', '#ff9a5a'][v % 4]); px(7, 6, 1, 2, '#ffe066') }
   else if (T.bed) { px(0, 8, 16, 5, '#e8e8f0'); px(0, 6, 5, 4, '#ffffff'); px(5, 8, 11, 5, '#c83a4a'); px(0, 13, 2, 3, '#7a5232'); px(14, 13, 2, 3, '#7a5232') }
   return (cache[key] = c)
 }
 // grass on top of dirt
-export function drawGrassTop(g, x, y, v) {
+export function drawGrassTop(g, x, y, v, jungle) {
+  if (jungle) { g.fillStyle = '#3a9a2a'; g.fillRect(x, y, TS, 4); g.fillStyle = '#5ac83a'; for (let k = 0; k < 5; k++) g.fillRect(x + ((k * 5 + v * 3) % 15), y - 3, 2, 4); return }
   g.fillStyle = '#4aa840'; g.fillRect(x, y, TS, 4); g.fillStyle = '#5ac850'
   for (let k = 0; k < 6; k++) g.fillRect(x + ((k * 5 + v * 3) % 15), y - 2 + (k % 2), 1, 3)
   g.fillStyle = '#3a8a34'; g.fillRect(x, y + 4, TS, 1)

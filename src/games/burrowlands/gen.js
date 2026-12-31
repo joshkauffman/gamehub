@@ -3,7 +3,7 @@
 // you dig, little treasure chests in the caves.
 export const WW = 640, WH = 320
 
-function rng(seed) { let s = seed >>> 0; return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296 } }
+export function rng(seed) { let s = seed >>> 0; return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296 } }
 
 export function makeWorld(seed = Math.floor(Math.random() * 1e9)) {
   const R = rng(seed)
@@ -58,11 +58,63 @@ export function makeWorld(seed = Math.floor(Math.random() * 1e9)) {
       chests[x + ',' + y] = loot.map(([id, n2]) => ({ id, n: n2 }))
     }
   }
+  const W0 = { seed, tiles, walls, surface, chests }
+  addBiomes(W0, rng(seed + 7))
   const sx = Math.floor(WW / 2)
   for (let y = surface[sx] - 6; y < surface[sx]; y++) for (let x = sx - 2; x <= sx + 2; x++) if (tiles[at(x, y)] === 8 || tiles[at(x, y)] === 9) tiles[at(x, y)] = 0 // clear trees off the spawn point
-  return { seed, tiles, walls, surface, chests, spawn: { x: sx, y: surface[sx] - 2 } }
+  return { seed, tiles, walls, surface, chests, jungle: W0.jungle, biomes: W0.biomes, spawn: { x: sx, y: surface[sx] - 2 } }
 }
 
 // saving: squash the big block arrays down (runs of the same block become one number pair)
 export function pack(arr) { const out = []; let k = 0; while (k < arr.length) { const v = arr[k]; let n = 1; while (k + n < arr.length && arr[k + n] === v && n < 65535) n++; out.push(v, n); k += n } return out.join(',') }
 export function unpack(str, len) { const a = new Uint8Array(len), p = str.split(',').map(Number); let k = 0; for (let i = 0; i < p.length; i += 2) { a.fill(p[i], k, k + p[i + 1]); k += p[i + 1] } return a }
+
+// ── Part 2: the underground jungle, the underworld and life crystals ──
+// (also used to add them to a world that was made before Part 2)
+export function addBiomes(W, R) {
+  const { tiles, walls, surface, chests } = W
+  const at = (x, y) => y * WW + x
+  const inside = (x, y) => x >= 1 && y >= 1 && x < WW - 1 && y < WH - 1
+  // the jungle: a big muddy area underground, off to one side
+  const left = R() < 0.5, jx0 = left ? 30 : WW - 210, jx1 = jx0 + 180
+  W.jungle = [jx0, jx1]
+  for (let x = jx0; x < jx1; x++) {
+    const top = surface[x] + 22, bot = WH - 48
+    for (let y = top; y < bot; y++) {
+      const edge = Math.min(x - jx0, jx1 - x, y - top, bot - y)
+      if (edge < 6 && R() > edge / 6) continue // ragged edges
+      const k = at(x, y), t = tiles[k]
+      if (t === 1 || t === 3 || t === 20 || t === 21 || t === 4) tiles[k] = 24
+      if (walls[k]) walls[k] = 5
+    }
+  }
+  // more caves in the jungle
+  for (let n = 0; n < 40; n++) { let x = jx0 + R() * (jx1 - jx0), y = surface[Math.floor(x)] + 30 + R() * (WH - surface[Math.floor(x)] - 85), a = R() * 6.3; for (let k = 0; k < 90; k++) { a += (R() - 0.5) * 0.7; x += Math.cos(a); y += Math.sin(a) * 0.6; const r = 1.5 + Math.sin(k * 0.2) * 1; for (let yy = -2; yy <= 2; yy++) for (let xx = -2; xx <= 2; xx++) if (xx * xx + yy * yy <= r * r && inside(Math.round(x + xx), Math.round(y + yy)) && tiles[at(Math.round(x + xx), Math.round(y + yy))] === 24) tiles[at(Math.round(x + xx), Math.round(y + yy))] = 0 } }
+  // jungle grass, hanging vines and glowing flowers
+  for (let x = jx0; x < jx1; x++) for (let y = surface[x] + 20; y < WH - 46; y++) {
+    const k = at(x, y)
+    if (tiles[k] !== 24) continue
+    if (tiles[at(x, y - 1)] === 0 || tiles[at(x, y + 1)] === 0) tiles[k] = 25
+    if (tiles[at(x, y - 1)] === 0 && R() < 0.12) tiles[at(x, y - 1)] = 33
+    if (tiles[at(x, y + 1)] === 0 && R() < 0.3) { const len = 2 + Math.floor(R() * 6); for (let v = 1; v <= len && tiles[at(x, y + v)] === 0; v++) tiles[at(x, y + v)] = 26 }
+  }
+  // the underworld: ash, a huge open cavern, lava lakes and hellstone
+  for (let x = 0; x < WW; x++) {
+    const top = WH - 38 + Math.round(Math.sin(x / 11) * 3 + Math.sin(x / 4.3) * 1.5)
+    const c0 = WH - 30 + Math.round(Math.sin(x / 17 + 1) * 3), c1 = WH - 12 + Math.round(Math.sin(x / 9) * 2)
+    for (let y = top; y < WH; y++) {
+      const k = at(x, y)
+      tiles[k] = y >= c0 && y < c1 ? 0 : 27
+      walls[k] = 0
+    }
+    if (Math.sin(x / 9 + 2) + Math.sin(x / 23) > 0.7) for (let y = c1 - 2; y < c1 + 3; y++) if (inside(x, y)) tiles[at(x, y)] = 28 // lava lakes in the dips
+  }
+  for (let n = 0; n < 120; n++) { let x = Math.floor(R() * WW), y = WH - 38 + Math.floor(R() * 36); for (let k = 0; k < 6; k++) { if (inside(x, y) && tiles[at(x, y)] === 27) tiles[at(x, y)] = 29; x += Math.floor(R() * 3) - 1; y += Math.floor(R() * 3) - 1 } }
+  // life crystals in the caves
+  let made = 0
+  for (let n = 0; n < 6000 && made < 26; n++) { const x = 3 + Math.floor(R() * (WW - 6)), y = surface[x] + 25 + Math.floor(R() * (WH - surface[x] - 70)); if (tiles[at(x, y)] === 0 && (tiles[at(x, y + 1)] === 3 || tiles[at(x, y + 1)] === 24 || tiles[at(x, y + 1)] === 25)) { tiles[at(x, y)] = 32; made++ } }
+  // a few jungle chests
+  let jc = 0
+  for (let n = 0; n < 3000 && jc < 5; n++) { const x = jx0 + Math.floor(R() * (jx1 - jx0)), y = surface[x] + 30 + Math.floor(R() * (WH - surface[x] - 85)); if (tiles[at(x, y)] === 0 && tiles[at(x, y + 1)] === 25) { tiles[at(x, y)] = 17; chests[x + ',' + y] = [{ id: 'glowbloom', n: 4 }, { id: 'stinger', n: 3 }, { id: 'greater_potion', n: 2 }, { id: 'gold_bar', n: 6 }]; jc++ } }
+  W.biomes = 2
+}

@@ -5,7 +5,8 @@ import styles from './Burrowlands.module.css'
 import { pkey } from '../../hub/profiles.js'
 import { sfx, unlockAudio } from '../../hub/sound.js'
 import { earn } from '../../hub/coins.js'
-import { makeWorld, pack, unpack, WW, WH } from './gen.js'
+import { makeWorld, pack, unpack, WW, WH, addBiomes, rng } from './gen.js'
+import { checkRoom, npcDef } from './part2.js'
 import { newGame, step, draw, useItem, interact, nearStations, give, count, take, defense, isNight, VW, VH } from './engine.js'
 import { ITEMS, RECIPES, itemName, stackMax } from './items.js'
 import { iconURL } from './icons.js'
@@ -59,7 +60,7 @@ function Game({ save, onQuit }) {
   const panelRef = useRef(null); panelRef.current = panel
   const doSave = () => {
     const g = G.current; if (!g) return null
-    const S = { name: save.name, look: save.look, seed: g.w.seed, tiles: pack(g.w.tiles), walls: pack(g.w.walls), surface: Array.from(g.w.surface), chests: g.w.chests, spawn0: g.w.spawn, open: [...g.open], time: g.time, coins: g.coins, inv: g.p.inv, armor: g.p.armor, hp: g.p.hp, spawn: g.p.spawn, x: g.p.x, y: g.p.y, cursor: g.cursor || null }
+    const S = { name: save.name, look: save.look, seed: g.w.seed, tiles: pack(g.w.tiles), walls: pack(g.w.walls), surface: Array.from(g.w.surface), chests: g.w.chests, spawn0: g.w.spawn, open: [...g.open], time: g.time, coins: g.coins, inv: g.p.inv, armor: g.p.armor, hp: g.p.hp, spawn: g.p.spawn, x: g.p.x, y: g.p.y, cursor: g.cursor || null, maxHp: g.p.maxHp, npcs: g.npcs.map(n => ({ id: n.id, x: n.x, y: n.y, home: n.home, w: 12, h: 26, vx: 0, vy: 0, t: 0 })), bosses: g.bosses, biomes: g.w.biomes || 0, jungle: g.w.jungle }
     try { localStorage.setItem(KEY(), JSON.stringify(S)) } catch { /* too big or private mode */ }
     return S
   }
@@ -68,7 +69,7 @@ function Game({ save, onQuit }) {
     const tm = setTimeout(() => {
       let world
       if (save.fresh) world = makeWorld()
-      else world = { seed: save.seed, tiles: unpack(save.tiles, WW * WH), walls: unpack(save.walls, WW * WH), surface: Int16Array.from(save.surface), chests: save.chests || {}, spawn: save.spawn0 }
+      else { world = { seed: save.seed, tiles: unpack(save.tiles, WW * WH), walls: unpack(save.walls, WW * WH), surface: Int16Array.from(save.surface), chests: save.chests || {}, spawn: save.spawn0, jungle: save.jungle, biomes: save.biomes }; if (!world.biomes) addBiomes(world, rng(save.seed + 7)) } // (worlds from before Part 2 get the jungle and the underworld added)
       const g = newGame(world, save.fresh ? null : save); g.look = save.look
       if (!save.fresh && save.x) { g.p.x = save.x; g.p.y = save.y }
       if (save.cursor) give(g, save.cursor.id, save.cursor.n)
@@ -90,7 +91,7 @@ function Game({ save, onQuit }) {
     }
     const ku = (e) => { keys[e.code] = false }
     const toGame = (e) => { const r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width * VW, y: (e.clientY - r.top) / r.height * VH } }
-    const md = (e) => { if (panelRef.current) return; const m = toGame(e); Object.assign(mouse.current, m); if (e.button === 2) { const g = G.current, cam = g.cam || { cx: 0, cy: 0 }; const r2 = interact(g, m.x + cam.cx, m.y + cam.cy); if (r2?.chest) setPanel({ kind: 'chest', key: r2.chest }); sfx('click') } else { mouse.current.down = true; mouse.current.first = true } }
+    const md = (e) => { if (panelRef.current) return; const m = toGame(e); Object.assign(mouse.current, m); if (e.button === 2) { const g = G.current, cam = g.cam || { cx: 0, cy: 0 }; const r2 = interact(g, m.x + cam.cx, m.y + cam.cy); if (r2?.chest) setPanel({ kind: 'chest', key: r2.chest }); if (r2?.npc) { const D = npcDef(r2.npc); setPanel({ kind: 'npc', id: r2.npc, line: D.lines[Math.floor(Math.random() * D.lines.length)] }) } sfx('click') } else { mouse.current.down = true; mouse.current.first = true } }
     const mm = (e) => Object.assign(mouse.current, toGame(e))
     const mu = () => { mouse.current.down = false }
     const wh = (e) => { const p = G.current.p; p.sel = (p.sel + (e.deltaY > 0 ? 1 : 9)) % 10; setTick(x => x + 1) }
@@ -142,14 +143,25 @@ function Game({ save, onQuit }) {
       <div className={styles.hotbar}>{p.inv.slice(0, 10).map((s, k) => slot(p.inv, k, { sel: p.sel === k, num: (k + 1) % 10 }))}</div>
       <div className={styles.helper}>{it ? itemName(it.id) : ''}</div>
       <div className={styles.msgs}>{g.msgs.map((m2, k) => <p key={k}>{m2.text}</p>)}</div>
+      {g.boss && <div className={styles.bossBar}><b>{g.boss.name}</b><div><span style={{ width: `${Math.max(0, g.boss.hp / g.boss.max) * 100}%` }} /></div></div>}
+      {panel?.kind === 'npc' && (() => { const D = npcDef(panel.id); return (
+        <div className={styles.overlay} onMouseDown={(e) => { if (e.target === e.currentTarget) setPanel(null) }}><div className={styles.panel}>
+          <h3>{D.name}</h3><p>"{panel.line}"</p>
+          {D.shop && <div className={styles.shop}>{D.shop.map(([id, price]) => <button key={id} className={styles.recipe} disabled={g.coins < price} onClick={() => { if (g.coins < price) return; g.coins -= price; const left = give(g, id, 1); if (left) g.drops.push({ x: p.x, y: p.y - 20, vx: 0, vy: -50, id, n: left, t: 0 }); sfx('win'); setTick(x => x + 1) }}><img src={iconURL(id)} alt="" /><span><b>{itemName(id)}</b><small>{coinText(price)}</small></span></button>)}</div>}
+          {D.heal && <button className={styles.big} onClick={() => { const cost = Math.ceil((p.maxHp - p.hp) * 4); if (p.hp >= p.maxHp) { setPanel({ ...panel, line: 'You look perfectly healthy to me!' }); return } if (g.coins < cost) { setPanel({ ...panel, line: `That will cost ${coinText(cost)}. Come back with more coins!` }); return } g.coins -= cost; p.hp = p.maxHp; sfx('win'); setPanel({ ...panel, line: 'All better!' }) }}>Heal me ({coinText(Math.ceil((p.maxHp - p.hp) * 4))})</button>}
+          {panel.id === 'pip' && <button className={styles.ghost} onClick={() => setPanel({ ...panel, line: D.lines[Math.floor(Math.random() * D.lines.length)] })}>Another tip</button>}
+          <div className={styles.row}><button className={styles.big} onClick={() => setPanel(null)}>Bye!</button></div>
+        </div></div>) })()}
       {p.dead > 0 && <div className={styles.dead}>You were knocked out!<small>Coming back in {Math.ceil(p.dead)}...</small></div>}
-      {panel && (
+      {panel && panel.kind !== 'npc' && (
         <div className={styles.overlay} onMouseDown={(e) => { if (e.target === e.currentTarget) setPanel(null) }}>
           <div className={styles.bagPanel}>
             <div className={styles.bagCol}>
               <h3>Bag</h3>
               <div className={styles.bag}>{p.inv.map((s, k) => slot(p.inv, k, { sel: p.sel === k }))}</div>
               <div className={styles.armorRow}><span>Armor:</span>{['Head', 'Body', 'Legs'].map((l, k) => <button key={l} className={styles.slot} onClick={() => { setArmor(k); setTick(x => x + 1) }} title={armorArr[k] ? itemName(armorArr[k]) : l}>{armorArr[k] ? <img src={iconURL(armorArr[k])} alt="" /> : <i>{l}</i>}</button>)}</div>
+              <button className={styles.ghost} onClick={() => { const r = checkRoom(g, Math.floor(p.x / 16), Math.floor((p.y - 8) / 16)); setPanel({ ...panel, room: r.good ? 'This room is perfect! Someone can move in here.' : `Not a home yet. It still needs: ${r.missing.join(', ')}.` }) }}>Is this room good for a friend?</button>
+              {panel.room && <p className={styles.small}>{panel.room}</p>}
               {g.cursor && <p className={styles.small}>Holding: {itemName(g.cursor.id)} x{g.cursor.n}. Click a slot to put it down.</p>}
             </div>
             {panel.kind === 'chest' ? (

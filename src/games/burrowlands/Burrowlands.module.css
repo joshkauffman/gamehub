@@ -46,3 +46,9 @@
 .recipe span { display: flex; flex-direction: column; }
 .recipe small { font-size: 0.7rem; opacity: 0.85; }
 .cant { opacity: 0.45; }
+.bossBar { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); width: 46%; text-align: center; pointer-events: none; }
+.bossBar b { font-family: 'Press Start 2P', monospace; font-size: 0.6rem; text-shadow: 1px 1px 0 #000; }
+.bossBar div { height: 12px; background: #3a0a0a; border: 2px solid #000; margin-top: 4px; }
+.bossBar span { display: block; height: 100%; background: linear-gradient(#ff5a3a, #c82a1a); }
+.shop { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 6px; margin: 10px 0; }
+.recipe:disabled { opacity: 0.45; cursor: default; }

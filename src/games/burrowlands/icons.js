@@ -2,7 +2,7 @@
 import { ITEMS } from './items.js'
 import { tileSprite, TILES } from './tiles.js'
 
-const METAL = { copper: ['#e8884a', '#b8603a'], iron: ['#c8c8d8', '#8a8a9a'], gold: ['#f4d23a', '#c89a1a'], wood: ['#c8945a', '#8a5a32'], amethyst: ['#c88aff', '#8a4ad8'] }
+const METAL = { copper: ['#e8884a', '#b8603a'], iron: ['#c8c8d8', '#8a8a9a'], gold: ['#f4d23a', '#c89a1a'], wood: ['#c8945a', '#8a5a32'], amethyst: ['#c88aff', '#8a4ad8'], molten: ['#ff7a2a', '#c8401a'], flame: ['#ff7a2a', '#c8401a'], wyrm: ['#8ab868', '#4a7a3a'], wyrmfang: ['#e8f0d0', '#8ab868'], hellstone: ['#ff7a2a', '#8a2a1a'] }
 const cache = {}
 function paint(id) {
   const c = document.createElement('canvas'); c.width = 16; c.height = 16; const g = c.getContext('2d')
@@ -23,6 +23,17 @@ function paint(id) {
   else if (id === 'lens') { px(4, 4, 8, 8, '#e8f0ff'); px(6, 6, 4, 4, '#3a3a5a'); px(5, 5, 1, 1, '#ffffff') }
   else if (id === 'potion') { px(6, 1, 4, 3, '#a8a8b8'); px(4, 4, 8, 10, '#e8304a'); px(5, 5, 2, 3, '#ff9aa8'); px(4, 4, 8, 1, '#ffffff') }
   else if (id === 'mushroom') g.drawImage(tileSprite(19, 0), 0, 0)
+  else if (id === 'glowbloom') g.drawImage(tileSprite(33, 0), 0, 0)
+  else if (id === 'life_crystal') g.drawImage(tileSprite(32, 0), 0, 0)
+  else if (id === 'greater_potion') { px(6, 1, 4, 3, '#a8a8b8'); px(3, 4, 10, 11, '#ff3a8a'); px(4, 5, 2, 4, '#ffb0d0'); px(3, 4, 10, 1, '#ffffff') }
+  else if (id === 'stinger') { px(3, 7, 9, 2, '#2a2a2a'); px(12, 7, 3, 2, '#c8c8d0'); px(2, 6, 2, 4, '#f4c82a') }
+  else if (id === 'wyrm_scale') { px(3, 3, 10, 10, '#8ab868'); px(5, 5, 6, 6, '#a8d888'); px(3, 3, 10, 1, '#4a7a3a') }
+  else if (id === 'royal_jelly') { px(3, 6, 10, 8, '#f4c82a'); px(5, 4, 6, 2, '#f4c82a'); px(5, 7, 2, 2, '#fff0a0') }
+  else if (id === 'titan_core') { px(3, 3, 10, 10, '#ff5a1a'); px(5, 5, 6, 6, '#ffd23a'); px(7, 7, 2, 2, '#ffffff') }
+  else if (id === 'worm_bait') { px(3, 9, 10, 3, '#e88a9a'); px(4, 7, 3, 3, '#e88a9a'); px(10, 8, 3, 2, '#c86a7a') }
+  else if (id === 'royal_nectar') { px(5, 2, 6, 3, '#8a5a32'); px(3, 5, 10, 9, '#f4c82a'); px(5, 6, 2, 3, '#fff0a0') }
+  else if (id === 'lava_heart') { px(3, 4, 4, 4, '#ff5a1a'); px(9, 4, 4, 4, '#ff5a1a'); px(3, 6, 10, 4, '#ff5a1a'); px(5, 10, 6, 2, '#ff5a1a'); px(7, 12, 2, 2, '#ff5a1a'); px(5, 5, 2, 2, '#ffd23a') }
+  else if (I.ranged) { g.strokeStyle = '#8a5a32'; g.lineWidth = 2; g.beginPath(); g.arc(4, 8, 7, -1.2, 1.2); g.stroke(); px(4, 2, 1, 12, '#e8e8f0'); px(10, 7, 5, 2, '#2a2a2a') }
   else { px(4, 4, 8, 8, '#ffffff') }
   return c
 }
