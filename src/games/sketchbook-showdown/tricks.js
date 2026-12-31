@@ -22,7 +22,7 @@ const problem = (g, t) => { poly(g, t.px, t.py, [[-52, -22], [52, -22], [52, 22]
 const flower = (g, t, G) => { for (let k = 0; k < 6; k++) { const a = k / 6 * Math.PI * 2 + G.t * 0.6; blob(g, t.px + Math.cos(a) * 20, t.py + Math.sin(a) * 20, 14, 11, t.color || '#ff8ab8', { seed: 4021 + k, line: 1.8 }) } blob(g, t.px, t.py, 12, 12, '#ffb02a', { seed: 4027 }) }
 
 export const TRICKS = {
-  cake: { type: 'break', hint: 'Shoot out the 3 candles to open the cake!', openFor: 8, draw: candle, targets: [{ x: -34, y: -300, attach: true }, { x: 0, y: -312, attach: true }, { x: 34, y: -300, attach: true }] },
+  cake: { type: 'break', hint: 'Shoot out the 3 candles to open the cake!', openFor: 8, draw: candle, targets: [{ x: -40, y: -282, attach: true, r: 38, hp: 5 }, { x: 0, y: -292, attach: true, r: 38, hp: 5 }, { x: 40, y: -282, attach: true, r: 38, hp: 5 }] },
   crow: { type: 'break', hint: 'Shoot the 3 gears to jam his clockwork!', openFor: 8, draw: gearT, targets: [{ x: 150, y: 260, r: 26 }, { x: 420, y: 330, r: 26 }, { x: 620, y: 250, r: 26 }] },
   cloud: { type: 'bop', hint: 'Bop a PINK raindrop to make him sneeze!', openFor: 6 },
   ship: { type: 'break', hint: 'Shoot the 3 cannons off the ship!', openFor: 8, draw: cannon, targets: [{ x: -150, y: -60, attach: true }, { x: -50, y: -40, attach: true }, { x: 50, y: -60, attach: true }] },

@@ -276,7 +276,7 @@ const STORY = [
 ]
 const ENDING = [
   { text: 'The Doodler\'s Shadow was ERASED! The sketchbook was safe again.', draw: (g, t) => { burst(g, 480, 260, 160, '#ffe03a', 14); words(g, 'ERASED!', 480, 260, 60, '#ff6ab0'); void t } },
-  { text: 'The Doodler came back and drew a giant party for everyone. THE END!', draw: (g, t) => { drawDoodler(g, 200, 380, '#f0c8a0', t); for (const [k, id] of HEROES.map(h => h.id).entries()) drawHero(g, id, { x: 320 + k * 75, y: 380 - Math.abs(Math.sin(t * 5 + k)) * 30, face: 1, t: t + k, air: true, aim: [0, -1] }); for (let k = 0; k < 5; k++) blob(g, 300 + k * 130, 110 + Math.sin(t + k) * 10, 22, 28, ['#ff8ab8', '#7ac8ff', '#ffe066', '#9ae06a', '#c8a8ff'][k], { seed: 1720 + k }) } },
+  { text: 'The Doodler came back and drew a giant party for everyone. THE END!', draw: (g, t) => { drawDoodler(g, 200, 380, '#f0c8a0', t); for (const [k, id] of HEROES.map(h => h.id).entries()) drawHero(g, id, { x: 300 + (k % 8) * 72 + (k >= 8 ? 36 : 0), y: (k >= 8 ? 420 : 330) - Math.abs(Math.sin(t * 5 + k)) * 30, face: 1, t: t + k, air: true, aim: [0, -1] }); for (let k = 0; k < 5; k++) blob(g, 300 + k * 130, 110 + Math.sin(t + k) * 10, 22, 28, ['#ff8ab8', '#7ac8ff', '#ffe066', '#9ae06a', '#c8a8ff'][k], { seed: 1720 + k }) } },
 ]
 function drawDoodler(g, x, y, color, t, shadow) {
   poly(g, x, y, [[-30, 0], [30, 0], [24, -120], [-24, -120]], shadow ? '#1e1628' : '#5a6ad8', { seed: shadow ? 1730 : 1731 })

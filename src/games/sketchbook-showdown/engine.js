@@ -58,7 +58,7 @@ export function createFight(canvas, opts) {
   const TR = { open: 0, targets: [] }
   function spawnTargets() { TR.targets = TRICK.targets.map(o => ({ ...o, r: o.r || 24, hp: o.hp || 14, a: o.a || 0, flash: 0, px: 0, py: 0 })); placeTargets(); for (const tg of TR.targets) puffs.push({ x: tg.px, y: tg.py, life: 0.5, r: 30 }) }
   function placeTargets() { for (const tg of TR.targets) { if (tg.attach) { tg.px = B.x + tg.x * SCALE; tg.py = B.y + tg.y * SCALE } else if (tg.orbit) { tg.px = B.x + Math.cos(tg.a) * tg.orbit.r; tg.py = B.y + tg.orbit.cy + Math.sin(tg.a) * tg.orbit.r * 0.45 } else { tg.px = tg.x; tg.py = tg.y } } }
-  const shielded = () => !!TRICK && TRICK.type !== 'weak' && (TRICK.type === 'when' ? !TRICK.open(B) : TR.open <= 0)
+  const shielded = () => !!TRICK && !(TR.forced > 0) && TRICK.type !== 'weak' && (TRICK.type === 'when' ? !TRICK.open(B) : TR.open <= 0)
   const weakSpots = () => TRICK.spots(B).map(([x, y, r]) => [B.x + (x - B.x) * SCALE, B.y + (y - B.y) * SCALE, r * SCALE])
   function shieldDown() { TR.open = TRICK.openFor; phaseText = { text: 'SHIELD DOWN!', life: 1.3 }; opts.sound?.('boom'); for (let j = 0; j < 24; j++) spark(B.x, B.y - 150, ['#9ae8ff', '#fffdf4'][j % 2], 500) }
   if (TRICK?.type === 'break') spawnTargets()
@@ -92,7 +92,7 @@ export function createFight(canvas, opts) {
   // ── a hero shoots ──
   function fire(p) {
     const S = SHOTS.find(s => s.id === p.shot) || SHOTS[0]
-    p.cool = S.rate
+    p.cool = S.rate * (p.rushUntil > t ? 0.33 : 1)
     const ax = p.aim[0], ay = p.aim[1], len = Math.hypot(ax, ay) || 1, dx = ax / len, dy = ay / len
     const ox = p.x + dx * 28, oy = p.y - (p.duck ? 30 : 46) + dy * 20
     const base = { x: ox, y: oy, life: 1.6, dmg: S.dmg, owner: p.k, kind: S.id, t: 0 }
@@ -130,13 +130,21 @@ export function createFight(canvas, opts) {
     phaseText = { text: SUPERS[p.id].name + '!', life: 1.4 }
     const tx = B ? B.x : camX + W * 0.7, ty = B ? B.y - 160 : 300
     if (p.id === 'bulb') p.mega = 1.4
-    else if (p.id === 'scribs') for (let k = 0; k < 26; k++) shots.push({ x: tx - 160 + Math.random() * 320, y: -40 - k * 30, vx: 0, vy: 900, r: 10, dmg: 6, life: 2.5, owner: p.k, kind: 'spread', pierce: true, t: 0 })
+    else if (p.id === 'scribs') for (let k = 0; k < 26; k++) shots.push({ x: tx - 160 + Math.random() * 320, y: -40 - k * 30, vx: 0, vy: 900, r: 10, dmg: 6, life: 2.5, owner: p.k, kind: 'spread', pierce: true, mega: true, t: 0 })
     else if (p.id === 'volt') for (let k = 0; k < 8; k++) setTimeout(() => { if (!B || phase !== 'fight') return; G.strike(B.x + (Math.random() - 0.5) * 120, 60); B.hp -= 14; B.flash = 0.1; G.shake(8) }, k * 160)
     else if (p.id === 'rubby') { for (const b of bullets) b.dead = true; if (B) B.hp -= 80; for (const e of enemies) if (!e.pink) e.hp = 0, e.dead = true; for (let j = 0; j < 30; j++) spark(p.x + j * 30, 300 + Math.sin(j) * 100, '#ff8ab8', 200) }
     else if (p.id === 'clocky') { freeze = 3; if (B) B.hp -= 20 }
     else if (p.id === 'splotch') { if (B) B.hp -= 100; for (let j = 0; j < 40; j++) spark(tx, ty, ['#8a5cff', '#c85aff', '#5a3aa8'][j % 3], 700, 8) }
     else if (p.id === 'stix') { trap = 3; if (B) B.hp -= 60 }
-    else if (p.id === 'button') for (let k = 0; k < 30; k++) shots.push({ x: p.x, y: p.y - 50, vx: (Math.random() - 0.3) * 600 * p.face, vy: -200 - Math.random() * 400, r: 7, dmg: 4, life: 3, owner: p.k, kind: 'homing', homing: true, t: 0 })
+    else if (p.id === 'button') for (let k = 0; k < 30; k++) shots.push({ x: p.x, y: p.y - 50, vx: (Math.random() - 0.3) * 600 * p.face, vy: -200 - Math.random() * 400, r: 7, dmg: 4, life: 3, owner: p.k, kind: 'homing', homing: true, mega: true, t: 0 })
+    else if (p.id === 'mug') { if (B) B.hp -= 95; for (let j = 0; j < 44; j++) spark(tx, ty, ['#7a4a2a', '#a8603a', '#fffdf4'][j % 3], 700, 8) }
+    else if (p.id === 'marble') for (let k = 0; k < 24; k++) shots.push({ x: tx - 220 + Math.random() * 300, y: -40 - k * 26, vx: (Math.random() - 0.5) * 200, vy: 500, grav: 1400, bounce: true, r: 11, dmg: 5, life: 3, owner: p.k, kind: 'bounce', mega: true, t: 0 })
+    else if (p.id === 'sock') shots.push({ x: p.x + 30, y: p.y - 60, vx: 900 * (p.face || 1), vy: 0, r: 46, dmg: 110, life: 1.6, owner: p.k, kind: 'fist', mega: true, t: 0 })
+    else if (p.id === 'jelly') { G.shake(30); if (B) B.hp -= 70; for (const e of enemies) if (!e.pink) e.hp = 0, e.dead = true; for (const e of enemies) puffs.push({ x: e.x, y: e.y - 20, life: 0.5, r: 30 }) }
+    else if (p.id === 'key') { TR.forced = 8; if (B) B.hp -= 30; phaseText = { text: 'UNLOCKED!', life: 1.4 } }
+    else if (p.id === 'spoon') { p.rushUntil = t + 5 }
+    else if (p.id === 'dice') { const n = 1 + Math.floor(Math.random() * 6); phaseText = { text: n === 6 ? 'LUCKY 6!!!' : 'You rolled a ' + n + '!', life: 1.6 }; if (B) B.hp -= n === 6 ? 170 : n * 22; for (let j = 0; j < 10 * n; j++) spark(tx, ty, ['#fffdf4', '#e8304a'][j % 2], 600, 6) }
+    else if (p.id === 'gummy') { for (const q of players) if (!q.dead) q.hp = Math.min(maxHp, q.hp + 1); if (B) B.hp -= 40; for (let j = 0; j < 30; j++) spark(p.x, p.y - 40, '#ff6a8a', 400, 6) }
   }
   function spark(x, y, color, speed = 300, size = 4) { const a = Math.random() * Math.PI * 2, v = speed * (0.4 + Math.random() * 0.6); parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 120, life: 0.5 + Math.random() * 0.4, color, size: size * (0.6 + Math.random() * 0.8) }) }
   function hurt(p) {
@@ -234,7 +242,7 @@ export function createFight(canvas, opts) {
     }
     hazards.length = 0 // (bosses add their hazards again every frame)
     if (B) SCALE += (scaleWant() - SCALE) * Math.min(1, dt * 2)
-    if (TRICK && B) { if (live && TR.open > 0) { TR.open -= dt; if (TR.open <= 0 && TRICK.type === 'break') spawnTargets() } for (const tg of TR.targets) { if (tg.orbit && live) tg.a += tg.orbit.speed * dt; tg.flash = Math.max(0, tg.flash - dt) } placeTargets() }
+    if (TRICK && B) { if (TR.forced > 0 && live) TR.forced -= dt; if (live && TR.open > 0) { TR.open -= dt; if (TR.open <= 0 && TRICK.type === 'break') spawnTargets() } for (const tg of TR.targets) { if (tg.orbit && live) tg.a += tg.orbit.speed * dt; tg.flash = Math.max(0, tg.flash - dt) } placeTargets() }
     if (B && live && FORM && B.phase >= 1 && freeze <= 0 && trap <= 0) {
       minionT -= dt
       if (minionT <= 0) { minionT = B.phase === 2 ? 3 : 4.5; const M2 = FORM.minion; if (FLY) G.enemy({ x: 1000, y: 80 + Math.random() * 380, r: 20, hp: M2.hp, t: 0, update: (e, d2) => { e.t += d2; e.x -= M2.speed * d2; e.y += Math.sin(e.t * 3) * 60 * d2; if (e.x < -60) e.dead = true }, draw: M2.draw }); else G.enemy({ x: B.x - 140, y: FLOOR, r: 20, hp: M2.hp, t: 0, update: (e, d2) => { e.t += d2; const tg = G.target(); if (tg) e.x += Math.sign(tg.x - e.x) * M2.speed * d2; e.y = FLOOR - Math.abs(Math.sin(e.t * 8)) * 6 }, draw: M2.draw }) }
@@ -246,7 +254,7 @@ export function createFight(canvas, opts) {
     // ── shots ──
     for (let i = shots.length - 1; i >= 0; i--) {
       const s = shots[i]; s.t += dt; s.life -= dt
-      if (s.homing) { const tg = B ? (bossHits()[0]) : nearestEnemy(s); if (tg) { const dx = tg[0] - s.x, dy = tg[1] - s.y, d = Math.hypot(dx, dy) || 1; s.vx += dx / d * 2600 * dt; s.vy += dy / d * 2600 * dt; const v = Math.hypot(s.vx, s.vy); s.vx = s.vx / v * 640; s.vy = s.vy / v * 640 } }
+      if (s.homing) { const live2 = TRICK?.type === 'break' && TR.open <= 0 && !s.mega ? TR.targets.filter(q => !q.dead) : [], tg = live2.length ? (([q]) => [q.px, q.py])(live2.sort((a2, b2) => Math.hypot(a2.px - s.x, a2.py - s.y) - Math.hypot(b2.px - s.x, b2.py - s.y))) : B ? (bossHits()[0]) : nearestEnemy(s); if (tg) { const dx = tg[0] - s.x, dy = tg[1] - s.y, d = Math.hypot(dx, dy) || 1; s.vx += dx / d * 2600 * dt; s.vy += dy / d * 2600 * dt; const v = Math.hypot(s.vx, s.vy); s.vx = s.vx / v * 640; s.vy = s.vy / v * 640 } }
       if (s.accel) { const v = Math.hypot(s.vx, s.vy) || 1, k = Math.min(1500, v * (1 + 3.5 * dt)) / v; s.vx *= k; s.vy *= k; if (Math.random() < 0.5) puffs.push({ x: s.x - s.vx * 0.02, y: s.y - s.vy * 0.02, life: 0.25, r: 7 }) }
       if (s.float) { s.vy -= 55 * dt; s.vx *= 1 - 0.25 * dt }
       if (s.boom && s.t > 0.3) { s.vx -= s.ux * 2600 * dt; s.vy -= s.uy * 2600 * dt }
@@ -261,8 +269,8 @@ export function createFight(canvas, opts) {
       if (s.bounce && s.y > FLOOR - s.r && s.vy > 0 && !pitAt(s.x)) { s.y = FLOOR - s.r; s.vy = -s.vy * 0.75 }
       let gone = s.life <= 0 || s.y > H + 50 || (!level && (s.x < -40 || s.x > W + 40))
       if (TRICK?.type === 'break' && !gone && live && TR.open <= 0) for (const tg of TR.targets) if (!tg.dead && Math.hypot(s.x - tg.px, s.y - tg.py) < tg.r + s.r) { tg.hp -= s.dmg; tg.flash = 0.08; spark(s.x, s.y, '#ffe03a', 200, 3); if (tg.hp <= 0) { tg.dead = true; puffs.push({ x: tg.px, y: tg.py, life: 0.5, r: 34 }); for (let j = 0; j < 14; j++) spark(tg.px, tg.py, ['#ffe03a', '#fffdf4', '#ff6ab0'][j % 3], 420); opts.sound?.('tick'); if (TR.targets.every(q => q.dead)) shieldDown() } if (!s.pierce) gone = true; break }
-      const weakHit = B && !gone && live && TRICK?.type === 'weak' && weakSpots().some(([x, y, r]) => Math.hypot(s.x - x, s.y - y) < r + s.r)
-      if (B && !gone && live) for (const [hx, hy, hr] of (weakHit ? [[s.x, s.y, 99]] : bossHits())) if (Math.hypot(s.x - hx, s.y - hy) < hr + s.r) { if (s.kind !== 'ex' && !weakHit && (shielded() || TRICK?.type === 'weak')) { clink(s); gone = true; break } B.hp -= s.dmg * (freeze > 0 ? 2 : 1); B.flash = 0.06; if (Math.random() < 0.5) spark(s.x, s.y, '#ffe03a', 260, 3); for (const p of players) if (p.k === s.owner) p.card = Math.min(5, p.card + s.dmg * 0.0035); puffs.push({ x: s.x, y: s.y, life: 0.2, r: 8 }); if (!s.pierce) gone = true; else s.dmg *= 0.6; break }
+      const weakHit = B && !gone && live && TRICK?.type === 'weak' && !(TR.forced > 0) && weakSpots().some(([x, y, r]) => Math.hypot(s.x - x, s.y - y) < r + s.r)
+      if (B && !gone && live) for (const [hx, hy, hr] of (weakHit ? [[s.x, s.y, 99]] : bossHits())) if (Math.hypot(s.x - hx, s.y - hy) < hr + s.r) { if (s.kind !== 'ex' && !s.mega && !weakHit && (shielded() || (TRICK?.type === 'weak' && !(TR.forced > 0)))) { if (TRICK.type === 'break') { if (!s.clinked) clink(s); s.clinked = true; break } clink(s); gone = true; break } B.hp -= s.dmg * (freeze > 0 ? 2 : 1); B.flash = 0.06; if (Math.random() < 0.5) spark(s.x, s.y, '#ffe03a', 260, 3); for (const p of players) if (p.k === s.owner) p.card = Math.min(5, p.card + s.dmg * 0.0035); puffs.push({ x: s.x, y: s.y, life: 0.2, r: 8 }); if (!s.pierce) gone = true; else s.dmg *= 0.6; break }
       if (!gone) for (const e of enemies) if (!e.dead && !e.pink && Math.hypot(s.x - e.x, s.y - (e.y - e.r)) < e.r + s.r) { e.hp -= s.dmg; e.flash = 0.08; if (e.hp <= 0) { e.dead = true; puffs.push({ x: e.x, y: e.y - e.r, life: 0.5, r: 30 }); for (let j = 0; j < 10; j++) spark(e.x, e.y - e.r, ['#ffe03a', '#fffdf4', '#ff8a2a'][j % 3], 380); opts.sound?.('tick') } if (!s.pierce) gone = true; break }
       if (gone) shots.splice(i, 1)
     }
@@ -378,7 +386,7 @@ export function createFight(canvas, opts) {
       if (twoP) words(g, `P${p.k + 1}`, x0 + 12, 474, 15, p.k ? '#5a8aff' : '#e8504a')
       for (let c = 0; c < 5; c++) { const full = Math.min(1, Math.max(0, p.card - c)); poly(g, x0 + 104 + c * 24, 500, [[-9, -14], [9, -14], [9, 14], [-9, 14]], full >= 1 ? '#ff6ab0' : '#fffdf4', { seed: 410 + c, line: 2, wash: false }); if (full > 0 && full < 1) { g.save(); g.fillStyle = '#ff6ab0'; g.globalAlpha = 0.8; g.fillRect(x0 + 95 + c * 24, 514 - 28 * full, 18, 28 * full); g.restore() } }
     })
-    if (B) { const k = Math.max(0, B.hp / B.max); poly(g, W / 2, 26, [[-200, -11], [200, -11], [200, 11], [-200, 11]], '#fffdf4', { seed: 420, line: 3, wash: false }); g.fillStyle = '#e8304a'; g.fillRect(W / 2 - 197, 17, 394 * k, 18); words(g, boss.name + (expert ? ' (EXPERT)' : ''), W / 2, 56, 22); if (TRICK) { const op = !shielded() && TRICK.type !== 'weak'; words(g, op ? (TRICK.type === 'when' ? 'NOW! Shoot him!' : 'SHIELD DOWN! Shoot now!') : TRICK.hint, W / 2, 84, 18, op ? '#7ae05a' : '#ffd23a'); if (op && TR.open > 0) { g.fillStyle = '#7ae05a'; g.fillRect(W / 2 - 100, 96, 200 * TR.open / TRICK.openFor, 6) } } }
+    if (B) { const k = Math.max(0, B.hp / B.max); poly(g, W / 2, 26, [[-200, -11], [200, -11], [200, 11], [-200, 11]], '#fffdf4', { seed: 420, line: 3, wash: false }); g.fillStyle = '#e8304a'; g.fillRect(W / 2 - 197, 17, 394 * k, 18); words(g, boss.name + (expert ? ' (EXPERT)' : ''), W / 2, 56, 22); if (TRICK) { const op = !shielded() && (TRICK.type !== 'weak' || TR.forced > 0); words(g, op ? (TRICK.type === 'when' ? 'NOW! Shoot him!' : 'SHIELD DOWN! Shoot now!') : TRICK.hint, W / 2, 84, 18, op ? '#7ae05a' : '#ffd23a'); if (op && TR.open > 0) { g.fillStyle = '#7ae05a'; g.fillRect(W / 2 - 100, 96, 200 * TR.open / TRICK.openFor, 6) } } }
     if (phaseText) { const a = Math.min(1, phaseText.life * 2); g.save(); g.globalAlpha = a; words(g, phaseText.text, W / 2, 140, 56, '#ffe03a'); g.restore() }
     if (flashT > 0) { g.save(); g.globalAlpha = flashT * 2.4; g.fillStyle = '#fffdf4'; g.fillRect(0, 0, W, H); g.restore() }
     if (phase === 'card') drawCard()
@@ -435,6 +443,7 @@ export function createFight(canvas, opts) {
     else if (s.kind === 'bubble') { g.save(); g.globalAlpha = 0.85; blob(g, s.x, s.y, 16, 16, 'rgba(200,235,255,0.55)', { seed: 511, line: 2.5 }); g.restore(); dot(g, s.x - 5, s.y - 6, 3.5, '#ffffff') }
     else if (s.kind === 'splitter') blob(g, s.x, s.y, 12, 12, '#6ac83a', { seed: 512, line: 2.5 })
     else if (s.kind === 'pea') blob(g, s.x, s.y, 7, 7, '#8ae05a', { seed: 513, line: 2 })
+    else if (s.kind === 'fist') { g.save(); g.translate(s.x, s.y); blob(g, 0, 0, 46, 38, '#e8504a', { seed: 516, line: 4 }); for (let k = 0; k < 3; k++) poly(g, -10, -30 + k * 20, [[-36, 0], [36, 0], [36, 7], [-36, 7]], '#fffdf4', { seed: 517 + k, line: 1.5 }); dot(g, 18, -10, 6); dot(g, 30, -10, 6); g.restore() }
     else if (s.kind === 'rocket') { g.save(); g.translate(s.x, s.y); g.rotate(Math.atan2(s.vy, s.vx)); poly(g, 0, 0, [[-16, -6], [10, -6], [20, 0], [10, 6], [-16, 6]], '#e8504a', { seed: 514, line: 2.5 }); blob(g, -22, 0, 8 + Math.random() * 4, 5, '#ffb02a', { seed: 515, line: 1.5 }); g.restore() }
     else blob(g, s.x, s.y, 24, 18, '#ff6ab0', { seed: 505, line: 3 })
   }

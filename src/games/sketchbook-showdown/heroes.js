@@ -10,6 +10,14 @@ export const HEROES = [
   { id: 'splotch', name: 'Splotch', desc: 'A paint can kid who leaves drips everywhere.', color: '#8a5cff' },
   { id: 'stix', name: 'Stix', desc: 'A tape roll kid who sticks with friends.', color: '#c8d8e8' },
   { id: 'button', name: 'Button', desc: 'A sewing button kid, cute as a button.', color: '#3a8aff' },
+  { id: 'mug', name: 'Mugsy', desc: 'A cocoa mug kid, always steaming.', color: '#a8603a' },
+  { id: 'marble', name: 'Marbles', desc: 'A shiny glass marble who rolls with it.', color: '#5ac8e8' },
+  { id: 'sock', name: 'Socko', desc: 'A striped sock puppet with button eyes.', color: '#e8504a' },
+  { id: 'jelly', name: 'Jiggles', desc: 'A wobbly jelly cube who never stops shaking.', color: '#7ae05a' },
+  { id: 'key', name: 'Kiki', desc: 'A golden key kid who can open anything.', color: '#ffc83a' },
+  { id: 'spoon', name: 'Spoony', desc: 'A silver spoon kid on a sugar rush.', color: '#c8c8d8' },
+  { id: 'dice', name: 'Lucky', desc: 'A dice kid who loves taking chances.', color: '#fffdf4' },
+  { id: 'gummy', name: 'Gummo', desc: 'A gummy bear kid, sweet and squishy.', color: '#ff6a8a' },
 ]
 // each hero's big super (it costs all 5 cards)
 export const SUPERS = {
@@ -17,6 +25,10 @@ export const SUPERS = {
   volt: { name: 'Lightning Storm', desc: 'Lightning strikes the boss again and again.' }, rubby: { name: 'Eraser Wave', desc: 'Erases every attack on the screen and hits the boss.' },
   clocky: { name: 'Time Stop', desc: 'Freezes the boss and its attacks for 3 seconds.' }, splotch: { name: 'Paint Bomb', desc: 'A huge splash of paint.' },
   stix: { name: 'Tape Trap', desc: 'Tapes the boss up: no attacks for 3 seconds.' }, button: { name: 'Button Barrage', desc: '30 buttons that chase the boss.' },
+  mug: { name: 'Cocoa Splash', desc: 'A huge splash of hot cocoa.' }, marble: { name: 'Marble Avalanche', desc: '24 bouncing marbles fall from the sky.' },
+  sock: { name: 'Puppet Punch', desc: 'A GIANT sock fist that punches the boss.' }, jelly: { name: 'Wobble Quake', desc: 'Shakes the whole screen: every helper pops.' },
+  key: { name: 'Unlock', desc: 'Opens the boss up for 8 seconds, no trick needed!' }, spoon: { name: 'Sugar Rush', desc: 'Shoot three times as fast for 5 seconds.' },
+  dice: { name: 'Lucky Roll', desc: 'Roll the dice! A 6 is a HUGE hit.' }, gummy: { name: 'Gummy Snack', desc: 'Everyone gets a heart back, and the boss gets bonked.' },
 }
 export const heroById = (id) => HEROES.find(h => h.id === id) || HEROES[0]
 
@@ -91,12 +103,33 @@ export function drawHero(g, id, P) {
   } else if (id === 'stix') {
     g.save(); g.beginPath(); g.arc(0, top - 20, 22, 0, Math.PI * 2); g.arc(0, top - 20, 10, 0, Math.PI * 2, true); g.fillStyle = '#c8d8e8'; g.fill('evenodd'); g.strokeStyle = INK; g.lineWidth = 3; g.stroke(); g.restore()
     poly(g, 18, top - 6, [[0, 0], [16, 4], [14, 12], [0, 8]], 'rgba(220,235,250,0.9)', { seed: 34, line: 2 })
+  } else if (id === 'mug') {
+    g.beginPath(); g.arc(-15, top - 18, 9, Math.PI * 0.5, Math.PI * 1.5); g.strokeStyle = INK; g.lineWidth = 7; g.stroke(); g.strokeStyle = '#a8603a'; g.lineWidth = 3.5; g.stroke()
+    poly(g, 0, top, [[-14, 8], [14, 8], [15, -38], [-15, -38]], '#fffdf4', { seed: 36 }); poly(g, 0, top - 8, [[-14, 0], [14, 0], [14, -8], [-14, -8]], '#e8504a', { seed: 37, line: 1.5 })
+    blob(g, 0, top - 38, 14, 4, '#7a4a2a', { seed: 38, line: 1.5 }); g.save(); g.globalAlpha = 0.5; for (let k = 0; k < 2; k++) ink(g, [[-5 + k * 10, top - 44], [-8 + k * 10 + Math.sin(t * 4 + k) * 3, top - 54], [-4 + k * 10, top - 64]], 2, '#a8a8b8'); g.restore()
+  } else if (id === 'marble') {
+    blob(g, 0, top - 20, 21, 21, 'rgba(120,210,240,0.85)', { seed: 39 }); ink(g, [[-12, top - 12], [-2, top - 24], [8, top - 14], [14, top - 26]], 4, '#3a6ae8'); dot(g, -8, top - 32, 4, '#ffffff')
+  } else if (id === 'sock') {
+    poly(g, 0, top, [[-12, 8], [12, 8], [13, -44], [-13, -44]], '#fffdf4', { seed: 40 }); for (let k = 0; k < 4; k++) poly(g, 0, top - 2 - k * 12, [[-12, 0], [12, 0], [12, -5], [-12, -5]], '#e8504a', { seed: 41 + k, line: 1.2 })
+    blob(g, 0, top - 46, 14, 8, '#fffdf4', { seed: 45 }); ink(g, [[2, top - 16], [16, top - 18]], 3, '#c83a3a')
+  } else if (id === 'jelly') {
+    const w = Math.sin(t * 9) * 3
+    poly(g, 0, top, [[-16 - w, 8], [16 + w, 8], [14 - w, -36 + w], [-14 + w, -36 - w]], 'rgba(122,224,90,0.85)', { seed: 46 }); dot(g, -8, top - 26, 3.5, '#e8ffe0')
+  } else if (id === 'key') {
+    poly(g, 0, top, [[-5, 8], [5, 8], [5, -22], [-5, -22]], '#ffc83a', { seed: 47 }); poly(g, -8, top + 2, [[-6, -4], [3, -4], [3, 4], [-6, 4]], '#ffc83a', { seed: 48, line: 2 }); poly(g, -8, top - 8, [[-4, -3], [3, -3], [3, 3], [-4, 3]], '#ffc83a', { seed: 49, line: 2 })
+    blob(g, 0, top - 36, 17, 16, '#ffc83a', { seed: 50 }); blob(g, -9, top - 30, 4, 4, '#fffdf4', { seed: 51, line: 1.5 })
+  } else if (id === 'spoon') {
+    poly(g, 0, top, [[-4, 8], [4, 8], [5, -16], [-5, -16]], '#c8c8d8', { seed: 52 }); blob(g, 0, top - 32, 15, 19, '#d8d8e8', { seed: 53 }); g.save(); g.globalAlpha = 0.6; blob(g, -5, top - 38, 4, 7, '#ffffff', { seed: 54, line: 0 }); g.restore()
+  } else if (id === 'dice') {
+    poly(g, 0, top - 18, [[-18, -18], [18, -18], [18, 18], [-18, 18]], '#fffdf4', { seed: 55 }); for (const [dx, dy] of [[-11, 7], [-5, 11], [-11, 13]]) dot(g, dx, top - 18 + dy, 2.4, '#e8304a')
+  } else if (id === 'gummy') {
+    g.save(); g.globalAlpha = 0.9; blob(g, 0, top - 8, 15, 16, '#ff6a8a', { seed: 56 }); blob(g, 0, top - 32, 13, 12, '#ff6a8a', { seed: 57 }); for (const s2 of [-1, 1]) blob(g, s2 * 10, top - 42, 5, 5, '#ff6a8a', { seed: 58 + s2, line: 2 }); g.restore(); dot(g, -5, top - 10, 3, '#ffc8d8')
   } else {
     blob(g, 0, top - 20, 22, 22, '#3a8aff', { seed: 35 })
     for (const [dx, dy] of [[-6, -6], [6, -6], [-6, 6], [6, 6]]) dot(g, dx - 4, top - 14 + dy, 2.6, '#1a3a8a')
   }
   // face
-  const fy = { bulb: top - 30, scribs: top - 28, clocky: top - 22, stix: top - 38, button: top - 30, splotch: top - 22 }[id] ?? top - 30
+  const fy = { bulb: top - 30, scribs: top - 28, clocky: top - 22, stix: top - 38, button: top - 30, splotch: top - 22, mug: top - 22, marble: top - 22, sock: top - 32, jelly: top - 20, key: top - 38, spoon: top - 34, dice: top - 24, gummy: top - 33 }[id] ?? top - 30
   eye(g, 5, fy, 4.5, P.lookX ?? 1, P.lookY ?? 0, { seed: 30 }); eye(g, 14, fy, 4.5, P.lookX ?? 1, P.lookY ?? 0, { seed: 31 })
   if (P.hurt) ink(g, [[4, fy + 10], [9, fy + 7], [14, fy + 10]], 2.5)
   else { g.beginPath(); g.arc(10, fy + 7, 5, 0.2, Math.PI - 0.2); g.strokeStyle = INK; g.lineWidth = 2.5; g.stroke() }

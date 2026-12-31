@@ -17,7 +17,7 @@
 .panel h3 { margin: 10px 0 6px; }
 .pickCols { display: flex; gap: 18px; justify-content: center; flex-wrap: wrap; }
 .pickCol { flex: 1; min-width: 320px; }
-.heroGrid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.heroGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 8px; max-height: 58vh; overflow-y: auto; padding: 4px; }
 .super { color: #8a5cff; font-weight: 700; }
 .heroBtn { color: #2a2230; background: #f6eedb; border: 3px solid #2a2230; border-radius: 16px; padding: 6px; display: flex; flex-direction: column; align-items: center; font: inherit; cursor: pointer; }
 .heroBtn small { font-size: 0.85rem; opacity: 0.8; }
