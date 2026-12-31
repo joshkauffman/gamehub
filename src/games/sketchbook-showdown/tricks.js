@@ -47,5 +47,6 @@ export const TRICKS = {
   magician: { type: 'bop', hint: 'Bop a PINK card to break his magic shield!', openFor: 6 },
   teacher: { type: 'break', hint: 'Erase the 3 problems on the chalkboard!', openFor: 8, draw: problem, targets: [{ x: 160, y: 200, text: '7+3', r: 30 }, { x: 300, y: 250, text: '5-2', r: 30 }, { x: 440, y: 200, text: '4x2', r: 30 }] },
   ufo: { type: 'weak', hint: 'Hit the glass dome where Zib sits!', spots: (B) => [[B.x, B.y - 40, 58]] },
+  baron: { type: 'info', hint: 'Shoot his die head (aim UP!) to roll a surprise boss!' },
   bee: { type: 'break', hint: 'Shoot all the flowers to break her shield!', openFor: 8, draw: flower, targets: [{ x: 200, y: 150, color: '#ff8ab8' }, { x: 330, y: 390, color: '#ffe066' }, { x: 470, y: 120, color: '#c8a8ff' }, { x: 560, y: 330, color: '#ff9a6a' }, { x: 650, y: 210, color: '#8ae0ff' }].map(o => ({ ...o, r: 30 })) },
 }

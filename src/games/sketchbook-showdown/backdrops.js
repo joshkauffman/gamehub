@@ -1,10 +1,11 @@
 // ── painted backgrounds: a far layer, a middle layer and a few things up close, all gently moving ──
 import { blob, poly, ink, dot, washBand } from './art.js'
 import { MORE_BACKDROPS } from './bosses2.js'
+import { COUNT_BACKDROP } from './bosses3.js'
 
 const sway = (t, k = 1) => Math.sin(t * 0.8 + k) * 3
 export function drawBackdrop(g, id, t, W = 960) {
-  const B = BACKDROPS[id] || MORE_BACKDROPS[id]
+  const B = BACKDROPS[id] || MORE_BACKDROPS[id] || (id === 'baron' ? COUNT_BACKDROP : null)
   if (B) B(g, t, W)
 }
 const BACKDROPS = {

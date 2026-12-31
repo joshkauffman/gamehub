@@ -47,6 +47,7 @@ export const SHOTS = [
   { id: 'bubble', name: 'Bubble Wand', price: 7, rate: 0.26, dmg: 5, desc: 'Big floaty bubbles that slowly drift up. Great for bosses up high.' },
   { id: 'splitter', name: 'Split Pea', price: 8, rate: 0.3, dmg: 5, desc: 'One big pea that pops into three little ones.' },
   { id: 'rocket', name: 'Rocket Pen', price: 9, rate: 0.55, dmg: 12, desc: 'Starts slow, then ZOOMS. Hits super hard.' },
+  { id: 'luckydice', name: 'Lucky Dice', price: 0, rate: 0.2, dmg: 5, secret: true, desc: 'A gift from Count Checkers. Every die rolls its own number, and a 6 hits HARD!' },
   { id: 'golden', name: 'Golden Pencil', price: 0, rate: 0.08, dmg: 5.5, secret: true, desc: 'A secret from the Margin Vault. Fast, strong golden sparks.' },
 ]
 export const CHARMS = [

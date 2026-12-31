@@ -3,6 +3,7 @@
 // B.phase goes 0, 1, 2 as its health drops. G gives helpers: bullet(), enemy(), warn(), shake(), target(), floor, W, H.
 import { blob, poly, ink, dot, eye, words } from './art.js'
 import { MORE_BOSSES } from './bosses2.js'
+import { COUNT } from './bosses3.js'
 
 const R = Math.random
 const pink = '#ff6ab0'
@@ -371,7 +372,7 @@ export const BOSSES = [
     hits(B) { return [[B.x, B.y - 140, 80], [B.x, B.y - 320, 60]] },
   },
 ]
-BOSSES.splice(BOSSES.findIndex(b => b.id === 'shadow'), 0, ...MORE_BOSSES)
+BOSSES.splice(BOSSES.findIndex(b => b.id === 'shadow'), 0, ...MORE_BOSSES, COUNT)
 export const bossById = (id) => BOSSES.find(b => b.id === id)
 
 // ── little drawings for attacks ──

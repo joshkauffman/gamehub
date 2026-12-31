@@ -275,7 +275,7 @@ export const CATEGORIES = [
       {
         id: 'sketchbook-showdown',
         title: 'Sketchbook Showdown',
-        description: 'Run-and-gun boss fights drawn in ink and watercolor on notebook paper. The Doodlers Shadow peeled off the page and is drawing bosses! Play as 8 living-object heroes (1 or 2 players), walk a world map with talking characters, quests and secret chests, run through 3 run-and-gun levels, fly a paper airplane against 4 flying bosses, and beat 26 bosses on three islands that transform as they get mad, up to the final boss. Double jump, dash, aim, shoot, BOP the pink things and fire your super. Normal or Expert for every boss.',
+        description: 'Run-and-gun boss fights drawn in ink and watercolor on notebook paper. The Doodlers Shadow peeled off the page and is drawing bosses! Play as 8 living-object heroes (1 or 2 players), walk a world map with talking characters, quests and secret chests, run through 3 run-and-gun levels, fly a paper airplane against 4 flying bosses, beat 26 bosses on three islands, then roll the dice against Count Checkers and his surprise bosses that transform as they get mad, up to the final boss. Double jump, dash, aim, shoot, BOP the pink things and fire your super. Normal or Expert for every boss.',
         emoji: '',
         path: '/sketchbook-showdown',
       },

@@ -12,6 +12,8 @@ import { earn } from '../../hub/coins.js'
 import { HEROES, SHOTS, CHARMS, SUPERS, heroById, drawHero } from './heroes.js'
 import { BOSSES, bossById } from './bosses.js'
 import { MORE_NODES, MORE_TIPS, drawMini } from './bosses2.js'
+import { buildTerrain, drawLive, drawPad } from './mapart.js'
+import { COUNT_TIP, COUNT_BACKDROP, drawCount, drawCounter } from './bosses3.js'
 import { RUN_LEVELS } from './levels.js'
 import { createFight, W, H } from './engine.js'
 import { paper, blob, poly, ink, dot, words, setBoil, washBand, burst } from './art.js'
@@ -48,12 +50,22 @@ const NODES = [
   // the third island (Toybox Island): 13 more bosses
   ...MORE_NODES.map(([id, x, y, fly]) => ({ id, kind: 'boss', mini: true, fly: !!fly, name: bossById(id).name + (fly ? ' (flying)' : ''), x, y })),
   // the dark island at the end of the map: the Doodler's Shadow
-  { id: 'shadow', kind: 'boss', final: true, name: "The Doodler's Shadow (FINAL BOSS)", x: 3220, y: 300 },
+  { id: 'baron', kind: 'boss', mini: true, name: "Count Checkers (the Shadow's right-hand man)", x: 3150, y: 350 },
+  { id: 'shadow', kind: 'boss', final: true, name: "The Doodler's Shadow (FINAL BOSS)", x: 3225, y: 250 },
   // secret chests (they appear after the right character tells you about them)
-  { id: 'chest1', kind: 'chest', secret: 'chest1', name: 'A secret chest!', x: 130, y: 150 },
+  { id: 'chest1', kind: 'chest', secret: 'chest1', name: 'A secret chest!', x: 175, y: 215 },
   { id: 'chest2', kind: 'chest', secret: 'chest2', name: 'The Margin Vault!', x: 1700, y: 485 },
 ]
 const MAP_W = 3420
+// the roads on each island, joining its places in order and ending at the bridges
+let TERRAIN = null
+function mapRoads() {
+  const isle = (q) => (q.x < 950 ? 0 : q.x < 1990 ? 1 : q.x < 2960 ? 2 : 3)
+  const R = { 0: [], 1: [[1055, 300]], 2: [[2070, 300]], 3: [[3060, 300]] }
+  for (const nd of NODES) if (!nd.secret && !nd.fly && nd.kind !== 'chest') R[isle(nd)].push([nd.x, nd.y])
+  R[0].push([915, 300]); R[1].push([1930, 300]); R[2].push([2920, 300])
+  return R
+}
 const FINAL_NEEDS = 8 // bosses to beat before the gate to the dark island opens
 // the gate opens after 8 bosses (always open on localhost, where everything is unlocked)
 const finalOpen = (S) => UNLOCK_ALL || Object.keys(S.beaten).filter(k => k !== 'shadow').length >= FINAL_NEEDS
@@ -66,10 +78,11 @@ export const FOLKS = [
   { id: 'marker', name: 'Mr. Marker', x: 1560, y: 300, color: '#3aa84a', tips: ['coach', 'chef', 'pickle', 'gumball', 'sun', 'dog', 'kite'], lines: ['I never come off. I\'m PERMANENT.'], quest: { id: 'expert3', text: 'Beat 3 bosses on Expert and I\'ll give you 5 coins!', done: (S) => Object.keys(S.expert || {}).length >= 3, reward: 5 } },
   { id: 'notebook', name: 'Old Notebook', x: 1880, y: 240, color: '#e8d0a0', lines: ['I was the Doodler\'s very first sketchbook. The Doodler was kind... but his shadow peeled off the page one night.', 'The Shadow draws a new boss every time he gets angry. Beat them and take back their pages!', 'There\'s a vault down by the bottom of this island. Nobody remembers it but me.'], secret: 'chest2', quest: { id: 'beat6', text: 'Beat 6 bosses and I\'ll give you 4 coins!', done: (S) => Object.keys(S.beaten).filter(k => k !== 'shadow').length >= 6, reward: 4 } },
   { id: 'gus', name: 'Glue Stick Gus', x: 2110, y: 240, color: '#8a5aff', tips: MORE_NODES.map(n => n[0]), lines: ['Welcome to Toybox Island! Everything here sticks together. Mostly because of me.', 'Why did the glue stick get an A? It really stuck to its homework!'] },
-  { id: 'tack', name: 'Tack the Gatekeeper', x: 2900, y: 230, color: '#e8504a', lines: [`The Doodler's Shadow is past this gate. Beat ${FINAL_NEEDS} bosses and I'll open it.`] },
+  { id: 'tack', name: 'Tack the Gatekeeper', x: 2900, y: 230, color: '#e8504a', lines: [`The Doodler's Shadow is past this gate. Beat ${FINAL_NEEDS} bosses and I'll open it.`, 'Watch out for Count Checkers over there. He is the Shadow\'s right-hand man, and he LOVES games. Nobody knows what he will make you fight!'] },
 ]
 const TIPS = {
   ...MORE_TIPS,
+  baron: COUNT_TIP,
   cake: 'The Grumpy Cake hops toward you. Dash under it, and jump the frosting waves!', crow: 'When the screen flashes red across the middle, the crow is about to swoop. Jump or get low!', cloud: 'Stand on the cloud platforms to get away from the floor. Watch for the red columns: lightning!', ship: 'Shoot the ghost pirates before they reach you, and run from the anchor warnings.', shredder: 'Hold dash to shrink your plane. Small planes are much harder to hit!',
   coach: 'Jump over the low whistle blasts and duck under the high ones.', chef: 'The meatballs bounce. Shoot them, or jump right after they land.', pickle: 'His lid comes back like a boomerang! Don\'t stand where it turns around.', gumball: 'The laser is coming when a red stripe flashes. Jump or duck out of its way.', sun: 'The sunbeams fall where you stand. Keep moving!', dog: 'When the dog charges, jump on a platform... or jump REALLY high.', kite: 'The mini kites chase you up and down. Shoot them!',
 }
@@ -92,11 +105,13 @@ export default function SketchbookShowdown() {
       {screen === 'map' && <WorldMap S={S} save={save} heroes={heroes} onEnter={(node) => {
         if (node.kind === 'shop') setScreen('shop')
         else if (node.kind === 'chest') { if (!S.opened[node.id]) { sfx('secret'); save(n => { n.opened = { ...n.opened, [node.id]: true }; n.coins += 5; if (node.id === 'chest2' && !n.shots.includes('golden')) n.shots = [...n.shots, 'golden'] }) } }
-        else if (node.final && !finalOpen(S)) { sfx('boom') }
+        else if (node.final && (!finalOpen(S) || (!UNLOCK_ALL && !S.beaten.baron))) { sfx('boom') }
         else if (node.kind === 'run') { setFight({ mode: 'run', levelId: node.id }); setScreen('fight') }
+        else if (node.id === 'baron' && heroes.includes('dice')) setScreen('pass')
         else setScreen('choose:' + node.id)
       }} onBack={() => setScreen('title')} />}
       {screen.startsWith('choose:') && <Choose id={screen.slice(7)} S={S} onBack={() => setScreen('map')} onGo={(expert) => { setFight({ mode: 'boss', bossId: screen.slice(7), expert }); setScreen('fight') }} />}
+      {screen === 'pass' && <CountPass S={S} heroes={heroes} onPass={() => { sfx('secret'); save(n => { n.beaten = { ...n.beaten, baron: n.beaten.baron || 'A' }; if (!n.shots.includes('luckydice')) n.shots = [...n.shots, 'luckydice'] }); setScreen('map') }} onFight={() => setScreen('choose:baron')} />}
       {screen === 'shop' && <Shop S={S} save={save} players={heroes.length} onBack={() => setScreen('map')} />}
       {screen === 'fight' && fight && <Fight key={JSON.stringify(fight)} fight={fight} heroes={heroes} S={S} onQuit={() => setScreen('map')} onEnd={(r) => {
         if (r.won) save(n => {
@@ -173,7 +188,7 @@ function WorldMap({ S, save, heroes, onEnter, onBack }) {
   const open = finalOpen(S)
   useEffect(() => {
     const g = ref.current.getContext('2d'), keys = {}
-    const pos = mapPos
+    const pos = mapPos; window.__sketchMap = pos
     let raf, last = performance.now(), t = 0, cam = Math.max(0, Math.min(MAP_W - W, pos.x - W / 2))
     const press = () => {
       const n = nearRef.current
@@ -201,20 +216,13 @@ function WorldMap({ S, save, heroes, onEnter, onBack }) {
       const n = places.find(nd => Math.hypot(nd.x - pos.x, nd.y - pos.y) < 46) || null
       if (n?.id !== nearRef.current?.id) setNear(n)
       // draw
-      g.drawImage(paper(W, H), 0, 0)
-      washBand(g, 0, 540, '#a8d0e8', 0.35)
+      if (!TERRAIN) TERRAIN = buildTerrain(MAP_W, H, [...NODES, ...FOLKS], mapRoads())
+      setBoil(t)
+      g.drawImage(TERRAIN, cam, 0, W, H, 0, 0, W, H)
       g.save(); g.translate(-cam, 0)
-      blob(g, 520, 300, 430, 210, '#cfe4b0', { seed: 700, line: 4, wob: 0.08, n: 26 })
-      blob(g, 1490, 320, 470, 220, '#f0dcb0', { seed: 702, line: 4, wob: 0.08, n: 26 })
-      blob(g, 2480, 300, 440, 215, '#d8d0f0', { seed: 706, line: 4, wob: 0.08, n: 26 }) // Toybox Island
-      blob(g, 3240, 300, 170, 170, '#5a4a6a', { seed: 704, line: 4, wob: 0.1, n: 22 }) // the dark island
-      for (let k = 0; k < 8; k++) { g.save(); g.globalAlpha = 0.4; ink(g, [[3140 + (k * 37) % 200, 180 + (k * 53) % 240], [3160 + (k * 37) % 200, 170 + (k * 53) % 240]], 3, '#2a2230', k); g.restore() }
-      for (const bx of [985, 2000, 2990]) { poly(g, bx, 300, [[-70, -22], [70, -22], [70, 22], [-70, 22]], '#c89a5a', { seed: 703 + bx }); for (let k = -3; k <= 3; k++) ink(g, [[bx + k * 20, 278], [bx + k * 20, 322]], 2, '#8a6a3a') }
+      drawLive(g, t, cam, W)
       if (!gateOpen) { for (let k = -1; k <= 1; k++) ink(g, [[3000 + k * 4, 270], [3000 + k * 4, 330]], 6, '#5a5a6a'); poly(g, 3000, 300, [[-14, -14], [14, -14], [14, 14], [-14, 14]], '#ffd23a', { seed: 705 }) }
-      blob(g, 260, 210, 110, 70, '#b8d898', { seed: 701, line: 2.5 })
-      for (let k = 0; k < 24; k++) { const tx = (k < 12 ? 180 : 1100) + (k * 137) % 640, ty = 140 + (k * 89) % 300; if (places.some(nd => Math.hypot(nd.x - tx, nd.y - ty) < 70)) continue; ink(g, [[tx, ty + 18], [tx, ty]], 3); blob(g, tx, ty - 8, 14, 16, '#6aa84a', { seed: 710 + k, line: 2 }) }
-      const N2 = NODES.filter(nd => !nd.secret && !nd.final && !nd.fly)
-      for (let k = 0; k < N2.length - 1; k++) { const a = N2[k], b = N2[k + 1]; const isle = (q) => q.x < 950 ? 0 : q.x < 1990 ? 1 : 2; if (isle(a) !== isle(b)) continue; g.save(); g.setLineDash([8, 10]); ink(g, [[a.x, a.y], [(a.x + b.x) / 2, (a.y + b.y) / 2 + 30], [b.x, b.y]], 3, '#8a6a4a', 720 + k); g.restore() }
+      for (const nd of shownNodes(S2)) if (nd.kind !== 'chest') drawPad(g, nd)
       for (const nd of shownNodes(S2)) drawNode(g, nd, S2, t)
       for (const F of FOLKS) drawFolk(g, F, t, S2)
       drawHero(g, heroes[0], { x: pos.x, y: pos.y + 20, face: pos.face, run: dx || dy ? 1 : 0, t, aim: [1, 0] })
@@ -226,7 +234,7 @@ function WorldMap({ S, save, heroes, onEnter, onBack }) {
     return () => { cancelAnimationFrame(raf); window.removeEventListener('keydown', kd); window.removeEventListener('keyup', ku) }
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
   const beaten = Object.keys(S.beaten).length
-  const nearText = !near ? null : near.folk ? `${near.name}: press Space to talk` : near.kind === 'chest' ? (S.opened[near.id] ? 'An empty chest' : `${near.name} Press Space to open it`) : near.final && !open ? `${near.name}: beat ${FINAL_NEEDS} bosses first!` : `${near.name}${near.kind === 'boss' && S.beaten[near.id] ? ` (best grade ${S.beaten[near.id]})` : ''}: press Space`
+  const nearText = !near ? null : near.folk ? `${near.name}: press Space to talk` : near.kind === 'chest' ? (S.opened[near.id] ? 'An empty chest' : `${near.name} Press Space to open it`) : near.final && !open ? `${near.name}: beat ${FINAL_NEEDS} bosses first!` : near.final && !UNLOCK_ALL && !S.beaten.baron ? `${near.name}: beat Count Checkers first!` : `${near.name}${near.kind === 'boss' && S.beaten[near.id] ? ` (best grade ${S.beaten[near.id]})` : ''}: press Space`
   return (
     <div className={styles.fightWrap}>
       <canvas ref={ref} width={W} height={H} className={styles.canvas} />
@@ -367,6 +375,41 @@ function After({ r, onMap, onAgain }) {
   )
 }
 // pick Normal or Expert before a boss fight
+// ── if you visit Count Checkers as Lucky (the dice kid), he thinks you're family ──
+function CountPass({ S, heroes, onPass, onFight }) {
+  const ref = useRef(null), [i, setI] = useState(0)
+  const had = S.shots.includes('luckydice')
+  const lines = had
+    ? ['Cousin! Back again? Any dice is family to me.', 'Go right on through. The Shadow is just past here. Good luck, cousin!']
+    : ['Well, well, WELL! A fellow dice! Cousin, is that you?', 'Any dice is a friend of mine. No game for you today. Go right on through!', 'And take this: my LUCKY DICE shot. Every throw rolls its own number, and a 6 hits HARD!']
+  const iRef = useRef(0); iRef.current = i
+  useEffect(() => {
+    const g = ref.current.getContext('2d'); let raf, t = 0
+    const loop = () => {
+      raf = requestAnimationFrame(loop); t += 0.016; setBoil(t)
+      g.drawImage(paper(W, H), 0, 0); COUNT_BACKDROP(g, t)
+      drawCount(g, 470, 590, t, 1.45, false, { bg: true, fade: 0 }); drawCounter(g, t)
+      g.fillStyle = '#c8a878'; g.fillRect(0, 470, W, 70)
+      heroes.forEach((id, k) => drawHero(g, id, { x: 170 + k * 70, y: 470, face: 1, t: t + k, aim: [0.7, -0.7], run: 0 }))
+      const text = lines[iRef.current]
+      poly(g, 500, 70, [[-290, -44], [290, -44], [290, 44], [-290, 44]], '#fffdf4', { seed: 5500, line: 4 }); poly(g, 470, 118, [[-14, -6], [14, -6], [0, 22]], '#fffdf4', { seed: 5501, line: 3 })
+      const rows = []; for (const w of text.split(' ')) { if (rows.length && (rows[rows.length - 1] + ' ' + w).length <= 44) rows[rows.length - 1] += ' ' + w; else rows.push(w) }
+      rows.forEach((r, k) => words(g, r, 500, 72 + (k - (rows.length - 1) / 2) * 26, 20, '#2a2230'))
+      if (iRef.current === lines.length - 1 && !had) { const s = 1 + Math.sin(t * 6) * 0.08; g.save(); g.translate(250, 330); g.scale(s, s); burst(g, 0, 0, 48, '#ffd23a', 10); poly(g, 0, 0, [[-14, -14], [14, -14], [14, 14], [-14, 14]], '#fffdf4', { seed: 5502, line: 3, rot: t }); g.restore() }
+    }
+    loop(); return () => cancelAnimationFrame(raf)
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  const last = i === lines.length - 1
+  return (
+    <div className={styles.fightWrap}>
+      <canvas ref={ref} width={W} height={H} className={styles.canvas} onClick={() => !last && setI(i + 1)} />
+      <div className={styles.fightBar}>
+        {!last ? <button className={styles.big} onClick={() => { sfx('tick'); setI(i + 1) }}>Next</button>
+          : <><button className={styles.big} onClick={onPass}>{had ? 'Thanks, cousin!' : 'Thanks, cousin! (get Lucky Dice)'}</button><button className={styles.ghost} onClick={onFight}>Fight him anyway</button></>}
+      </div>
+    </div>
+  )
+}
 function Choose({ id, S, onGo, onBack }) {
   const B = bossById(id)
   return (
