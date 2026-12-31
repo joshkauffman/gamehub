@@ -84,7 +84,7 @@ export const PREVIEW_FRAMES = {
   'sketchbook-showdown': 2,
   'starship-glitch': 2,
   'pebble-valley': 2,
-  'burrowlands': 2,
+  'burrowlands': 2, 'birdie-bros': 2,
   'snake-clash': 3,
   'snowball-fort': 2,
   'soggy-sock': 2,

@@ -45,7 +45,7 @@ export const BY_GAME = {
   ice: ['snowball-fort', 'avatar', 'ultimate-ttt', 'hangman', 'easy-game', 'hudson-school-practice'],
   jungle: ['burrowlands', 'pebble-valley', 'shrink-ray-backyard', 'obvious-donkeykong-knockoff', 'tailbound', 'rabbit-hole', 'obvious-pvz-knockoff', 'dog-man-dash', 'pet-hatchery', 'pixel-pets'],
   volcano: ['volcano-surfer', 'wings-of-fire', 'lil-monster-battles', 'twisted-fort', 'pixel-beasts', 'monster-builder'],
-  candy: ['sketchbook-showdown', 'board-games', 'obvious-mario-knockoff', 'shirby-and-the-forgotten-place', 'bob-vs-health-food', 'simpsons-tcg', 'card-designer', 'obvious-guitar-hero-knockoff', 'dice-roller'],
+  candy: ['birdie-bros', 'sketchbook-showdown', 'board-games', 'obvious-mario-knockoff', 'shirby-and-the-forgotten-place', 'bob-vs-health-food', 'simpsons-tcg', 'card-designer', 'obvious-guitar-hero-knockoff', 'dice-roller'],
   castle: ['owl-house', 'blacksmith', 'questing-kingdom', 'wizard-wars', 'obvious-zelda-knockoff', 'pixelvale-legends', 'dungeon-crawler-max', 'dungeon-crawler-free-roam', 'hogwarts-spellbound'],
   neon: ['gamehub-tycoon', 'nitro-ball', 'ruin-your-life', 'retro-arcade', 'redline', 'capeville', 'obvious-sonic-knockoff', 'obvious-megaman-knockoff', 'bolt-buddies', 'robot-coding', 'race-tracks', 'level-maker', 'animation-station', 'chat-lounge', 'obvious-portal-knockoff'],
   pirate: ['island-escape', 'x-marks-the-spot', 'loot-and-scoot', 'ship-captain-crew'],

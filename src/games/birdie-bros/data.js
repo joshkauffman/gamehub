@@ -1,0 +1,42 @@
+// ── Birdie Bros: the birds, the worlds, and the levels ──
+// Birds (all new): each has a power you use by clicking (or pressing Space) while it flies.
+export const BIRDS = {
+  rocco: { name: 'Rocco', kind: 'Robin', power: 'none', r: 0.5, density: 4, body: '#ff8a3a', belly: '#ffe0b0', beak: '#ffd23a', desc: 'The big brother. No power, just a strong head-bonk!' },
+  zip: { name: 'Zip', kind: 'Hummingbird', power: 'dash', r: 0.42, density: 3, body: '#2ad8c8', belly: '#c8fff0', beak: '#2a3a4a', desc: 'Click while flying to ZOOM forward super fast.' },
+  trio: { name: 'The Trio', kind: 'Three chicks', power: 'split', r: 0.5, density: 3, body: '#ffd84a', belly: '#fff4b0', beak: '#ff8a2a', desc: 'Click while flying and they split into three!' },
+  kaboom: { name: 'Kaboom', kind: 'Puffin', power: 'boom', r: 0.55, density: 4, body: '#2a2a3a', belly: '#f4f4f8', beak: '#ff7a2a', desc: 'Click while flying (or wait) and he goes BOOM!' },
+  bertha: { name: 'Big Bertha', kind: 'Pelican', power: 'grow', r: 0.55, density: 4, body: '#ff9ac8', belly: '#ffe4f0', beak: '#ffb83a', desc: 'Click while flying to grow HUGE and heavy.' },
+  frosty: { name: 'Frosty', kind: 'Penguin', power: 'freeze', r: 0.5, density: 4, body: '#3a4a7a', belly: '#e8f4ff', beak: '#ffb83a', desc: 'Click while flying to freeze nearby blocks into brittle ice.' },
+  drill: { name: 'Drillbeak', kind: 'Woodpecker', power: 'drill', r: 0.45, density: 5, body: '#c83a3a', belly: '#f4e0c8', beak: '#c8c8d8', desc: 'Click while flying to spin and drill right through blocks!' },
+  boomer: { name: 'Boomer', kind: 'Toucan', power: 'boomerang', r: 0.5, density: 4, body: '#1e2a2a', belly: '#ffe24a', beak: '#ff8a2a', desc: 'Click while flying to swing back like a boomerang.' },
+}
+export const BIRD_ORDER = ['rocco', 'zip', 'trio', 'kaboom', 'bertha', 'frosty', 'drill', 'boomer']
+
+// materials: how heavy, how bouncy, and how much damage they take before breaking
+export const MATS = {
+  wood: { density: 0.7, friction: 0.8, hp: 10, c1: '#f0b060', c2: '#c8803a', line: '#8a5222', pts: 300 },
+  ice: { density: 0.5, friction: 0.15, hp: 5, c1: '#d8f4ff', c2: '#8ad0f0', line: '#5aa0c8', pts: 250, clear: true },
+  stone: { density: 1.6, friction: 0.9, hp: 24, c1: '#c8c8d4', c2: '#8a8a98', line: '#5a5a68', pts: 400 },
+  sand: { density: 1.2, friction: 0.9, hp: 16, c1: '#f8dc90', c2: '#d8a850', line: '#a87a3a', pts: 350 },
+  obsidian: { density: 1.8, friction: 0.9, hp: 32, c1: '#6a4a8a', c2: '#2a1a3a', line: '#1a0a2a', pts: 500 },
+  marble: { density: 1.4, friction: 0.8, hp: 20, c1: '#ffffff', c2: '#d0c8e0', line: '#a8a0c0', pts: 400 },
+  crystal: { density: 0.8, friction: 0.3, hp: 8, c1: '#ffc8f8', c2: '#c87ae8', line: '#9a4ad8', pts: 450, clear: true },
+  tnt: { density: 0.8, friction: 0.8, hp: 3, c1: '#ff4a3a', c2: '#c82a2a', line: '#7a1a1a', pts: 600, boom: true },
+}
+// worlds: each has its own look, its own blocks, a new bird to unlock, and a boss at the end
+export const WORLDS = [
+  { name: 'Grassy Hills', sky: ['#5ac8ff', '#c8f0ff'], hills: ['#6ad86a', '#3aa84a'], ground: ['#5ac850', '#8a5a32'], mats: ['wood', 'wood', 'stone'], newBird: 'zip', boss: 'King Grubnose', bossColor: '#5ab83a' },
+  { name: 'Frosty Peaks', sky: ['#8ab8f0', '#e8f8ff'], hills: ['#f0f8ff', '#b8d8f0'], ground: ['#f4fcff', '#8aa8c8'], mats: ['ice', 'ice', 'wood', 'stone'], newBird: 'trio', boss: 'Frostbite the Goblin Yeti', bossColor: '#8ad0e8' },
+  { name: 'Sunny Dunes', sky: ['#ffb84a', '#fff0c8'], hills: ['#f8d890', '#d8a850'], ground: ['#f8dc90', '#c8904a'], mats: ['sand', 'sand', 'wood', 'tnt'], newBird: 'kaboom', boss: 'Sultan Sandsnatch', bossColor: '#c8a83a' },
+  { name: 'Lava Caves', sky: ['#3a1a2a', '#c84a2a'], hills: ['#5a2a2a', '#2a1418'], ground: ['#4a3a3a', '#2a1a1a'], mats: ['obsidian', 'stone', 'tnt', 'wood'], newBird: 'bertha', boss: 'Magma Gob the Brute', bossColor: '#e86a2a' },
+  { name: 'Candy Clouds', sky: ['#ff9ad8', '#fff0fa'], hills: ['#ffd0f0', '#f0a0d8'], ground: ['#ffffff', '#f0c0e8'], mats: ['crystal', 'marble', 'ice', 'wood'], newBird: 'frosty', boss: 'Baroness Bonbon', bossColor: '#f06ab8' },
+  { name: 'Sky Castle', sky: ['#3a3ab8', '#c8c8ff'], hills: ['#a8b8ff', '#6a78d8'], ground: ['#d8d8f0', '#8a8ab8'], mats: ['marble', 'stone', 'crystal', 'tnt'], newBird: 'drill', boss: 'The Goblin Emperor', bossColor: '#8a5ad8' },
+]
+export const LEVELS_PER_WORLD = 8 // plus a boss level
+// which birds you have: Rocco from the start, and each world you finish unlocks a new Birdie Bro
+export function unlockedBirds(save) {
+  const out = ['rocco']
+  WORLDS.forEach((W, w) => { if (w === 0 || save.bossBeaten?.[w - 1]) out.push(W.newBird) })
+  if (save.bossBeaten?.[WORLDS.length - 1]) out.push('boomer')
+  return [...new Set(out)]
+}

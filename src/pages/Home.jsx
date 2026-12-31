@@ -273,6 +273,13 @@ export const CATEGORIES = [
         path: '/lil-monster-battles',
       },
       {
+        id: 'birdie-bros',
+        title: 'Birdie Bros',
+        description: 'The sneaky goblins stole the Birdie Bros shiny eggs! Pull back the slingshot and fling the birds to knock down the goblins towers of wood, ice, stone and crystal. Every Birdie Bro has a power: zoom, split into three, explode, grow huge, freeze, drill or boomerang. Six shiny worlds with a boss at the end of each, three stars to earn on every level, and new Birdie Bros to unlock.',
+        emoji: '',
+        path: '/birdie-bros',
+      },
+      {
         id: 'burrowlands',
         title: 'Burrowlands',
         description: 'A huge 2D world to dig, build and explore, with an underground jungle, a fiery underworld, three bosses, friends who move into your houses, magic spells, pets, mounts, blood moons, goblin armies and meteors. Chop trees, dig down through dirt and stone into deep dark caves, mine copper, iron, gold and amethyst, and craft at a workbench, furnace and anvil to make better pickaxes, swords and armor. Build a house with doors, walls, platforms, chests and a bed, light the caves with torches, find treasure chests, and fight slimes, zombies and bats when night falls.',
