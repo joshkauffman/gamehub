@@ -8,6 +8,7 @@
 import { blob, poly, ink, dot, words } from './art.js'
 import { SEA_TRICKS } from './bosses4.js'
 import { SEA_TRICKS_2 } from './bosses5.js'
+import { KRAKEN_TRICK } from './bosses6.js'
 
 const candle = (g, t, G) => { poly(g, t.px, t.py + 18, [[-7, 0], [7, 0], [7, -36], [-7, -36]], '#7ac8ff', { seed: 4000 }); blob(g, t.px, t.py - 26 + Math.sin(G.t * 12) * 2, 8, 12, '#ffb02a', { seed: 4001, line: 1.5 }) }
 const gearT = (g, t, G) => { g.save(); g.translate(t.px, t.py); g.rotate(G.t * 2); const pts = []; for (let k = 0; k < 16; k++) { const a = k / 16 * Math.PI * 2, r = k % 2 ? t.r * 0.75 : t.r; pts.push([Math.cos(a) * r, Math.sin(a) * r]) } poly(g, 0, 0, pts, '#c8a83a', { seed: 4002 }); dot(g, 0, 0, 7); g.restore() }
@@ -53,4 +54,4 @@ export const TRICKS = {
   bee: { type: 'break', hint: 'Shoot all the flowers to break her shield!', openFor: 8, draw: flower, targets: [{ x: 200, y: 150, color: '#ff8ab8' }, { x: 330, y: 390, color: '#ffe066' }, { x: 470, y: 120, color: '#c8a8ff' }, { x: 560, y: 330, color: '#ff9a6a' }, { x: 650, y: 210, color: '#8ae0ff' }].map(o => ({ ...o, r: 30 })) },
 }
 
-Object.assign(TRICKS, SEA_TRICKS, SEA_TRICKS_2)
+Object.assign(TRICKS, SEA_TRICKS, SEA_TRICKS_2, KRAKEN_TRICK)

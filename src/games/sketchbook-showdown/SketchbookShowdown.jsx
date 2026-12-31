@@ -16,6 +16,7 @@ import { buildTerrain, drawLive, drawPad, MS, MAP_H, BRIDGES, BRIDGE_Y, ISLANDS,
 import { COUNT_TIP, COUNT_BACKDROP, drawCount, drawCounter } from './bosses3.js'
 import { SEA_TIPS } from './bosses4.js'
 import { SEA_TIPS_2 } from './bosses5.js'
+import { KRAKEN_TIP, SEA_STORY, SEA_ENDING } from './bosses6.js'
 import { buildSeaTerrain, drawSeaLive, SEA_W, SEA_H, SEA_CELL, SEA_BRIDGES } from './seaart.js'
 import { RUN_LEVELS } from './levels.js'
 import { createFight, W, H } from './engine.js'
@@ -110,6 +111,10 @@ export const SEA_NODES = [
   { id: 'eel', kind: 'boss', mini: true, fly: true, name: 'Eelectra (a swimming fight)', x: 2610, y: 720 },
   { id: 'jelly', kind: 'boss', mini: true, name: 'Duchess Jellybelle', x: 2830, y: 620 },
   { id: 'claw', kind: 'boss', mini: true, name: 'Clawdia the Claw Machine', x: 2960, y: 470 },
+  // inside the Pearl Palace: the DLC's final boss (DLC Part 3)
+  { id: 'kraken', kind: 'boss', mini: true, final2: true, name: 'The Pearl Palace: the DLC FINAL BOSS', x: 2800, y: 405 },
+  // the Boss Rush arena in Bubble Town
+  { id: 'rush', kind: 'rush', name: 'The Boss Rush Arena', x: 1700, y: 700 },
 ]
 export const SEA_FOLKS = [
   { id: 'captain', name: 'Captain Barnacle', x: 330, y: 640, color: '#5a8aff', lines: ['Ahoy! Welcome to the Sunken City, little doodle.', 'Long ago this was the Pearl Queen\'s happy kingdom. Now something strange lurks in her palace...', 'Down here you float a little higher when you jump. Use it!'] },
@@ -126,6 +131,7 @@ const WORLD_SEA = { id: 'sea', title: 'THE SUNKEN CITY', w: SEA_W, h: SEA_H, cel
   build: () => buildSeaTerrain([...SEA_NODES, ...SEA_FOLKS], SEA_NODES.flatMap(nd => (nd.id === 'crab' ? [[SEA_BRIDGES[0].x, SEA_BRIDGES[0].y], [nd.x, nd.y]] : nd.id === 'reef' ? [[SEA_BRIDGES[1].x, SEA_BRIDGES[1].y], [nd.x, nd.y]] : [[nd.x, nd.y]]))),
   gateOpen: (S) => UNLOCK_ALL || seaBeaten(S) >= 3, gateHave: (S) => seaBeaten(S), gateText: (S) => `The Pearl Palace gate is locked! Beat 3 bosses in the Sunken City to open it (${seaBeaten(S)}/3)` }
 const TIPS = {
+  kraken: KRAKEN_TIP,
   ...SEA_TIPS,
   ...SEA_TIPS_2,
   ...MORE_TIPS,
@@ -140,6 +146,9 @@ export default function SketchbookShowdown() {
   const [heroes, setHeroes] = useState(['bulb'])
   const [fight, setFight] = useState(null) // { mode, bossId | levelId }
   const [after, setAfter] = useState(null)
+  const [pickThen, setPickThen] = useState(null) // where to go after picking heroes (the Boss Rush, from the title screen)
+  const [rush, setRush] = useState(null) // Boss Rush: { set, list, i, time, lost }
+  const rushFrom = mapPosFromScreen()
   const save = (fn) => setS(old => { const n = { ...old }; fn(n); store(n); return n })
   // the map to go back to (the islands, or the Sunken City for its bosses)
   const home = (id) => (id && (bossById(id)?.sea || RUN_LEVELS.find(l => l.id === id)?.sea) ? 'sea' : 'map')
@@ -147,12 +156,19 @@ export default function SketchbookShowdown() {
   useEffect(() => { window.__sketchGo = (id, two) => { setHeroes(two ? ['bulb', 'scribs'] : ['bulb']); setFight(RUN_LEVELS.some(l => l.id === id) ? { mode: 'run', levelId: id, n: Math.random() } : { mode: 'boss', bossId: id, n: Math.random() }); setScreen('fight') } }, [])
   return (
     <div className={styles.page}>
-      {screen === 'title' && <Title onPlay={(n) => { unlockAudio(); sfx('click'); setHeroes(n === 2 ? ['bulb', 'scribs'] : ['bulb']); setScreen('pick') }} S={S} />}
+      {screen === 'title' && <Title onPlay={(n, toRush) => { unlockAudio(); sfx('click'); setHeroes(n === 2 ? ['bulb', 'scribs'] : ['bulb']); setPickThen(toRush ? 'rush' : null); setScreen('pick') }} S={S} />}
       {screen === 'story' && <Story pages={STORY} onDone={() => { save(n => { n.storySeen = true }); setScreen('map') }} />}
       {screen === 'ending' && <Story pages={ENDING} onDone={() => setScreen('map')} />}
-      {screen === 'pick' && <Pick heroes={heroes} setHeroes={setHeroes} onGo={() => setScreen(S.storySeen ? 'map' : 'story')} onBack={() => setScreen('title')} />}
-      {(screen === 'map' || screen === 'sea') && <WorldMap key={screen} world={screen === 'sea' ? WORLD_SEA : WORLD_MAIN} S={S} save={save} heroes={heroes} onEnter={(node) => {
-        if (node.kind === 'dock') { sfx('secret'); setScreen(node.to) }
+      {screen === 'seastory' && <Story pages={SEA_STORY} onDone={() => { save(n => { n.seaStory = true }); setScreen('sea') }} />}
+      {screen === 'seaending' && <Story pages={SEA_ENDING} onDone={() => setScreen('sea')} />}
+      {screen === 'rush' && <RushPick S={S} onBack={() => setScreen(rushFrom)} onGo={(set) => { const list = RUSH_SETS[set].list(); setRush({ set, list, i: 0, time: 0 }); setFight({ mode: 'boss', bossId: list[0], rush: true, n: Math.random() }); setScreen('fight') }} />}
+      {screen === 'rushnext' && rush && <RushNext rush={rush} onGo={() => { setFight({ mode: 'boss', bossId: rush.list[rush.i], rush: true, n: Math.random() }); setScreen('fight') }} onQuit={() => setScreen('rushdone')} />}
+      {screen === 'rushdone' && rush && <RushDone rush={rush} S={S} onBack={() => setScreen(rushFrom)} />}
+      {screen === 'pick' && <Pick heroes={heroes} setHeroes={setHeroes} onGo={() => setScreen(pickThen || (S.storySeen ? 'map' : 'story'))} onBack={() => setScreen('title')} />}
+      {(screen === 'map' || screen === 'sea') && (lastMapScreen = screen) && <WorldMap key={screen} world={screen === 'sea' ? WORLD_SEA : WORLD_MAIN} S={S} save={save} heroes={heroes} onEnter={(node) => {
+        if (node.kind === 'dock') { sfx('secret'); if (node.to === 'sea' && !S.seaStory) setScreen('seastory'); else setScreen(node.to) }
+        else if (node.kind === 'rush') setScreen('rush')
+        else if (node.final2 && !UNLOCK_ALL && seaAll(S) < 6) sfx('boom')
         else if (node.kind === 'shop') setScreen(node.sea ? 'clamshop' : 'shop')
         else if (node.kind === 'chest') { if (!S.opened[node.id]) { sfx('secret'); save(n => { n.opened = { ...n.opened, [node.id]: true }; n.coins += 5; if (node.id === 'chest2' && !n.shots.includes('golden')) n.shots = [...n.shots, 'golden'] }) } }
         else if (node.final && (!finalOpen(S) || (!UNLOCK_ALL && !S.beaten.baron))) { sfx('boom') }
@@ -164,12 +180,20 @@ export default function SketchbookShowdown() {
       {screen === 'pass' && <CountPass S={S} heroes={heroes} onPass={() => { sfx('secret'); save(n => { n.beaten = { ...n.beaten, baron: n.beaten.baron || 'A' }; if (!n.shots.includes('luckydice')) n.shots = [...n.shots, 'luckydice'] }); setScreen('map') }} onFight={() => setScreen('choose:baron')} />}
       {screen === 'shop' && <Shop S={S} save={save} players={heroes.length} onBack={() => setScreen('map')} />}
       {screen === 'clamshop' && <Shop sea S={S} save={save} players={heroes.length} onBack={() => setScreen('sea')} />}
-      {screen === 'fight' && fight && <Fight key={JSON.stringify(fight)} fight={fight} heroes={heroes} S={S} onQuit={() => setScreen(home(fight.bossId || fight.levelId))} onEnd={(r) => {
+      {screen === 'fight' && fight && <Fight key={JSON.stringify(fight)} fight={fight} heroes={heroes} S={S} onQuit={() => { if (fight.rush) { setRush(R2 => ({ ...R2, lost: true })); setScreen('rushdone') } else setScreen(home(fight.bossId || fight.levelId)) }} onEnd={(r) => {
         if (r.won) save(n => {
           if (fight.mode === 'boss' && fight.expert) n.expert = { ...(n.expert || {}), [fight.bossId]: r.grade }
           if (fight.mode === 'boss') { const first = !n.beaten[fight.bossId]; const g = r.grade; if (first || rank(g) > rank(n.beaten[fight.bossId])) n.beaten = { ...n.beaten, [fight.bossId]: g }; if (first) { n.coins += 2; earn(`sketchbook:${fight.bossId}`, 15) } }
           else { const got = new Set(n.coinsGot[fight.levelId] || []); const before = got.size; for (let k = 0; k < r.coins; k++) got.add(k); n.coinsGot = { ...n.coinsGot, [fight.levelId]: [...got] }; n.coins += got.size - before }
         })
+        if (fight.rush) { // Boss Rush: straight on to the next boss
+          const R2 = { ...rush, time: rush.time + (r.won ? r.time : 0), i: rush.i + (r.won ? 1 : 0), lost: !r.won }
+          setRush(R2)
+          if (r.won && R2.i < R2.list.length) { setScreen('rushnext'); return }
+          if (r.won) save(n => { const best = n.rushBest?.[R2.set]; if (!best || R2.time < best) n.rushBest = { ...(n.rushBest || {}), [R2.set]: R2.time } })
+          setScreen('rushdone'); return
+        }
+        if (r.won && fight.bossId === 'kraken' && !S.seaEnded) { save(n => { n.seaEnded = true }); setAfter({ ...r, fight }); setScreen('seaending'); return }
         setAfter({ ...r, fight }); setScreen(r.won && fight.bossId === 'shadow' && !S.ended ? 'ending' : 'after')
         if (r.won && fight.bossId === 'shadow') save(n => { n.ended = true })
       }} />}
@@ -179,6 +203,50 @@ export default function SketchbookShowdown() {
 }
 const rank = (g) => ['D', 'C', 'B', 'A', 'A+'].indexOf(g)
 
+// ── Boss Rush: fight bosses one after another without stopping ──
+const SEA_ALL = ['sushi', 'angler', 'crab', 'bell', 'whale', 'eel', 'jelly', 'claw']
+const seaAll = (S) => SEA_ALL.filter(k => S.beaten[k]).length
+const RUSH_SETS = {
+  sea: { name: 'Sunken City Rush', desc: 'All 8 bosses of the Sunken City.', list: () => [...SEA_ALL] },
+  meadow: { name: 'Island Rush', desc: '6 bosses from the islands, picked at random.', list: () => BOSSES.filter(b => !b.sea && !b.fly && !b.final && b.id !== 'baron').map(b => b.id).sort(() => Math.random() - 0.5).slice(0, 6) },
+  mega: { name: 'MEGA RUSH', desc: '12 bosses from everywhere. Only for the bravest!', list: () => BOSSES.filter(b => !b.final && !b.final2 && b.id !== 'baron').map(b => b.id).sort(() => Math.random() - 0.5).slice(0, 12) },
+}
+let lastMapScreen = 'map'
+function mapPosFromScreen() { return lastMapScreen }
+function RushPick({ S, onGo, onBack }) {
+  return (
+    <div className={styles.panel}>
+      <h2>The Boss Rush Arena</h2>
+      <p className={styles.small}>Fight bosses one after another without stopping! If you lose one, the rush is over. Beat them all for a record time.</p>
+      <div className={styles.shopGrid}>{Object.entries(RUSH_SETS).map(([k, R2]) => (
+        <div key={k} className={styles.item}><b>{R2.name}</b><small>{R2.desc}</small>{S.rushBest?.[k] && <small>Best time: {S.rushBest[k].toFixed(1)}s</small>}
+          <button className={styles.big} onClick={() => { sfx('win'); onGo(k) }}>Start!</button></div>))}</div>
+      <button className={styles.ghost} onClick={onBack}>Back</button>
+    </div>
+  )
+}
+function RushNext({ rush, onGo, onQuit }) {
+  useEffect(() => { const tm = setTimeout(onGo, 2600); return () => clearTimeout(tm) }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  return (
+    <div className={styles.panel}>
+      <h2>Boss {rush.i} of {rush.list.length} beaten!</h2>
+      <p>Time so far: <b>{rush.time.toFixed(1)}s</b></p>
+      <h3>Next up: {bossById(rush.list[rush.i]).name}</h3>
+      <div className={styles.row}><button className={styles.big} onClick={onGo}>Go!</button><button className={styles.ghost} onClick={onQuit}>Stop here</button></div>
+    </div>
+  )
+}
+function RushDone({ rush, S, onBack }) {
+  const all = rush.i >= rush.list.length && !rush.lost
+  return (
+    <div className={styles.panel}>
+      <h2>{all ? 'BOSS RUSH COMPLETE!' : 'The rush is over!'}</h2>
+      <p>You beat <b>{rush.i}</b> of {rush.list.length} bosses{all ? ` in ${rush.time.toFixed(1)} seconds` : ''}.</p>
+      {all && S.rushBest?.[rush.set] && <p className={styles.small}>Best time: {S.rushBest[rush.set].toFixed(1)}s</p>}
+      <button className={styles.big} onClick={onBack}>Back</button>
+    </div>
+  )
+}
 function Title({ onPlay, S }) {
   const done = Object.keys(S.beaten).length
   return (
@@ -189,6 +257,7 @@ function Title({ onPlay, S }) {
         <div className={styles.row}>
           <button className={styles.big} onClick={() => onPlay(1)}>1 player</button>
           <button className={styles.big} onClick={() => onPlay(2)}>2 players</button>
+          <button className={styles.big} style={{ background: '#ff6ab0' }} onClick={() => onPlay(1, true)}>Boss Rush</button>
         </div>
         <p className={styles.small}>{done} of {BOSSES.length} bosses beaten · {S.coins} coins</p>
         <Link to="/" className={styles.back}>Back to GameHub</Link>
@@ -291,7 +360,7 @@ function WorldMap({ S, save, heroes, onEnter, onBack, world: WD }) {
     return () => { cancelAnimationFrame(raf); window.removeEventListener('keydown', kd); window.removeEventListener('keyup', ku) }
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
   const beaten = Object.keys(S.beaten).length
-  const nearText = !near ? null : near.gate ? WD.gateText(S, near.gate) : near.folk ? `${near.name}: press Space to talk` : near.kind === 'chest' ? (S.opened[near.id] ? 'An empty chest' : `${near.name} Press Space to open it`) : near.final && !open ? `${near.name}: beat 6 bosses on Toybox Island first!` : near.final && !UNLOCK_ALL && !S.beaten.baron ? `${near.name}: beat Count Checkers first!` : `${near.name}${near.kind === 'boss' && S.beaten[near.id] ? ` (best grade ${S.beaten[near.id]})` : ''}: press Space`
+  const nearText = !near ? null : near.gate ? WD.gateText(S, near.gate) : near.folk ? `${near.name}: press Space to talk` : near.kind === 'chest' ? (S.opened[near.id] ? 'An empty chest' : `${near.name} Press Space to open it`) : near.final && !open ? `${near.name}: beat 6 bosses on Toybox Island first!` : near.final && !UNLOCK_ALL && !S.beaten.baron ? `${near.name}: beat Count Checkers first!` : near.final2 && !UNLOCK_ALL && seaAll(S) < 6 ? `${near.name}: beat 6 bosses in the Sunken City first (${seaAll(S)}/6)` : `${near.name}${near.kind === 'boss' && S.beaten[near.id] ? ` (best grade ${S.beaten[near.id]})` : ''}: press Space`
   return (
     <div className={styles.fightWrap}>
       <canvas ref={ref} width={W} height={H} className={styles.canvas} />
@@ -391,6 +460,7 @@ const INK_TEXT = '#2a2230'
 function drawNode(g, nd, S, t) {
   const { x, y } = nd, bob = Math.sin(t * 2 + x) * 3
   blob(g, x, y + 22, 40, 12, 'rgba(0,0,0,0.15)', { seed: 730, line: 0, wash: false })
+  if (nd.kind === 'rush') { poly(g, x, y + 16, [[-46, 8], [46, 8], [40, -40], [-40, -40]], '#e4d4c4', { seed: 1700, line: 3 }); for (let k = -1; k <= 1; k++) { g.save(); g.beginPath(); g.arc(x + k * 26, y - 6, 10, Math.PI, 0); g.lineTo(x + k * 26 + 10, y + 20); g.lineTo(x + k * 26 - 10, y + 20); g.closePath(); g.fillStyle = '#5a4a6a'; g.fill(); g.restore() } for (const s2 of [-1, 1]) { ink(g, [[x + s2 * 40, y - 40], [x + s2 * 40, y - 70]], 2); poly(g, x + s2 * 40 + 10, y - 64, [[-10, -6], [10, 0], [-10, 6]], '#ff6ab0', { seed: 1701 + s2, line: 1.5 }) } words(g, 'RUSH', x, y - 52 + bob, 16, '#ffd23a') }
   if (nd.kind === 'dock') { poly(g, x, y + 18, [[-40, -6], [40, -6], [40, 6], [-40, 6]], '#a8703a', { seed: 1600, line: 2.5 }); for (const s2 of [-30, 30]) ink(g, [[x + s2, y + 24], [x + s2, y + 40]], 4, '#6a4a2a'); g.save(); g.translate(x, y - 6 + bob); blob(g, 0, 0, 36, 18, '#ffd23a', { seed: 1601, line: 3 }); poly(g, 4, -16, [[-10, 0], [10, 0], [8, -14], [-8, -14]], '#ffd23a', { seed: 1602, line: 2.5 }); ink(g, [[6, -30], [6, -40], [14, -40]], 3); for (let k = -1; k <= 1; k++) { blob(g, k * 16, 0, 6, 6, '#8ad8ff', { seed: 1603 + k, line: 2 }) } poly(g, -38, 0, [[0, -8], [-10, -12], [-10, 12], [0, 8]], '#e8b020', { seed: 1606, line: 2 }); g.restore(); words(g, nd.to === 'sea' ? 'DIVE!' : 'UP!', x, y - 50 + bob, 16, '#5ab8ff') }
   if (nd.kind === 'shop' && nd.sea) { g.save(); g.translate(x, y); blob(g, 0, 6, 44, 18, '#ff9ab8', { seed: 1610, line: 3 }); g.beginPath(); g.moveTo(-44, 0); g.quadraticCurveTo(0, -70 - Math.sin(t * 2) * 6, 44, 0); g.closePath(); g.fillStyle = '#ffb8d0'; g.fill(); g.lineWidth = 3; g.strokeStyle = '#2a2230'; g.stroke(); for (let k = -2; k <= 2; k++) ink(g, [[0, -2], [k * 18, -40 + Math.abs(k) * 8]], 1.5, '#e88aa8'); blob(g, 0, -4, 12, 12, '#fff4f8', { seed: 1611, line: 2 }); g.restore(); words(g, 'SHOP', x, y + 34, 14, '#fffdf4') }
   if (nd.kind === 'shop' && !nd.sea) { poly(g, x, y + 10, [[-36, 10], [36, 10], [30, -30], [-30, -30]], '#e8d0a0', { seed: 731 }); poly(g, x, y - 20, [[-44, 0], [0, -40], [44, 0]], '#e8504a', { seed: 732 }); words(g, 'SHOP', x, y - 2, 18) }

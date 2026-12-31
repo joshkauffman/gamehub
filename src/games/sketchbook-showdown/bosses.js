@@ -6,6 +6,7 @@ import { MORE_BOSSES } from './bosses2.js'
 import { COUNT } from './bosses3.js'
 import { SEA_BOSSES } from './bosses4.js'
 import { SEA_BOSSES_2 } from './bosses5.js'
+import { KRAKEN } from './bosses6.js'
 
 const R = Math.random
 const pink = '#ff6ab0'
@@ -375,7 +376,7 @@ export const BOSSES = [
   },
 ]
 BOSSES.splice(BOSSES.findIndex(b => b.id === 'shadow'), 0, ...MORE_BOSSES, COUNT)
-BOSSES.push(...SEA_BOSSES, ...SEA_BOSSES_2)
+BOSSES.push(...SEA_BOSSES, ...SEA_BOSSES_2, KRAKEN)
 export const bossById = (id) => BOSSES.find(b => b.id === id)
 
 // ── little drawings for attacks ──
