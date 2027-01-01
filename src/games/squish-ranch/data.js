@@ -14,8 +14,9 @@ export const SLIMES = {
   crystal: { name: 'Crystal Slime', syl: 'Crys', color: '#d8a8ff', eats: 'veggie', gem: 'crystal', desc: 'Sparkly crystals grow on its head. Loves glowshrooms and other veggies.', look: 'crystal', zone: 'caves' },
   batty: { name: 'Batty Slime', syl: 'Bat', color: '#7a6aaa', eats: 'fruit', gem: 'bat', desc: 'Has little bat wings and floats down slowly. Loves moonberries.', look: 'wings', float: true, zone: 'caves' },
   rainbow: { name: 'Rainbow Slime', syl: 'Rainbo', color: '#ff7ad8', eats: 'any', gem: 'rainbow', desc: 'The rarest slime of all! Eats anything and makes a super valuable Rainbow Gem.', look: 'rainbow', zone: 'grove' },
+  king: { name: 'King Squish', syl: 'King', color: '#b87aff', eats: 'any', gem: 'royal', desc: 'The biggest slime in the world. Once it was The Mega Grump, but you calmed it down! Feed it anything for a Royal Gem.', look: 'crown', zone: 'crater', nomix: true, boss: true },
 }
-export const SLIME_ORDER = ['bubble', 'pebble', 'hopper', 'sunny', 'glow', 'shell', 'tide', 'prickle', 'dune', 'crystal', 'batty', 'rainbow']
+export const SLIME_ORDER = ['bubble', 'pebble', 'hopper', 'sunny', 'glow', 'shell', 'tide', 'prickle', 'dune', 'crystal', 'batty', 'rainbow', 'king']
 
 export const FOODS = {
   carrot: { name: 'Carrot', kind: 'veggie', color: '#ff8a2a' },
@@ -41,6 +42,7 @@ export const GEMS = {
   crystal: { name: 'Crystal Gem', color: '#d88aff', price: 44 },
   bat: { name: 'Bat Gem', color: '#9a7aff', price: 40 },
   rainbow: { name: 'Rainbow Gem', color: '#ff7ad8', price: 90 },
+  royal: { name: 'Royal Gem', color: '#ffd84a', price: 250 },
 }
 // which slime makes each gem
 export const GEM_SLIME = Object.fromEntries(Object.entries(SLIMES).map(([k, s]) => [s.gem, k]))
@@ -73,4 +75,15 @@ export const BUILDS = {
 export const BUILD_ORDER = ['pen', 'carrots', 'berries', 'coop', 'palm', 'cactus', 'shrooms']
 
 export const TANK_SLOTS = 4, SLOT_MAX = 20
+// upgrades you can buy in the ranch house
+export const UPGRADES = {
+  tank: { name: 'Bigger Tank', levels: [{ cost: 400, desc: 'Each tank slot holds 30 things instead of 20.' }, { cost: 1200, desc: 'Each tank slot holds 45 things!' }] },
+  slot: { name: 'Fifth Tank Slot', levels: [{ cost: 1500, desc: 'Carry 5 different kinds of things at once.' }] },
+  boots: { name: 'Run Boots', levels: [{ cost: 600, desc: 'Run way faster and jump higher.' }] },
+  vac: { name: 'Super Vacuum', levels: [{ cost: 800, desc: 'Sucks things up from much farther away, and pulls harder.' }] },
+  jet: { name: 'Jetpack', levels: [{ cost: 1000, desc: 'Hold Space in the air to fly up for a little while.' }, { cost: 2500, desc: 'Twice as much jetpack fuel.' }] },
+  radar: { name: 'Treasure Radar', levels: [{ cost: 700, desc: 'An arrow points to the nearest treasure pod you have not opened.' }] },
+}
+export const UPGRADE_ORDER = ['tank', 'slot', 'boots', 'vac', 'jet', 'radar']
+export const slotMaxFor = (up = {}) => [20, 30, 45][up.tank || 0]
 export const DAY_LEN = 420 // seconds for a whole day and night

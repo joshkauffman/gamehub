@@ -47,6 +47,7 @@ export function makeSlime(type) {
 }
 function addLook(body, type, face) {
   const S = SLIMES[type], look = S.look
+  if (look === 'crown') { const gold = new THREE.MeshPhysicalMaterial({ color: '#ffd84a', metalness: 0.8, roughness: 0.2, clearcoat: 1 }); const band = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.22, 0.1, 16, 1, true), gold); band.position.y = 0.5; body.add(band); for (let k = 0; k < 5; k++) { const a = k / 5 * Math.PI * 2; const pt = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.13, 6), gold); pt.position.set(Math.cos(a) * 0.2, 0.6, Math.sin(a) * 0.2); body.add(pt); const gem = new THREE.Mesh(new THREE.SphereGeometry(0.025, 8, 6), glowMat(['#ff5a7a', '#4ab8ff', '#6ae86a', '#ffffff', '#b87aff'][k], 0.6)); gem.position.set(Math.cos(a) * 0.21, 0.5, Math.sin(a) * 0.21); body.add(gem) } }
   if (look === 'rocks') for (let k = 0; k < 6; k++) { const r = new THREE.Mesh(new THREE.DodecahedronGeometry(0.11, 0), mat('#6a6a7a', { flatShading: true })); const a = k / 6 * Math.PI * 2; r.position.set(Math.cos(a) * 0.32, 0.3 + Math.sin(k * 3) * 0.06, Math.sin(a) * 0.32 - 0.05); body.add(r) }
   if (look === 'ears') for (const s of [-1, 1]) { const ear = new THREE.Mesh(new THREE.CapsuleGeometry(0.07, 0.36, 4, 8), slimeMat(type)); ear.position.set(s * 0.17, 0.62, -0.05); ear.rotation.z = -s * 0.25; body.add(ear); const inner = new THREE.Mesh(new THREE.CapsuleGeometry(0.035, 0.26, 4, 6), mat('#ffa8c8')); inner.position.set(s * 0.17, 0.62, 0.0); inner.rotation.z = -s * 0.25; body.add(inner) }
   if (look === 'rays') for (let k = 0; k < 5; k++) { const c = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.24, 6), glowMat('#ff7a1a', 0.3)); const a = -0.9 + k * 0.45; c.position.set(Math.sin(a) * 0.38, 0.38 + Math.cos(a) * 0.12, -0.1); c.rotation.z = -a; body.add(c) }
@@ -57,6 +58,31 @@ function addLook(body, type, face) {
   if (look === 'crystal') for (let k = 0; k < 4; k++) { const c = new THREE.Mesh(new THREE.OctahedronGeometry(0.08, 0), glowMat(['#ff9ae8', '#c88aff', '#8ae8ff', '#ffffff'][k], 0.9)); c.scale.set(0.8, 2.2, 0.8); const a = -0.7 + k * 0.45; c.position.set(Math.sin(a) * 0.25, 0.48 + Math.cos(a) * 0.05, -0.08); c.rotation.z = -a * 0.6; body.add(c) }
   if (look === 'wings') { const wings = []; for (const s of [-1, 1]) { const shp = new THREE.Shape(); shp.moveTo(0, 0); shp.lineTo(0.42, 0.22); shp.lineTo(0.36, 0.02); shp.lineTo(0.28, 0.08); shp.lineTo(0.2, -0.06); shp.lineTo(0.1, 0.02); shp.closePath(); const w = new THREE.Mesh(new THREE.ShapeGeometry(shp), mat('#4a3a6a', { side: THREE.DoubleSide })); const piv = new THREE.Group(); piv.position.set(s * 0.4, 0.12, -0.05); w.scale.x = s; piv.add(w); body.add(piv); wings.push(piv) } body.userData.wings = wings }
 }
+// a grumpy slime: a dark stormy shell, a rain cloud with a lightning bolt, and angry eyebrows
+const grumpShellM = new THREE.MeshPhysicalMaterial({ color: '#3a1a5a', roughness: 0.3, clearcoat: 1, transparent: true, opacity: 0.45, emissive: '#5a1a8a', emissiveIntensity: 0.25, depthWrite: false })
+export function makeGrumpOverlay() {
+  const g = new THREE.Group()
+  const shell = new THREE.Mesh(new THREE.SphereGeometry(0.53, 24, 16), grumpShellM); g.add(shell)
+  const cloudM = mat('#5a5a6a', { roughness: 0.9 })
+  for (const [x, y, r] of [[0, 0.78, 0.2], [-0.18, 0.74, 0.15], [0.18, 0.74, 0.16], [0.06, 0.86, 0.14]]) { const c = new THREE.Mesh(new THREE.SphereGeometry(r, 10, 8), cloudM); c.position.set(x, y, -0.05); g.add(c) }
+  const bolt = new THREE.Shape(); bolt.moveTo(0, 0); bolt.lineTo(0.07, 0); bolt.lineTo(0.02, -0.1); bolt.lineTo(0.08, -0.1); bolt.lineTo(-0.04, -0.26); bolt.lineTo(0, -0.13); bolt.lineTo(-0.05, -0.13); bolt.closePath()
+  const b = new THREE.Mesh(new THREE.ShapeGeometry(bolt), glowMat('#ffe84a', 1.2)); b.material.side = THREE.DoubleSide; b.position.set(0.02, 0.66, 0.1); g.add(b)
+  for (const s of [-1, 1]) { const brow = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.035, 0.03), black); brow.position.set(s * 0.15, 0.2, 0.5); brow.rotation.z = s * -0.5; g.add(brow) }
+  return g
+}
+export function makeWater() { const m = new THREE.Mesh(new THREE.SphereGeometry(0.16, 12, 10), new THREE.MeshPhysicalMaterial({ color: '#5ac8ff', roughness: 0.05, clearcoat: 1, transparent: true, opacity: 0.8, emissive: '#1a8aff', emissiveIntensity: 0.3 })); m.scale.y = 1.2; const g = new THREE.Group(); g.add(m); return g }
+// the ranch well: vacuum at it to fill up on water
+export function makeWell() {
+  const g = new THREE.Group(), stone = mat('#b8b8c8', { flatShading: true })
+  const ring = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.2, 0.9, 14, 1, true), stone); ring.material.side = THREE.DoubleSide; ring.position.y = 0.45; g.add(ring)
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(1.12, 0.14, 8, 20), stone); rim.rotation.x = Math.PI / 2; rim.position.y = 0.9; g.add(rim)
+  const water = new THREE.Mesh(new THREE.CircleGeometry(1.05, 20), new THREE.MeshStandardMaterial({ color: '#3ab8e8', roughness: 0.1, emissive: '#1a6aa8', emissiveIntensity: 0.3 })); water.rotation.x = -Math.PI / 2; water.position.y = 0.6; g.add(water)
+  for (const s of [-1, 1]) { const post = new THREE.Mesh(new THREE.BoxGeometry(0.15, 2.2, 0.15), mat('#9a6a3a')); post.position.set(s * 1.05, 1.5, 0); g.add(post) }
+  const roof = new THREE.Mesh(new THREE.ConeGeometry(1.6, 0.9, 4), mat('#e85a7a', { flatShading: true })); roof.rotation.y = Math.PI / 4; roof.position.y = 2.95; g.add(roof)
+  g.traverse(o => { if (o.isMesh) o.castShadow = true })
+  return g
+}
+
 // set a slime's mood: happy smile, or a wobbly sad mouth when it's hungry
 export function setMood(m, sad) { const sm = m.userData.smile; if (!sm || m.userData.sad === sad) return; m.userData.sad = sad; sm.rotation.z = sad ? 0 : Math.PI; sm.position.y = sad ? -0.13 : -0.08 }
 
@@ -179,6 +205,9 @@ export function icon(kind, type) {
     g.fillStyle = '#1a1a2a'; for (const s of [-1, 1]) { g.beginPath(); g.ellipse(32 + s * 7, 36, 3, 4.5, 0, 0, 7); g.fill() }
     g.strokeStyle = '#1a1a2a'; g.lineWidth = 2; g.beginPath(); g.arc(32, 42, 4, 0.2, Math.PI - 0.2); g.stroke()
     if (parts.some(p => SLIMES[p].look === 'shades')) { g.fillStyle = '#1a1a2a'; g.fillRect(21, 32, 9, 6); g.fillRect(34, 32, 9, 6); g.fillRect(29, 33, 6, 2) }
+  } else if (kind === 'water') {
+    const gr = g.createRadialGradient(26, 30, 2, 32, 38, 22); gr.addColorStop(0, '#ffffff'); gr.addColorStop(0.3, '#7ad8ff'); gr.addColorStop(1, '#1a7ae8'); g.fillStyle = gr
+    g.beginPath(); g.moveTo(32, 6); g.bezierCurveTo(44, 24, 52, 34, 52, 42); g.arc(32, 42, 20, 0, Math.PI); g.bezierCurveTo(12, 34, 20, 24, 32, 6); g.fill()
   } else if (kind === 'gem') {
     const col = GEMS[type].color, gr = g.createLinearGradient(16, 8, 48, 56); gr.addColorStop(0, '#ffffff'); gr.addColorStop(0.35, col); gr.addColorStop(1, shade(col, 0.55)); g.fillStyle = gr
     if (type === 'rainbow') { const rg = g.createLinearGradient(14, 8, 50, 56); ['#ff5a7a', '#ffb84a', '#ffe84a', '#6ae86a', '#4ab8ff', '#b87aff'].forEach((c2, i) => rg.addColorStop(i / 5, c2)); g.fillStyle = rg }
@@ -204,6 +233,7 @@ function feature(g, S, layer) {
   if (S.look === 'spikes') { g.fillStyle = '#f4ffd8'; for (let k = 0; k < 7; k++) { const a = -1.3 + k * 0.43, x = 32 + Math.sin(a) * 21, y = 38 - Math.cos(a) * 18; g.beginPath(); g.moveTo(x - 2.5, y); g.lineTo(x + Math.sin(a) * 6, y - Math.cos(a) * 6); g.lineTo(x + 2.5, y); g.fill() } }
   if (S.look === 'crystal') { ['#ff9ae8', '#c88aff', '#8ae8ff'].forEach((col, k) => { g.fillStyle = col; const x = 24 + k * 8; g.beginPath(); g.moveTo(x, 22); g.lineTo(x + 3, 8 + k % 2 * 4); g.lineTo(x + 6, 22); g.fill() }) }
   if (S.look === 'fin') { g.fillStyle = '#c8f0ff'; g.beginPath(); g.moveTo(22, 22); g.quadraticCurveTo(30, 2, 46, 8); g.quadraticCurveTo(36, 12, 40, 22); g.fill() }
+  if (S.look === 'crown') { g.fillStyle = '#ffd84a'; g.beginPath(); g.moveTo(20, 24); g.lineTo(20, 10); g.lineTo(26, 17); g.lineTo(32, 6); g.lineTo(38, 17); g.lineTo(44, 10); g.lineTo(44, 24); g.closePath(); g.fill() }
   if (S.look === 'shell') { g.fillStyle = '#ffc8b8'; g.beginPath(); g.arc(46, 24, 8, 0, 7); g.fill(); g.strokeStyle = '#e8988a'; g.lineWidth = 2; g.beginPath(); g.arc(46, 24, 4, 0, 5); g.stroke() }
 }
 function shade(hex, k) { const n = parseInt(hex.slice(1), 16); return `rgb(${((n >> 16) & 255) * k | 0},${((n >> 8) & 255) * k | 0},${(n & 255) * k | 0})` }

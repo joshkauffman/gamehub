@@ -7,7 +7,7 @@ import { UNLOCK_ALL } from '../../shared/devUnlock.js'
 import { sfx, unlockAudio } from '../../hub/sound.js'
 import { earn } from '../../hub/coins.js'
 import { createGame, newSave } from './game.js'
-import { SLIMES, SLIME_ORDER, FOODS, GEMS, BUILDS, BUILD_ORDER, SLOT_MAX, slimeInfo, eatsLabel, gemsOf } from './data.js'
+import { SLIMES, SLIME_ORDER, FOODS, GEMS, BUILDS, BUILD_ORDER, slimeInfo, eatsLabel, gemsOf, UPGRADES, UPGRADE_ORDER } from './data.js'
 import { ZONES } from './zones.js'
 import { icon } from './models.js'
 
@@ -69,11 +69,15 @@ function Play({ start, onQuit }) {
         <div className={styles.tank}>{hud.tank.map((s, i) => (
           <div key={i} className={i === hud.sel ? `${styles.slot} ${styles.slotSel}` : styles.slot}>
             <small>{i + 1}</small>
-            {s && <><img src={icon(s.k, s.t)} alt="" /><b>{s.n}</b><div className={styles.fill} style={{ height: `${s.n / SLOT_MAX * 100}%` }} /></>}
+            {s && <><img src={icon(s.k, s.t)} alt="" /><b>{s.n}</b><div className={styles.fill} style={{ height: `${s.n / hud.slotMax * 100}%` }} /></>}
           </div>))}
           <div className={styles.slotName}>{hud.tank[hud.sel] ? nameOf(hud.tank[hud.sel]) : 'Empty'}</div>
         </div>
         {hud.prompt && !menu && <div className={styles.prompt}>{hud.prompt}</div>}
+        {hud.flash && <div className={styles.bonk} />}
+        {hud.fuel != null && <div className={styles.fuel}><span>Jetpack</span><div><i style={{ width: `${Math.max(0, hud.fuel) * 100}%` }} className={hud.jet ? styles.jetOn : ''} /></div></div>}
+        {hud.radar && <div className={styles.radar}>{hud.radar.done ? 'All treasure found!' : hud.radar.where ? <>Next treasure: <b>{hud.radar.where}</b></> : <><i style={{ transform: `rotate(${hud.radar.ang}deg)` }} />{hud.radar.d} m</>}</div>}
+        {hud.boss && <div className={styles.bossBar}><b>{hud.boss.name}</b>{!hud.boss.calm && <><div><span style={{ width: `${hud.boss.grump}%` }} /></div><small>{hud.boss.roar ? 'Its mouth is open! Shoot FOOD in!' : 'Splash it with water. Jump over the shockwaves!'}</small></>}{hud.boss.calm && <small>Happy now! Shoot food at it for Royal Gems.</small>}</div>}
         <div className={styles.msgs}>{hud.msgs.map((m, i) => <div key={i + m}>{m}</div>)}</div>
         {hud.prices && <div className={styles.prices}><b>Gem prices today</b>{hud.prices.map(p => <span key={p.t}><img src={icon('gem', p.t)} alt="" />{GEMS[p.t].name}<em>{p.p}</em></span>)}<small>Shoot gems into the yellow hopper, or press E.</small></div>}
       </>}
@@ -86,7 +90,7 @@ function Play({ start, onQuit }) {
           </div>
         </div>
       )}
-      {menu?.type === 'warp' && <WarpMenu zone={menu.to} coins={S.coins} onGo={() => { if (api.current.unlockZone(menu.to)) close() }} onClose={close} />}
+      {menu?.type === 'warp' && <WarpMenu zone={menu.to} coins={S.coins} needAll={ZONES[menu.to].needsAll && !api.current.allVisited() && !UNLOCK_ALL} onGo={() => { if (api.current.unlockZone(menu.to)) close() }} onClose={close} />}
       {menu?.type === 'plot' && <BuildMenu plot={api.current.G.plots[menu.i]} coins={S.coins} found={S.found} onBuild={(k) => { if (api.current.build(menu.i, k)) close() }} onClear={() => { api.current.demolish(menu.i); close() }} onClose={close} />}
       {menu?.type === 'house' && (
         <div className={styles.overlay}><div className={styles.card}>
@@ -94,26 +98,43 @@ function Play({ start, onQuit }) {
           <p>Day {S.day}. {hud?.night ? 'It is night time. Glow Slimes are out in the pasture!' : 'It is day time.'}</p>
           <div className={styles.col}>
             <button className={styles.big} onClick={() => { api.current.sleep(); close() }}>Sleep until morning</button>
+            <button className={styles.ghost} onClick={() => setMenu({ type: 'upgrades' })}>Upgrades</button>
             <button className={styles.ghost} onClick={() => setMenu({ type: 'pedia' })}>Slimepedia</button>
             <button className={styles.ghost} onClick={() => { api.current.save(); onQuit(api.current.G.S) }}>Save and quit</button>
             <button className={styles.ghost} onClick={close}>Back outside</button>
           </div>
         </div></div>
       )}
+      {menu?.type === 'upgrades' && <Upgrades up={S.up} coins={hud?.coins ?? S.coins} onBuy={(id) => api.current.buyUpgrade(id)} onClose={() => setMenu({ type: 'house' })} />}
       {menu?.type === 'pedia' && <Pedia seen={S.seen} mixes={S.mixes || {}} onClose={() => setMenu({ type: 'house' })} />}
     </div>
   )
 }
-const nameOf = (s) => s.k === 'slime' ? slimeInfo(s.t).name : s.k === 'gem' ? GEMS[s.t].name : FOODS[s.t].name
+const nameOf = (s) => s.k === 'water' ? 'Water' : s.k === 'slime' ? slimeInfo(s.t).name : s.k === 'gem' ? GEMS[s.t].name : FOODS[s.t].name
 
-function WarpMenu({ zone, coins, onGo, onClose }) {
+function Upgrades({ up, coins, onBuy, onClose }) {
+  const [, redraw] = useState(0)
+  return (
+    <div className={styles.overlay}><div className={`${styles.card} ${styles.wide}`}>
+      <h2>Upgrades</h2>
+      <p>You have <b>{coins}</b> coins.</p>
+      <div className={styles.builds}>{UPGRADE_ORDER.map(id => { const U = UPGRADES[id], lvl = up[id] || 0, L = U.levels[lvl], cost = UNLOCK_ALL ? 0 : L?.cost; return (
+        <button key={id} className={styles.buildBtn} disabled={!L || coins < cost} onClick={() => { onBuy(id); redraw(x => x + 1) }}>
+          <b>{U.name}{U.levels.length > 1 ? ` ${Math.min(lvl + 1, U.levels.length)}` : ''}</b><small>{L ? L.desc : 'You have it!'}</small><em>{L ? (cost ? `${cost} coins` : 'Free') : 'Done'}</em>
+        </button>) })}</div>
+      <button className={styles.big} onClick={onClose}>Back</button>
+    </div></div>
+  )
+}
+function WarpMenu({ zone, coins, needAll, onGo, onClose }) {
   const Z = ZONES[zone], cost = UNLOCK_ALL ? 0 : Z.cost
   return (
     <div className={styles.overlay}><div className={styles.card}>
       <h2>{Z.secret ? 'A mystery warp' : Z.name}</h2>
       <p>{Z.secret ? 'Nobody knows where this one goes. Maybe there is another way in, somewhere deep and sparkly...' : Z.desc}</p>
-      {!Z.secret && <p>Open this warp for <b>{cost}</b> coins. You have <b>{coins}</b>.</p>}
-      <div className={styles.row}>{!Z.secret && <button className={styles.big} disabled={coins < cost} onClick={onGo}>{cost ? `Open it (${cost} coins)` : 'Open it'}</button>}<button className={styles.ghost} onClick={onClose}>Not now</button></div>
+      {needAll && <p><b>First open the warps to Sunny Beach, Dusty Dunes and Glimmer Caves.</b></p>}
+      {!Z.secret && !needAll && <p>Open this warp for <b>{cost}</b> coins. You have <b>{coins}</b>.</p>}
+      <div className={styles.row}>{!Z.secret && !needAll && <button className={styles.big} disabled={coins < cost} onClick={onGo}>{cost ? `Open it (${cost} coins)` : 'Open it'}</button>}<button className={styles.ghost} onClick={onClose}>Not now</button></div>
     </div></div>
   )
 }
@@ -139,7 +160,7 @@ function BuildPic({ kind }) {
   const pics = { pen: icon('slime', 'bubble'), carrots: icon('food', 'carrot'), berries: icon('food', 'pinkberry'), coop: icon('food', 'egg'), palm: icon('food', 'coconut'), cactus: icon('food', 'pricklepear'), shrooms: icon('food', 'glowshroom') }
   return <img src={pics[kind]} alt="" className={styles.buildPic} />
 }
-const WHERE = { home: 'The Ranch pasture', beach: 'Sunny Beach', desert: 'Dusty Dunes', caves: 'Glimmer Caves', grove: 'A secret place...' }
+const WHERE = { home: 'The Ranch pasture', beach: 'Sunny Beach', desert: 'Dusty Dunes', caves: 'Glimmer Caves', grove: 'A secret place...', crater: 'Grump Crater (it is not happy yet...)' }
 function Pedia({ seen, mixes, onClose }) {
   const [tab, setTab] = useState('slimes')
   const mixList = Object.keys({ ...mixes, ...Object.fromEntries(Object.keys(seen).filter(t => t.includes('+')).map(t => [t, true])) })
@@ -154,6 +175,7 @@ function Pedia({ seen, mixes, onClose }) {
           {got ? <><small>{s.desc}</small><span>Eats: {eatsLabel(s.eats)}</span><span className={styles.gemLine}><img src={icon('gem', s.gem)} alt="" />{GEMS[s.gem].name} (about {GEMS[s.gem].price})</span></> : <small>Lives in: {WHERE[s.zone]}{s.night ? ' (only at night)' : ''}</small>}
         </div>) })}</div>}
       {tab === 'mixes' && <>
+        <p className={styles.tip}><b>Careful!</b> If a mixed slime eats a THIRD kind of gem, it gets GRUMPY. Grumpy slimes bonk you and gobble gems. Vacuum up water (the sea, pools, the well) and splash them to calm them down.</p>
         <p className={styles.tip}>To make a mixed slime, shoot a slime a gem from a <b>different</b> kind of slime. It gets twice as big, eats what both slimes eat, and makes <b>both</b> gems every time it eats!</p>
         <div className={styles.pedia}>{mixList.length ? mixList.map(t => { const s = slimeInfo(t); return (
           <div key={t} className={styles.entry}><img src={icon('slime', t)} alt="" /><b>{s.name}</b><span>Eats: {eatsLabel(s.eats)}</span><span className={styles.gemLine}>{gemsOf(t).map(g => <img key={g} src={icon('gem', g)} alt="" />)}{gemsOf(t).map(g => GEMS[g].name).join(' + ')}</span></div>) }) : <p>No mixed slimes yet!</p>}</div>

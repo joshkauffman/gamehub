@@ -1,6 +1,7 @@
 // ── Squish Ranch: the island (hills, ranch, beach, trees, house, market) ──
 import * as THREE from 'three'
 import { ZONES, ZONE_ORDER, ZONE_H, zoneOf, buildZones } from './zones.js'
+import { makeWell } from './models.js'
 
 export const WATER_Y = -0.6
 export const ISLAND_R = 92
@@ -12,7 +13,8 @@ export const PLOTS = [[-26, -2], [-13, -2], [13, -2], [26, -2], [-26, 12], [-13,
 export const HOUSE = { x: 0, z: -19, w: 9, d: 7 }
 export const MARKET = { x: 16, z: -18, hopper: { x: 16, z: -15.8 } }
 // the warp plaza just outside the front gate: one pad for each wild place
-export const PADS = ZONE_ORDER.map((k, i) => ({ zone: k, x: -10.5 + i * 7, z: 34 }))
+export const PADS = ZONE_ORDER.map((k, i) => ({ zone: k, x: -14 + i * 7, z: 34 }))
+export const WELL = { x: -8, z: -12 }
 
 export function height(x, z) {
   if (Math.abs(x) > 150 || Math.abs(z) > 150) { const k = zoneOf(x, z); if (k !== 'home') return ZONE_H[k](x - ZONES[k].cx, z - ZONES[k].cz) }
@@ -122,6 +124,7 @@ export function buildWorld(scene) {
   }
   const windows = []; house.traverse(o => { if (o.userData.window) windows.push(o) })
   const Z = buildZones(scene, colliders)
+  const well = makeWell(); well.position.set(WELL.x, height(WELL.x, WELL.z), WELL.z); scene.add(well); colliders.push({ x: WELL.x, z: WELL.z, r: 1.3 }); Z.water.push({ x: WELL.x, z: WELL.z, r: 2.2 })
   return { ground, water, lamps, windows, bushes, wildTrees, zones: Z }
 }
 

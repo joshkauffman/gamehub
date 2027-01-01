@@ -7,8 +7,12 @@ export const ZONES = {
   desert: { name: 'Dusty Dunes', cx: 430, cz: 0, r: 70, walk: 68, cost: 1000, color: '#ffb84a', desc: 'Hot sandy dunes with cactus and tall rocks. Prickle Slimes and Dune Slimes live here.' },
   caves: { name: 'Glimmer Caves', cx: -430, cz: 0, r: 50, walk: 53, cost: 2000, color: '#b88aff', indoor: true, desc: 'A dark cave full of glowing crystals and mushrooms. Crystal Slimes and Batty Slimes live here.' },
   grove: { name: 'Rainbow Grove', cx: 0, cz: -430, r: 34, walk: 36, cost: 0, color: '#ff7ad8', secret: true, desc: 'A secret magic grove. Rainbow Slimes live here!' },
+  crater: { name: 'Grump Crater', cx: 430, cz: 430, r: 44, walk: 44, cost: 3000, color: '#8a5ad8', needsAll: true, pad: [0, 37], arrive: [0, 32, 0], desc: 'A stormy crater where the biggest, grumpiest slime of all lives: The Mega Grump! Bring lots of water and lots of food.' },
 }
-export const ZONE_ORDER = ['beach', 'desert', 'caves', 'grove']
+export const ZONE_ORDER = ['beach', 'desert', 'caves', 'grove', 'crater']
+// where each place's warp-home pad is, and where you land (x, z, which way you face)
+export const padAt = (k) => { const Z = ZONES[k], p = Z.pad || [0, 0]; return { x: Z.cx + p[0], z: Z.cz + p[1] } }
+export const arriveAt = (k) => { const Z = ZONES[k], a = Z.arrive || [0, 4, Math.PI]; return { x: Z.cx + a[0], z: Z.cz + a[1], yaw: a[2] } }
 export function zoneOf(x, z) { for (const k of ZONE_ORDER) { const Z = ZONES[k]; if (Math.abs(x - Z.cx) < 150 && Math.abs(z - Z.cz) < 150) return k } return 'home' }
 
 const sat = (v) => Math.max(0, v)
@@ -17,6 +21,7 @@ export const ZONE_H = {
   desert(x, z) { const r = Math.hypot(x, z); let h = 2 + Math.sin(x * 0.06) * Math.cos(z * 0.05) * 1.8 + Math.sin((x - z) * 0.03) * 1.5 + Math.sin(x * 0.19 + z * 0.07) * 0.35; h += Math.min(24, (sat(r - 64) / 6) ** 2 * 6); return h },
   caves(x, z) { const r = Math.hypot(x, z); let h = 0.8 + Math.sin(x * 0.2) * 0.3 + Math.cos(z * 0.17) * 0.3 + Math.sin(x * 0.07 + z * 0.09) * 0.8; h += Math.min(34, (sat(r - 48) / 6) ** 2 * 8); return h },
   grove(x, z) { const r = Math.hypot(x, z); let h = 1.2 + Math.sin(x * 0.15) * 0.4 + Math.cos(z * 0.13) * 0.4; h -= (sat(r - 26) / 7) ** 2 * 2.4; return h },
+  crater(x, z) { const r = Math.hypot(x, z); let h = 1 + Math.sin(x * 0.15) * 0.2 + Math.cos(z * 0.13) * 0.2; h += Math.min(26, (sat(r - 40) / 4) ** 2 * 6); return h },
 }
 export function zoneHeight(k, x, z) { const Z = ZONES[k]; return ZONE_H[k](x - Z.cx, z - Z.cz) }
 
@@ -48,7 +53,7 @@ const place = (scene, k, obj, x, z, dy = 0) => { const Z = ZONES[k]; obj.positio
 
 // builds every wild place. Returns spots where things spawn, and glowing things for the lights.
 export function buildZones(scene, colliders) {
-  const out = { spots: { beach: { kelp: [], coconut: [] }, desert: { pricklepear: [], egg: [] }, caves: { glowshroom: [], moonberry: [] }, grove: { fruit: [] } }, glows: [] }
+  const out = { spots: { beach: { kelp: [], coconut: [] }, desert: { pricklepear: [], egg: [] }, caves: { glowshroom: [], moonberry: [] }, grove: { fruit: [] } }, glows: [], water: [] }
   const col = (k, x, z, r) => colliders.push({ x: ZONES[k].cx + x, z: ZONES[k].cz + z, r })
   const sand = new THREE.Color('#f8e4a8'), wetSand = new THREE.Color('#d8c088'), grassB = new THREE.Color('#8ad86a')
   // ── the beach ──
@@ -64,7 +69,7 @@ export function buildZones(scene, colliders) {
     out.spots.beach.coconut.push([x, z])
   }
   // tide pools, shells and starfish rocks
-  for (let k = 0; k < 10; k++) { const a = R() * 6.28, x = Math.cos(a) * (30 + R() * 14), z = Math.sin(a) * (22 + R() * 12); if (ZONE_H.beach(x, z) < -0.2) continue; const pool = new THREE.Mesh(new THREE.CircleGeometry(1.2 + R() * 1.4, 18), new THREE.MeshStandardMaterial({ color: '#5ae0f0', roughness: 0.1, transparent: true, opacity: 0.8 })); pool.rotation.x = -Math.PI / 2; place(scene, 'beach', pool, x, z, 0.05); out.spots.beach.kelp.push([x, z]) }
+  for (let k = 0; k < 10; k++) { const a = R() * 6.28, x = Math.cos(a) * (30 + R() * 14), z = Math.sin(a) * (22 + R() * 12); if (ZONE_H.beach(x, z) < -0.2) continue; const pool = new THREE.Mesh(new THREE.CircleGeometry(1.2 + R() * 1.4, 18), new THREE.MeshStandardMaterial({ color: '#5ae0f0', roughness: 0.1, transparent: true, opacity: 0.8 })); pool.rotation.x = -Math.PI / 2; place(scene, 'beach', pool, x, z, 0.05); out.spots.beach.kelp.push([x, z]); out.water.push({ x: ZONES.beach.cx + x, z: ZONES.beach.cz + z, r: 2.4 }) }
   for (let k = 0; k < 40; k++) { const x = (R() - 0.5) * 90, z = (R() - 0.5) * 70; if (ZONE_H.beach(x, z) < 0) continue; const sh = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.2, 7), toon(['#ffb8c8', '#fff4e0', '#ffd88a'][k % 3])); place(scene, 'beach', sh, x, z, 0.05) }
   for (let k = 0; k < 14; k++) { const x = (R() - 0.5) * 90, z = (R() - 0.5) * 70; if (ZONE_H.beach(x, z) < 0.2) continue; const rk = new THREE.Mesh(new THREE.DodecahedronGeometry(0.6 + R(), 0), toon('#8a9aa8', { flatShading: true })); rk.scale.y = 0.6; place(scene, 'beach', rk, x, z); col('beach', x, z, 0.8) }
   // ── the desert ──
@@ -103,7 +108,7 @@ export function buildZones(scene, colliders) {
   for (let k = 0; k < 50; k++) { const a = R() * 6.28, r = 5 + R() * 42, x = Math.cos(a) * r, z = Math.sin(a) * r, s = 0.4 + R() * 0.9; const g = new THREE.Group(); const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.08 * s, 0.12 * s, 0.8 * s, 6), stemM); stem.position.y = 0.4 * s; g.add(stem); const cap = new THREE.Mesh(new THREE.SphereGeometry(0.4 * s, 12, 8, 0, 6.29, 0, Math.PI / 2), glowM(capCols[k % 3], 0.8)); cap.position.y = 0.78 * s; g.add(cap); place(scene, 'caves', g, x, z); if (k % 3 === 0) out.spots.caves.glowshroom.push([x, z]); else if (k % 3 === 1) out.spots.caves.moonberry.push([x, z]) }
   // a glowing underground pond
   const pond = new THREE.Mesh(new THREE.CircleGeometry(7, 30), new THREE.MeshStandardMaterial({ color: '#3ab8ff', emissive: '#1a6aff', emissiveIntensity: 0.6, roughness: 0.05, transparent: true, opacity: 0.85 })); pond.rotation.x = -Math.PI / 2; place(scene, 'caves', pond, -18, -14, 0.5); col('caves', -18, -14, 6.5)
-  out.glows.push({ x: ZONES.caves.cx - 18, y: 2, z: ZONES.caves.cz - 14, color: '#3ab8ff' })
+  out.glows.push({ x: ZONES.caves.cx - 18, y: 2, z: ZONES.caves.cz - 14, color: '#3ab8ff' }); out.water.push({ x: ZONES.caves.cx - 18, z: ZONES.caves.cz - 14, r: 7.5 })
   // ── the secret rainbow grove ──
   const rb = ['#ff5a7a', '#ffb84a', '#ffe84a', '#6ae86a', '#4ab8ff', '#b87aff'].map(h => new THREE.Color(h))
   ground(scene, 'grove', 110, 80, (c, x, z, h) => { c.set('#c8ffd8').lerp(rb[Math.floor((Math.atan2(z, x) / 6.28 + 0.5) * 6) % 6], 0.35); if (h < 0.3) c.set('#fff0fa') })
@@ -114,6 +119,15 @@ export function buildZones(scene, colliders) {
     g.traverse(o => { if (o.isMesh) o.castShadow = true }); place(scene, 'grove', g, x, z); col('grove', x, z, 0.4)
     out.spots.grove.fruit.push([x, z])
   }
+  // ── Grump Crater: a stormy bowl of dark rock with glowing cracks and water geysers ──
+  const rockD = new THREE.Color('#4a4258'), rockL = new THREE.Color('#6a5a7a'), crack = new THREE.Color('#b87aff')
+  ground(scene, 'crater', 130, 110, (c, x, z, h) => { c.copy(rockD).lerp(rockL, Math.sin(x * 0.4) * Math.cos(z * 0.35) * 0.5 + 0.5); if (Math.abs(Math.sin(x * 0.23 + Math.cos(z * 0.19) * 2)) < 0.04 && h < 3) c.copy(crack) })
+  for (let k = 0; k < 4; k++) { const a = k / 4 * 6.28 + 0.78, x = Math.cos(a) * 28, z = Math.sin(a) * 28; const pool = new THREE.Mesh(new THREE.CircleGeometry(2.2, 20), new THREE.MeshStandardMaterial({ color: '#5ad8ff', emissive: '#1a8aff', emissiveIntensity: 0.6, roughness: 0.05 })); pool.rotation.x = -Math.PI / 2; place(scene, 'crater', pool, x, z, 0.06); const rim = new THREE.Mesh(new THREE.TorusGeometry(2.3, 0.35, 8, 20), toon('#8a8aa8', { flatShading: true })); rim.rotation.x = Math.PI / 2; place(scene, 'crater', rim, x, z, 0.1); const spray = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.9, 5, 12, 1, true), new THREE.MeshBasicMaterial({ color: '#bfefff', transparent: true, opacity: 0.35, depthWrite: false, side: THREE.DoubleSide })); place(scene, 'crater', spray, x, z, 2.6); out.water.push({ x: ZONES.crater.cx + x, z: ZONES.crater.cz + z, r: 3 }); out.geysers = (out.geysers || []).concat(spray) }
+  for (let k = 0; k < 24; k++) { const a = R() * 6.28, r = 34 + R() * 5, x = Math.cos(a) * r, z = Math.sin(a) * r; const rk = new THREE.Mesh(new THREE.DodecahedronGeometry(1 + R() * 1.5, 0), toon('#5a5068', { flatShading: true })); place(scene, 'crater', rk, x, z, 0.4) }
+  const storm = new THREE.Group(), stormM = new THREE.MeshStandardMaterial({ color: '#4a4a5a', roughness: 1, transparent: true, opacity: 0.92 })
+  for (let k = 0; k < 40; k++) { const a = R() * 6.28, r = R() * 46, c = new THREE.Mesh(new THREE.SphereGeometry(5 + R() * 6, 10, 8), stormM); c.scale.y = 0.5; c.position.set(ZONES.crater.cx + Math.cos(a) * r, 30 + R() * 6, ZONES.crater.cz + Math.sin(a) * r); storm.add(c) }
+  scene.add(storm); out.storm = storm
+  const carc = new THREE.Group(); rb.forEach((c, i) => { const t = new THREE.Mesh(new THREE.TorusGeometry(30 - i * 1.1, 0.6, 8, 48, Math.PI), new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.5 })); carc.add(t) }); carc.position.set(ZONES.crater.cx, 0, ZONES.crater.cz - 30); carc.visible = false; scene.add(carc); out.craterRainbow = carc
   const arc = new THREE.Group(); rb.forEach((c, i) => { const t = new THREE.Mesh(new THREE.TorusGeometry(16 - i * 0.6, 0.3, 8, 48, Math.PI), new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.55 })); arc.add(t) }); arc.position.set(ZONES.grove.cx, 0, ZONES.grove.cz - 18); scene.add(arc)
   return out
 }
