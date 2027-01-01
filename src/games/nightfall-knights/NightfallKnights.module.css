@@ -83,3 +83,18 @@
 .plus { font-family: 'Press Start 2P', monospace; text-align: center; }
 .mysteryText b { color: #8a7a9a; }
 @media (max-width: 800px) { .heroGrid, .shopGrid { grid-template-columns: repeat(2, 1fr); } .mapGrid, .stats { grid-template-columns: 1fr; } }
+.secretCard { cursor: default; background: #241a2e; }
+.secretCard small { color: #c8a8ff; }
+.secretWin { display: flex; align-items: center; gap: 14px; justify-content: center; background: linear-gradient(90deg, #8a3ac8, #e8a83a); border: 3px solid #140c1c; padding: 8px 14px; margin: 8px 0; animation: pop 0.4s; }
+.secretWin img { width: 64px; image-rendering: pixelated; }
+.secretWin span { display: flex; flex-direction: column; font-family: 'Press Start 2P', monospace; font-size: 0.7rem; line-height: 1.8; text-align: left; }
+.secretWin b { font-family: 'Pixelify Sans', monospace; font-size: 1.3rem; color: #fff8c0; }
+.secretRow { display: flex; align-items: center; gap: 14px; background: #3a2e4a; border: 3px solid #140c1c; padding: 6px 12px; text-align: left; }
+.secretRow img { width: 56px; image-rendering: pixelated; }
+.secretRow span { display: flex; flex-direction: column; }
+.secretRow b { color: #ffd84a; font-size: 1.1rem; }
+.heroGrid { grid-template-columns: repeat(8, 1fr); gap: 6px; }
+.heroCard { padding: 6px 3px; }
+.heroCard > img { width: 52px; }
+.heroCard small { font-size: 0.72rem !important; }
+@media (max-width: 900px) { .heroGrid { grid-template-columns: repeat(3, 1fr); } }

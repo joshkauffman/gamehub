@@ -11,7 +11,7 @@ import { createRun, VW, VH, levelText } from './engine.js'
 import { iconURL, heroURL } from './sprites.js'
 
 const KEY = () => pkey('nightfall-knights')
-const fresh = () => ({ gold: 0, shop: {}, heroes: { rowan: true, willa: true }, beaten: {}, best: {}, evos: {}, kills: 0, runs: 0 })
+const fresh = () => ({ gold: 0, shop: {}, heroes: { rowan: true, willa: true }, beaten: {}, best: {}, evos: {}, kills: 0, runs: 0, chickens: 0 })
 const load = () => { try { return { ...fresh(), ...(JSON.parse(localStorage.getItem(KEY())) || {}) } } catch { return fresh() } }
 const heroOpen = (S, id) => UNLOCK_ALL || S.heroes[id]
 const mapOpen = (S, id) => UNLOCK_ALL || !MAPS[id].needs || S.beaten[MAPS[id].needs]
@@ -49,7 +49,8 @@ export default function NightfallKnights() {
       {screen === 'heroes' && (
         <div className={styles.panel}>
           <h2>{players > 1 ? `Player ${picked.length + 1}: pick your hero` : 'Pick your hero'}</h2>
-          <div className={styles.heroGrid}>{HERO_ORDER.map(id => { const H = HEROES[id], open = heroOpen(S, id), W = WEAPONS[H.weapon]; return (
+          <div className={styles.heroGrid}>{HERO_ORDER.map(id => { const H = HEROES[id], open = heroOpen(S, id), W = WEAPONS[H.weapon]; if (H.secret && !open) return (
+            <div key={id} className={`${styles.heroCard} ${styles.secretCard}`}><img src={heroURL(id)} alt="" className={styles.locked} /><b>???</b><span>Secret character</span><small>{H.secret.hint}</small></div>); return (
             <button key={id} className={`${styles.heroCard} ${picked.includes(id) ? styles.taken : ''}`} onClick={() => {
               if (!open) { if (S.gold >= H.cost) { save(n => { n.gold -= H.cost; n.heroes[id] = true }); sfx('win') } else sfx('boom'); return }
               const next = [...picked, id]; sfx('click'); setPicked(next); if (next.length >= players) setScreen('map')
@@ -75,7 +76,15 @@ export default function NightfallKnights() {
         </div>
       )}
       {screen === 'play' && <Play key={picked.join() + map + S.runs} S={S} heroes={picked} map={map} onEnd={(r) => {
-        save(n => { n.gold += r.gold; n.kills += r.kills; n.runs++; n.best[r.map] = Math.max(n.best[r.map] || 0, r.time); if (r.win) n.beaten[r.map] = true; for (const e of r.evos) n.evos[e] = true })
+        // secret characters!
+        const secrets = [], chick = (S.chickens || 0) + (r.chickens || 0), kills = S.kills + r.kills, beaten = { ...S.beaten, ...(r.win ? { [r.map]: true } : {}) }
+        const check = (id, ok) => { if (ok && !S.heroes[id]) secrets.push(id) }
+        check('cluck', chick >= 50); check('skelly', kills >= 3000); check('frog', r.crown); check('warlockhero', MAP_ORDER.every(m => beaten[m]))
+        save(n => {
+          n.gold += r.gold; n.kills += r.kills; n.runs++; n.chickens = (n.chickens || 0) + (r.chickens || 0); n.best[r.map] = Math.max(n.best[r.map] || 0, r.time); if (r.win) n.beaten[r.map] = true; for (const e of r.evos) n.evos[e] = true
+          for (const id of secrets) n.heroes[id] = true
+        })
+        r.secrets = secrets; if (secrets.length) { sfx('secret'); earn('nightfall:secret:' + secrets[0], 5) }
         if (r.win) earn(`nightfall:${r.map}`, 10); if (r.time > 300) earn(`nightfall:5min:${r.map}`, 3)
         setResult(r); setScreen('results')
       }} />}
@@ -85,6 +94,7 @@ export default function NightfallKnights() {
           <div className={styles.stats}>
             <span>Time <b>{fmt(result.time)}</b></span><span>Level <b>{result.level}</b></span><span>Monsters beaten <b>{result.kills}</b></span><span>Gold found <b>{result.gold}</b></span>
           </div>
+          {result.secrets?.map(id => <div key={id} className={styles.secretWin}><img src={heroURL(id)} alt="" /><span>SECRET CHARACTER UNLOCKED!<b>{HEROES[id].name} {HEROES[id].title}</b></span></div>)}
           {result.evos.length > 0 && <p>You evolved: <b>{result.evos.map(id => Object.values(EVOS).find(e => e.id === id)?.name).join(', ')}</b>!</p>}
           {result.win && MAP_ORDER[MAP_ORDER.indexOf(result.map) + 1] && <p className={styles.unlock}>New place unlocked: <b>{MAPS[MAP_ORDER[MAP_ORDER.indexOf(result.map) + 1]].name}</b>!</p>}
           <p className={styles.small}>Spend your gold in the shop to get stronger for next time.</p>
@@ -183,9 +193,14 @@ function Shop({ S, save, onBack }) {
   )
 }
 function Book({ S, onBack }) {
+  const [tab, setTab] = useState('evos')
   return (
     <div className={`${styles.panel} ${styles.wide}`}>
       <h2>Collection</h2>
+      <div className={styles.row}><button className={tab === 'evos' ? styles.big : styles.alt} onClick={() => setTab('evos')}>Evolutions</button><button className={tab === 'secrets' ? styles.big : styles.alt} onClick={() => setTab('secrets')}>Secrets</button></div>
+      {tab === 'secrets' && <div className={styles.book}>{HERO_ORDER.filter(id => HEROES[id].secret).map(id => { const H = HEROES[id], got = S.heroes[id] || UNLOCK_ALL; return (
+        <div key={id} className={styles.secretRow}><img src={heroURL(id)} alt="" className={got ? '' : styles.locked} /><span><b>{got ? `${H.name} ${H.title}` : '???'}</b><small>{got ? H.bonusText : H.secret.hint}</small>{!got && H.secret.kind === 'chickens' && <small>Chickens eaten: {S.chickens || 0} / 50</small>}{!got && H.secret.kind === 'kills' && <small>Monsters beaten: {S.kills} / 3000</small>}{!got && H.secret.kind === 'allmaps' && <small>Places survived: {MAP_ORDER.filter(m => S.beaten[m]).length} / 6</small>}</span></div>) })}</div>}
+      {tab === 'evos' && <>
       <p className={styles.small}>Get a weapon to level 8, own its matching item, then open a treasure chest from a boss to evolve it!</p>
       <div className={styles.book}>{WEAPON_ORDER.map(id => { const E = EVOS[id], got = S.evos[E.id] || UNLOCK_ALL; return (
         <div key={id} className={styles.bookRow}>
@@ -193,6 +208,7 @@ function Book({ S, onBack }) {
           <span className={styles.plus}>+</span><img src={iconURL(E.item)} alt="" /><span className={styles.plus}>=</span>
           <span className={got ? '' : styles.mysteryText}><b>{got ? E.name : '???'}</b><small>{got ? E.desc : `Needs: ${PASSIVES[E.item].name}`}</small></span>
         </div>) })}</div>
+      </>}
       <p className={styles.small}>Monsters beaten in all: <b>{S.kills}</b> · Nights played: <b>{S.runs}</b></p>
       <button className={styles.alt} onClick={onBack}>Back</button>
     </div>
