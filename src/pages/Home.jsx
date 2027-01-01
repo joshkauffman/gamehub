@@ -273,6 +273,13 @@ export const CATEGORIES = [
         path: '/lil-monster-battles',
       },
       {
+        id: 'squish-ranch',
+        title: 'Squish Ranch',
+        description: 'Run your very own slime ranch in 3D! Walk around with a slime vacuum, suck up bouncy slimes in the wild pasture and shoot them into pens back home. Feed them the food they love, carrots, pinkberries or eggs, and they pop out shiny gems to sell at the market. Build pens, gardens and an egg coop, and stay up at night to find the glowing Glow Slimes.',
+        emoji: '',
+        path: '/squish-ranch',
+      },
+      {
         id: 'birdie-bros',
         title: 'Birdie Bros',
         description: 'The sneaky goblins stole the Birdie Bros shiny eggs! Pull back the slingshot and fling the birds to knock down the goblins towers of wood, ice, stone and crystal. Every Birdie Bro has a power: zoom, split into three, explode, grow huge, freeze, drill or boomerang. Six shiny worlds with a boss at the end of each, three stars to earn on every level, and new Birdie Bros to unlock.',
