@@ -66,9 +66,9 @@ function Roster({ S, save, onBack }) {
   return (
     <div className={styles.panel}>
       <h2>The Bird House</h2>
-      <p className={styles.keyBar}><KeyIcon size={26} /> {left} {left === 1 ? 'key' : 'keys'} to spend. Find keys on the level map!</p>
-      <div className={styles.roster}>{BIRD_ORDER.map(k => { const got = UNLOCK_ALL || have.includes(k), B = BIRDS[k], w = WORLDS.findIndex(Wd => Wd.newBird === k); return (
-        <div key={k} className={styles.bird}><BirdPic kind={k} locked={!got} /><b>{got ? B.name : '???'}</b>{!got && B.keys && <button className={styles.buy} disabled={left < B.keys} onClick={() => { sfx('secret'); save(n => { n.bought = [...(n.bought || []), k] }) }}><KeyIcon size={18} /> Unlock for {B.keys}</button>}<small>{got ? `${B.kind}. ${B.desc}` : B.keys ? `Open the cage with ${B.keys} keys!` : k === 'boomer' ? 'Beat the last boss to meet this Bro!' : `Unlocks in world ${w + 1}: ${WORLDS[w].name}`}</small></div>) })}</div>
+      <p className={styles.keyBar}><KeyIcon size={26} /> {left} {left === 1 ? 'key' : 'keys'} to spend. Find keys on the level map, and get one for every level you finish with three stars!</p>
+      {[['', BIRD_ORDER.filter(k => !BIRDS[k].special)], ['Special Friends: eagles and goblins on your side!', BIRD_ORDER.filter(k => BIRDS[k].special)]].map(([head, list]) => <div key={head}>{head && <h3 className={styles.specialHead}>{head}</h3>}<div className={styles.roster}>{list.map(k => { const got = UNLOCK_ALL || have.includes(k), B = BIRDS[k], w = WORLDS.findIndex(Wd => Wd.newBird === k); return (
+        <div key={k} className={B.special ? `${styles.bird} ${styles.specialBird}` : styles.bird}><BirdPic kind={k} locked={!got} /><b>{got ? B.name : '???'}</b>{!got && B.keys && <button className={styles.buy} disabled={left < B.keys} onClick={() => { sfx('secret'); save(n => { n.bought = [...(n.bought || []), k] }) }}><KeyIcon size={18} /> Unlock for {B.keys}</button>}<small>{got ? `${B.kind}. ${B.desc}` : B.keys ? `Open the cage with ${B.keys} keys!` : k === 'boomer' ? 'Beat the last boss to meet this Bro!' : `Unlocks in world ${w + 1}: ${WORLDS[w].name}`}</small></div>) })}</div></div>)}
       <button className={styles.alt} onClick={onBack}>Back</button>
     </div>
   )
@@ -85,7 +85,7 @@ function Play({ S, level, save, onNext, onRetry, onMenu }) {
     const star = WORLDS[level.w].newBird, list = []
     if (have.includes(star)) list.push(star)
     let k = level.l * 3 + level.w
-    while (list.length < L.current.birds) { const b = have[k % have.length]; if (!list.includes(b) || list.length >= have.length) list.push(b); k += 5 }
+    for (let tries = 0; list.length < L.current.birds && tries < 200; tries++) { const b = have[k % have.length]; if (!list.includes(b) || tries > have.length * 2) list.push(b); k += 7 } // (7 steps through every bird, and the try limit means it can never get stuck)
     L.current.queue = list
   }
   useEffect(() => {
@@ -96,7 +96,7 @@ function Play({ S, level, save, onNext, onRetry, onMenu }) {
     const down = (e) => {
       const g2 = G.current, m = toGame(e)
       if (g2.state === 'aim' && g2.current && Math.hypot(m.x - SLING.x, m.y - SLING.y) < 3) { dragging.current = true; aim.current = aimFrom(g2, m.x, m.y); e.preventDefault() }
-      else if (g2.state === 'fly') { if (usePower(g2)) sfx('boom') }
+      else if (g2.state === 'fly') { if (usePower(g2, g2.active, m)) sfx('boom') }
     }
     const move = (e) => { if (!dragging.current) return; const m = toGame(e); aim.current = aimFrom(G.current, m.x, m.y); e.preventDefault() }
     const up = () => { if (!dragging.current) return; dragging.current = false; if (launch(G.current, aim.current)) sfx('click'); aim.current = null }

@@ -45,7 +45,7 @@ export function createGame(level, queue) {
   })
   world.on('begin-contact', (contact) => {
     const fa = contact.getFixtureA(), fb = contact.getFixtureB(), a = fa.getBody().getUserData(), b = fb.getBody().getUserData()
-    for (const [bird, other] of [[a, b], [b, a]]) { if (bird?.type === 'bird' && bird.drilling > 0 && other?.type === 'block') damage(G, other, 40); if (bird?.kind === 'dart' && !bird.hit && (other?.type === 'block' || other?.type === 'gob')) { bird.hit = true; damage(G, other, other.type === 'gob' ? 4 : 7) } if (bird?.slam && (other?.type === 'block' || other?.type === 'gob')) damage(G, other, 14) }
+    for (const [bird, other] of [[a, b], [b, a]]) { if (bird?.type === 'bird') { if (bird.kind === 'bomb') bird.boomNow = true; if (bird.rocket > 0 && other?.type !== 'bird') bird.boomNow = true; if (bird.quaking && other?.type !== 'bird') { bird.quaking = false; bird.quakeNow = true } } if (bird?.type === 'bird' && bird.drilling > 0 && other?.type === 'block') damage(G, other, 40); if (bird?.kind === 'dart' && !bird.hit && (other?.type === 'block' || other?.type === 'gob')) { bird.hit = true; damage(G, other, other.type === 'gob' ? 4 : 7) } if (bird?.slam && (other?.type === 'block' || other?.type === 'gob')) damage(G, other, 14) }
   })
   return G
 }
@@ -84,6 +84,11 @@ export function step(G, dt, say) {
     const p = b.body.getPosition(), v = b.body.getLinearVelocity()
     b.t += dt
     if (b.drilling > 0) { b.drilling -= dt; if (b.drilling <= 0) b.fix.setSensor(false) }
+    if (b.rocket > 0) { b.rocket -= dt; const sp = Math.hypot(v.x, v.y) || 1, m = b.body.getMass() * 45; b.body.applyForceToCenter(Vec2(v.x / sp * m, v.y / sp * m + b.body.getMass() * 10), true); for (let k = 0; k < 2; k++) G.parts.push({ x: p.x - v.x / sp * b.r, y: p.y - v.y / sp * b.r, vx: -v.x * 0.2 + (R() - 0.5) * 3, vy: -v.y * 0.2 + (R() - 0.5) * 3, t: 0.4, kind: 'spark', color: R() < 0.5 ? '#ffd84a' : '#ff6a2a' }); if (b.rocket <= 0) b.boomNow = true }
+    if (b.boomNow) { G.world.destroyBody(b.body); b.body = null; if (b.kind === 'bomb') explode(G, p.x, p.y, 2.8, 24); else explode(G, p.x, p.y, 4.2, 38); continue }
+    if (b.quakeNow) { b.quakeNow = false; G.shake = Math.max(G.shake, 0.8); G.slowmo = Math.max(G.slowmo, 0.25); for (const u of [...G.blocks, ...G.gobs]) { if (!u.body) continue; const q = u.body.getPosition(), dx = q.x - p.x, d = Math.hypot(dx, q.y - p.y); if (d > 11) continue; const k = 1 - d / 11, m = Math.sqrt(u.body.getMass()); u.body.setAwake(true); u.body.applyLinearImpulse(Vec2(Math.sign(dx || 1) * 5 * k * m, 9 * k * m), q, true); damage(G, u, 7 * k) } G.parts.push({ x: p.x, y: 0.3, t: 0.7, kind: 'ring', r: 1, color: '#c89a5a' }); for (let k = 0; k < 14; k++) G.parts.push({ x: p.x + (R() - 0.5) * 8, y: 0.4, vx: (R() - 0.5) * 6, vy: R() * 3, t: 1, kind: 'smoke', r: 0.6 + R() * 0.6, color: '#e8d0a0' }) }
+    if (b.tornado > 0) { b.tornado -= dt; if (b.tornado <= 0) b.body.setGravityScale(1); for (const u of [...G.blocks, ...G.gobs]) { if (!u.body) continue; const q = u.body.getPosition(), dx = q.x - p.x, d = Math.abs(dx); if (d > 5.5 || q.y > p.y + 4) continue; const k = 1 - d / 5.5, m = u.body.getMass(); u.body.setAwake(true); u.body.applyForceToCenter(Vec2(-Math.sign(dx) * m * 14 * k, m * 24 * k), true); u.body.applyTorque(m * 3 * k, true); if (R() < 0.05) damage(G, u, 1.5) } if (R() < 0.7) G.parts.push({ x: p.x + (R() - 0.5) * 3, y: Math.max(0.3, p.y - R() * 5), vx: (R() - 0.5) * 8, vy: 4 + R() * 4, t: 0.6, kind: 'smoke', r: 0.4 + R() * 0.5, color: '#e0e8f0' }) }
+    if (b.dive > 0) { b.dive -= dt; if (b.dive <= 0) b.body.setGravityScale(1); G.parts.push({ x: p.x, y: p.y, t: 0.3, kind: 'spark', color: '#ffd84a' }) }
     if (b.bouncy > 0) { b.bouncy -= dt; if (b.bouncy <= 0) b.fix.setRestitution(0.35) }
     if (b.magnet > 0) { b.magnet -= dt; for (const u of [...G.blocks, ...G.gobs]) { if (!u.body) continue; const q = u.body.getPosition(), dx = p.x - q.x, dy = p.y - q.y, d = Math.hypot(dx, dy); if (d < 7 && d > 0.3) { u.body.setAwake(true); const m = u.body.getMass() * 38 * (1 - d / 7); u.body.applyForceToCenter(Vec2(dx / d * m, dy / d * m), true) } } if (R() < 0.5) G.parts.push({ x: p.x, y: p.y, t: 0.3, kind: 'ring', r: 2.5 + R() * 3, color: '#5ad8ff' }) }
     if (b.t < 2.5 && Math.hypot(v.x, v.y) > 4 && R() < 0.5) G.parts.push({ x: p.x, y: p.y, vx: 0, vy: 0, t: 0.5, kind: 'trail', r: b.r * 0.4 })
@@ -128,7 +133,7 @@ export function launch(G, aim) {
   return true
 }
 // ── the birds' powers ──
-export function usePower(G, b = G.active) {
+export function usePower(G, b = G.active, target = null) {
   if (!b || !b.body || b.used) return false
   const B = BIRDS[b.kind], p = b.body.getPosition(), v = b.body.getLinearVelocity()
   if (B.power === 'none') return false
@@ -163,6 +168,21 @@ export function usePower(G, b = G.active) {
     burst(G, nx, ny, 16, ['#c87aff', '#ffffff', '#5a2a8a']); G.parts.push({ x: nx, y: ny, t: 0.5, kind: 'ring', r: 0.6, color: '#c87aff' })
   }
   if (B.power === 'magnet') { b.magnet = 1.1; b.body.setLinearVelocity(Vec2(v.x * 0.5, v.y * 0.5)); G.parts.push({ x: p.x, y: p.y, t: 0.5, kind: 'ring', r: 1, color: '#5ad8ff' }) }
+  if (B.power === 'divebomb') { // dive at where you clicked (or down ahead if you pressed Space)
+    const tx = target ? target.x : p.x + 5, ty = target ? Math.max(0, target.y) : 0, dx = tx - p.x, dy = ty - p.y, d = Math.hypot(dx, dy) || 1
+    b.body.destroyFixture(b.fix); b.fix = b.body.createFixture(Circle(b.r), { density: B.density * 3, friction: 0.6, restitution: 0.1 }); b.body.setLinearVelocity(Vec2(dx / d * 42, dy / d * 42)); b.body.setGravityScale(0.3); b.slam = true; b.dive = 1
+    G.parts.push({ x: p.x, y: p.y, t: 0.5, kind: 'ring', r: 0.8, color: '#ffd84a' }); burst(G, p.x, p.y, 12, ['#ffd84a', '#ffffff'])
+  }
+  if (B.power === 'lightning') { // three bolts from the sky on the nearest goblins (or blocks)
+    const near = (list) => list.filter(u => u.body).map(u => ({ u, d: Math.hypot(u.body.getPosition().x - p.x, u.body.getPosition().y - p.y) })).sort((a, c) => a.d - c.d).map(o => o.u)
+    const hits = [...near(G.gobs), ...near(G.blocks)].slice(0, 3)
+    for (const u of hits) { const q = u.body.getPosition(); u.body.setAwake(true); u.body.applyLinearImpulse(Vec2((R() - 0.5) * 4 * u.body.getMass(), -3 * u.body.getMass()), q, true); damage(G, u, u.type === 'gob' ? (u.kind === 'boss' ? 25 : 9) : 16); G.parts.push({ x: q.x, y: q.y, t: 0.45, kind: 'bolt', seed: R() }, { x: q.x, y: q.y, t: 0.3, kind: 'flash', r: 2.5 }); burst(G, q.x, q.y, 14, ['#ffffff', '#ffe84a', '#8ad8ff']) }
+    G.shake = Math.max(G.shake, 0.35); G.slowmo = Math.max(G.slowmo, 0.2)
+  }
+  if (B.power === 'tornado') { b.tornado = 1.6; b.body.setLinearVelocity(Vec2(v.x * 0.35, Math.max(2, v.y * 0.3))); b.body.setGravityScale(0.15) }
+  if (B.power === 'bombs') { for (let k = -1; k <= 1; k++) { const body = G.world.createDynamicBody({ position: Vec2(p.x + k * 0.6, p.y - 0.9), bullet: true }); const fix = body.createFixture(Circle(0.24), { density: 6, friction: 0.6, restitution: 0.2 }); body.setLinearVelocity(Vec2(v.x * 0.6 + k * 2, -6)); const nb = { type: 'bird', kind: 'bomb', r: 0.24, body, fix, t: 0, used: true }; body.setUserData(nb); G.birds.push(nb) } b.body.setLinearVelocity(Vec2(v.x, Math.abs(v.y) * 0.5 + 5)) }
+  if (B.power === 'rocket') { b.rocket = 1.3; b.t = Math.min(b.t, 1); b.body.setLinearVelocity(Vec2(Math.max(12, Math.abs(v.x)) * 1.3, Math.max(1, v.y * 0.3))) } // lights up and flies straight ahead
+  if (B.power === 'quake') { b.quaking = true; b.body.destroyFixture(b.fix); b.fix = b.body.createFixture(Circle(b.r), { density: B.density * 3, friction: 0.8, restitution: 0 }); b.body.setLinearVelocity(Vec2(v.x * 0.2, -30)) }
   if (B.power === 'boomerang') { b.body.setLinearVelocity(Vec2(-v.x * 1.1, Math.abs(v.y) + 7)); G.parts.push({ x: p.x, y: p.y, t: 0.4, kind: 'ring', r: 0.4, color: '#ffe24a' }) }
   return true
 }
@@ -648,7 +668,46 @@ const BIRD_DRAW = {
     beak(g, r * 0.66, r * 0.0, r * 0.42, r * 0.22, '#2a2a3a')
     const cs = Math.abs(Math.cos(t * 3)); g.save(); g.translate(r * 1.05, r * 0.15); g.scale(Math.max(0.2, cs), 1); glossCircle(g, 0, 0, r * 0.2, '#fff4a0', '#e8a81a', '#8a5a0a'); g.restore()
   },
+  bomb(g, r, B, t) { glossCircle(g, 0, 0, r, '#5a5a6a', '#1a1a2a'); g.strokeStyle = '#8a6a3a'; g.lineWidth = r * 0.3; g.beginPath(); g.moveTo(0, -r); g.quadraticCurveTo(r * 0.4, -r * 1.5, r * 0.2, -r * 1.8); g.stroke(); glossCircle(g, r * 0.2, -r * 1.85, r * 0.35 * (1 + Math.sin(t * 30) * 0.3), '#fffbe0', '#ff8a2a', 'rgba(0,0,0,0)') },
+  skyking(g, r, B, t, flap, b) { eagle(g, r, B, t, flap, b, { head: '#ffffff', crest: false, mark: null }) },
+  storm(g, r, B, t, flap, b) { eagle(g, r, B, t, flap, b, { head: '#3a4a9a', crest: true, mark: '#ffe84a', eyeC: '#8ad8ff' }) },
+  goldie(g, r, B, t, flap, b) { eagle(g, r, B, t, flap, b, { head: '#f4c04a', crest: true, mark: null, eyeC: '#ff8a2a' }) },
+  gobby(g, r, B, t) { friendGob(g, r, B, t, 'bomb') },
+  rocketgob(g, r, B, t, flap, b) { if (b) { const fl = 1 + Math.sin(t * 40) * 0.25; g.save(); g.translate(-r * 1.35, r * 0.55); g.beginPath(); g.moveTo(0, -r * 0.2); g.lineTo(-r * 0.8 * fl, 0); g.lineTo(0, r * 0.2); g.closePath(); g.fillStyle = b.rocket > 0 ? '#ffb83a' : 'rgba(0,0,0,0)'; g.fill(); g.restore() } g.save(); g.translate(0, r * 0.55); rr(g, -r * 1.35, -r * 0.24, r * 2.3, r * 0.48, r * 0.24); g.fillStyle = vgrad(g, -r * 0.24, r * 0.24, '#f4f4f8', '#a8a8b8'); g.fill(); outline(g, r * 0.6); g.beginPath(); g.moveTo(r * 0.95, -r * 0.24); g.lineTo(r * 1.45, 0); g.lineTo(r * 0.95, r * 0.24); g.closePath(); g.fillStyle = '#e83a3a'; g.fill(); outline(g, r * 0.5); for (const s of [-1, 1]) { g.beginPath(); g.moveTo(-r * 1.2, s * r * 0.2); g.lineTo(-r * 1.45, s * r * 0.55); g.lineTo(-r * 0.9, s * r * 0.2); g.closePath(); g.fillStyle = '#e83a3a'; g.fill(); outline(g, r * 0.4) } g.restore(); friendGob(g, r * 0.8, B, t, 'goggles') },
+  grog(g, r, B, t) { friendGob(g, r, B, t, 'club') },
   dart(g, r) { g.save(); g.beginPath(); g.moveTo(r * 2, 0); g.quadraticCurveTo(0, -r * 1.1, -r * 2.2, 0); g.quadraticCurveTo(0, r * 1.1, r * 2, 0); g.fillStyle = '#3ac87a'; g.fill(); outline(g, r * 2); g.beginPath(); g.ellipse(-r * 0.2, 0, r * 0.7, r * 0.5, 0, 0, TAU); g.fillStyle = '#ffd84a'; g.fill(); g.beginPath(); g.arc(-r * 0.15, 0, r * 0.3, 0, TAU); g.fillStyle = '#2a8aff'; g.fill(); g.restore() },
+}
+// eagles: big and proud, with wide wings, a hooked beak and fierce eyes
+function eagle(g, r, B, t, flap, b, o) {
+  const wf = b ? Math.sin(t * 10) * 0.6 : Math.sin(t * 2) * 0.1
+  for (const s of [0, 1]) { g.save(); g.translate(-r * 0.2, -r * 0.1); g.rotate(-0.9 - wf - s * 0.35); g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(r * 0.6, -r * 0.45, r * 1.6, -r * 0.2); for (let k = 0; k < 4; k++) g.lineTo(r * (1.5 - k * 0.32), r * (0.05 + (k % 2) * 0.18)); g.quadraticCurveTo(r * 0.4, r * 0.3, 0, r * 0.2); g.closePath(); g.fillStyle = s ? darken(B.body, 0.25) : B.body; g.fill(); outline(g, r * 0.6); if (o.mark && !s) { g.fillStyle = o.mark; g.beginPath(); g.moveTo(r * 0.5, -r * 0.1); g.lineTo(r * 0.8, -r * 0.2); g.lineTo(r * 0.7, 0); g.lineTo(r * 1.0, -r * 0.05); g.lineTo(r * 0.6, r * 0.12); g.lineTo(r * 0.7, r * 0.02); g.closePath(); g.fill() } g.restore() }
+  feathers(g, -r * 0.8, r * 0.25, r, '#ffffff', 3, 0.6, 0.3)
+  g.beginPath(); g.ellipse(0, r * 0.08, r * 0.95, r * 0.9, 0, 0, TAU); g.fillStyle = bodyFill(g, 0, 0, r, B.body); g.fill(); outline(g, r)
+  g.save(); g.beginPath(); g.ellipse(0, r * 0.08, r * 0.95, r * 0.9, 0, 0, TAU); g.clip(); g.beginPath(); g.ellipse(r * 0.3, -r * 0.5, r * 0.85, r * 0.62, 0, 0, TAU); g.fillStyle = bodyFill(g, r * 0.3, -r * 0.5, r * 0.8, o.head); g.fill(); g.restore()
+  if (o.crest) for (let k = 0; k < 3; k++) { g.save(); g.translate(-r * 0.35 + k * r * 0.12, -r * 0.78); g.rotate(-1.1 + k * 0.2); g.beginPath(); g.moveTo(0, -r * 0.08); g.lineTo(r * 0.55, 0); g.lineTo(0, r * 0.08); g.fillStyle = o.head; g.fill(); outline(g, r * 0.4); g.restore() }
+  shine(g, -r * 0.3, -r * 0.55, r * 0.3, r * 0.14)
+  eye(g, r * 0.3, -r * 0.38, r * 0.17, r * 0.17, { iris: o.eyeC || '#ffc81a', pupil: 0.3 }); eye(g, r * 0.62, -r * 0.38, r * 0.15, r * 0.15, { iris: o.eyeC || '#ffc81a', pupil: 0.3 })
+  brow(g, r * 0.08, -r * 0.62, r * 0.45, -r * 0.5, r * 0.14); brow(g, r * 0.5, -r * 0.5, r * 0.82, -r * 0.6, r * 0.14)
+  g.beginPath(); g.moveTo(r * 0.72, -r * 0.3); g.quadraticCurveTo(r * 1.35, -r * 0.32, r * 1.3, r * 0.1); g.quadraticCurveTo(r * 1.18, r * 0.0, r * 1.05, r * 0.05); g.quadraticCurveTo(r * 0.9, r * 0.1, r * 0.72, r * 0.05); g.closePath(); g.fillStyle = vgrad(g, -r * 0.3, r * 0.1, lighten(B.beak, 0.35), B.beak); g.fill(); outline(g, r * 0.6)
+  if (b?.dive > 0) { g.strokeStyle = 'rgba(255,220,80,0.7)'; g.lineWidth = r * 0.12; g.beginPath(); g.arc(0, 0, r * 1.3, 0, TAU); g.stroke() }
+  if (o.mark && Math.sin(t * 7) > 0.6) { g.strokeStyle = '#ffe84a'; g.lineWidth = r * 0.08; g.beginPath(); g.moveTo(-r * 0.2, -r * 1.2); g.lineTo(-r * 0.05, -r * 1.0); g.lineTo(-r * 0.2, -r * 0.95); g.lineTo(0, -r * 0.75); g.stroke() }
+}
+// goblins on your side: green like the sneaky ones, but with a BLUE bandana and a big friendly smile
+function friendGob(g, r, B, t, extra) {
+  const base = B.body
+  for (const s of [-1, 1]) { g.beginPath(); g.moveTo(s * r * 0.7, -r * 0.35); g.quadraticCurveTo(s * r * 1.35, -r * 0.6, s * r * 1.55, -r * 0.8); g.quadraticCurveTo(s * r * 1.2, -r * 0.1, s * r * 0.8, r * 0.15); g.closePath(); g.fillStyle = vgrad(g, -r, r, lighten(base, 0.3), darken(base, 0.2)); g.fill(); outline(g, r * 0.7) }
+  if (extra === 'club') { g.save(); g.translate(-r * 0.9, r * 0.1); g.rotate(-0.7 + Math.sin(t * 3) * 0.1); rr(g, -r * 0.12, -r * 1.3, r * 0.24, r * 1.3, r * 0.1); g.fillStyle = '#8a5a2a'; g.fill(); outline(g, r * 0.5); g.beginPath(); g.ellipse(0, -r * 1.35, r * 0.3, r * 0.4, 0, 0, TAU); g.fillStyle = '#a8703a'; g.fill(); outline(g, r * 0.5); g.restore() }
+  g.beginPath(); g.arc(0, 0, r, 0, TAU); g.fillStyle = bodyFill(g, 0, 0, r, base); g.fill(); outline(g, r)
+  shine(g, -r * 0.32, -r * 0.45, r * 0.3, r * 0.15)
+  // the blue bandana that shows he's on YOUR team
+  g.save(); g.beginPath(); g.arc(0, 0, r, 0, TAU); g.clip(); g.beginPath(); g.moveTo(-r, -r * 0.52); g.quadraticCurveTo(0, -r * 0.82, r, -r * 0.52); g.lineTo(r, -r * 0.3); g.quadraticCurveTo(0, -r * 0.6, -r, -r * 0.3); g.closePath(); g.fillStyle = B.belly; g.fill(); g.fillStyle = '#ffffff'; for (let k = -2; k <= 2; k++) { g.beginPath(); g.arc(k * r * 0.32, -r * 0.55 + Math.abs(k) * r * 0.04, r * 0.05, 0, TAU); g.fill() } g.restore()
+  g.save(); g.translate(-r * 0.9, -r * 0.42); g.rotate(Math.sin(t * 6) * 0.2); g.fillStyle = B.belly; g.beginPath(); g.moveTo(0, 0); g.lineTo(-r * 0.45, -r * 0.15); g.lineTo(-r * 0.4, r * 0.15); g.closePath(); g.fill(); outline(g, r * 0.4); g.restore()
+  if (extra === 'goggles') { for (const s of [-1, 1]) { g.beginPath(); g.arc(s * r * 0.33, -r * 0.14, r * 0.27, 0, TAU); g.fillStyle = '#8a6a3a'; g.fill(); outline(g, r * 0.5); g.beginPath(); g.arc(s * r * 0.33, -r * 0.14, r * 0.19, 0, TAU); g.fillStyle = '#c8f0ff'; g.fill(); g.beginPath(); g.arc(s * r * 0.33 + r * 0.04, -r * 0.12, r * 0.08, 0, TAU); g.fillStyle = '#1a1a2a'; g.fill() } }
+  else for (const s of [-1, 1]) eye(g, s * r * 0.33, -r * 0.14, r * 0.19, r * 0.19, { pupil: 0.45, white: '#fffbe0' })
+  glossCircle(g, 0, r * 0.12, r * 0.18, lighten(base, 0.3), darken(base, 0.1), OL)
+  g.beginPath(); g.arc(0, r * 0.22, r * 0.45, 0.15 * Math.PI, 0.85 * Math.PI); g.closePath(); g.fillStyle = '#5a1a1a'; g.fill(); outline(g, r * 0.5); g.fillStyle = '#ffffff'; g.fillRect(-r * 0.2, r * 0.32, r * 0.14, r * 0.1); g.fillRect(r * 0.06, r * 0.32, r * 0.14, r * 0.1)
+  g.fillStyle = 'rgba(255,120,120,0.45)'; for (const s of [-1, 1]) { g.beginPath(); g.arc(s * r * 0.6, r * 0.2, r * 0.12, 0, TAU); g.fill() }
+  if (extra === 'bomb') { g.save(); g.translate(r * 0.95, r * 0.45); BIRD_DRAW.bomb(g, r * 0.3, null, t); g.restore() }
 }
 function chick(g, x, y, r, B) { // fluffy little chicks with fuzzy edges
   g.beginPath(); for (let k = 0; k <= 20; k++) { const a = k / 20 * TAU, rr2 = r * (k % 2 ? 0.94 : 1.04); g.lineTo(x + Math.cos(a) * rr2, y + Math.sin(a) * rr2) } g.closePath(); g.fillStyle = bodyFill(g, x, y, r, B.body); g.fill(); outline(g, r)
@@ -666,6 +725,7 @@ function drawPart(g, q) {
   else if (q.kind === 'smoke') { g.globalAlpha = q.t * 0.55; const gr = g.createRadialGradient(x, y, 1, x, y, q.r * S * 1.4); gr.addColorStop(0, q.color || '#ffffff'); gr.addColorStop(1, 'rgba(200,200,210,0)'); g.fillStyle = gr; g.beginPath(); g.arc(x, y, q.r * S * (1.5 - q.t * 0.4), 0, TAU); g.fill(); g.globalAlpha = 1 }
   else if (q.kind === 'ring') { g.globalAlpha = Math.min(1, q.t * 1.6); g.strokeStyle = q.color; g.lineWidth = 6 * q.t + 1; g.beginPath(); g.arc(x, y, q.r * S, 0, TAU); g.stroke(); g.globalAlpha = 1 }
   else if (q.kind === 'wave') { g.globalAlpha = Math.min(1, q.t * 2); g.strokeStyle = q.color; g.lineWidth = 5; g.beginPath(); g.arc(x, y, q.r * S, -q.a - 0.6, -q.a + 0.6); g.stroke(); g.globalAlpha = 1 }
+  else if (q.kind === 'bolt') { const r2 = srng(Math.floor(q.seed * 1e6)); g.save(); g.globalAlpha = Math.min(1, q.t * 3); for (const [c, lw] of [['rgba(140,200,255,0.6)', 14], ['#ffffff', 5]]) { g.strokeStyle = c; g.lineWidth = lw; g.lineJoin = 'round'; g.beginPath(); let yy = sy(28), xx = x + (r2() - 0.5) * 40; g.moveTo(xx, yy); const rr3 = srng(Math.floor(q.seed * 1e6)); while (yy < y) { yy = Math.min(y, yy + 30 + rr3() * 30); xx = x + (rr3() - 0.5) * 40 * (1 - yy / y + 0.2); g.lineTo(xx, yy) } g.stroke() } g.restore() }
   else if (q.kind === 'flash') { g.globalAlpha = q.t * 1.5; const gr = g.createRadialGradient(x, y, 1, x, y, q.r * S); gr.addColorStop(0, '#ffffff'); gr.addColorStop(0.4, 'rgba(255,220,100,0.8)'); gr.addColorStop(1, 'rgba(255,120,40,0)'); g.fillStyle = gr; g.beginPath(); g.arc(x, y, q.r * S, 0, TAU); g.fill(); g.globalAlpha = 1 }
 }
 export function text(g, s, x, y, size, color) {

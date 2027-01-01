@@ -14,9 +14,16 @@ export const BIRDS = {
   dazzle: { name: 'Dazzle', kind: 'Peacock', power: 'darts', r: 0.5, density: 4, body: '#2a5ad8', belly: '#8ad8ff', beak: '#ffd84a', keys: 5, desc: 'Click while flying to shoot five feather darts!' },
   blink: { name: 'Blink', kind: 'Crow', power: 'teleport', r: 0.45, density: 4, body: '#2a1a3a', belly: '#5a3a8a', beak: '#3a3a4a', keys: 6, desc: 'Click while flying to POOF and blink ahead, right through walls.' },
   maggie: { name: 'Maggie', kind: 'Magpie', power: 'magnet', r: 0.48, density: 4, body: '#1e1e2a', belly: '#ffffff', beak: '#2a2a3a', keys: 7, desc: 'Loves shiny things! Click while flying to pull blocks and goblins toward her.' },
+  // the special friends: eagles and goblins on YOUR side (they cost more keys)
+  skyking: { name: 'Sky King', kind: 'Bald Eagle', special: 'eagle', power: 'divebomb', r: 0.56, density: 5, body: '#6a4228', belly: '#ffffff', beak: '#ffc81a', keys: 7, desc: 'Click anywhere while flying and he DIVE-BOMBS right at that spot!' },
+  storm: { name: 'Storm', kind: 'Thunder Eagle', special: 'eagle', power: 'lightning', r: 0.54, density: 4, body: '#2a3a7a', belly: '#8ad8ff', beak: '#ffd84a', keys: 9, desc: 'Click while flying to call down three lightning bolts on the goblins!' },
+  goldie: { name: 'Goldie', kind: 'Golden Eagle', special: 'eagle', power: 'tornado', r: 0.54, density: 4, body: '#d89a2a', belly: '#fff0b0', beak: '#8a5a1a', keys: 11, desc: 'Click while flying to flap up a TORNADO that lifts blocks into the air.' },
+  gobby: { name: 'Gobby the Good', kind: 'Friendly Goblin', special: 'goblin', power: 'bombs', r: 0.5, density: 4, body: '#7ad84a', belly: '#3a8aff', beak: '#5aa83a', keys: 8, desc: 'A goblin who switched sides! Click while flying to drop three bombs.' },
+  rocketgob: { name: 'Rocket Gob', kind: 'Friendly Goblin', special: 'goblin', power: 'rocket', r: 0.5, density: 4, body: '#8ae05a', belly: '#3a8aff', beak: '#5aa83a', keys: 10, desc: 'Rides a homemade rocket. Click to light it: WHOOSH, then KABOOM!' },
+  grog: { name: 'Big Grog', kind: 'Friendly Giant Goblin', special: 'goblin', power: 'quake', r: 0.68, density: 5, body: '#5ab83a', belly: '#3a8aff', beak: '#4a9a2a', keys: 12, desc: 'The biggest, friendliest goblin. Click to slam down and shake EVERYTHING.' },
   boomer: { name: 'Boomer', kind: 'Toucan', power: 'boomerang', r: 0.5, density: 4, body: '#1e2a2a', belly: '#ffe24a', beak: '#ff8a2a', desc: 'Click while flying to swing back like a boomerang.' },
 }
-export const BIRD_ORDER = ['rocco', 'zip', 'trio', 'kaboom', 'bertha', 'frosty', 'drill', 'boomer', 'hoot', 'flora', 'echo', 'dazzle', 'blink', 'maggie']
+export const BIRD_ORDER = ['rocco', 'zip', 'trio', 'kaboom', 'bertha', 'frosty', 'drill', 'boomer', 'hoot', 'flora', 'echo', 'dazzle', 'blink', 'maggie', 'skyking', 'storm', 'goldie', 'gobby', 'rocketgob', 'grog']
 
 // materials: how heavy, how bouncy, and how much damage they take before breaking
 export const MATS = {
@@ -53,6 +60,7 @@ export const KEY_LEVELS = [2, 5]
 export function keysEarned(save) {
   let n = 0
   WORLDS.forEach((_, w) => { for (const l of KEY_LEVELS) if ((save.stars?.[`${w}-${l}`] || 0) > 0) n++; if (save.bossBeaten?.[w]) n += 2; if ((save.stars?.[`${w}-${LEVELS_PER_WORLD}`] || 0) >= 3) n++ })
+  n += Object.values(save.stars || {}).filter(s => s >= 3).length // every level with three stars gives a key too
   return n
 }
 export function keysLeft(save) { return keysEarned(save) - (save.bought || []).reduce((a, k) => a + (BIRDS[k]?.keys || 0), 0) }
