@@ -6,9 +6,9 @@ import { pkey } from '../../hub/profiles.js'
 import { UNLOCK_ALL } from '../../shared/devUnlock.js'
 import { sfx, unlockAudio } from '../../hub/sound.js'
 import { earn } from '../../hub/coins.js'
-import { BIRDS, BIRD_ORDER, WORLDS, LEVELS_PER_WORLD, unlockedBirds } from './data.js'
+import { BIRDS, BIRD_ORDER, WORLDS, LEVELS_PER_WORLD, unlockedBirds, totalStars } from './data.js'
 import { makeLevel } from './levels.js'
-import { createGame, step, draw, aimFrom, launch, usePower, toWorld, drawBird, text, W, H, SLING } from './game.js'
+import { createGame, step, draw, aimFrom, launch, usePower, toWorld, toScreen, drawBird, drawTitleScene, text, W, H, SLING } from './game.js'
 
 const KEY = () => pkey('birdie-bros')
 const load = () => { try { return { stars: {}, best: {}, bossBeaten: {}, ...(JSON.parse(localStorage.getItem(KEY())) || {}) } } catch { return { stars: {}, best: {}, bossBeaten: {} } } }
@@ -27,6 +27,7 @@ export default function BirdieBros() {
   useEffect(() => { window.__birdieGo = (w, l) => { setWorld(w); setLevel({ w, l, n: Math.random() }); setScreen('play') } }, [])
   return (
     <div className={styles.page}>
+      {screen !== 'play' && <TitleScene />}
       {screen === 'title' && (
         <div className={styles.title}>
           <Logo />
@@ -66,6 +67,13 @@ export default function BirdieBros() {
     </div>
   )
 }
+function TitleScene() {
+  const ref = useRef(null)
+  useEffect(() => { const c = ref.current, g = c.getContext('2d'); let raf, t = 0, last = performance.now(); g.setTransform(DPR, 0, 0, DPR, 0, 0); const line = BIRD_ORDER
+    const loop = (now) => { raf = requestAnimationFrame(loop); t += Math.max(0, Math.min(0.05, (now - last) / 1000)); last = now; drawTitleScene(g, Math.floor(t / 12) % WORLDS.length, t); line.forEach((k, i) => { const x = 40 + i * 64, hop = Math.abs(Math.sin(t * 3 + i * 0.7)) * 14; drawBird(g, k, x, H - 80 - hop, 17, 0, t + i, null) }) }
+    raf = requestAnimationFrame(loop); return () => cancelAnimationFrame(raf) }, [])
+  return <canvas ref={ref} width={W * DPR} height={H * DPR} className={styles.scene} />
+}
 function Logo() {
   return <h1 className={styles.logo}><span>BIRDIE</span><span>BROS</span></h1>
 }
@@ -80,7 +88,7 @@ function Roster({ S, onBack }) {
     <div className={styles.panel}>
       <h2>The Birdie Bros</h2>
       <div className={styles.roster}>{BIRD_ORDER.map(k => { const got = UNLOCK_ALL || have.includes(k), B = BIRDS[k], w = WORLDS.findIndex(Wd => Wd.newBird === k); return (
-        <div key={k} className={styles.bird}><BirdPic kind={k} locked={!got} /><b>{got ? B.name : '???'}</b><small>{got ? `${B.kind}. ${B.desc}` : k === 'boomer' ? 'Beat the last boss to meet this Bro!' : `Unlocks in world ${w + 1}: ${WORLDS[w].name}`}</small></div>) })}</div>
+        <div key={k} className={styles.bird}><BirdPic kind={k} locked={!got} /><b>{got ? B.name : '???'}</b><small>{got ? `${B.kind}. ${B.desc}` : B.stars ? `Collect ${B.stars} stars to meet this Bro! (You have ${totalStars(S)})` : k === 'boomer' ? 'Beat the last boss to meet this Bro!' : `Unlocks in world ${w + 1}: ${WORLDS[w].name}`}</small></div>) })}</div>
       <button className={styles.alt} onClick={onBack}>Back</button>
     </div>
   )
@@ -93,18 +101,18 @@ function Play({ S, level, save, onNext, onRetry, onMenu }) {
   if (!L.current) {
     L.current = makeLevel(level.w, level.l)
     // the birds for this level: the world's new bird first (if you have it), then a mix of the ones you have
-    const have = UNLOCK_ALL ? BIRD_ORDER.slice(0, Math.min(8, 2 + level.w)) : unlockedBirds(S)
+    const have = UNLOCK_ALL ? BIRD_ORDER : unlockedBirds(S)
     const star = WORLDS[level.w].newBird, list = []
     if (have.includes(star)) list.push(star)
     let k = level.l * 3 + level.w
-    while (list.length < L.current.birds) { list.push(have[k % have.length]); k += 2 }
+    while (list.length < L.current.birds) { const b = have[k % have.length]; if (!list.includes(b) || list.length >= have.length) list.push(b); k += 5 }
     L.current.queue = list
   }
   useEffect(() => {
     const c = ref.current, g = c.getContext('2d'); g.setTransform(DPR, 0, 0, DPR, 0, 0)
     G.current = createGame(L.current, L.current.queue); window.__birdie = G.current
     let raf, last = performance.now(), hud = 0, ended = false
-    const toGame = (e) => { const r = c.getBoundingClientRect(), p = e.touches ? e.touches[0] : e; return toWorld((p.clientX - r.left) / r.width * W, (p.clientY - r.top) / r.height * H) }
+    const toGame = (e) => { const r = c.getBoundingClientRect(), p = e.touches ? e.touches[0] : e; return toWorld(G.current, (p.clientX - r.left) / r.width * W, (p.clientY - r.top) / r.height * H) }
     const down = (e) => {
       const g2 = G.current, m = toGame(e)
       if (g2.state === 'aim' && g2.current && Math.hypot(m.x - SLING.x, m.y - SLING.y) < 3) { dragging.current = true; aim.current = aimFrom(g2, m.x, m.y); e.preventDefault() }
@@ -120,9 +128,10 @@ function Play({ S, level, save, onNext, onRetry, onMenu }) {
       raf = requestAnimationFrame(loop)
       const dt = Math.min(1 / 30, (now - last) / 1000); last = now
       const g2 = G.current
+      g2.dragging = dragging.current
       step(g2, dt)
       draw(g, g2, dragging.current ? aim.current : null)
-      if (g2.state === 'aim' && !dragging.current && g2.current) { g.save(); g.globalAlpha = 0.6 + Math.sin(now / 250) * 0.3; text(g, 'Pull back the bird!', 6 * 20 + 40, 120, 20, '#ffe03a'); g.restore() }
+      if (g2.state === 'aim' && !dragging.current && g2.current && g2.intro <= 0) { const sp = toScreen(g2, SLING.x + 2.5, SLING.y + 4.5); g.save(); g.globalAlpha = 0.6 + Math.sin(now / 250) * 0.3; text(g, 'Pull back the bird!', sp.x, sp.y, 20, '#ffe03a'); g.restore() }
       hud -= dt; if (hud <= 0) { hud = 0.15; setTick(x => x + 1) }
       if (g2.final && !ended) {
         ended = true
@@ -147,6 +156,9 @@ function Play({ S, level, save, onNext, onRetry, onMenu }) {
         <span><button className={styles.mini} onClick={onRetry}>Restart</button><button className={styles.mini} onClick={onMenu}>Levels</button></span>
       </div>
       {boss && bossGob && <div className={styles.bossBar}><b>{Wd.boss}</b><div><span style={{ width: `${bossGob.hp / bossGob.maxHp * 100}%` }} /></div></div>}
+      {g2?.state === 'aim' && g2.current && g2.queue.length > 0 && <div className={styles.cards}>
+        {[g2.current.kind, ...g2.queue].map((k, i) => <button key={i + k} className={i === 0 ? `${styles.card} ${styles.cardOn}` : styles.card} title={BIRDS[k].desc} onClick={() => { if (i === 0) return; sfx('click'); const q = g2.queue, old = g2.current.kind; g2.current = { kind: q[i - 1], r: BIRDS[q[i - 1]].r }; q[i - 1] = old; setTick(x => x + 1) }}><BirdPic kind={k} size={52} /><span>{BIRDS[k].name}</span></button>)}
+      </div>}
       {g2?.state === 'fly' && g2.active && !g2.active.used && BIRDS[g2.active.kind]?.power !== 'none' && <div className={styles.tip}>Click (or press Space) for {BIRDS[g2.active.kind].name}'s power!</div>}
       {result && (
         <div className={styles.overlay}><div className={styles.result}>
