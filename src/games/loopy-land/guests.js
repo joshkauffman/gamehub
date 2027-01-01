@@ -16,7 +16,9 @@ export function createGuests(scene) {
   bodies.castShadow = true; bodies.count = 0; heads.count = 0
   const balloonG = new THREE.SphereGeometry(0.22, 8, 6); balloonG.scale(1, 1.2, 1); balloonG.translate(0.25, 2.1, 0)
   const balloons = new THREE.InstancedMesh(balloonG, new THREE.MeshStandardMaterial({ roughness: 0.3 }), MAX); balloons.count = 0
-  scene.add(bodies, heads, balloons)
+  const umbG = new THREE.ConeGeometry(0.55, 0.3, 10); umbG.translate(0, 1.75, 0)
+  const umbrellas = new THREE.InstancedMesh(umbG, new THREE.MeshStandardMaterial({ roughness: 0.4 }), MAX); umbrellas.count = 0
+  scene.add(bodies, heads, balloons, umbrellas)
   const list = []
   const m4 = new THREE.Matrix4(), hidden = new THREE.Matrix4().makeScale(0, 0, 0), col = new THREE.Color()
   // tol is how scary a ride can be before they won't go on it. About 1 in 4 guests are daredevils who love IMPOSSIBLE rides!
@@ -31,11 +33,12 @@ export function createGuests(scene) {
     list.push(g); return g
   }
   function think(g, text) { if (g.thoughts[0]?.text === text) return; g.thoughts.unshift({ text, at: Date.now() }); if (g.thoughts.length > 6) g.thoughts.pop() }
-  function draw(t) {
-    bodies.count = heads.count = balloons.count = list.length
+  function draw(t, rain) {
+    bodies.count = heads.count = balloons.count = umbrellas.count = list.length
     let bi = 0
     list.forEach((g, k) => {
-      if (g.state === 'ride' || g.state === 'gone') { bodies.setMatrixAt(k, hidden); heads.setMatrixAt(k, hidden); balloons.setMatrixAt(k, hidden); return }
+      if (g.state === 'ride' || g.state === 'gone') { bodies.setMatrixAt(k, hidden); heads.setMatrixAt(k, hidden); balloons.setMatrixAt(k, hidden); umbrellas.setMatrixAt(k, hidden); return }
+      if (g.umbrella && rain) { m4.makeRotationY(g.face || 0); m4.setPosition(g.x, 0, g.z); umbrellas.setMatrixAt(k, m4); umbrellas.setColorAt(k, col.set(g.balloon || g.shirt)) } else umbrellas.setMatrixAt(k, hidden)
       const bob = g.state === 'walk' ? Math.abs(Math.sin(t * 8 + g.bob)) * 0.06 : 0
       m4.makeRotationY(g.face || 0); m4.setPosition(g.x, bob, g.z)
       bodies.setMatrixAt(k, m4); heads.setMatrixAt(k, m4)
@@ -43,7 +46,8 @@ export function createGuests(scene) {
       if (g.balloon) { balloons.setMatrixAt(k, m4); balloons.setColorAt(k, col.set(g.balloon)) } else balloons.setMatrixAt(k, hidden)
       bi++
     })
-    bodies.instanceMatrix.needsUpdate = heads.instanceMatrix.needsUpdate = balloons.instanceMatrix.needsUpdate = true
+    bodies.instanceMatrix.needsUpdate = heads.instanceMatrix.needsUpdate = balloons.instanceMatrix.needsUpdate = umbrellas.instanceMatrix.needsUpdate = true
+    if (umbrellas.instanceColor) umbrellas.instanceColor.needsUpdate = true
     if (bodies.instanceColor) bodies.instanceColor.needsUpdate = true
     if (heads.instanceColor) heads.instanceColor.needsUpdate = true
     if (balloons.instanceColor) balloons.instanceColor.needsUpdate = true

@@ -2,7 +2,7 @@
 import * as THREE from 'three'
 import { PIECES, TIERS, buildTrack, autoFinish, dirOf, sameState, STEP } from './pieces.js'
 import { makeTrackMesh, makeStation, makeTrain, Train, placeTrain, showRiders, rateCoaster } from './coaster.js'
-import { BUILDS, GRID, TILE, footprint, entranceOf, makeBuild, animateBuild } from './park.js'
+import { BUILDS, GRID, TILE, footprint, entranceOf, makeBuild, animateBuild, THEMES } from './park.js'
 import { createGuests, distanceMap } from './guests.js'
 
 const R = Math.random
@@ -17,7 +17,7 @@ export function newPark() {
   const paths = []
   for (let j = 0; j <= 8; j++) paths.push(24 * GRID + j)
   for (let i = 18; i <= 30; i++) paths.push(i * GRID + 8)
-  return { money: 10000, day: 1, t: 0.3, fee: 10, tier: 0, paths, builds: [], coasters: [], earned: 0, guestsTotal: 0, v: 1 }
+  return { money: 10000, day: 1, t: 0.3, fee: 10, tier: 0, paths, builds: [], coasters: [], earned: 0, guestsTotal: 0, staff: [], v: 1 }
 }
 
 export function createGame(canvas, S, hooks = {}) {
@@ -192,19 +192,20 @@ export function createGame(canvas, S, hooks = {}) {
   function doneBuilding() { const c = G.building; if (!c) return; if (!c.closed) { say('The track needs to come back to the station first. Try "Finish it for me".'); return } if (!c.stats) testCoaster(); G.building = null; G.mode = 'park'; G.selCoaster = c; hooks.builder?.(null); hooks.select?.(coasterInfo(c)); save() }
   function removeCoaster(c) { for (const m of [c.mesh, c.st, c.stuckMark, ...c.cars]) if (m) scene.remove(m); for (const [a, b] of coasterTiles(c.station)) occ[a * GRID + b] = 0; for (const g of [...c.queue, ...c.riders]) release(g, null); coasters.delete(c.uid); if (!free) S.money += c.pieces.reduce((a, id) => a + Math.floor(pieceCost(id) / 3), 0); if (G.building === c) { G.building = null; G.mode = 'park'; hooks.builder?.(null) } dirty = true; save() }
   function builderInfo() { const c = G.building; if (!c) return null; return { name: c.name, pieces: [...c.pieces], closed: c.closed, stats: c.stats, boosts: c.boosts.length, length: Math.round(c.track.length), endY: Math.round(c.track.end.y), tier: S.tier } }
-  function coasterInfo(c) { return { type: 'coaster', uid: c.uid, name: c.name, stats: c.stats, open: c.open, price: c.price, queue: c.queue.length, riders: c.riders_total, income: c.income, closed: c.closed, pieces: c.pieces.length } }
-  function bldInfo(b) { return { type: b.def.kind, uid: b.uid, id: b.id, name: b.def.name, price: b.price, queue: b.queue.length, riders: b.riders_total, income: b.income, def: b.def } }
+  function coasterInfo(c) { return { broken: !!c.broken, type: 'coaster', uid: c.uid, name: c.name, stats: c.stats, open: c.open, price: c.price, queue: c.queue.length, riders: c.riders_total, income: c.income, closed: c.closed, pieces: c.pieces.length } }
+  function bldInfo(b) { return { broken: !!b.broken, type: b.def.kind, uid: b.uid, id: b.id, name: b.def.name, price: b.price, queue: b.queue.length, riders: b.riders_total, income: b.income, def: b.def } }
 
   // ── guests ──
   const guests = createGuests(scene)
   const maps = new Map()
   function mapFor(key, ent) { if (dirty) { maps.clear(); dirty = false } let m = maps.get(key); if (!m) { m = distanceMap(paths, ent); maps.set(key, m) } return m }
-  const targets = () => [...[...blds.values()].filter(b => b.def.kind !== 'decor').map(b => ({ key: 'b' + b.uid, b, ent: b.ent })), ...[...coasters.values()].filter(c => c.open).map(c => ({ key: 'c' + c.uid, c, ent: c.ent }))]
+  const targets = () => [...[...blds.values()].filter(b => b.def.kind !== 'decor' && !b.broken).map(b => ({ key: 'b' + b.uid, b, ent: b.ent })), ...[...coasters.values()].filter(c => c.open && !c.broken).map(c => ({ key: 'c' + c.uid, c, ent: c.ent }))]
   function reach(g, t) { const m = mapFor(t.key, t.ent); return m[g.i * GRID + g.j] }
   function chooseGoal(g) {
     const all = targets().filter(t => reach(g, t) >= 0)
     const need = (sells) => all.filter(t => t.b && t.b.def.sells === sells).sort((a, b) => reach(g, a) - reach(g, b))[0]
     if (g.energy < 0.12 || g.happy < 0.12 || g.t > 600 + (g.id % 300) || (g.money < 2 && g.fun < 0.3)) { g.goal = { key: 'exit', ent: GATE, exit: true }; guests.think(g, g.happy < 0.2 ? 'This park is no fun. I want to go home!' : 'What a great day! Time to go home.'); return }
+    if (G.rain && !g.umbrella) { const t = need('umbrella'); if (t && g.money >= t.b.price) { g.goal = t; return } }
     if (g.toilet > 0.75) { const t = need('toilet'); if (t) { g.goal = t; return } guests.think(g, 'I really need a bathroom! I can\'t find one!'); g.happy -= 0.02 }
     if (g.hunger > 0.65) { const t = need('food'); if (t) { g.goal = t; return } guests.think(g, "I'm hungry but there's nowhere to eat.") }
     if (g.thirst > 0.65) { const t = need('drink'); if (t) { g.goal = t; return } guests.think(g, "I'm so thirsty...") }
@@ -212,7 +213,7 @@ export function createGame(canvas, S, hooks = {}) {
     const ok = rides.filter(t => { const int = t.c ? t.c.stats.intensity : t.b.def.int; return int <= g.tol + 0.8 && g.last !== t.key })
     const tooScary = rides.filter(t => (t.c ? t.c.stats.intensity : t.b.def.int) > g.tol + 0.8)
     if (!ok.length) { if (tooScary.length && R() < 0.4) { const t = tooScary[Math.floor(R() * tooScary.length)], nm = t.c ? t.c.name : t.b.def.name; guests.think(g, `${nm} looks WAY too scary for me!`) } else if (!rides.length && R() < 0.3) guests.think(g, "There aren't any rides to go on yet."); g.goal = null; g.wander = 6; return }
-    const w = ok.map(t => (t.c ? t.c.stats.excitement : t.b.def.exc) + 1), tot = w.reduce((a, b) => a + b, 0)
+    const w = ok.map(t => ((t.c ? t.c.stats.excitement : t.b.def.exc) + 1) * (G.rain ? (t.b?.def.indoor ? 4 : 0.6) : 1)), tot = w.reduce((a, b) => a + b, 0)
     let r = R() * tot; g.goal = ok.find((t, k) => (r -= w[k]) <= 0) || ok[0]
   }
   function stepGuest(g, dt) {
@@ -220,6 +221,7 @@ export function createGame(canvas, S, hooks = {}) {
     g.hunger += dt * 0.0075; g.thirst += dt * 0.009; g.toilet += dt * 0.005; g.energy -= dt * 0.0011; g.fun = Math.max(0, g.fun - dt * 0.004)
     const want = Math.max(0, Math.min(1, 0.45 + g.fun * 0.55 - Math.max(0, g.hunger - 0.7) - Math.max(0, g.thirst - 0.7) - Math.max(0, g.toilet - 0.8) * 1.2))
     g.happy += (want - g.happy) * dt * 0.08
+    extras(g, dt)
     if (g.state === 'queue' || g.state === 'ride') return
     if (g.state === 'use') { g.wait -= dt; if (g.wait <= 0) g.state = 'walk'; return }
     // walk toward the next tile
@@ -253,6 +255,8 @@ export function createGame(canvas, S, hooks = {}) {
       if (s === 'food') { g.hunger = 0; guests.think(g, t.b.id === 'icecream' ? 'Mmm, this ice cream is so good!' : 'That burger was yummy!') }
       if (s === 'drink') { g.thirst = 0; g.toilet += 0.25; guests.think(g, 'Ahh, lemonade!') }
       if (s === 'toilet') { g.toilet = 0; guests.think(g, 'Phew! That was close.') }
+      if (s === 'food' || s === 'drink') dropLitter(g)
+      if (s === 'umbrella') { g.umbrella = true; guests.think(g, 'Yay, an umbrella! Now I can stay dry.') }
       t.b.riders_total++
       return
     }
@@ -285,13 +289,15 @@ export function createGame(canvas, S, hooks = {}) {
   function stepRides(dt) {
     for (const b of blds.values()) {
       if (b.def.kind !== 'ride') { animateBuild(b, dt, G.time); continue }
+      if (b.broken) { b.running = false; animateBuild(b, dt, G.time); continue }
       if (!b.running) { b.wait += dt; if (b.queue.length && (b.queue.length >= b.def.cap / 2 || b.wait > 6)) { b.riders = b.queue.splice(0, b.def.cap); b.riders.forEach(g => { g.state = 'ride' }); b.running = true; b.t = 0; b.riders_total += b.riders.length } }
-      else { b.t += dt; if (b.t >= b.def.cycle) { b.running = false; b.wait = 0; const info = { name: b.def.name, exc: b.def.exc, int: b.def.int, nau: b.def.nau }; b.riders.forEach(g => release(g, info)); b.riders = [] } }
+      else { b.t += dt; if (b.t >= b.def.cycle) { b.running = false; b.wait = 0; const info = { name: b.def.name, exc: b.def.exc, int: b.def.int, nau: b.def.nau }; b.riders.forEach(g => release(g, info)); b.riders = []; if (R() < 0.04) breakDown(b) } }
       animateBuild(b, dt, G.time)
     }
     for (const c of coasters.values()) {
       if (!c.train) continue
       const T = c.train
+      if (c.broken) { T.v = 0; placeTrain(T, c.cars); continue }
       if (c.hold > 0) { c.hold -= dt; T.v = 0; if (c.hold <= 0) { T.v = 6; c.away = false } }
       else {
         const sub = 3, h = dt / sub
@@ -302,7 +308,7 @@ export function createGame(canvas, S, hooks = {}) {
           c.hold = 3.5; c.away = false; T.v = 0
           const info = { name: c.name, exc: c.stats.excitement, int: c.stats.intensity, nau: c.stats.nausea, imp: c.stats.impossible > 0 }
           c.riders.forEach(g => release(g, info))
-          c.riders = c.queue.splice(0, 12); c.riders.forEach(g => { g.state = 'ride' }); c.riders_total += c.riders.length
+          if (R() < 0.025) { c.riders = []; breakDown(c) } else { c.riders = c.queue.splice(0, 12); c.riders.forEach(g => { g.state = 'ride' }); c.riders_total += c.riders.length }
         }
       }
       placeTrain(T, c.cars); showRiders(c.cars, G.riding === c ? Math.max(1, c.riders.length) : c.riders.length)
@@ -395,21 +401,148 @@ export function createGame(canvas, S, hooks = {}) {
   const skyDay = new THREE.Color('#8ad0ff'), skyDusk = new THREE.Color('#ff9a7a'), skyNight = new THREE.Color('#141a40'), sky = new THREE.Color()
   function dayNight() {
     const a = (S.t - 0.25) * Math.PI * 2, up = Math.sin(a), day = Math.max(0, Math.min(1, up * 2.2 + 0.4)), dusk = Math.max(0, 1 - Math.abs(up) * 3.5) * (up > -0.3 ? 1 : 0)
-    sky.copy(skyNight).lerp(skyDay, day).lerp(skyDusk, dusk * 0.5); scene.background = sky; scene.fog.color.copy(sky)
+    sky.copy(skyNight).lerp(skyDay, day).lerp(skyDusk, dusk * 0.5); if (G.weather !== 'sun') sky.lerp(new THREE.Color('#7a8898'), G.rain ? 0.55 : 0.3); scene.background = sky; scene.fog.color.copy(sky)
     sun.position.set(SIZE / 2 + Math.cos(a) * 120, Math.max(15, up * 140), SIZE / 2 + 60); sun.target.position.set(SIZE / 2, 0, SIZE / 2)
-    sun.intensity = 2.5 * day; hemi.intensity = 0.35 + day * 0.7
+    sun.intensity = 2.5 * day * (G.rain ? 0.35 : G.weather === 'cloud' ? 0.6 : 1); hemi.intensity = (0.35 + day * 0.7) * (G.rain ? 0.7 : 1)
     const night = 1 - day
     for (const b of blds.values()) if (b.mesh.userData.bulb) b.mesh.userData.bulb.material.emissiveIntensity = 0.1 + night * 2.5
     renderer.toneMappingExposure = 0.85 + day * 0.25
     G.night = night > 0.5
   }
 
+  // ════════ Part 2: breakdowns, litter, staff, weather and themed areas ════════
+  function sign(text, color) {
+    const cv = document.createElement('canvas'); cv.width = 384; cv.height = 112; const g = cv.getContext('2d'); g.fillStyle = color; g.beginPath(); g.roundRect(6, 6, 372, 100, 24); g.fill(); g.strokeStyle = '#ffffff'; g.lineWidth = 8; g.stroke(); g.fillStyle = '#ffffff'; g.font = 'bold 50px Fredoka, Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, 192, 58, 340)
+    const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false })); sp.scale.set(7, 2, 1); sp.renderOrder = 10; return sp
+  }
+  function breakDown(x) {
+    x.broken = true; const name = x.name || x.def.name
+    for (const g of x.queue) { guests.think(g, `${name} broke down! Aww.`); release(g, null) } x.queue = []
+    x.brokenSign = sign('BROKEN!', '#ff5a1a'); const p = x.mesh.position ? (x.c ? null : x.mesh.position) : null
+    if (x.track) { const st = x.track.pts[10].p; x.brokenSign.position.set(st.x, 8, st.z) } else x.brokenSign.position.set(x.mesh.position.x, 9, x.mesh.position.z)
+    void p; scene.add(x.brokenSign); dirty = true
+    say(staff.some(s => s.kind === 'mechanic') ? `${name} broke down! A mechanic is on the way.` : `${name} broke down! Hire a mechanic to fix it.`); hooks.sound?.('boom')
+  }
+  function fixRide(x) { x.broken = false; if (x.brokenSign) scene.remove(x.brokenSign); x.brokenSign = null; if (x.hold !== undefined) x.hold = 0.5; dirty = true; say(`A mechanic fixed ${x.name || x.def.name}!`) }
+  // litter: guests drop wrappers if there's no trash can nearby
+  const litter = new Map()
+  const litterMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(0.3, 0.05, 0.22), new THREE.MeshStandardMaterial({ roughness: 0.8 }), 1500); litterMesh.count = 0; scene.add(litterMesh)
+  const litterCol = ['#ffffff', '#ff5a5a', '#ffd84a', '#8ad8ff'].map(c => new THREE.Color(c))
+  function binNear(i, j) { for (let a = -3; a <= 3; a++) for (let b = -3; b <= 3; b++) { const u = occ[(i + a) * GRID + j + b]; if (u > 0 && blds.get(u)?.def.bin) return true } return false }
+  function dropLitter(g) { if (binNear(g.i, g.j) || R() > 0.55) return; const k = g.i * GRID + g.j; if (!paths[k]) return; litter.set(k, Math.min(6, (litter.get(k) || 0) + 1)) }
+  const litterCount = () => [...litter.values()].reduce((a, b) => a + b, 0)
+  let litterDirty = true, lastLitter = -1
+  function drawLitter() {
+    const n = litterCount(); if (n === lastLitter && !litterDirty) return; lastLitter = n; litterDirty = false
+    const m = new THREE.Matrix4(); let c = 0
+    for (const [k, count] of litter) { const i = Math.floor(k / GRID), j = k % GRID; for (let q = 0; q < count && c < 1500; q++) { const h = Math.sin(k * 7.1 + q * 3.3); m.makeRotationY(h * 6); m.setPosition(i * TILE + 1 + h * 0.7, 0.12, j * TILE + 1 + Math.cos(k + q * 5) * 0.7); litterMesh.setMatrixAt(c, m); litterMesh.setColorAt(c, litterCol[(k + q) % 4]); c++ } }
+    litterMesh.count = c; litterMesh.instanceMatrix.needsUpdate = true; if (litterMesh.instanceColor) litterMesh.instanceColor.needsUpdate = true
+  }
+  // little extras for every guest: rain, dirty paths, themed areas, and the mascots
+  function extras(g, dt) {
+    if (G.rain && !g.umbrella && g.state === 'walk') { g.happy -= dt * 0.006; if (R() < dt * 0.05) guests.think(g, "It's raining! I'm getting all wet!") }
+    if (g.state !== 'walk' || R() > dt * 0.5) return
+    let mess = 0; for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) mess += litter.get((g.i + a) * GRID + g.j + b) || 0
+    if (mess >= 4) { g.happy -= 0.03; guests.think(g, 'Yuck! This path is so dirty!') }
+    const themes = {}
+    for (let a = -3; a <= 3; a++) for (let b = -3; b <= 3; b++) { const u = occ[(g.i + a) * GRID + g.j + b]; const th = u > 0 && blds.get(u)?.def.theme; if (th) themes[th] = (themes[th] || 0) + 1 }
+    for (const [th, n] of Object.entries(themes)) if (n >= 3 && g.lastTheme !== th) { g.lastTheme = th; g.fun += 0.08; guests.think(g, `I love the ${THEMES[th]} area!`) }
+    for (const s of staff) if (s.kind === 'entertainer' && Math.abs(s.x - g.x) < 6 && Math.abs(s.z - g.z) < 6 && g.lastMascot !== s) { g.lastMascot = s; g.fun += 0.1; g.happy += 0.05; guests.think(g, s.cheer) }
+  }
+  // staff walk around the paths and do their jobs
+  const staff = []
+  const STAFF = { janitor: { name: 'Janitor', cost: 300, wage: 40, color: '#3aa84a', desc: 'Sweeps up litter.' }, mechanic: { name: 'Mechanic', cost: 400, wage: 50, color: '#3a6ae8', desc: 'Fixes rides that break down.' }, entertainer: { name: 'Entertainer', cost: 350, wage: 45, color: '#ff8ad0', desc: 'A funny mascot that cheers up guests.' } }
+  const MASCOTS = [{ name: 'Bunny', color: '#ffffff', ear: 'long', cheer: 'The bunny mascot waved at me!' }, { name: 'Bear', color: '#a8703a', ear: 'round', cheer: 'I got a hug from the big bear!' }, { name: 'Dino', color: '#5ad85a', ear: 'spikes', cheer: 'The dinosaur mascot is so silly!' }, { name: 'Cat', color: '#ffb84a', ear: 'cat', cheer: 'A giant kitty did a dance for me!' }]
+  function staffMesh(kind, mascot) {
+    const g = new THREE.Group(), mat = (c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.6 })
+    if (kind === 'entertainer') {
+      const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.42, 0.7, 4, 10), mat(mascot.color)); body.position.y = 0.8; g.add(body)
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.45, 14, 10), mat(mascot.color)); head.position.y = 1.75; g.add(head)
+      for (const s of [-1, 1]) { const eye = new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 6), mat('#1a1a2a')); eye.position.set(s * 0.15, 1.82, 0.4); g.add(eye); let ear
+        if (mascot.ear === 'long') { ear = new THREE.Mesh(new THREE.CapsuleGeometry(0.1, 0.5, 4, 8), mat(mascot.color)); ear.position.set(s * 0.2, 2.35, 0) }
+        else if (mascot.ear === 'round') { ear = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 6), mat(mascot.color)); ear.position.set(s * 0.33, 2.1, 0) }
+        else if (mascot.ear === 'cat') { ear = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.3, 4), mat(mascot.color)); ear.position.set(s * 0.25, 2.2, 0) }
+        else { ear = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.3, 4), mat('#ffd84a')); ear.position.set(0, 2.2 - (s + 1) * 0.15, -0.3 - (s + 1) * 0.1) }
+        g.add(ear) }
+      const nose = new THREE.Mesh(new THREE.SphereGeometry(0.08, 8, 6), mat('#ff8ab8')); nose.position.set(0, 1.7, 0.45); g.add(nose)
+    } else {
+      const c = STAFF[kind].color
+      const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.26, 0.6, 4, 8), mat(c)); body.position.y = 0.55; g.add(body)
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.22, 10, 8), mat('#f4c8a0')); head.position.y = 1.25; g.add(head)
+      const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.23, 0.24, 0.12, 12), mat(c)); cap.position.y = 1.42; g.add(cap)
+      const brim = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.03, 0.2), mat(c)); brim.position.set(0, 1.38, 0.24); g.add(brim)
+      if (kind === 'janitor') { const broom = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 1.4), mat('#a8703a')); broom.position.set(0.35, 0.7, 0.1); broom.rotation.z = 0.3; g.add(broom); const bristle = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.12, 0.15), mat('#e8c878')); bristle.position.set(0.55, 0.05, 0.1); g.add(bristle); g.userData.broom = broom }
+      if (kind === 'mechanic') { const w = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.5, 0.08), mat('#c8c8d8')); w.position.set(0.32, 0.6, 0.1); g.add(w); const box = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.25, 0.2), mat('#ff3a3a')); box.position.set(-0.35, 0.35, 0); g.add(box) }
+    }
+    g.traverse(o => { if (o.isMesh) o.castShadow = true })
+    return g
+  }
+  function hire(kind, load) {
+    const D = STAFF[kind]; if (!D) return false
+    if (!load && !spend(D.cost)) return false
+    const mascot = MASCOTS[staff.filter(s => s.kind === 'entertainer').length % MASCOTS.length]
+    const s = { kind, i: GATE[0], j: GATE[1] + 1, ni: GATE[0], nj: GATE[1] + 2, x: GATE[0] * TILE + 1, z: (GATE[1] + 1) * TILE + 1, mesh: staffMesh(kind, mascot), work: 0, cheer: mascot.cheer, mascot: mascot.name }
+    scene.add(s.mesh); staff.push(s)
+    if (!load) { say(kind === 'entertainer' ? `You hired a ${mascot.name} mascot!` : `You hired a ${D.name}!`); hooks.sound?.('click'); save() }
+    return true
+  }
+  function fire(kind) { const k = staff.map(s => s.kind).lastIndexOf(kind); if (k < 0) return; scene.remove(staff[k].mesh); staff.splice(k, 1); save() }
+  function staffCounts() { const c = { janitor: 0, mechanic: 0, entertainer: 0 }; for (const s of staff) c[s.kind]++; return c }
+  function stepStaff(dt) {
+    for (const s of staff) {
+      if (s.work > 0) { s.work -= dt; if (s.mesh.userData.broom) s.mesh.userData.broom.rotation.z = 0.3 + Math.sin(G.time * 12) * 0.4; if (s.work <= 0) finishJob(s); continue }
+      const tx = s.ni * TILE + 1, tz = s.nj * TILE + 1, dx = tx - s.x, dz = tz - s.z, d = Math.hypot(dx, dz), sp = (s.kind === 'mechanic' && s.job ? 3.2 : 2) * dt
+      if (d > sp) { s.x += dx / d * sp; s.z += dz / d * sp; s.face = Math.atan2(dx, dz) }
+      else {
+        s.x = tx; s.z = tz; s.pi = s.i; s.pj = s.j; s.i = s.ni; s.j = s.nj
+        // what's my job?
+        if (s.kind === 'janitor' && litter.get(s.i * GRID + s.j)) { s.work = 1.5; s.job = { litter: s.i * GRID + s.j }; continue }
+        if (s.kind === 'mechanic') { const br = [...blds.values(), ...coasters.values()].find(x => x.broken && !x.fixer); if (br && !s.job) { s.job = { fix: br }; br.fixer = s } }
+        if (s.job?.fix && s.i === s.job.fix.ent[0] && s.j === s.job.fix.ent[1]) { s.work = 3; continue }
+        if (s.kind === 'janitor' && !s.job) { let best = null, bd = 1e9; for (const k of litter.keys()) { const i = Math.floor(k / GRID), j = k % GRID, dd = Math.abs(i - s.i) + Math.abs(j - s.j); if (dd < bd) { bd = dd; best = [i, j] } } if (best && bd < 30) s.goal = best; else s.goal = null }
+        const goal = s.job?.fix ? s.job.fix.ent : s.goal
+        const nb = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([a, b]) => [s.i + a, s.j + b]).filter(([a, b]) => a >= 0 && b >= 0 && a < GRID && b < GRID && paths[a * GRID + b])
+        let next = null
+        if (goal) { const m = mapFor('s' + goal[0] + ',' + goal[1], goal), here = m[s.i * GRID + s.j]; if (here > 0) { const down = nb.filter(([a, b]) => m[a * GRID + b] >= 0 && m[a * GRID + b] < here); next = down[Math.floor(R() * down.length)] } }
+        if (!next) { const fwd = nb.filter(([a, b]) => !(a === s.pi && b === s.pj)); const o = fwd.length ? fwd : nb; next = o[Math.floor(R() * o.length)] }
+        if (next) { s.ni = next[0]; s.nj = next[1] }
+      }
+      s.mesh.position.set(s.x, s.kind === 'entertainer' ? Math.abs(Math.sin(G.time * 5)) * 0.25 : 0, s.z); s.mesh.rotation.y = s.face || 0
+      if (s.kind === 'entertainer') s.mesh.rotation.z = Math.sin(G.time * 4) * 0.12
+    }
+    // pay your staff every day
+    if (S.day !== G.payday) { if (G.payday !== undefined && staff.length && !free) { const w = staff.reduce((a, x) => a + STAFF[x.kind].wage, 0); S.money -= w; say(`You paid your staff $${w}.`) } G.payday = S.day }
+  }
+  function finishJob(s) {
+    if (s.job?.litter !== undefined) { litter.delete(s.job.litter); litterDirty = true }
+    if (s.job?.fix) { const x = s.job.fix; x.fixer = null; if (x.broken) fixRide(x) }
+    s.job = null
+  }
+  // weather: sunny, cloudy, and sometimes rain
+  G.weather = 'sun'; G.rain = false
+  let wT = 60 + R() * 60
+  const rainN = 900, rainG = new THREE.BufferGeometry(), rainP = new Float32Array(rainN * 3)
+  for (let k = 0; k < rainN; k++) rainP.set([(R() - 0.5) * 120, R() * 60, (R() - 0.5) * 120], k * 3)
+  rainG.setAttribute('position', new THREE.BufferAttribute(rainP, 3))
+  const rain = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: '#b8d8ff', transparent: true, opacity: 0.55 })); rain.frustumCulled = false; rain.visible = false; scene.add(rain)
+  const rainL = new Float32Array(rainN * 6); rain.geometry.setAttribute('position', new THREE.BufferAttribute(rainL, 3))
+  function weather(sdt, dt) {
+    wT -= sdt
+    if (wT <= 0) { const r = R(), was = G.weather; G.weather = r < 0.5 ? 'sun' : r < 0.75 ? 'cloud' : 'rain'; wT = 50 + R() * 90; if (G.weather === 'rain' && was !== 'rain') say("Uh oh, it's starting to rain! Umbrella stands and the Haunted House will be busy."); if (was === 'rain' && G.weather !== 'rain') say('The rain stopped. Hooray!') }
+    G.rain = G.weather === 'rain'
+    rain.visible = G.rain
+    if (G.rain) { for (let k = 0; k < rainN; k++) { let y = rainP[k * 3 + 1] - 40 * dt; if (y < 0) y += 60; rainP[k * 3 + 1] = y; const x = cam.x + rainP[k * 3], z = cam.z + rainP[k * 3 + 2]; rainL.set([x, y, z, x + 0.2, y + 1.2, z], k * 6) } rain.geometry.attributes.position.needsUpdate = true }
+    if (!G.rain) for (const g of guests.list) if (g.umbrella && R() < sdt * 0.02) g.umbrella = false
+  }
   // ── load the saved park ──
   for (const b of S.builds) { const x = placeBuild(b.id, b.i, b.j, b.r, { load: true, price: b.price }); void x }
   for (const c of S.coasters) makeCoaster(c, true)
+  for (const k of S.staff || []) hire(k, true)
   function save() {
     S.paths = []; for (let k = 0; k < GRID * GRID; k++) if (paths[k]) S.paths.push(k)
     S.builds = [...blds.values()].map(b => ({ id: b.id, i: b.i, j: b.j, r: b.r, price: b.price }))
+    S.staff = staff.map(x => x.kind)
     S.coasters = [...coasters.values()].filter(c => c !== G.building || c.closed).map(c => ({ boosts: c.boosts, name: c.name, station: c.station, pieces: c.pieces, colors: c.colors, price: c.price, open: c.open, stats: c.stats }))
     hooks.save?.(S)
   }
@@ -428,10 +561,11 @@ export function createGame(canvas, S, hooks = {}) {
     spawnGuests(sdt)
     guestT += sdt; const gdt = guestT; guestT = 0
     for (const g of guests.list) stepGuest(g, gdt)
+    stepStaff(sdt); weather(sdt, dt); drawLitter()
     if (guests.list.length > 50 && guests.list.some(g => g.state === 'gone')) guests.list.splice(0, guests.list.length, ...guests.list.filter(g => g.state !== 'gone'))
     stepRides(sdt)
     stepFx(dt)
-    guests.draw(G.time)
+    guests.draw(G.time, G.rain)
     placeCamera(dt)
     dayNight()
     if (G.building && G.building.track) { const e = G.building.track.end, [fx, fz] = dirOf(e.h); arrow.visible = !G.building.closed; arrow.position.set(e.x + fx * 1.5, e.y + 1.6, e.z + fz * 1.5); arrow.rotation.set(fz ? (fz > 0 ? Math.PI / 2 : -Math.PI / 2) : 0, 0, fx ? (fx > 0 ? -Math.PI / 2 : Math.PI / 2) : 0); arrow.material.opacity = 0.6 + Math.sin(G.time * 6) * 0.3 } else arrow.visible = false
@@ -446,7 +580,7 @@ export function createGame(canvas, S, hooks = {}) {
     const counts = {}; for (const g of list) if (g.thoughts[0]) counts[g.thoughts[0].text] = (counts[g.thoughts[0].text] || 0) + 1
     const top = Object.entries(counts).sort((a, b) => b[1] - a[1]).slice(0, 5)
     const rideSpeed = G.riding?.train ? Math.round(Math.abs(G.riding.train.v) * 3.6) : 0
-    return { money: S.money, guests: list.length, rating: rating(), day: S.day, clock: `${((h + 11) % 12) + 1}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`, night: G.night, msgs: G.msg.map(x => x.t), top, rideSpeed, riding: !!G.riding, air: G.riding?.train?.state === 'air', tier: S.tier, sel: G.sel && G.sel.thoughts ? { ...G.sel } : null, speed: G.speed || 1 }
+    return { money: S.money, guests: list.length, rating: rating(), day: S.day, clock: `${((h + 11) % 12) + 1}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`, night: G.night, msgs: G.msg.map(x => x.t), top, rideSpeed, riding: !!G.riding, weather: G.weather, staff: staffCounts(), litter: litterCount(), broken: [...blds.values(), ...coasters.values()].filter(x => x.broken).length, air: G.riding?.train?.state === 'air', tier: S.tier, sel: G.sel && G.sel.thoughts ? { ...G.sel } : null, speed: G.speed || 1 }
   }
   return {
     G, S, say,
@@ -460,9 +594,11 @@ export function createGame(canvas, S, hooks = {}) {
     info(kind, uid) { return kind === 'coaster' ? (coasters.get(uid) && coasterInfo(coasters.get(uid))) : (blds.get(uid) && bldInfo(blds.get(uid))) },
     unlockTier() { const next = S.tier + 1, T = TIERS[next]; if (!T) return false; if (!spend(T.cost)) return false; S.tier = next; say(`Unlocked: ${T.name}!`); hooks.sound?.('secret'); save(); return true },
     setSpeed(s) { G.speed = s },
+    hire, fire,
+    setColors(uid, k) { const c = coasters.get(uid); if (!c) return; c.colors = COASTER_COLORS[k]; rebuildCoaster(c); save() },
     save,
     focus(x, z) { cam.x = x; cam.z = z },
-    test: { cam, placeBuild, startCoaster, guests, setPath, coasters, rating },
+    test: { cam, placeBuild, startCoaster, guests, setPath, coasters, rating, breakDown, litter, staff },
     dispose() { alive = false; cancelAnimationFrame(raf); save(); ro.disconnect(); canvas.removeEventListener('mousedown', md); window.removeEventListener('mousemove', mm); window.removeEventListener('mouseup', mu); canvas.removeEventListener('wheel', wheel); window.removeEventListener('keydown', kd); window.removeEventListener('keyup', ku); canvas.removeEventListener('contextmenu', ctx); renderer.dispose() },
   }
 }

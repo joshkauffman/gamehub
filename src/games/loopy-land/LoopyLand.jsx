@@ -8,7 +8,8 @@ import { sfx, unlockAudio } from '../../hub/sound.js'
 import { earn } from '../../hub/coins.js'
 import { createGame, newPark, pieceCost, TIERS, PIECES } from './game.js'
 import { PIECE_ORDER } from './pieces.js'
-import { BUILDS, RIDE_LIST, STALL_LIST, DECOR_LIST } from './park.js'
+import { BUILDS, RIDE_LIST, STALL_LIST, DECOR_LIST, THEMES, THEME_LIST } from './park.js'
+import { COASTER_COLORS } from './game.js'
 
 const KEY = () => pkey('loopy-land')
 const load = () => { try { const s = JSON.parse(localStorage.getItem(KEY())); return s && s.v === 1 ? s : null } catch { return null } }
@@ -42,7 +43,7 @@ export default function LoopyLand() {
 
 function Park({ start, onQuit }) {
   const ref = useRef(null), api = useRef(null)
-  const [hud, setHud] = useState(null), [tool, setTool] = useState(null), [palette, setPalette] = useState(null), [sel, setSel] = useState(null), [builder, setBuilder] = useState(null), [riding, setRiding] = useState(false), [lab, setLab] = useState(false), [tab, setTab] = useState(0)
+  const [hud, setHud] = useState(null), [tool, setTool] = useState(null), [palette, setPalette] = useState(null), [sel, setSel] = useState(null), [builder, setBuilder] = useState(null), [riding, setRiding] = useState(false), [lab, setLab] = useState(false), [tab, setTab] = useState(0), [staffOpen, setStaffOpen] = useState(false), [theme, setTheme] = useState('pirate')
   useEffect(() => {
     const S = JSON.parse(JSON.stringify(start))
     const A = createGame(ref.current, S, {
@@ -64,7 +65,9 @@ function Park({ start, onQuit }) {
           <span className={styles.money}>{money(hud.money)}</span>
           <span>{hud.guests} guests</span>
           <span className={styles.rating}>Park rating <b>{hud.rating}</b></span>
-          <span className={hud.night ? styles.moon : styles.sun} />{hud.clock}<small>Day {hud.day}</small>
+          <span className={hud.weather === 'rain' ? styles.rainIco : hud.weather === 'cloud' ? styles.cloudIco : hud.night ? styles.moon : styles.sun} />{hud.clock}<small>Day {hud.day}{hud.weather === 'rain' ? ' · Rain!' : ''}</small>
+          {hud.broken > 0 && <span className={styles.brokenTag}>{hud.broken} broken</span>}
+          {hud.litter > 20 && <span className={styles.brokenTag}>Dirty paths!</span>}
           <span className={styles.speeds}>{[0, 1, 2, 4].map(s => <button key={s} className={hud.speed === s ? styles.on : ''} onClick={() => A.setSpeed(s)}>{s === 0 ? 'Pause' : `${s}x`}</button>)}</span>
           <button className={styles.small} onClick={() => { A.save(); onQuit(A.S) }}>Save and quit</button>
         </div>
@@ -77,17 +80,21 @@ function Park({ start, onQuit }) {
             <button className={tool === 'coaster' ? styles.toolOn : styles.tool} onClick={() => pickTool('coaster')}><i className={styles.icoCoaster} />Roller coaster</button>
             <button className={palette === 'stalls' ? styles.toolOn : styles.tool} onClick={() => setPalette(palette === 'stalls' ? null : 'stalls')}><i className={styles.icoFood} />Food and stalls</button>
             <button className={palette === 'decor' ? styles.toolOn : styles.tool} onClick={() => setPalette(palette === 'decor' ? null : 'decor')}><i className={styles.icoTree} />Scenery</button>
+            <button className={palette === 'themes' ? styles.toolOn : styles.tool} onClick={() => setPalette(palette === 'themes' ? null : 'themes')}><i className={styles.icoTheme} />Themes</button>
+            <button className={staffOpen ? styles.toolOn : styles.tool} onClick={() => setStaffOpen(!staffOpen)}><i className={styles.icoStaff} />Staff</button>
             <button className={tool === 'erase' ? styles.toolOn : styles.tool} onClick={() => pickTool('erase')}><i className={styles.icoErase} />Remove</button>
             <button className={styles.tool} onClick={() => setLab(true)}><i className={styles.icoLab} />Coaster Lab</button>
           </div>
         )}
         {tool && !builder && <div className={styles.hint}>{tool === 'path' ? 'Click and drag to lay paths.' : tool === 'erase' ? 'Click paths or buildings to remove them.' : tool === 'coaster' ? 'Click to place the coaster station (6 tiles). Press R to turn it.' : `Click to build the ${BUILDS[tool]?.name}. Press R to turn it.`}</div>}
+        {palette === 'themes' && !builder && <div className={styles.themeTabs}>{Object.entries(THEMES).map(([k, n]) => <button key={k} className={theme === k ? styles.tabOn : styles.tab} onClick={() => setTheme(k)}>{n}</button>)}<small>Put 3 of the same theme close together to make a themed area!</small></div>}
         {palette && !builder && (
-          <div className={styles.palette}>{(palette === 'rides' ? RIDE_LIST : palette === 'stalls' ? STALL_LIST : DECOR_LIST).map(id => { const B = BUILDS[id]; return (
+          <div className={styles.palette}>{(palette === 'rides' ? RIDE_LIST : palette === 'stalls' ? STALL_LIST : palette === 'themes' ? THEME_LIST[theme] : DECOR_LIST).map(id => { const B = BUILDS[id]; return (
             <button key={id} className={tool === id ? styles.itemOn : styles.item} onClick={() => pickTool(id)}><b>{B.name}</b><small>{B.desc || ''}</small><em>{UNLOCK_ALL ? 'Free' : money(B.cost)}</em></button>) })}</div>
         )}
         {builder && <Builder b={builder} A={A} tab={tab} setTab={setTab} onLab={() => setLab(true)} />}
         {sel && !builder && <Info sel={sel} A={A} setSel={setSel} />}
+        {staffOpen && !builder && <Staff hud={hud} A={A} onClose={() => setStaffOpen(false)} />}
       </>}
       {riding && hud && (
         <div className={styles.rideHud}>
@@ -166,7 +173,9 @@ function Info({ sel, A, setSel }) {
   if (sel.type === 'coaster') return (
     <div className={styles.info}>
       <h3>{sel.name}</h3>
+      {sel.broken && <p className={styles.warn}>BROKEN! {hudHasMechanic(A) ? 'A mechanic is coming to fix it.' : 'Hire a mechanic to fix it.'}</p>}
       {sel.stats ? <Stats s={sel.stats} /> : <p>Not tested yet.</p>}
+      <div className={styles.colors}>Colors: {COASTER_COLORS.map((c, k) => <button key={k} onClick={() => A.setColors(sel.uid, k)} style={{ background: `linear-gradient(90deg, ${c.rail} 50%, ${c.train} 50%)` }} />)}</div>
       {sel.stats && !sel.stats.ok && <button className={styles.big} onClick={() => A.boostFix()}>Give it a boost!</button>}
       <p className={styles.small2}>{sel.open ? 'OPEN' : 'Closed'} · {sel.queue} waiting in line · {sel.riders} rides so far · earned {money(sel.income)}</p>
       <label className={styles.price}>Ticket price: <b>{money(sel.price)}</b><input type="range" min="0" max="20" value={sel.price} onChange={e => { A.setPrice('coaster', sel.uid, +e.target.value); setSel({ ...sel, price: +e.target.value }) }} /></label>
@@ -182,10 +191,29 @@ function Info({ sel, A, setSel }) {
   return (
     <div className={styles.info}>
       <h3>{sel.name}</h3>
+      {sel.broken && <p className={styles.warn}>BROKEN! {hudHasMechanic(A) ? 'A mechanic is coming to fix it.' : 'Hire a mechanic to fix it.'}</p>}
       {sel.type === 'ride' && <><Bar label="Fun" v={sel.def.exc} color="linear-gradient(90deg,#5aff8a,#ffd84a)" /><Bar label="Scary" v={sel.def.int} color="linear-gradient(90deg,#ffd84a,#ff3a5a)" /></>}
       <p className={styles.small2}>{sel.queue} waiting · {sel.riders} {sel.type === 'stall' ? 'customers' : 'rides'} so far · earned {money(sel.income)}</p>
       {(sel.type === 'ride' || (sel.type === 'stall' && sel.def.sells !== 'toilet')) && <label className={styles.price}>Price: <b>{money(sel.price)}</b><input type="range" min="0" max="15" value={sel.price} onChange={e => { A.setPrice('b', sel.uid, +e.target.value); setSel({ ...sel, price: +e.target.value }) }} /></label>}
       <div className={styles.row}><button className={styles.small} onClick={() => A.removeBuild(sel.uid)}>Remove</button><button className={styles.small} onClick={() => setSel(null)}>Close</button></div>
+    </div>
+  )
+}
+const hudHasMechanic = (A) => (A?.S.staff || []).includes('mechanic')
+const STAFF_INFO = { janitor: { name: 'Janitors', desc: 'Sweep up litter so paths stay clean.', cost: 300, wage: 40 }, mechanic: { name: 'Mechanics', desc: 'Run over and fix rides that break down.', cost: 400, wage: 50 }, entertainer: { name: 'Entertainers', desc: 'Funny mascots (a bunny, a bear, a dino, a cat) that cheer up guests.', cost: 350, wage: 45 } }
+function Staff({ hud, A, onClose }) {
+  return (
+    <div className={styles.info}>
+      <h3>Staff</h3>
+      {Object.entries(STAFF_INFO).map(([k, s]) => (
+        <div key={k} className={styles.staffRow}>
+          <i className={styles['st_' + k]} />
+          <span><b>{s.name}: {hud.staff[k]}</b><small>{s.desc} Hire {UNLOCK_ALL ? 'free' : money(s.cost)}, then {money(s.wage)} a day.</small></span>
+          <button className={styles.alt} onClick={() => A.hire(k)}>Hire</button>
+          <button className={styles.small} disabled={!hud.staff[k]} onClick={() => A.fire(k)}>Let go</button>
+        </div>))}
+      <p className={styles.small2}>{hud.litter} pieces of litter on the paths · {hud.broken} broken rides</p>
+      <button className={styles.small} onClick={onClose}>Close</button>
     </div>
   )
 }

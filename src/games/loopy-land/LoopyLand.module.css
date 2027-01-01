@@ -90,3 +90,20 @@
 .tierGot em { color: #1a8a3a; }
 
 .msgsRight { left: calc(50% + 200px); max-width: calc(100vw - 440px); }
+
+.icoTheme { background: linear-gradient(135deg, #ff5a8a 0 25%, #ffd84a 25% 50%, #5ad85a 50% 75%, #8a5aff 75%); border-radius: 50% !important; border: 2px solid #2a1a4a; }
+.icoStaff { background: radial-gradient(circle at 50% 30%, #f4c8a0 0 22%, transparent 24%), radial-gradient(ellipse at 50% 95%, #3a6ae8 0 45%, transparent 47%); }
+.rainIco, .cloudIco { width: 24px; height: 18px; border-radius: 12px; display: inline-block; background: radial-gradient(circle at 35% 60%, #c8d0e0 0 40%, transparent 42%), radial-gradient(circle at 65% 45%, #dfe6f0 0 45%, transparent 47%); }
+.rainIco { background: radial-gradient(circle at 35% 50%, #8a98aa 0 40%, transparent 42%), radial-gradient(circle at 65% 35%, #a8b4c4 0 45%, transparent 47%), repeating-linear-gradient(100deg, transparent 0 4px, #5ab8ff 4px 6px); }
+.brokenTag { background: #ff5a1a; color: #fff; border-radius: 10px; padding: 1px 8px; font-size: 0.85rem; }
+.themeTabs { position: absolute; bottom: 196px; left: 50%; transform: translateX(-50%); display: flex; gap: 6px; align-items: center; background: rgba(255,255,255,0.92); border: 3px solid #2a1a4a; border-radius: 14px; padding: 5px 10px; }
+.themeTabs small { font-size: 0.78rem; margin-left: 6px; }
+.staffRow { display: grid; grid-template-columns: 34px 1fr auto auto; gap: 8px; align-items: center; background: #f4f0ff; border: 2px solid #2a1a4a; border-radius: 12px; padding: 6px 8px; margin: 6px 0; }
+.staffRow span { display: flex; flex-direction: column; }
+.staffRow small { font-size: 0.75rem; opacity: 0.85; }
+.staffRow i { width: 30px; height: 30px; border-radius: 50%; border: 2px solid #2a1a4a; }
+.st_janitor { background: radial-gradient(circle at 50% 35%, #f4c8a0 0 25%, #3aa84a 27%); }
+.st_mechanic { background: radial-gradient(circle at 50% 35%, #f4c8a0 0 25%, #3a6ae8 27%); }
+.st_entertainer { background: radial-gradient(circle at 30% 30%, #ffffff 0 14%, transparent 16%), radial-gradient(circle at 70% 30%, #ffffff 0 14%, transparent 16%), #ff8ad0; }
+.colors { display: flex; align-items: center; gap: 6px; margin: 6px 0; font-size: 0.9rem; }
+.colors button { width: 30px; height: 20px; border: 2px solid #2a1a4a; border-radius: 6px; cursor: pointer; }
