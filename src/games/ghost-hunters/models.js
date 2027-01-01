@@ -104,6 +104,16 @@ export function makeFurniture(kind, tint) {
   if (kind === 'washer') { w = 0.9; d = 0.8; box(0.9, 1, 0.8, '#f0f0f8'); const door = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.05, 16), new THREE.MeshStandardMaterial({ color: '#8ad8ff', transparent: true, opacity: 0.7 })); door.rotation.x = Math.PI / 2; door.position.set(0, 0.5, 0.41); g.add(door) }
   if (kind === 'chair') { w = 0.6; d = 0.6; box(0.55, 0.08, 0.55, WOOD, 0, 0.5); box(0.55, 0.6, 0.06, WOOD, 0, 0.8, -0.25); for (const [x, z] of [[-0.22, -0.22], [0.22, -0.22], [-0.22, 0.22], [0.22, 0.22]]) box(0.06, 0.5, 0.06, DARK, x, 0.25, z) }
   if (kind === 'clock') { w = 0.7; d = 0.5; h = 2.2; box(0.7, 2.2, 0.5, DARK); const face = new THREE.Mesh(new THREE.CircleGeometry(0.25, 16), M('#f4e8c8')); face.position.set(0, 1.75, 0.26); g.add(face); g.userData.pendulum = box(0.05, 0.6, 0.02, '#ffd84a', 0, 0.9, 0.26) }
+  if (kind === 'lounger') { w = 0.9; d = 2; box(0.9, 0.35, 2, '#ffffff', 0, 0.35); box(0.9, 0.6, 0.1, '#ffffff', 0, 0.6, -0.9); box(0.8, 0.08, 1.9, '#5ac8ff', 0, 0.56) }
+  if (kind === 'bench') { w = 2.6; d = 0.8; box(2.6, 0.12, 0.8, '#c8904a', 0, 0.5); box(2.6, 0.12, 0.8, '#c8904a', 0, 1.1, -0.2); for (const x of [-1.1, 1.1]) box(0.12, 0.5, 0.7, '#8a5a2a', x, 0.25) }
+  if (kind === 'weights') { w = 1.6; d = 0.6; box(1.6, 0.06, 0.06, '#8a8a98', 0, 0.9); for (const x of [-0.7, 0.7]) { const p = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.12, 14), M('#2a2a3a')); p.rotation.z = Math.PI / 2; p.position.set(x, 0.9, 0); g.add(p) } box(0.3, 0.9, 0.3, '#5a5a6a', -0.5, 0.45); box(0.3, 0.9, 0.3, '#5a5a6a', 0.5, 0.45) }
+  if (kind === 'locker') { w = 2.4; d = 0.6; h = 2.2; for (let k = 0; k < 4; k++) { box(0.58, 2.2, 0.6, ['#5a8ac8', '#4a7ab8'][k % 2], -0.9 + k * 0.6, 1.1); box(0.3, 0.05, 0.02, '#1a1a2a', -0.9 + k * 0.6, 1.8, 0.31) } }
+  if (kind === 'telescope') { w = 1; d = 1; for (let k = 0; k < 3; k++) { const l = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 1.4), M('#3a3a4a')); const a = k / 3 * Math.PI * 2; l.position.set(Math.cos(a) * 0.3, 0.6, Math.sin(a) * 0.3); l.rotation.set(Math.sin(a) * 0.3, 0, -Math.cos(a) * 0.3); g.add(l) } const t = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.22, 1.8, 14), M('#c8a050', { metalness: 0.7, roughness: 0.3 })); t.position.set(0, 1.6, 0.2); t.rotation.x = -0.9; g.add(t) }
+  if (kind === 'gold') { w = 1.4; d = 1.4; for (let k = 0; k < 18; k++) { const c = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.06, 12), new THREE.MeshStandardMaterial({ color: '#ffd84a', emissive: '#c8900a', emissiveIntensity: 0.4, metalness: 0.8, roughness: 0.2 })); const a = k * 2.4, r = (k % 6) * 0.1; c.position.set(Math.cos(a) * r, 0.05 + Math.floor(k / 6) * 0.1, Math.sin(a) * r); c.rotation.set(0.3 * (k % 3), 0, 0.2); g.add(c) } }
+  if (kind === 'seats') { w = 4; d = 0.8; for (let k = 0; k < 5; k++) { box(0.7, 0.45, 0.7, '#a82a3a', -1.6 + k * 0.8, 0.45); box(0.7, 0.8, 0.12, '#a82a3a', -1.6 + k * 0.8, 0.85, -0.32) } }
+  if (kind === 'magicbox') { w = 1.2; d = 1.2; h = 2.4; box(1.2, 2.4, 1.2, '#5a2a8a'); for (let k = 0; k < 5; k++) { const st = new THREE.Mesh(new THREE.OctahedronGeometry(0.12, 0), new THREE.MeshStandardMaterial({ color: '#ffd84a', emissive: '#ffd84a', emissiveIntensity: 0.6 })); st.position.set(-0.4 + (k % 3) * 0.4, 0.6 + k * 0.35, 0.61); g.add(st) } }
+  if (kind === 'throne') { w = 2; d = 1.4; h = 3; box(1.8, 0.6, 1.2, '#5a2a7a', 0, 0.3); box(1.8, 2.8, 0.3, '#5a2a7a', 0, 1.4, -0.55); for (const x of [-0.85, 0.85]) box(0.2, 1, 1.2, '#c8a050', x, 0.6); for (let k = 0; k < 3; k++) { const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.15, 0), new THREE.MeshStandardMaterial({ color: ['#ff5a8a', '#5affa8', '#5ab8ff'][k], emissive: ['#ff5a8a', '#5affa8', '#5ab8ff'][k], emissiveIntensity: 0.8 })); gem.position.set(-0.5 + k * 0.5, 2.6, -0.38); g.add(gem) } }
+  if (kind === 'hatstand') { w = 0.7; d = 0.7; box(0.08, 1.8, 0.08, '#4a2a1a', 0, 0.9); const hat = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.24, 0.35, 12), M('#1a1a2a')); hat.position.y = 1.9; g.add(hat); const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.35, 0.04, 14), M('#1a1a2a')); brim.position.y = 1.74; g.add(brim) }
   g.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true } })
   g.userData.size = [w, d, h]
   return g
@@ -167,5 +177,26 @@ export function makeProjectile(kind) {
   if (kind === 'pillow') { const m = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.18, 0.35), M('#ffffff')); return m }
   if (kind === 'suitcase') { const g = new THREE.Group(); const b = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.55, 0.3), M('#8a3a2a')); g.add(b); const h = new THREE.Mesh(new THREE.TorusGeometry(0.12, 0.03, 6, 10, Math.PI), M('#3a2a2a')); h.position.y = 0.3; g.add(h); return g }
   if (kind === 'pie') { const g = new THREE.Group(); const b = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.28, 0.15, 14), M('#c8904a')); g.add(b); const c = new THREE.Mesh(new THREE.SphereGeometry(0.32, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2), M('#ffffff')); c.position.y = 0.06; c.scale.y = 0.5; g.add(c); return g }
+  if (kind === 'water') { const m = new THREE.Mesh(new THREE.SphereGeometry(0.25, 12, 10), new THREE.MeshStandardMaterial({ color: '#5ac8ff', emissive: '#1a8aff', emissiveIntensity: 0.5, transparent: true, opacity: 0.8 })); return m }
+  if (kind === 'card') { const g = new THREE.Group(); const c = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.02, 0.55), M('#ffffff')); g.add(c); const h = new THREE.Mesh(new THREE.CircleGeometry(0.1, 10), M('#e83a3a')); h.rotation.x = -Math.PI / 2; h.position.y = 0.012; g.add(h); return g }
   return new THREE.Mesh(new THREE.SphereGeometry(0.2), M('#ffffff'))
+}
+
+// a clock you can turn, with a note showing what time to set it to
+export function makeWallClock(target) {
+  const g = new THREE.Group()
+  const face = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.7, 0.12, 28), M('#f4e8c8')); face.rotation.x = Math.PI / 2; g.add(face)
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(0.72, 0.07, 8, 28), M('#c8a050', { metalness: 0.6 })); g.add(rim)
+  for (let k = 0; k < 12; k++) { const a = k / 12 * Math.PI * 2, t = new THREE.Mesh(new THREE.BoxGeometry(0.05, k % 3 ? 0.08 : 0.16, 0.02), black); t.position.set(Math.sin(a) * 0.58, Math.cos(a) * 0.58, 0.07); t.rotation.z = -a; g.add(t) }
+  const hand = new THREE.Group(); hand.position.z = 0.08; const hm = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.45, 0.03), black); hm.position.y = 0.2; hand.add(hm); g.add(hand)
+  const c = document.createElement('canvas'); c.width = 256; c.height = 160; const x = c.getContext('2d'); x.fillStyle = '#f4ecd0'; x.fillRect(0, 0, 256, 160); x.fillStyle = '#3a2a1a'; x.font = 'bold 34px Georgia, serif'; x.textAlign = 'center'; x.fillText('Set the clock', 128, 60); x.font = 'bold 54px Georgia, serif'; x.fillText(`to ${target} o'clock`, 128, 124)
+  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace
+  const note = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 0.7), new THREE.MeshBasicMaterial({ map: tex })); note.position.set(1.4, -0.3, 0.02); note.rotation.z = 0.08; g.add(note)
+  g.userData = { hand }
+  return g
+}
+// an invisible ghost leaves a little shimmer you can barely see
+export function setInvisible(m, seen) {
+  m.traverse(o => { if (!o.isMesh || !o.material) return; if (o.material === black || o.material.isMeshBasicMaterial) { o.visible = seen; return } // shared eye material: hide the mesh, don't fade everyone's eyes
+    if (o.userData.baseOp === undefined) o.userData.baseOp = o.material.opacity ?? 1; o.material.transparent = true; o.material.opacity = seen ? o.userData.baseOp : 0.04 })
 }

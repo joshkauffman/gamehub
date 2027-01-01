@@ -2,7 +2,7 @@
 import * as THREE from 'three'
 import { GHOSTS, BOSSES, FLOORS, UPGRADES, WISP_LINES } from './data.js'
 import { buildFloor } from './level.js'
-import { makeHunter, makeGhost, setDizzy, makeWisp, makeBoss, makeChest, makeCoin, makeKey, makeProjectile } from './models.js'
+import { makeHunter, makeGhost, setDizzy, makeWisp, makeBoss, makeChest, makeCoin, makeKey, makeProjectile, setInvisible } from './models.js'
 
 const R = Math.random, V3 = THREE.Vector3, TAU = Math.PI * 2
 export function newSave() { return { coins: 0, gems: 0, caught: 0, up: {}, floor: -1, unlocked: 0, progress: {}, seen: {}, intro: false, v: 1 } }
@@ -45,7 +45,7 @@ export function createGame(canvas, S, hooks = {}) {
   const glowAround = new THREE.PointLight('#8a9aff', 1.6, 7, 2); scene.add(glowAround) // so you can always see a little around you
   const wisp = makeWisp(); scene.add(wisp)
   const P = { x: 0, z: 0, yaw: 0, pitch: -0.25, vx: 0, vz: 0, hearts: 3, inv: 0, flashCd: 0, walk: 0 }
-  const G = { S, P, level: null, ghosts: [], coins: [], shots: [], chests: [], keyItem: null, keys: {}, locked: false, menu: false, vac: false, flashT: 0, msg: null, msgT: 0, scare: 0, splat: 0, time: 0, prompt: null, tug: null, bossE: null, faint: 0 }
+  const G = { gogBat: 1, goggles: false, S, P, level: null, ghosts: [], coins: [], shots: [], chests: [], keyItem: null, keys: {}, locked: false, menu: false, vac: false, flashT: 0, msg: null, msgT: 0, scare: 0, splat: 0, time: 0, prompt: null, tug: null, bossE: null, faint: 0 }
   const up = (k) => S.up[k] || 0
   const maxHearts = () => 3 + up('heart')
   const say = (text, t = 4) => { G.msg = text; G.msgT = t }
@@ -68,9 +68,16 @@ export function createGame(canvas, S, hooks = {}) {
       if (pr.key && !pr.boss) L.boss.door.locked = false
       for (const c of pr.chests) void c
       say(FLOORS[index].name, 3)
-    } else if (!S.intro) { S.intro = true; setTimeout(() => { say(WISP_LINES.intro, 6); setTimeout(() => say(WISP_LINES.howto, 7), 6500); spawnGhost('giggler', 0, -3, null) }, 1200) }
+    } else if (S.won) { party() } else if (!S.intro) { S.intro = true; setTimeout(() => { say(WISP_LINES.intro, 6); setTimeout(() => say(WISP_LINES.howto, 7), 6500); spawnGhost('giggler', 0, -3, null) }, 1200) }
     hooks.floor?.(index); save()
   }
+  // after you beat Lord Grimstone, all the ghosts are friends and throw a party in the lobby!
+  function party() {
+    const kinds = ['giggler', 'speedy', 'mini', 'shield', 'bully', 'splashy', 'phantom', 'hider', 'mini', 'giggler']
+    kinds.forEach((k, i) => { const a = i / kinds.length * TAU, g = spawnGhost(k, Math.cos(a) * 6, 1 + Math.sin(a) * 5, null, { friendly: true, a }); void g })
+    setTimeout(() => say("Everybody's friends now! The ghosts are throwing a party for you!", 6), 1000)
+  }
+  function toggleGoggles() { if (!S.goggles && !free) { say("You don't have Ghost Goggles yet. Professor Pepper is working on them!", 2.5); return } if (!G.goggles && G.gogBat < 0.15) { say('Your goggles need to recharge!', 1.5); return } G.goggles = !G.goggles; hooks.sound?.('click') }
   function lightUp(room, instant) { room.light.light.intensity = room.light.power; room.light.bulb.material.emissiveIntensity = 1.5; if (!instant) { room.flick = 0.6 } }
   function solveLook(r) {
     const p = r.puzzle; if (!p) return
@@ -89,6 +96,7 @@ export function createGame(canvas, S, hooks = {}) {
   }
   function ghostStep(g, dt) {
     g.t += dt
+    if (g.friendly) { g.a += dt * 0.5; g.x = Math.cos(g.a) * 6; g.z = 1 + Math.sin(g.a) * 5; g.y = 1.2 + Math.abs(Math.sin(g.t * 4)) * 0.8; g.m.position.set(g.x, g.y, g.z); g.m.rotation.y = g.t * 2; return }
     const dx = P.x - g.x, dz = P.z - g.z, d = Math.hypot(dx, dz) || 1
     g.dazed = Math.max(0, g.dazed - (G.tug?.g === g ? 0 : dt))
     setDizzy(g.m, g.dazed > 0)
@@ -118,6 +126,7 @@ export function createGame(canvas, S, hooks = {}) {
     const wantFace = g.D.shield && g.dazed <= 0 ? Math.atan2(dx, dz) : Math.atan2(dx, dz)
     let df = wantFace - g.face; while (df > Math.PI) df -= TAU; while (df < -Math.PI) df += TAU; g.face += df * Math.min(1, dt * (g.D.shield ? 1.6 : 4))
     g.m.position.set(g.x, g.y, g.z); g.m.rotation.y = g.face
+    if (g.D.invisible) setInvisible(g.m, G.goggles || g.dazed > 0 || G.tug?.g === g)
     const u = g.m.userData, wob = 1 + Math.sin(g.t * 6) * 0.04
     u.body.scale.set(wob, 1 / wob, wob)
     if (G.tug?.g === g) { const k = g.hp / g.maxHp; u.body.scale.set(0.6 + k * 0.4, 1.2 - k * 0.2 + Math.sin(g.t * 20) * 0.05, 0.6 + k * 0.4) }
@@ -145,6 +154,7 @@ export function createGame(canvas, S, hooks = {}) {
       if ((dx * fwd.x + dz * fwd.z) / (d || 1) < cone && d > 1.2) continue
       // a shield ghost blocks your light with its tray (unless you get around it)
       const facing = new V3(Math.sin(g.face), 0, Math.cos(g.face)), toMe = new V3(-dx / d, 0, -dz / d)
+      if (g.friendly || (g.D.invisible && !G.goggles)) continue
       if (g.D.shield && facing.dot(toMe) > 0.35 && g.dazed <= 0) { say('CLANK! The tray blocked your light. Get behind it!', 2); audio.bonk(); continue }
       g.dazed = 3.2; g.tx = g.x; g.tz = g.z; hit++
     }
@@ -164,7 +174,7 @@ export function createGame(canvas, S, hooks = {}) {
     // grab a dazed ghost
     if (!G.tug) {
       let best = null, bd = 7.5
-      for (const g of G.ghosts) { if (g.dazed <= 0) continue; const dx = g.x - P.x, dz = g.z - P.z, d = Math.hypot(dx, dz); if (d < bd && (dx * fwd.x + dz * fwd.z) / (d || 1) > 0.55) { bd = d; best = g } }
+      for (const g of G.ghosts) { if (g.dazed <= 0 || g.friendly) continue; const dx = g.x - P.x, dz = g.z - P.z, d = Math.hypot(dx, dz); if (d < bd && (dx * fwd.x + dz * fwd.z) / (d || 1) > 0.55) { bd = d; best = g } }
       if (best) { G.tug = { g: best }; if (!G.toldTug) { G.toldTug = true; say(WISP_LINES.pull, 4) } }
       if (G.bossE && G.bossE.dazed > 0 && !G.tug) { const B = G.bossE, dx = B.x - P.x, dz = B.z - P.z, d = Math.hypot(dx, dz); if (d < 13 && (dx * fwd.x + dz * fwd.z) / (d || 1) > 0.45) G.tug = { g: B, boss: true } } // bosses are big, so you can grab them from farther away
     }
@@ -213,6 +223,7 @@ export function createGame(canvas, S, hooks = {}) {
     const p = r.puzzle
     if (p && !p.solved) setTimeout(() => say(WISP_LINES[p.kind], 5), visible.length ? 2500 : 600)
     if (r.spec.ghosts.some(k => GHOSTS[k].hides) && !visible.length) setTimeout(() => say(WISP_LINES.hider, 4), 800)
+    if (r.spec.ghosts.some(k => GHOSTS[k].invisible) && !G.goggles) setTimeout(() => say(WISP_LINES.goggles, 4), 3200)
   }
   function checkRoom(r) {
     if (r.cleared) return
@@ -249,6 +260,7 @@ export function createGame(canvas, S, hooks = {}) {
       room.searchables.forEach((s, k) => { if (s.done) return; const d = Math.hypot(s.x - P.x, s.z - P.z); if (d < 2.3) out.push({ d, label: 'E: Search', act: () => search(room, s, k) }) })
       const p = room.puzzle
       if (p?.kind === 'paintings' && !p.solved) for (const it of p.items) { if (it.done) continue; const d = Math.hypot(it.x - P.x, it.z - P.z); if (d < 2.6) out.push({ d, label: 'E: Straighten the painting', act: () => { it.done = true; it.turning = true; audio.coin() } }) }
+      if (p?.kind === 'clock' && !p.solved) { const d = Math.hypot(p.x - P.x, p.z - P.z); if (d < 2.8) out.push({ d, label: `E: Turn the clock (it says ${p.hour} o'clock)`, act: () => { p.hour = p.hour % 12 + 1; p.m.userData.hand.rotation.z = -p.hour / 12 * TAU; audio.bell(p.hour % 4); if (p.hour === p.target) solved(room) } }) }
       if (p?.kind === 'bells' && !p.solved) { p.items.forEach((b, i) => { const d = Math.hypot(b.x - P.x, b.z - P.z); if (d < 1.8) out.push({ d, label: p.showing > 0 ? 'Listen...' : 'E: Ring the bell', act: () => ringBell(p, i, room) }) }); const c = p.items[0], d = Math.hypot(c.x - P.x, c.z - P.z); if (d < 6 && !p.heard) out.push({ d: d + 2, label: 'E: Listen to the bells', act: () => { p.heard = true; p.showing = 3.2; p.step = 0; p.lastShown = -1 } }) }
     }
     for (const c of G.chests) if (!c.open && Math.hypot(c.x - P.x, c.z - P.z) < 2) out.push({ d: 0.5, label: 'E: Open the treasure chest', act: () => openChest(c) })
@@ -286,6 +298,8 @@ export function createGame(canvas, S, hooks = {}) {
   function startBoss() {
     const L = G.level, id = FLOORS[S.floor].boss, D = BOSSES[id], m = makeBoss(id); scene.add(m)
     G.bossE = { id, D, m, x: 62, z: 0, y: 1.2, phase: D.hp, hp: 80, maxHp: 80, dazed: 0, mode: 'move', modeT: 2, t: 0, throws: 0, boss: true, face: 0, fakes: [] }
+    if (id === 'splash') { G.bossE.x = 58; G.bossE.z = 0; G.bossE.mode = 'under'; G.bossE.y = -2.5 }
+    if (id === 'grimstone') G.bossE.hp = G.bossE.maxHp = 110
     L.boss.door.open = false; audio.slam(); G.scare = 0.4; audio.scare(); say(`${D.name}! ${D.desc}`, 5); hooks.boss?.(true)
     L.boss.light.light.color.set('#a87aff'); L.boss.light.light.intensity = 7 // an eerie purple glow for the boss fight
   }
@@ -302,7 +316,26 @@ export function createGame(canvas, S, hooks = {}) {
       if (B.mode === 'move') { B.x += dx / d * 2.5 * dt * (d > 5 ? 1 : -1); B.z += Math.sin(B.t) * 3 * dt; if ((B.pieT = (B.pieT ?? 1.5) - dt) <= 0) { B.pieT = 1.3 - (3 - B.phase) * 0.25; shoot('pie', B.x, B.y + 2, B.z, 11) } if (B.modeT <= 0) { B.mode = 'tada'; B.modeT = 1.8; say('TA-DA! He lifted his hat. FLASH!', 1.8) } }
       else if (B.mode === 'tada') { B.m.userData.hat.position.y = 1.5 * 2.3 + 0.8 + Math.sin(B.t * 10) * 0.1; if (B.modeT <= 0) { B.mode = 'move'; B.modeT = 4 - (3 - B.phase) * 0.6; B.m.userData.hat.position.y = 1.5 * 2.3 } }
       else if (B.mode === 'angry' && B.modeT <= 0) { B.mode = 'move'; B.modeT = 3 }
-    } else if (B.id === 'mirror') {
+    } else if (B.id === 'splash') {
+      // hides under the water, then pops up to spit water at you
+      if (B.mode !== 'up') { B.mode = 'under'; B.y += (-2.5 - B.y) * dt * 3; B.x += Math.sin(B.t * 1.3) * 3 * dt; B.z += Math.cos(B.t * 0.9) * 3 * dt
+        if (B.modeT <= 0) { B.mode = 'up'; B.modeT = 2.6; for (let k = 0; k < 3; k++) setTimeout(() => { if (G.bossE === B && B.mode === 'up') shoot('water', B.x, 2, B.z, 11) }, 500 + k * 450); say('He popped up! FLASH him!', 1.5) } }
+      else { B.y += (1.2 - B.y) * dt * 4; if (B.modeT <= 0) { B.mode = 'under'; B.modeT = 2.6 - (3 - B.phase) * 0.5 } }
+    } else if (B.id === 'magician') {
+      const boxes = G.level.boss.boxes
+      if (B.mode !== 'hiding') { B.m.visible = true; B.x += Math.sin(B.t * 0.8) * 3 * dt; B.z += (2 - B.z) * dt
+        if ((B.cardT = (B.cardT ?? 1) - dt) <= 0) { B.cardT = 0.9 - (3 - B.phase) * 0.15; shoot('card', B.x, 2, B.z, 13) }
+        if (B.modeT <= 0) { B.mode = 'hiding'; B.modeT = 7; B.real = Math.floor(R() * boxes.length); B.m.visible = false; say('Poof! He hid in a magic box. Flash the box that WIGGLES!', 3) } }
+      else { boxes.forEach((bx, i) => { bx.f.rotation.z = i === B.real ? (Math.sin(B.t * 2.2) > 0.2 ? Math.sin(B.t * 22) * 0.09 : 0) : (Math.sin(B.t * 3 + i * 7) > 0.97 ? Math.sin(B.t * 22) * 0.04 : 0) })
+        if (B.modeT <= 0) { const bx = boxes[B.real]; B.x = bx.x; B.z = bx.z + 2.2; B.mode = 'move'; B.modeT = 4; boxes.forEach(q => { q.f.rotation.z = 0 }) } }
+    } else if (B.id === 'grimstone' && B.phase !== 3) {
+      // the hotel owner: throws everything at you, then gets tired. In phases 2 and 1 he is INVISIBLE (use your goggles!)
+      if (B.mode === 'move' || B.mode === 'angry') {
+        B.x += Math.sin(B.t * 0.6) * 3.5 * dt; B.z += Math.cos(B.t * 0.45) * 3.5 * dt
+        if (B.modeT <= 0) { shoot(['suitcase', 'pie', 'water'][B.throws % 3], B.x, B.y + 2, B.z, 11 + (4 - B.phase) * 1.5); B.throws++; B.modeT = 1.2 - (4 - B.phase) * 0.15; if (B.throws >= 4) { B.mode = 'tired'; B.modeT = 3.2; B.throws = 0; say(B.phase <= 2 && !G.goggles ? 'He is tired, but you cannot see him! Put on your goggles (G)!' : 'He is tired! FLASH him!', 2.5) } }
+        if (B.phase <= 2 && (B.sumT = (B.sumT ?? 6) - dt) <= 0) { B.sumT = 8; spawnGhost('phantom', B.x + 2, B.z, null) }
+      } else if (B.mode === 'tired' && B.modeT <= 0) { B.mode = 'move'; B.modeT = 1 }
+    } else if (B.id === 'mirror' || B.id === 'grimstone') {
       const mirrors = G.level.boss.mirrors
       if (B.mode === 'move' || B.mode === 'angry') { // hide in a mirror, and put fakes in the others
         if (B.modeT <= 0) { B.mode = 'hiding'; B.modeT = 5 - (3 - B.phase) * 0.8; B.real = Math.floor(R() * 4); B.m.visible = false; for (const f of B.fakes) scene.remove(f.m); B.fakes = mirrors.map((mr, i) => { const f = makeGhost('x', { color: i === B.real ? B.D.color : '#8a7aaa', size: 1.2, hat: i === B.real ? 'crown' : undefined }); f.position.set(mr.x, 1.2, mr.z); scene.add(f); return { m: f, i, x: mr.x, z: mr.z } }); say('Which mirror is the REAL Madame Mirror? The real one wears a crown!', 3) }
@@ -310,17 +343,27 @@ export function createGame(canvas, S, hooks = {}) {
       } else if (B.mode === 'hiding') { for (const f of B.fakes) { f.m.position.y = 1.2 + Math.sin(B.t * 3 + f.i) * 0.2; f.m.rotation.y = Math.atan2(P.x - f.x, P.z - f.z) } if (B.modeT <= 0) { for (const f of B.fakes) scene.remove(f.m); B.fakes = []; B.mode = 'move'; B.modeT = 1.5; B.m.visible = true; for (let k = 0; k < 2; k++) spawnGhost('mini', B.x, B.z, null) } }
     }
     B.x = Math.max(b.x0 + 2, Math.min(b.x1 - 2, B.x)); B.z = Math.max(b.z0 + 2, Math.min(b.z1 - 2, B.z))
-    if (d < 2.2 && B.dazed <= 0 && G.tug?.g !== B && B.m.visible) hurt(new V3(dx / d, 0, dz / d))
+    if (B.id === 'splash') { const pl = G.level.boss.pool; B.x = Math.max(pl.x0, Math.min(pl.x1, B.x)); B.z = Math.max(pl.z0, Math.min(pl.z1, B.z)) }
+    if (d < 2.2 && B.dazed <= 0 && G.tug?.g !== B && B.m.visible && B.y > 0) hurt(new V3(dx / d, 0, dz / d))
     setDizzy(B.m, B.dazed > 0 || G.tug?.g === B)
     let df = Math.atan2(dx, dz) - B.face; while (df > Math.PI) df -= TAU; while (df < -Math.PI) df += TAU; B.face += df * Math.min(1, dt * 3)
     B.m.position.set(B.x, B.y + Math.sin(B.t * 2) * 0.3, B.z); B.m.rotation.y = B.face
+    if (B.id === 'grimstone') setInvisible(B.m, B.phase > 2 || G.goggles || B.dazed > 0 || G.tug?.g === B)
     if (G.tug?.g === B) { const k = B.hp / B.maxHp; B.m.userData.body.scale.set(0.7 + k * 0.3, 1.15 - k * 0.15, 0.7 + k * 0.3) } else B.m.userData.body.scale.set(1, 1, 1)
   }
   function bossFlash(fwd, range, cone) {
     const B = G.bossE; if (!B || B.dazed > 0) return
-    const can = B.id === 'bellhop' ? B.mode === 'tired' : B.id === 'chef' ? B.mode === 'tada' : false
+    const can = B.id === 'bellhop' ? B.mode === 'tired' : B.id === 'chef' ? B.mode === 'tada' : B.id === 'splash' ? B.mode === 'up' && B.y > 0.3 : B.id === 'grimstone' ? B.mode === 'tired' && (B.phase > 2 || G.goggles) : false
     const dx = B.x - P.x, dz = B.z - P.z, d = Math.hypot(dx, dz)
-    if (B.id === 'mirror' && B.mode === 'hiding') {
+    if (B.id === 'magician' && B.mode === 'hiding') {
+      const boxes = G.level.boss.boxes; let hitBox = null, best = 0
+      boxes.forEach((bx, i) => { const fx = bx.x - P.x, fz = bx.z - P.z, fd = Math.hypot(fx, fz), c = (fx * fwd.x + fz * fwd.z) / (fd || 1); if (fd < range + 2 && c > cone - 0.05 && c > best) { best = c; hitBox = i } })
+      if (hitBox === null) return
+      if (hitBox === B.real) { B.m.visible = true; B.x = boxes[hitBox].x; B.z = boxes[hitBox].z + 2.2; B.dazed = 4; B.mode = 'move'; B.modeT = 4; B.hp = B.maxHp; boxes.forEach(q => { q.f.rotation.z = 0 }); say('Found him! VACUUM!', 2) }
+      else { for (let k = 0; k < 2; k++) spawnGhost('mini', boxes[hitBox].x, boxes[hitBox].z + 1.5, null); say('Empty box! Just some mini ghosts!', 1.5) }
+      return
+    }
+    if (B.mode === 'hiding' && B.fakes.length) {
       for (const f of B.fakes) { const fx = f.x - P.x, fz = f.z - P.z, fd = Math.hypot(fx, fz); if (fd > range + 2 || (fx * fwd.x + fz * fwd.z) / fd < cone) continue
         if (f.i === B.real) { for (const q of B.fakes) scene.remove(q.m); B.fakes = []; B.x = f.x; B.z = f.z + (f.z > 0 ? -2 : 2); B.m.visible = true; B.dazed = 4; B.mode = 'move'; B.hp = B.maxHp; say('You found her! Vacuum her up!', 2); return }
         else { scene.remove(f.m); B.fakes.splice(B.fakes.indexOf(f), 1); for (let k = 0; k < 2; k++) spawnGhost('mini', f.x, f.z, null); say('That was a fake!', 1.5); return } }
@@ -336,13 +379,15 @@ export function createGame(canvas, S, hooks = {}) {
     L.boss.light.light.color.set('#ffe0a8'); lightUp(L.boss); L.boss.door.open = true
     S.caught++; S.unlocked = Math.max(S.unlocked, S.floor + 1)
     for (let k = 0; k < 25; k++) setTimeout(() => dropCoin(B.x + (R() - 0.5) * 2, B.z + (R() - 0.5) * 2, k % 6 === 0 ? '#ffd84a' : null), k * 50)
-    say(S.floor + 1 < FLOORS.length ? `You caught ${B.D.name}! The elevator can go up to the next floor now!` : `You caught ${B.D.name}! You saved three floors of the Grimstone Hotel! (More floors are coming soon...)`, 6)
+    if (B.D.final) { S.won = true; say('You caught Lord Grimstone! The Grimstone Hotel is SAVED!', 8); setTimeout(() => hooks.ending?.(), 2500); hooks.earn?.('ghost:the-end', 25) }
+    else if (S.floor === 2) { S.goggles = true; say(WISP_LINES.gotGoggles, 8) }
+    else say(`You caught ${B.D.name}! The elevator can go up to the next floor now!`, 6)
     hooks.sound?.('win'); hooks.earn?.('ghost:boss-' + B.id, 8); save()
   }
 
   // ── input ──
   function lockPointer() { try { const r = canvas.requestPointerLock?.(); r?.catch?.(() => {}) } catch { /* not allowed here */ } }
-  const kd = (e) => { if (G.menu) return; G.keys[e.code] = true; if (e.repeat) return; if (e.code === 'KeyE') nearest()?.act(); if (e.code === 'KeyF') flash(); if (e.code === 'Space') { e.preventDefault(); G.vac = true } }
+  const kd = (e) => { if (G.menu) return; G.keys[e.code] = true; if (e.repeat) return; if (e.code === 'KeyE') nearest()?.act(); if (e.code === 'KeyF') flash(); if (e.code === 'KeyG') toggleGoggles(); if (e.code === 'Space') { e.preventDefault(); G.vac = true } }
   const ku = (e) => { G.keys[e.code] = false; if (e.code === 'Space') G.vac = false }
   const md = (e) => { if (G.menu) return; audio.unlock(); if (!G.locked) { lockPointer(); return } if (e.button === 0) flash(); if (e.button === 2) G.vac = true }
   const mu = (e) => { if (e.button === 2) G.vac = false }
@@ -372,7 +417,9 @@ export function createGame(canvas, S, hooks = {}) {
     if (G.faint > 0 || G.menu) mx = mz = 0
     const len = Math.hypot(mx, mz) || 1
     G.moveX = (fwdX * mz - fwdZ * mx) / len; G.moveZ = (fwdZ * mz + fwdX * mx) / len
-    const speed = G.tug ? 3 : 4.6
+    G.slowT = Math.max(0, (G.slowT || 0) - dt); G.wet = Math.max(0, (G.wet || 0) - dt)
+    if (G.goggles) { G.gogBat -= dt * 0.06; if (G.gogBat <= 0) { G.gogBat = 0; G.goggles = false; say('Your goggles ran out of power. They will recharge!', 2) } } else G.gogBat = Math.min(1, G.gogBat + dt * 0.12)
+    const speed = (G.tug ? 3 : 4.6) * (G.slowT > 0 ? 0.55 : 1)
     P.vx += (G.moveX * speed - P.vx) * Math.min(1, dt * 10); P.vz += (G.moveZ * speed - P.vz) * Math.min(1, dt * 10)
     const p = { x: P.x + P.vx * dt, z: P.z + P.vz * dt }; collide(p, 0.38); P.x = p.x; P.z = p.z
     const moving = Math.hypot(P.vx, P.vz) > 0.3; if (moving) P.walk += dt * 9
@@ -405,7 +452,7 @@ export function createGame(canvas, S, hooks = {}) {
     bossRoomStep(dt)
     // things flying at you
     for (const s of [...G.shots]) { s.life -= dt; s.vy -= 9.8 * dt; s.x += s.vx * dt; s.y += s.vy * dt; s.z += s.vz * dt; s.m.position.set(s.x, s.y, s.z); s.m.rotation.x += dt * 6; s.m.rotation.z += dt * 4
-      if (Math.hypot(s.x - P.x, s.z - P.z) < 0.8 && s.y < 2 && s.y > 0) { if (s.kind === 'pie') { G.splat = 2.5; say('SPLAT! Pie in your face!', 1.5); audio.bonk() } else hurt(new V3(s.vx, 0, s.vz).normalize()); s.life = 0 }
+      if (Math.hypot(s.x - P.x, s.z - P.z) < 0.8 && s.y < 2 && s.y > 0) { if (s.kind === 'pie') { G.splat = 2.5; say('SPLAT! Pie in your face!', 1.5); audio.bonk() } else if (s.kind === 'water') { G.slowT = 3; G.wet = 1.2; say('SPLASH! You are soaked and slow!', 1.5); audio.bonk() } else hurt(new V3(s.vx, 0, s.vz).normalize()); s.life = 0 }
       if (s.y < 0 || s.life <= 0) { scene.remove(s.m); G.shots.splice(G.shots.indexOf(s), 1) } }
     // coins
     const magnet = up('magnet') ? 4.5 : 1.8
@@ -440,7 +487,7 @@ export function createGame(canvas, S, hooks = {}) {
   }
   function hud() {
     const B = G.bossE, T = G.tug
-    return { hearts: P.hearts, max: maxHearts(), coins: S.coins, gems: S.gems, caught: S.caught, floor: S.floor, msg: G.msg, prompt: G.prompt, tug: T ? { hp: T.g.hp / T.g.maxHp, away: T.away, name: T.boss ? T.g.D.name : T.g.D.name } : null, boss: B ? { name: B.D.name, phase: B.phase, max: B.D.hp } : null, flash: P.flashCd, scare: G.scare, splat: G.splat, faint: G.faint > 0, key: S.floor >= 0 && prog(S.floor).key && !prog(S.floor).boss, vac: G.vac, locked: G.locked }
+    return { hearts: P.hearts, max: maxHearts(), coins: S.coins, gems: S.gems, caught: S.caught, floor: S.floor, msg: G.msg, prompt: G.prompt, tug: T ? { hp: T.g.hp / T.g.maxHp, away: T.away, name: T.boss ? T.g.D.name : T.g.D.name } : null, boss: B ? { name: B.D.name, phase: B.phase, max: B.D.hp } : null, flash: P.flashCd, scare: G.scare, splat: G.splat, faint: G.faint > 0, key: S.floor >= 0 && prog(S.floor).key && !prog(S.floor).boss, vac: G.vac, locked: G.locked, goggles: G.goggles, gogBat: G.gogBat, hasGoggles: !!S.goggles || free, wet: G.wet || 0, slow: (G.slowT || 0) > 0 }
   }
   loadFloor(S.floor ?? -1)
   raf = requestAnimationFrame(frame)

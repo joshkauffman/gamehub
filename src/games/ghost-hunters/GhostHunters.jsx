@@ -42,13 +42,13 @@ export default function GhostHunters() {
 
 function Play({ start, onQuit }) {
   const ref = useRef(null), api = useRef(null)
-  const [hud, setHud] = useState(null), [menu, setMenu] = useState(null), [locked, setLocked] = useState(false), [room, setRoom] = useState(''), [, redraw] = useState(0)
+  const [hud, setHud] = useState(null), [menu, setMenu] = useState(null), [ending, setEnding] = useState(false), [locked, setLocked] = useState(false), [room, setRoom] = useState(''), [, redraw] = useState(0)
   const shot = new URLSearchParams(window.location.search).has('shot')
   useEffect(() => {
     const S = JSON.parse(JSON.stringify(start))
     const A = createGame(ref.current, S, {
       free: UNLOCK_ALL, save: store, sound: (k) => sfx(k), earn: (k, n) => earn(k, n),
-      hud: setHud, menu: setMenu, lock: setLocked, room: setRoom,
+      hud: setHud, menu: setMenu, lock: setLocked, room: setRoom, ending: () => { setEnding(true); document.exitPointerLock?.() },
     })
     api.current = A; window.__ghost = A
     startMusic('spooky', 0.8)
@@ -60,6 +60,8 @@ function Play({ start, onQuit }) {
     <div className={styles.wrap}>
       <canvas ref={ref} className={styles.canvas} />
       {hud && <>
+        {hud.goggles && <div className={styles.goggles} />}
+        {hud.wet > 0 && <div className={styles.wet} style={{ opacity: Math.min(1, hud.wet) }} />}
         {hud.scare > 0 && <div className={styles.scare} style={{ opacity: Math.min(1, hud.scare * 2) }} />}
         {hud.splat > 0 && <div className={styles.splat} style={{ opacity: Math.min(1, hud.splat) }}><i /><i /><i /><i /></div>}
         <div className={styles.vignette} />
@@ -69,6 +71,8 @@ function Play({ start, onQuit }) {
           <span className={styles.coins}><i className={styles.coinIco} />{hud.coins}<i className={styles.gemIco} />{hud.gems}</span>
           <span>{hud.caught} ghosts caught</span>
           {hud.key && <span className={styles.keyTag}>KEY</span>}
+          {hud.hasGoggles && <span className={hud.goggles ? styles.gogOn : styles.gog}>Goggles (G)<i style={{ width: `${hud.gogBat * 100}%` }} /></span>}
+          {hud.slow && <span className={styles.keyTag} style={{ background: '#5ac8ff' }}>WET</span>}
         </div>
         <div className={styles.where}>{hud.floor < 0 ? 'The Lobby' : FLOORS[hud.floor].name}<small>{room}</small></div>
         {hud.msg && <div className={styles.wisp}><i className={styles.wispFace} /><span>{hud.msg}</span></div>}
@@ -92,10 +96,17 @@ function Play({ start, onQuit }) {
           <div className={styles.floors}>
             <button className={styles.floorBtn} onClick={() => A.goFloor(-1)}><b>Lobby</b><small>Professor Pepper's gadgets</small></button>
             {FLOORS.map((F, i) => { const open = UNLOCK_ALL || i <= S.unlocked, pr = S.progress[i], done = pr?.boss; return (
-              <button key={i} className={styles.floorBtn} disabled={!open} onClick={() => A.goFloor(i)}><b>{F.name}</b><small>{!open ? `Catch the boss on floor ${i} first` : done ? 'All clear! Boss caught.' : `${(pr?.cleared || []).filter(Boolean).length} of ${F.rooms.length} rooms cleared`}</small></button>) })}
-            <button className={styles.floorBtn} disabled><b>Floors 4 to 6</b><small>Coming soon... something BIG is up there.</small></button>
+              <button key={i} className={styles.floorBtn} disabled={!open} onClick={() => A.goFloor(i)}><b>{F.name}</b><small>{!open ? (i === 3 && !S.goggles ? 'You need Ghost Goggles first (beat floor 3)' : `Catch the boss on floor ${i} first`) : done ? 'All clear! Boss caught.' : `${(pr?.cleared || []).filter(Boolean).length} of ${F.rooms.length} rooms cleared`}</small></button>) })}
           </div>
           <button className={styles.alt} onClick={close}>Stay here</button>
+        </div></div>
+      )}
+      {ending && (
+        <div className={styles.overlay}><div className={`${styles.card} ${styles.wide}`}>
+          <h2>The Hotel is Saved!</h2>
+          <p>You caught Lord Grimstone and every naughty ghost in the Grimstone Hotel! Now that nobody is grumpy anymore, the ghosts all want to be friends. They are throwing a party for you in the lobby!</p>
+          <p className={styles.thanks}>Starring you, the bravest ghost hunter ever. With Wisp, Professor Pepper, and {S?.caught} caught ghosts.</p>
+          <div className={styles.row}><button className={styles.big} onClick={() => { setEnding(false); A.goFloor(-1) }}>Go to the party!</button><button className={styles.alt} onClick={() => { setEnding(false); A.lock() }}>Keep exploring</button></div>
         </div></div>
       )}
       {menu === 'shop' && S && (
@@ -106,6 +117,7 @@ function Play({ start, onQuit }) {
             <button key={id} className={styles.shopItem} disabled={cost === undefined || (!UNLOCK_ALL && S.coins < cost)} onClick={() => { A.buy(id); redraw(x => x + 1) }}>
               <b>{U.name}{U.levels.length > 1 ? ` ${Math.min(lvl + 1, U.levels.length)}` : ''}</b><small>{U.desc}</small><em>{cost === undefined ? 'Got it!' : UNLOCK_ALL ? 'Free' : `${cost} coins`}</em>
             </button>) })}</div>
+          {S.goggles ? <p className={styles.thanks}>Ghost Goggles: yours! Press G to see invisible ghosts.</p> : <p className={styles.thanks}>"I'm building something special: GHOST GOGGLES! Beat the boss of floor 3 and they'll be ready."</p>}
           <button className={styles.big} onClick={close}>Thanks, Professor!</button>
         </div></div>
       )}

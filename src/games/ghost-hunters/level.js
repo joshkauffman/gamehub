@@ -1,7 +1,7 @@
 // ── Grimstone Hotel: building each floor (walls, doors, furniture, puzzles, lights) ──
 import * as THREE from 'three'
 import { FLOORS } from './data.js'
-import { makeFurniture, makeCandle, makePainting, makeBell, makeCurtains } from './models.js'
+import { makeFurniture, makeCandle, makePainting, makeBell, makeCurtains, makeWallClock } from './models.js'
 
 const WALL_H = 4, T = 0.3, DOOR = 2.6
 const R = (() => { let s = 1; return { seed(v) { s = v }, next() { s = (s * 16807) % 2147483647; return s / 2147483647 } } })()
@@ -77,6 +77,15 @@ export function buildFloor(index) {
     if (k === 'ballroom') { F2('piano', 0.15, 0.88, 0); S(F2('couch', 0.85, 0.9, 0, '#8a2a4a')); S(F2('chair', 0.1, 0.3)); S(F2('chair', 0.9, 0.3)); S(F2('plant', 0.5, 0.92)) }
     if (k === 'dining') { F2('longtable', 0.5, 0.55, 0); for (const u of [0.3, 0.5, 0.7]) { S(F2('chair', u, 0.45, 0)); F2('chair', u, 0.66, Math.PI) } S(F2('dresser', 0.1, 0.9, 0)); S(F2('clock', 0.92, 0.88, 0)) }
     if (k === 'cellar') { for (let q = 0; q < 5; q++) S(F2('barrel', 0.12 + q * 0.19, 0.9)); S(F2('crate', 0.15, 0.4)); S(F2('crate', 0.85, 0.4)); S(F2('table', 0.5, 0.4, 0)) }
+    if (k === 'sauna') { S(F2('bench', 0.3, 0.9, 0)); S(F2('bench', 0.7, 0.9, 0)); S(F2('bench', 0.9, 0.45, -Math.PI / 2)); S(F2('barrel', 0.1, 0.3)) }
+    if (k === 'gym') { S(F2('weights', 0.2, 0.85, 0)); S(F2('weights', 0.55, 0.85, 0)); S(F2('crate', 0.88, 0.85)); S(F2('bench', 0.5, 0.35, 0)); S(F2('locker', 0.12, 0.35, Math.PI / 2)) }
+    if (k === 'lockers') { for (let q = 0; q < 3; q++) S(F2('locker', 0.2 + q * 0.3, 0.92, 0)); S(F2('bench', 0.5, 0.5, 0)); S(F2('sink', 0.9, 0.4, -Math.PI / 2)) }
+    if (k === 'costume') { for (let q = 0; q < 3; q++) S(F2('wardrobe', 0.15 + q * 0.3, 0.9, 0)); S(F2('hatstand', 0.88, 0.5)); S(F2('armchair', 0.15, 0.35, 0.5)); S(F2('dresser', 0.6, 0.3, 0)) }
+    if (k === 'magic') { S(F2('magicbox', 0.2, 0.85)); S(F2('magicbox', 0.8, 0.85)); F2('table', 0.5, 0.55, 0); S(F2('hatstand', 0.5, 0.88)); S(F2('crate', 0.12, 0.3)); S(F2('bookshelf', 0.9, 0.35, -Math.PI / 2)) }
+    if (k === 'theater') { for (let q = 0; q < 3; q++) S(F2('seats', 0.5, 0.35 + q * 0.2, 0)); S(F2('plant', 0.1, 0.9)); S(F2('plant', 0.9, 0.9)) }
+    if (k === 'attic') { for (let q = 0; q < 4; q++) S(F2(q % 2 ? 'suitcases' : 'crate', 0.15 + q * 0.23, 0.88)); S(F2('barrel', 0.1, 0.4)); S(F2('wardrobe', 0.88, 0.45, -Math.PI / 2)); S(F2('hatstand', 0.5, 0.45)) }
+    if (k === 'observatory') { F2('telescope', 0.5, 0.75); S(F2('bookshelf', 0.15, 0.9, 0)); S(F2('armchair', 0.85, 0.85, 0)); S(F2('table', 0.2, 0.35, 0)); S(F2('clock', 0.9, 0.35, -Math.PI / 2)) }
+    if (k === 'vault') { for (const [u, v] of [[0.2, 0.85], [0.5, 0.88], [0.8, 0.85], [0.35, 0.55], [0.65, 0.55]]) F2('gold', u, v); S(F2('crate', 0.1, 0.35)); S(F2('crate', 0.9, 0.35)); S(F2('barrel', 0.9, 0.6)) }
     // puzzle props
     const P = spec.puzzle
     if (P === 'candles') { room.puzzle = { kind: 'candles', items: [[0.2, 0.2], [0.8, 0.2], [0.2, 0.7], [0.8, 0.7]].map(([u, v]) => { const c = makeCandle(); c.position.set(b.x0 + u * 16, 0, near + inward * v * 14); group.add(c); return { m: c, x: c.position.x, z: c.position.z, lit: false, heat: 0 } }) } }
@@ -84,6 +93,7 @@ export function buildFloor(index) {
     if (P === 'bells') { const cols = ['#ff5a5a', '#5ab8ff', '#5aff8a', '#ffd84a']; room.puzzle = { kind: 'bells', items: cols.map((c, q) => { const bl = makeBell(c); bl.position.set(b.x0 + (0.3 + q * 0.13) * 16, 0, near + inward * 0.24 * 14); group.add(bl); return { m: bl, x: bl.position.x, z: bl.position.z, color: c } }), order: [0, 1, 2, 3].map(() => Math.floor(R.next() * 4)), step: 0, showing: 0 } }
     if (P === 'curtains') { room.puzzle = { kind: 'curtains', items: [0.25, 0.5, 0.75].map(u => { const c = makeCurtains(); c.position.set(b.x0 + u * 16, 0, far - inward * 0.2); c.rotation.y = b.north ? Math.PI : 0; group.add(c); return { m: c, x: c.position.x, z: far - inward * 1.2, open: 0 } }) } }
     if (P === 'search') room.puzzle = { kind: 'search' }
+    if (P === 'clock') { const target = 2 + Math.floor(R.next() * 9), c = makeWallClock(target); c.position.set(b.x0 + 0.5 * 16 - 0.6, 2.3, far - inward * 0.22); c.rotation.y = b.north ? Math.PI : 0; group.add(c); room.puzzle = { kind: 'clock', target, hour: 12, m: c, x: b.x0 + 0.5 * 16 - 0.6, z: far - inward * 1.3 } }
     rooms.push(room)
   })
   // ── the boss room ──
@@ -94,6 +104,9 @@ export function buildFloor(index) {
   const boss = { b: { x0: BX0 + 1, x1: BX1 - 1, z0: BZ0 + 1, z1: BZ1 - 1 }, door: bossDoor, light: roomLight(58, 0, 20), name: F.bossRoom, props: [] }
   if (F.boss === 'bellhop') { for (const [x, z] of [[52, -9], [64, -9], [52, 9], [64, 9], [58, -10]]) place('suitcases', x, z) }
   if (F.boss === 'mirror') { boss.mirrors = [[53, -11.6, 0], [63, -11.6, 0], [53, 11.6, Math.PI], [63, 11.6, Math.PI]].map(([x, z, r]) => { const g = new THREE.Group(); const fr = new THREE.Mesh(new THREE.BoxGeometry(2.4, 3.2, 0.2), new THREE.MeshStandardMaterial({ color: '#c8a050', metalness: 0.8, roughness: 0.2 })); g.add(fr); const gl = new THREE.Mesh(new THREE.PlaneGeometry(2, 2.8), new THREE.MeshStandardMaterial({ color: '#a8c8e8', metalness: 1, roughness: 0.05, emissive: '#3a4a6a', emissiveIntensity: 0.3 })); gl.position.z = 0.11; g.add(gl); g.position.set(x, 1.9, z); g.rotation.y = r; group.add(g); return { g, glass: gl, x, z: z + (r ? -1.5 : 1.5) } }) }
+  if (F.boss === 'splash') { const pool = new THREE.Mesh(new THREE.BoxGeometry(10, 0.2, 10), new THREE.MeshStandardMaterial({ color: '#3ab8ff', emissive: '#1a6aa8', emissiveIntensity: 0.5, roughness: 0.05, transparent: true, opacity: 0.85 })); pool.position.set(58, 0.05, 0); group.add(pool); for (const [x0, z0, x1, z1] of [[52.6, -5.4, 63.4, -5], [52.6, 5, 63.4, 5.4], [52.6, -5, 53, 5], [63, -5, 63.4, 5]]) { const e = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, 0.35, z1 - z0), new THREE.MeshStandardMaterial({ color: '#e8f4ff' })); e.position.set((x0 + x1) / 2, 0.17, (z0 + z1) / 2); group.add(e) } boxes.push({ x0: 53, x1: 63, z0: -5, z1: 5 }); boss.pool = { x0: 53.5, x1: 62.5, z0: -4.5, z1: 4.5 }; for (const [x, z] of [[51, -9], [56, -9], [61, -9], [51, 9], [56, 9], [61, 9]]) place('lounger', x, z) }
+  if (F.boss === 'magician') { const stage = new THREE.Mesh(new THREE.BoxGeometry(18, 0.3, 6), new THREE.MeshStandardMaterial({ color: '#5a3a2a' })); stage.position.set(58, 0.15, -8.5); group.add(stage); const cur = new THREE.Mesh(new THREE.PlaneGeometry(19, 4), new THREE.MeshStandardMaterial({ color: '#8a1a2a', side: THREE.DoubleSide })); cur.position.set(58, 2, -11.6); group.add(cur); boss.boxes = [52, 56, 60, 64].map(x => { const f = place('magicbox', x, -6); return { f, x, z: -6 } }) }
+  if (F.boss === 'grimstone') { place('throne', 58, -10); boss.mirrors = [[52, -11.6, 0], [64, -11.6, 0], [52, 11.6, Math.PI], [64, 11.6, Math.PI]].map(([x, z, r]) => { const g = new THREE.Group(); const fr = new THREE.Mesh(new THREE.BoxGeometry(2.4, 3.2, 0.2), new THREE.MeshStandardMaterial({ color: '#8affa8', metalness: 0.6, roughness: 0.2, emissive: '#2a6a3a', emissiveIntensity: 0.3 })); g.add(fr); const gl = new THREE.Mesh(new THREE.PlaneGeometry(2, 2.8), new THREE.MeshStandardMaterial({ color: '#a8e8c8', metalness: 1, roughness: 0.05 })); gl.position.z = 0.11; g.add(gl); g.position.set(x, 1.9, z); g.rotation.y = r; group.add(g); return { g, x, z: z + (r ? -1.5 : 1.5) } }); for (const [x, z] of [[50, -6], [66, -6], [50, 6], [66, 6]]) { const c = makeFurniture('clock'); c.position.set(x, 0, z); group.add(c) } }
   if (F.boss === 'chef') { place('counter', 54, -10.5); place('counter', 62, -10.5); place('stove', 58, -10.6); place('fridge', 67, -8, -Math.PI / 2); place('counter', 58, 10.5, Math.PI) }
   return { group, boxes, rooms, lights, doors, hallLights, boss, spawn: { x: -4, z: 0, yaw: -Math.PI / 2 }, elevator: { x: -7, z: 0 }, bounds: { x0: -8, x1: 68, z0: -17, z1: 17 } }
 

@@ -8,12 +8,17 @@ export const GHOSTS = {
   shield: { name: 'Sir Clank', hp: 60, speed: 2, color: '#a8e8c8', size: 1.1, coins: 25, desc: 'Holds a metal tray in front. Flash it from behind!', shield: true },
   mini: { name: 'Mini Boo', hp: 12, speed: 3.5, color: '#ffc8e8', size: 0.5, coins: 4, desc: 'Tiny ghosts that come in a swarm.', swarm: true },
   bully: { name: 'Big Grumble', hp: 110, speed: 2.6, color: '#ff9a8a', size: 1.6, coins: 40, desc: 'A big grumpy ghost that charges at you!', charges: true },
+  phantom: { name: 'Phantom', hp: 50, speed: 2.8, color: '#8affc8', size: 1, coins: 30, desc: 'Totally invisible! Put on your Ghost Goggles (G) to see it.', invisible: true },
+  splashy: { name: 'Splashy', hp: 45, speed: 2.4, color: '#5ac8ff', size: 1, coins: 20, desc: 'A drippy water ghost. Its splashes make you slow!', throws: 'water' },
 }
 
 export const BOSSES = {
   bellhop: { name: 'Mr. Bellhop', title: 'Boss of Floor 1', hp: 3, color: '#ff8a5a', desc: 'Throws suitcases! Flash him when he gets dizzy.' },
   mirror: { name: 'Madame Mirror', title: 'Boss of Floor 2', hp: 3, color: '#c89aff', desc: 'Hides in the mirrors. Flash the REAL one (it sparkles)!' },
   chef: { name: 'The Phantom Chef', title: 'Boss of Floor 3', hp: 3, color: '#fff4d8', desc: 'Throws pies! Flash him when he lifts his hat.' },
+  splash: { name: 'Captain Splash', title: 'Boss of Floor 4', hp: 3, color: '#5ad8ff', desc: 'Hides in the pool! Flash him when he pops up to spit water.' },
+  magician: { name: 'The Great Boodini', title: 'Boss of Floor 5', hp: 3, color: '#c87aff', desc: 'Hides in a magic box. Flash the box that WIGGLES!' },
+  grimstone: { name: 'Lord Grimstone', title: 'The Hotel Owner', hp: 4, color: '#8affa8', desc: 'The ghost who owns the hotel! He uses every trick... and turns invisible.', final: true },
 }
 
 // each floor: a hallway with rooms on both sides (slots 0-2 on the north, 3-5 on the south), and a boss room at the end
@@ -46,6 +51,33 @@ export const FLOORS = [
       { slot: 4, name: 'Wine Cellar', kind: 'cellar', ghosts: ['hider', 'shield', 'speedy'], puzzle: 'paintings', treasure: 5 },
     ],
   },
+  {
+    name: 'Floor 4: Pool and Spa', wall: '#2a6a7a', wall2: '#1a5a6a', floor: '#c8e0e8', carpet: '#1a4a5a', boss: 'splash', bossRoom: 'The Big Pool',
+    rooms: [
+      { slot: 0, name: 'Steam Room', kind: 'sauna', ghosts: ['splashy', 'splashy', 'phantom'], puzzle: 'candles', treasure: 4 },
+      { slot: 1, name: 'Gym', kind: 'gym', ghosts: ['bully', 'phantom'], puzzle: 'search', key: true, treasure: 4 },
+      { slot: 3, name: 'Locker Room', kind: 'lockers', ghosts: ['hider', 'hider', 'splashy'], treasure: 5 },
+      { slot: 4, name: 'Towel Closet', kind: 'closet', ghosts: ['mini', 'mini', 'mini', 'mini', 'mini', 'phantom'], puzzle: 'clock', treasure: 4 },
+    ],
+  },
+  {
+    name: 'Floor 5: The Theater', wall: '#6a2a2a', wall2: '#5a1a1a', floor: '#5a3a2a', carpet: '#8a1a2a', boss: 'magician', bossRoom: 'The Grand Stage',
+    rooms: [
+      { slot: 0, name: 'Costume Room', kind: 'costume', ghosts: ['hider', 'phantom', 'giggler'], puzzle: 'paintings', treasure: 5 },
+      { slot: 1, name: 'Magic Shop', kind: 'magic', ghosts: ['speedy', 'speedy', 'phantom'], puzzle: 'bells', treasure: 5 },
+      { slot: 3, name: 'Movie Theater', kind: 'theater', ghosts: ['mini', 'mini', 'mini', 'mini', 'bully', 'phantom'], puzzle: 'curtains', key: true, treasure: 5 },
+      { slot: 4, name: 'Attic', kind: 'attic', ghosts: ['shield', 'shield', 'hider'], puzzle: 'clock', treasure: 6 },
+    ],
+  },
+  {
+    name: 'Floor 6: The Penthouse', wall: '#4a3a6a', wall2: '#3a2a5a', floor: '#2a2030', carpet: '#5a2a7a', boss: 'grimstone', bossRoom: "Lord Grimstone's Throne Room",
+    rooms: [
+      { slot: 0, name: 'The Study', kind: 'library', ghosts: ['phantom', 'phantom', 'shield'], puzzle: 'clock', treasure: 6 },
+      { slot: 1, name: 'Observatory', kind: 'observatory', ghosts: ['speedy', 'phantom', 'bully'], puzzle: 'candles', treasure: 6 },
+      { slot: 3, name: 'Royal Bedroom', kind: 'bedroom', ghosts: ['hider', 'hider', 'phantom', 'splashy'], puzzle: 'paintings', key: true, treasure: 6 },
+      { slot: 4, name: 'Treasure Vault', kind: 'vault', ghosts: ['shield', 'bully', 'phantom', 'phantom'], puzzle: 'bells', treasure: 12 },
+    ],
+  },
 ]
 
 // gadgets from Professor Pepper's booth in the lobby
@@ -74,4 +106,7 @@ export const WISP_LINES = {
   hider: 'I think a ghost is hiding in that furniture... search it!',
   clear: 'You caught them all! The lights came back on!',
   shield: 'That ghost is blocking your light with a tray! Get behind it first!',
+  clock: 'That clock is stuck! Press E on it to move the hands until they match the time on the note.',
+  goggles: 'I feel an INVISIBLE ghost in here! Press G to put on your Ghost Goggles!',
+  gotGoggles: 'Professor Pepper made you GHOST GOGGLES! Press G to see invisible ghosts. The elevator can go up to floor 4 now!',
 }
