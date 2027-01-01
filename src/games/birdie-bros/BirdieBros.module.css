@@ -100,3 +100,15 @@
 
 .specialHead { font-family: 'Lilita One', sans-serif; font-size: 1.6rem; color: #e8a01a; -webkit-text-stroke: 1px #1a2a4a; margin: 14px 0 6px; }
 .specialBird { background: linear-gradient(#fff8d8, #ffe08a); border-color: #c8801a; box-shadow: 0 0 0 3px #ffd84a, 0 0 18px rgba(255,200,60,0.6); }
+
+.slots { display: flex; justify-content: center; gap: 8px; margin: 10px 0; flex-wrap: wrap; }
+.slot { font: inherit; width: 84px; height: 92px; border-radius: 16px; border: 3px dashed #8aa8d8; background: rgba(255,255,255,0.5); display: flex; flex-direction: column; align-items: center; justify-content: center; cursor: pointer; color: #1a2a4a; font-size: 0.75rem; font-weight: 700; }
+.slotOn { border: 3px solid #1a2a4a; background: linear-gradient(#fff8c8, #ffc84a); box-shadow: 0 4px 0 #a86a1a; }
+.emptySlot { font-family: 'Lilita One', sans-serif; font-size: 2rem; color: #8aa8d8; }
+.flockGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(86px, 1fr)); gap: 6px; max-height: 44vh; overflow-y: auto; padding: 4px; }
+.flockBird { font: inherit; position: relative; display: flex; flex-direction: column; align-items: center; border-radius: 14px; border: 3px solid #1a2a4a; background: linear-gradient(#ffffff, #dcefff); cursor: pointer; padding: 2px 2px 4px; color: #1a2a4a; font-size: 0.7rem; }
+.flockBird b { font-weight: 700; }
+.flockSpecial { background: linear-gradient(#fff8d8, #ffe08a); border-color: #c8801a; }
+.flockOn { box-shadow: 0 0 0 3px #3ad85a; transform: translateY(-2px); }
+.flockBird em { position: absolute; top: -8px; right: -6px; font-style: normal; background: #3ad85a; color: #fff; border: 2px solid #1a2a4a; border-radius: 50%; width: 24px; height: 24px; line-height: 20px; font-weight: 900; }
+.big:disabled { filter: grayscale(1); opacity: 0.6; }

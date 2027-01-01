@@ -21,7 +21,7 @@ export default function BirdieBros() {
   const [S, setS] = useState(load)
   const [screen, setScreen] = useState('title')
   const [world, setWorld] = useState(0)
-  const [level, setLevel] = useState(null)
+  const [level, setLevel] = useState(null), [prep, setPrep] = useState(null)
   const save = (fn) => setS(old => { const n = JSON.parse(JSON.stringify(old)); fn(n); try { localStorage.setItem(KEY(), JSON.stringify(n)) } catch { /* ignore */ } return n })
   useEffect(() => { window.__birdieGo = (w, l) => { setWorld(w); setLevel({ w, l, n: Math.random() }); setScreen('play') } }, [])
   return (
@@ -38,7 +38,8 @@ export default function BirdieBros() {
           <Link to="/" className={styles.link}>Back to GameHub</Link>
         </div>
       )}
-      {screen === 'map' && <LevelMap S={S} onPlay={(w, l) => { sfx('click'); setWorld(w); setLevel({ w, l, n: Math.random() }); setScreen('play') }} onBack={() => setScreen('title')} onBirds={() => setScreen('roster')} />}
+      {screen === 'map' && <LevelMap S={S} onPlay={(w, l) => { sfx('click'); setWorld(w); setPrep({ w, l }); setScreen('prep') }} onBack={() => setScreen('title')} onBirds={() => setScreen('roster')} />}
+      {screen === 'prep' && prep && <Flock S={S} w={prep.w} l={prep.l} onBack={() => setScreen('map')} onGo={(team) => { save(n => { n.team = team }); setLevel({ w: prep.w, l: prep.l, n: Math.random(), team }); setScreen('play') }} />}
       {screen === 'roster' && <Roster S={S} save={save} onBack={() => setScreen('map')} />}
       {screen === 'play' && level && <Play key={level.n} S={S} level={level} save={save}
         onNext={() => { const l = level.l + 1; if (l > LEVELS_PER_WORLD) { setScreen('map') } else setLevel({ w: level.w, l, n: Math.random() }) }}
@@ -49,7 +50,7 @@ export default function BirdieBros() {
 function TitleScene() {
   const ref = useRef(null)
   useEffect(() => { const c = ref.current, g = c.getContext('2d'); let raf, t = 0, last = performance.now(); g.setTransform(DPR, 0, 0, DPR, 0, 0); const line = BIRD_ORDER
-    const loop = (now) => { raf = requestAnimationFrame(loop); t += Math.max(0, Math.min(0.05, (now - last) / 1000)); last = now; drawTitleScene(g, Math.floor(t / 12) % WORLDS.length, t); line.forEach((k, i) => { const x = 40 + i * 64, hop = Math.abs(Math.sin(t * 3 + i * 0.7)) * 14; drawBird(g, k, x, H - 80 - hop, 17, 0, t + i, null) }) }
+    const loop = (now) => { raf = requestAnimationFrame(loop); t += Math.max(0, Math.min(0.05, (now - last) / 1000)); last = now; drawTitleScene(g, Math.floor(t / 12) % WORLDS.length, t); line.slice((Math.floor(t / 12) * 7) % line.length).concat(line).slice(0, 14).forEach((k, i) => { const x = 40 + i * 64, hop = Math.abs(Math.sin(t * 3 + i * 0.7)) * 14; drawBird(g, k, x, H - 80 - hop, 17, 0, t + i, null) }) }
     raf = requestAnimationFrame(loop); return () => cancelAnimationFrame(raf) }, [])
   return <canvas ref={ref} width={W * DPR} height={H * DPR} className={styles.scene} />
 }
@@ -80,6 +81,7 @@ function Play({ S, level, save, onNext, onRetry, onMenu }) {
   const L = useRef(null)
   if (!L.current) {
     L.current = makeLevel(level.w, level.l)
+    if (level.team?.length) { const q = []; while (q.length < L.current.birds) q.push(level.team[q.length % level.team.length]); L.current.queue = q } else {
     // the birds for this level: the world's new bird first (if you have it), then a mix of the ones you have
     const have = UNLOCK_ALL ? BIRD_ORDER : unlockedBirds(S)
     const star = WORLDS[level.w].newBird, list = []
@@ -87,7 +89,7 @@ function Play({ S, level, save, onNext, onRetry, onMenu }) {
     let k = level.l * 3 + level.w
     for (let tries = 0; list.length < L.current.birds && tries < 200; tries++) { const b = have[k % have.length]; if (!list.includes(b) || tries > have.length * 2) list.push(b); k += 7 } // (7 steps through every bird, and the try limit means it can never get stuck)
     L.current.queue = list
-  }
+  } }
   useEffect(() => {
     const c = ref.current, g = c.getContext('2d'); g.setTransform(DPR, 0, 0, DPR, 0, 0)
     G.current = createGame(L.current, L.current.queue); window.__birdie = G.current
@@ -120,8 +122,8 @@ function Play({ S, level, save, onNext, onRetry, onMenu }) {
         const newKeys = keysEarned(after) - keysBefore
         const first = g2.won && level.l === LEVELS_PER_WORLD && !S.bossBeaten[level.w]
         if (g2.won) { save(n => { n.stars[id] = Math.max(n.stars[id] || 0, stars); n.best[id] = Math.max(n.best[id] || 0, g2.score); if (level.l === LEVELS_PER_WORLD) n.bossBeaten[level.w] = true }); earn(`birdie:${id}`, stars * 2 + (level.l === LEVELS_PER_WORLD ? 10 : 0)); sfx('win') } else sfx('boom')
-        const newBird = first ? (WORLDS[level.w + 1]?.newBird || (level.w === WORLDS.length - 1 ? 'boomer' : null)) : null
-        setTimeout(() => setResult({ newKeys, won: g2.won, stars, score: g2.score, best: Math.max(S.best[id] || 0, g2.score), newBird }), 500)
+        const before = unlockedBirds(S), newBirds = first ? unlockedBirds(after).filter(k => !before.includes(k)) : [], newBird = newBirds[0] || null
+        setTimeout(() => setResult({ newBirds, newKeys, won: g2.won, stars, score: g2.score, best: Math.max(S.best[id] || 0, g2.score), newBird }), 500)
       }
     }
     raf = requestAnimationFrame(loop)
@@ -149,7 +151,7 @@ function Play({ S, level, save, onNext, onRetry, onMenu }) {
           <p className={styles.points}>{result.score.toLocaleString()} points</p>
           <p className={styles.small}>Best: {result.best.toLocaleString()}{result.won && result.stars < 3 ? ' · Finish with birds left over for more stars!' : ''}</p>
           {result.newKeys > 0 && <div className={styles.unlock}><KeyIcon size={54} /><span><div>You found {result.newKeys === 1 ? 'a key' : `${result.newKeys} keys`}!</div><small>Spend keys in the Bird House to free new Birdie Bros.</small></span></div>}
-          {result.newBird && <div className={styles.unlock}><BirdPic kind={result.newBird} size={80} /><span><div>New Birdie Bro unlocked: <b>{BIRDS[result.newBird].name}</b>!</div><small>{BIRDS[result.newBird].desc}</small></span></div>}
+          {(result.newBirds || []).map(k => <div key={k} className={styles.unlock}><BirdPic kind={k} size={80} /><span><div>New Birdie Bro unlocked: <b>{BIRDS[k].name}</b>!</div><small>{BIRDS[k].desc}</small></span></div>)}
           <div className={styles.row}>
             {result.won && <button className={styles.big} onClick={onNext}>{level.l === LEVELS_PER_WORLD ? 'Map' : 'Next level'}</button>}
             <button className={result.won ? styles.alt : styles.big} onClick={onRetry}>Try again</button>
@@ -215,6 +217,31 @@ function LevelMap({ S, onPlay, onBack, onBirds }) {
           })}
         </div>
       </div>
+    </div>
+  )
+}
+
+// ── pick your flock: choose which birds you bring to a level ──
+function Flock({ S, w, l, onBack, onGo }) {
+  const need = makeLevel(w, l).birds, have = UNLOCK_ALL ? BIRD_ORDER : unlockedBirds(S)
+  const [picks, setPicks] = useState(() => { const t = (S.team || []).filter(k => have.includes(k)).slice(0, need); return t.length ? t : have.slice(0, need) })
+  const boss = l === LEVELS_PER_WORLD, Wd = WORLDS[w]
+  const toggle = (k) => { sfx('click'); setPicks(p => p.includes(k) ? p.filter(x => x !== k) : p.length < need ? [...p, k] : [...p.slice(1), k]) }
+  return (
+    <div className={styles.panel}>
+      <h2>Pick your flock!</h2>
+      <p className={styles.small}>{Wd.name} · {boss ? `BOSS: ${Wd.boss}` : `Level ${l + 1}`}. This level lets you bring <b>{need} birds</b>. Tap birds to add or take them out. The first one flies first.</p>
+      <div className={styles.slots}>{Array.from({ length: need }, (_, i) => <button key={i} className={picks[i] ? `${styles.slot} ${styles.slotOn}` : styles.slot} onClick={() => picks[i] && toggle(picks[i])}>{picks[i] ? <><BirdPic kind={picks[i]} size={62} /><span>{BIRDS[picks[i]].name}</span></> : <span className={styles.emptySlot}>{i + 1}</span>}</button>)}</div>
+      <div className={styles.flockGrid}>{have.map(k => { const B = BIRDS[k], on = picks.includes(k); return (
+        <button key={k} className={`${styles.flockBird} ${on ? styles.flockOn : ''} ${B.special ? styles.flockSpecial : ''}`} onClick={() => toggle(k)} title={B.desc}>
+          <BirdPic kind={k} size={56} /><b>{B.name}</b>{on && <em>{picks.indexOf(k) + 1}</em>}
+        </button>) })}</div>
+      <div className={styles.row}>
+        <button className={styles.alt} onClick={onBack}>Map</button>
+        <button className={styles.alt} onClick={() => { sfx('click'); const sh = [...have].sort(() => Math.random() - 0.5); setPicks(sh.slice(0, need)) }}>Surprise me!</button>
+        <button className={styles.big} disabled={!picks.length} onClick={() => { sfx('click'); onGo(picks) }}>Let's go!</button>
+      </div>
+      {picks.length < need && picks.length > 0 && <p className={styles.small}>You picked {picks.length}. Your birds will take extra turns to fill the other {need - picks.length} {need - picks.length === 1 ? 'spot' : 'spots'}.</p>}
     </div>
   )
 }
