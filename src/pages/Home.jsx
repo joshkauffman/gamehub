@@ -273,6 +273,13 @@ export const CATEGORIES = [
         path: '/lil-monster-battles',
       },
       {
+        id: 'nightfall-knights',
+        title: 'Nightfall Knights',
+        description: 'Night has fallen and a huge horde of monsters is coming! Pick a medieval hero and survive until dawn. Your swords, arrows, axes and magic attack all by themselves, so just move, dodge and grab the glowing gems to level up. Evolve weapons into super weapons, beat giant bosses for treasure chests, buy upgrades with gold, and play with a friend on the same keyboard.',
+        emoji: '',
+        path: '/nightfall-knights',
+      },
+      {
         id: 'squish-ranch',
         title: 'Squish Ranch',
         description: 'Run your very own slime ranch in 3D! Walk around with a slime vacuum, suck up bouncy slimes in the wild pasture and shoot them into pens back home. Feed them the food they love, carrots, pinkberries or eggs, and they pop out shiny gems to sell at the market. Build pens, gardens and an egg coop, and stay up at night to find the glowing Glow Slimes.',
