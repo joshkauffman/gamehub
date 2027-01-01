@@ -273,6 +273,13 @@ export const CATEGORIES = [
         path: '/lil-monster-battles',
       },
       {
+        id: 'ghost-hunters',
+        title: 'Grimstone Hotel: Ghost Hunters',
+        description: 'The old Grimstone Hotel is full of naughty ghosts! Explore it floor by floor in 3D with your flashlight and ghost vacuum. Flash ghosts to stun them, then vacuum them up in a tug of war. Search the furniture, solve room puzzles, find keys and treasure, buy gadgets from Professor Pepper, and catch the boss ghosts with Wisp, your friendly ghost buddy. A little bit spooky!',
+        emoji: '',
+        path: '/ghost-hunters',
+      },
+      {
         id: 'loopy-land',
         title: 'Loopy Land',
         description: 'Build your own 3D theme park! Lay paths, add a carousel, a Ferris wheel and snack stands, and keep your guests happy. Then build roller coasters piece by piece and make them more and more impossible: loops, corkscrews, rocket launches, jumps over gaps, portals into the sky and a rocket straight up with fireworks. Then hop on and ride them yourself!',
