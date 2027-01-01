@@ -273,6 +273,13 @@ export const CATEGORIES = [
         path: '/lil-monster-battles',
       },
       {
+        id: 'kaiju-smash',
+        title: 'Kaiju Smash!',
+        description: 'You are a GIANT MONSTER! Be Titanor with atomic breath, Grumbo the giant ape who throws cars, Scuttle the speedy lizard, or build your own monster. Stomp through a 3D city and smash the buildings floor by floor, eat food trucks and a giant donut to grow bigger, fight off tanks, helicopters and jets, and battle the army\'s giant robot. Team up or fight a friend on one keyboard!',
+        emoji: '',
+        path: '/kaiju-smash',
+      },
+      {
         id: 'ghost-hunters',
         title: 'Grimstone Hotel: Ghost Hunters',
         description: 'The old Grimstone Hotel is full of naughty ghosts! Explore it floor by floor in 3D with your flashlight and ghost vacuum. Flash ghosts to stun them, then vacuum them up in a tug of war. Search the furniture, solve room puzzles, find keys and treasure, buy gadgets from Professor Pepper, and catch the boss ghosts with Wisp, your friendly ghost buddy. A little bit spooky!',
