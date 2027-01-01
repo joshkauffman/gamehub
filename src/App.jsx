@@ -61,6 +61,7 @@ import Burrowlands from './games/burrowlands/Burrowlands.jsx'
 import BirdieBros from './games/birdie-bros/BirdieBros.jsx'
 import SquishRanch from './games/squish-ranch/SquishRanch.jsx'
 import NightfallKnights from './games/nightfall-knights/NightfallKnights.jsx'
+import LoopyLand from './games/loopy-land/LoopyLand.jsx'
 import Avatar from './games/avatar/Avatar.jsx'
 import DinoSuitUp from './games/dino-suit-up/DinoSuitUp.jsx'
 import EasyGame from './games/easy-game/EasyGame.jsx'
@@ -179,6 +180,7 @@ export default function App() {
         <Route path="/birdie-bros" element={<BirdieBros />} />
         <Route path="/squish-ranch" element={<SquishRanch />} />
         <Route path="/nightfall-knights" element={<NightfallKnights />} />
+        <Route path="/loopy-land" element={<LoopyLand />} />
         <Route path="/avatar" element={<Avatar />} />
         <Route path="/dino-suit-up" element={<DinoSuitUp />} />
         <Route path="/easy-game" element={<EasyGame />} />

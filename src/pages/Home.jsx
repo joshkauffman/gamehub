@@ -273,6 +273,13 @@ export const CATEGORIES = [
         path: '/lil-monster-battles',
       },
       {
+        id: 'loopy-land',
+        title: 'Loopy Land',
+        description: 'Build your own 3D theme park! Lay paths, add a carousel, a Ferris wheel and snack stands, and keep your guests happy. Then build roller coasters piece by piece and make them more and more impossible: loops, corkscrews, rocket launches, jumps over gaps, portals into the sky and a rocket straight up with fireworks. Then hop on and ride them yourself!',
+        emoji: '',
+        path: '/loopy-land',
+      },
+      {
         id: 'nightfall-knights',
         title: 'Nightfall Knights',
         description: 'Night has fallen and a huge horde of monsters is coming! Pick a medieval hero and survive until dawn. Your swords, arrows, axes and magic attack all by themselves, so just move, dodge and grab the glowing gems to level up. Evolve weapons into super weapons, beat giant bosses for treasure chests, buy upgrades with gold, and play with a friend on the same keyboard.',
