@@ -8,12 +8,12 @@ export const BIRDS = {
   bertha: { name: 'Big Bertha', kind: 'Pelican', power: 'grow', r: 0.55, density: 4, body: '#ff9ac8', belly: '#ffe4f0', beak: '#ffb83a', desc: 'Click while flying to grow HUGE and heavy.' },
   frosty: { name: 'Frosty', kind: 'Penguin', power: 'freeze', r: 0.5, density: 4, body: '#3a4a7a', belly: '#e8f4ff', beak: '#ffb83a', desc: 'Click while flying to freeze nearby blocks into brittle ice.' },
   drill: { name: 'Drillbeak', kind: 'Woodpecker', power: 'drill', r: 0.45, density: 5, body: '#c83a3a', belly: '#f4e0c8', beak: '#c8c8d8', desc: 'Click while flying to spin and drill right through blocks!' },
-  hoot: { name: 'Professor Hoot', kind: 'Owl', power: 'slam', r: 0.55, density: 5, body: '#8a6a4a', belly: '#f4e0c0', beak: '#ffb83a', stars: 12, desc: 'Click while flying to stop and SLAM straight down, super heavy!' },
-  flora: { name: 'Flora', kind: 'Flamingo', power: 'bounce', r: 0.5, density: 4, body: '#ff8ac0', belly: '#ffd0e4', beak: '#ffffff', stars: 24, desc: 'Click while flying to turn super bouncy and boing through everything.' },
-  echo: { name: 'Echo', kind: 'Parrot', power: 'sonic', r: 0.5, density: 4, body: '#e83a3a', belly: '#ffffff', beak: '#e8e8e0', stars: 36, desc: 'Click while flying for a giant SQUAWK that blasts things in front of her.' },
-  dazzle: { name: 'Dazzle', kind: 'Peacock', power: 'darts', r: 0.5, density: 4, body: '#2a5ad8', belly: '#8ad8ff', beak: '#ffd84a', stars: 50, desc: 'Click while flying to shoot five feather darts!' },
-  blink: { name: 'Blink', kind: 'Crow', power: 'teleport', r: 0.45, density: 4, body: '#2a1a3a', belly: '#5a3a8a', beak: '#3a3a4a', stars: 66, desc: 'Click while flying to POOF and blink ahead, right through walls.' },
-  maggie: { name: 'Maggie', kind: 'Magpie', power: 'magnet', r: 0.48, density: 4, body: '#1e1e2a', belly: '#ffffff', beak: '#2a2a3a', stars: 85, desc: 'Loves shiny things! Click while flying to pull blocks and goblins toward her.' },
+  hoot: { name: 'Professor Hoot', kind: 'Owl', power: 'slam', r: 0.55, density: 5, body: '#8a6a4a', belly: '#f4e0c0', beak: '#ffb83a', keys: 2, desc: 'Click while flying to stop and SLAM straight down, super heavy!' },
+  flora: { name: 'Flora', kind: 'Flamingo', power: 'bounce', r: 0.5, density: 4, body: '#ff8ac0', belly: '#ffd0e4', beak: '#ffffff', keys: 3, desc: 'Click while flying to turn super bouncy and boing through everything.' },
+  echo: { name: 'Echo', kind: 'Parrot', power: 'sonic', r: 0.5, density: 4, body: '#e83a3a', belly: '#ffffff', beak: '#e8e8e0', keys: 4, desc: 'Click while flying for a giant SQUAWK that blasts things in front of her.' },
+  dazzle: { name: 'Dazzle', kind: 'Peacock', power: 'darts', r: 0.5, density: 4, body: '#2a5ad8', belly: '#8ad8ff', beak: '#ffd84a', keys: 5, desc: 'Click while flying to shoot five feather darts!' },
+  blink: { name: 'Blink', kind: 'Crow', power: 'teleport', r: 0.45, density: 4, body: '#2a1a3a', belly: '#5a3a8a', beak: '#3a3a4a', keys: 6, desc: 'Click while flying to POOF and blink ahead, right through walls.' },
+  maggie: { name: 'Maggie', kind: 'Magpie', power: 'magnet', r: 0.48, density: 4, body: '#1e1e2a', belly: '#ffffff', beak: '#2a2a3a', keys: 7, desc: 'Loves shiny things! Click while flying to pull blocks and goblins toward her.' },
   boomer: { name: 'Boomer', kind: 'Toucan', power: 'boomerang', r: 0.5, density: 4, body: '#1e2a2a', belly: '#ffe24a', beak: '#ff8a2a', desc: 'Click while flying to swing back like a boomerang.' },
 }
 export const BIRD_ORDER = ['rocco', 'zip', 'trio', 'kaboom', 'bertha', 'frosty', 'drill', 'boomer', 'hoot', 'flora', 'echo', 'dazzle', 'blink', 'maggie']
@@ -44,8 +44,15 @@ export function unlockedBirds(save) {
   const out = ['rocco']
   WORLDS.forEach((W, w) => { if (w === 0 || save.bossBeaten?.[w - 1]) out.push(W.newBird) })
   if (save.bossBeaten?.[WORLDS.length - 1]) out.push('boomer')
-  const stars = totalStars(save)
-  for (const k of Object.keys(BIRDS)) if (BIRDS[k].stars && stars >= BIRDS[k].stars) out.push(k)
+  for (const k of save.bought || []) out.push(k)
   return [...new Set(out)]
 }
 export function totalStars(save) { return Object.values(save.stars || {}).reduce((a, b) => a + b, 0) }
+// keys: beat level 3 and level 6 of each world for a key, the boss gives two, and three stars on the boss gives one more
+export const KEY_LEVELS = [2, 5]
+export function keysEarned(save) {
+  let n = 0
+  WORLDS.forEach((_, w) => { for (const l of KEY_LEVELS) if ((save.stars?.[`${w}-${l}`] || 0) > 0) n++; if (save.bossBeaten?.[w]) n += 2; if ((save.stars?.[`${w}-${LEVELS_PER_WORLD}`] || 0) >= 3) n++ })
+  return n
+}
+export function keysLeft(save) { return keysEarned(save) - (save.bought || []).reduce((a, k) => a + (BIRDS[k]?.keys || 0), 0) }

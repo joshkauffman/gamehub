@@ -6,17 +6,16 @@ import { pkey } from '../../hub/profiles.js'
 import { UNLOCK_ALL } from '../../shared/devUnlock.js'
 import { sfx, unlockAudio } from '../../hub/sound.js'
 import { earn } from '../../hub/coins.js'
-import { BIRDS, BIRD_ORDER, WORLDS, LEVELS_PER_WORLD, unlockedBirds, totalStars } from './data.js'
+import { BIRDS, BIRD_ORDER, WORLDS, LEVELS_PER_WORLD, unlockedBirds, KEY_LEVELS, keysEarned, keysLeft } from './data.js'
 import { makeLevel } from './levels.js'
 import { createGame, step, draw, aimFrom, launch, usePower, toWorld, toScreen, drawBird, drawTitleScene, text, W, H, SLING } from './game.js'
 
 const KEY = () => pkey('birdie-bros')
-const load = () => { try { return { stars: {}, best: {}, bossBeaten: {}, ...(JSON.parse(localStorage.getItem(KEY())) || {}) } } catch { return { stars: {}, best: {}, bossBeaten: {} } } }
+const load = () => { try { return { stars: {}, best: {}, bossBeaten: {}, bought: [], ...(JSON.parse(localStorage.getItem(KEY())) || {}) } } catch { return { stars: {}, best: {}, bossBeaten: {}, bought: [] } } }
 const DPR = Math.min(1.5, window.devicePixelRatio || 1)
 const lid = (w, l) => `${w}-${l}`
 const worldOpen = (S, w) => UNLOCK_ALL || w === 0 || S.bossBeaten[w - 1]
 const levelOpen = (S, w, l) => UNLOCK_ALL || l === 0 || (S.stars[lid(w, l - 1)] || 0) > 0
-const worldStars = (S, w) => Array.from({ length: LEVELS_PER_WORLD + 1 }, (_, l) => S.stars[lid(w, l)] || 0).reduce((a, b) => a + b, 0)
 
 export default function BirdieBros() {
   const [S, setS] = useState(load)
@@ -33,37 +32,17 @@ export default function BirdieBros() {
           <Logo />
           <p>The sneaky goblins stole the Birdie Bros' shiny eggs and hid in their towers. Fling the birds and knock them all down!</p>
           <div className={styles.row}>
-            <button className={styles.big} onClick={() => { unlockAudio(); sfx('click'); setScreen('worlds') }}>Play!</button>
+            <button className={styles.big} onClick={() => { unlockAudio(); sfx('click'); setScreen('map') }}>Play!</button>
             <button className={styles.alt} onClick={() => { sfx('click'); setScreen('roster') }}>The Birdie Bros</button>
           </div>
           <Link to="/" className={styles.link}>Back to GameHub</Link>
         </div>
       )}
-      {screen === 'worlds' && (
-        <div className={styles.panel}>
-          <h2>Pick a world</h2>
-          <div className={styles.worlds}>{WORLDS.map((Wd, w) => { const open = worldOpen(S, w); return (
-            <button key={w} className={styles.world} disabled={!open} style={{ background: `linear-gradient(${Wd.sky[0]}, ${Wd.sky[1]} 55%, ${Wd.hills[0]} 56%, ${Wd.hills[1]})` }} onClick={() => { sfx('click'); setWorld(w); setScreen('levels') }}>
-              <b>{w + 1}. {Wd.name}</b><span>{open ? `${worldStars(S, w)} / ${(LEVELS_PER_WORLD + 1) * 3} stars` : 'Locked'}</span>{S.bossBeaten[w] && <em>Boss beaten!</em>}
-            </button>) })}</div>
-          <button className={styles.alt} onClick={() => setScreen('title')}>Back</button>
-        </div>
-      )}
-      {screen === 'levels' && (
-        <div className={styles.panel}>
-          <h2>{WORLDS[world].name}</h2>
-          <p className={styles.small}>New Birdie Bro here: <b>{BIRDS[WORLDS[world].newBird].name}</b> ({BIRDS[WORLDS[world].newBird].kind}). The boss: <b>{WORLDS[world].boss}</b>.</p>
-          <div className={styles.levels}>{Array.from({ length: LEVELS_PER_WORLD + 1 }, (_, l) => { const open = levelOpen(S, world, l), st = S.stars[lid(world, l)] || 0, boss = l === LEVELS_PER_WORLD; return (
-            <button key={l} className={boss ? `${styles.level} ${styles.bossLevel}` : styles.level} disabled={!open} onClick={() => { sfx('click'); setLevel({ w: world, l, n: Math.random() }); setScreen('play') }}>
-              <b>{boss ? 'BOSS' : l + 1}</b><span className={styles.stars}>{[0, 1, 2].map(k => <i key={k} className={k < st ? styles.starOn : ''} />)}</span>
-            </button>) })}</div>
-          <button className={styles.alt} onClick={() => setScreen('worlds')}>Worlds</button>
-        </div>
-      )}
-      {screen === 'roster' && <Roster S={S} onBack={() => setScreen('title')} />}
+      {screen === 'map' && <LevelMap S={S} onPlay={(w, l) => { sfx('click'); setWorld(w); setLevel({ w, l, n: Math.random() }); setScreen('play') }} onBack={() => setScreen('title')} onBirds={() => setScreen('roster')} />}
+      {screen === 'roster' && <Roster S={S} save={save} onBack={() => setScreen('map')} />}
       {screen === 'play' && level && <Play key={level.n} S={S} level={level} save={save}
-        onNext={() => { const l = level.l + 1; if (l > LEVELS_PER_WORLD) { setScreen('worlds') } else setLevel({ w: level.w, l, n: Math.random() }) }}
-        onRetry={() => setLevel({ ...level, n: Math.random() })} onMenu={() => setScreen('levels')} />}
+        onNext={() => { const l = level.l + 1; if (l > LEVELS_PER_WORLD) { setScreen('map') } else setLevel({ w: level.w, l, n: Math.random() }) }}
+        onRetry={() => setLevel({ ...level, n: Math.random() })} onMenu={() => setScreen('map')} />}
     </div>
   )
 }
@@ -82,13 +61,14 @@ function BirdPic({ kind, size = 90, locked }) {
   useEffect(() => { const c = ref.current, g = c.getContext('2d'); let raf, t = 0; const loop = () => { raf = requestAnimationFrame(loop); t += 0.016; g.clearRect(0, 0, size, size); g.save(); if (locked) g.filter = 'brightness(0) opacity(0.35)'; drawBird(g, kind, size / 2, size / 2 + Math.sin(t * 3) * 3, size * 0.27, 0, t, null); g.restore() }; loop(); return () => cancelAnimationFrame(raf) }, [kind, size, locked])
   return <canvas ref={ref} width={size} height={size} />
 }
-function Roster({ S, onBack }) {
-  const have = unlockedBirds(S)
+function Roster({ S, save, onBack }) {
+  const have = unlockedBirds(S), left = keysLeft(S)
   return (
     <div className={styles.panel}>
-      <h2>The Birdie Bros</h2>
+      <h2>The Bird House</h2>
+      <p className={styles.keyBar}><KeyIcon size={26} /> {left} {left === 1 ? 'key' : 'keys'} to spend. Find keys on the level map!</p>
       <div className={styles.roster}>{BIRD_ORDER.map(k => { const got = UNLOCK_ALL || have.includes(k), B = BIRDS[k], w = WORLDS.findIndex(Wd => Wd.newBird === k); return (
-        <div key={k} className={styles.bird}><BirdPic kind={k} locked={!got} /><b>{got ? B.name : '???'}</b><small>{got ? `${B.kind}. ${B.desc}` : B.stars ? `Collect ${B.stars} stars to meet this Bro! (You have ${totalStars(S)})` : k === 'boomer' ? 'Beat the last boss to meet this Bro!' : `Unlocks in world ${w + 1}: ${WORLDS[w].name}`}</small></div>) })}</div>
+        <div key={k} className={styles.bird}><BirdPic kind={k} locked={!got} /><b>{got ? B.name : '???'}</b>{!got && B.keys && <button className={styles.buy} disabled={left < B.keys} onClick={() => { sfx('secret'); save(n => { n.bought = [...(n.bought || []), k] }) }}><KeyIcon size={18} /> Unlock for {B.keys}</button>}<small>{got ? `${B.kind}. ${B.desc}` : B.keys ? `Open the cage with ${B.keys} keys!` : k === 'boomer' ? 'Beat the last boss to meet this Bro!' : `Unlocks in world ${w + 1}: ${WORLDS[w].name}`}</small></div>) })}</div>
       <button className={styles.alt} onClick={onBack}>Back</button>
     </div>
   )
@@ -136,10 +116,12 @@ function Play({ S, level, save, onNext, onRetry, onMenu }) {
       if (g2.final && !ended) {
         ended = true
         const id = lid(level.w, level.l), left = g2.queue.length, stars = g2.won ? (left >= 2 ? 3 : left === 1 ? 2 : 1) : 0
+        const keysBefore = keysEarned(S), after = JSON.parse(JSON.stringify(S)); if (g2.won) { after.stars[id] = Math.max(after.stars[id] || 0, stars); if (level.l === LEVELS_PER_WORLD) after.bossBeaten[level.w] = true }
+        const newKeys = keysEarned(after) - keysBefore
         const first = g2.won && level.l === LEVELS_PER_WORLD && !S.bossBeaten[level.w]
         if (g2.won) { save(n => { n.stars[id] = Math.max(n.stars[id] || 0, stars); n.best[id] = Math.max(n.best[id] || 0, g2.score); if (level.l === LEVELS_PER_WORLD) n.bossBeaten[level.w] = true }); earn(`birdie:${id}`, stars * 2 + (level.l === LEVELS_PER_WORLD ? 10 : 0)); sfx('win') } else sfx('boom')
         const newBird = first ? (WORLDS[level.w + 1]?.newBird || (level.w === WORLDS.length - 1 ? 'boomer' : null)) : null
-        setTimeout(() => setResult({ won: g2.won, stars, score: g2.score, best: Math.max(S.best[id] || 0, g2.score), newBird }), 500)
+        setTimeout(() => setResult({ newKeys, won: g2.won, stars, score: g2.score, best: Math.max(S.best[id] || 0, g2.score), newBird }), 500)
       }
     }
     raf = requestAnimationFrame(loop)
@@ -153,7 +135,7 @@ function Play({ S, level, save, onNext, onRetry, onMenu }) {
       <div className={styles.hud}>
         <span className={styles.lvl}>{Wd.name} · {boss ? `BOSS: ${Wd.boss}` : `Level ${level.l + 1}`}</span>
         <span className={styles.score}>{(g2?.score || 0).toLocaleString()}</span>
-        <span><button className={styles.mini} onClick={onRetry}>Restart</button><button className={styles.mini} onClick={onMenu}>Levels</button></span>
+        <span><button className={styles.mini} onClick={onRetry}>Restart</button><button className={styles.mini} onClick={onMenu}>Map</button></span>
       </div>
       {boss && bossGob && <div className={styles.bossBar}><b>{Wd.boss}</b><div><span style={{ width: `${bossGob.hp / bossGob.maxHp * 100}%` }} /></div></div>}
       {g2?.state === 'aim' && g2.current && g2.queue.length > 0 && <div className={styles.cards}>
@@ -166,14 +148,73 @@ function Play({ S, level, save, onNext, onRetry, onMenu }) {
           <div className={styles.bigStars}>{[0, 1, 2].map(k => <i key={k} className={k < result.stars ? styles.starOn : ''} style={{ animationDelay: `${k * 0.25}s` }} />)}</div>
           <p className={styles.points}>{result.score.toLocaleString()} points</p>
           <p className={styles.small}>Best: {result.best.toLocaleString()}{result.won && result.stars < 3 ? ' · Finish with birds left over for more stars!' : ''}</p>
+          {result.newKeys > 0 && <div className={styles.unlock}><KeyIcon size={54} /><span><div>You found {result.newKeys === 1 ? 'a key' : `${result.newKeys} keys`}!</div><small>Spend keys in the Bird House to free new Birdie Bros.</small></span></div>}
           {result.newBird && <div className={styles.unlock}><BirdPic kind={result.newBird} size={80} /><span><div>New Birdie Bro unlocked: <b>{BIRDS[result.newBird].name}</b>!</div><small>{BIRDS[result.newBird].desc}</small></span></div>}
           <div className={styles.row}>
-            {result.won && <button className={styles.big} onClick={onNext}>{level.l === LEVELS_PER_WORLD ? 'Worlds' : 'Next level'}</button>}
+            {result.won && <button className={styles.big} onClick={onNext}>{level.l === LEVELS_PER_WORLD ? 'Map' : 'Next level'}</button>}
             <button className={result.won ? styles.alt : styles.big} onClick={onRetry}>Try again</button>
-            <button className={styles.alt} onClick={onMenu}>Levels</button>
+            <button className={styles.alt} onClick={onMenu}>Map</button>
           </div>
         </div></div>
       )}
+    </div>
+  )
+}
+
+// ── the level map: one long winding trail through all six worlds ──
+const MW = 960, MH = 540
+const nodePos = (w, l) => ({ x: w * MW + 90 + l * 98, y: 320 + Math.sin(l * 0.95 + w * 1.7) * 95 })
+function KeyIcon({ size = 24, dim }) {
+  return <svg width={size} height={size} viewBox="0 0 24 24" style={{ opacity: dim ? 0.35 : 1, flex: 'none' }}><defs><linearGradient id="kg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#fff6a0" /><stop offset="1" stopColor="#e8a01a" /></linearGradient></defs><g stroke="#6a3a0a" strokeWidth="1.6" fill="url(#kg)"><circle cx="7" cy="12" r="5" /><path d="M11 10.5 H21 V13.5 H19 V16 H16.5 V13.5 H11 Z" /></g><circle cx="7" cy="12" r="2" fill="#6a3a0a" /><circle cx="5.4" cy="10.2" r="1.1" fill="#fff" opacity="0.8" /></svg>
+}
+function MapRegion({ w }) {
+  const ref = useRef(null)
+  useEffect(() => { const c = ref.current, g = c.getContext('2d'); g.setTransform(DPR, 0, 0, DPR, 0, 0); drawTitleScene(g, w, 6 + w) }, [w])
+  return <canvas ref={ref} width={MW * DPR} height={MH * DPR} className={styles.region} style={{ left: w * MW }} />
+}
+function trailPath(pts) { // a smooth curve through every level
+  let d = `M ${pts[0].x} ${pts[0].y}`
+  for (let i = 0; i < pts.length - 1; i++) { const p0 = pts[i - 1] || pts[i], p1 = pts[i], p2 = pts[i + 1], p3 = pts[i + 2] || p2; d += ` C ${p1.x + (p2.x - p0.x) / 6} ${p1.y + (p2.y - p0.y) / 6}, ${p2.x - (p3.x - p1.x) / 6} ${p2.y - (p3.y - p1.y) / 6}, ${p2.x} ${p2.y}` }
+  return d
+}
+function LevelMap({ S, onPlay, onBack, onBirds }) {
+  const scroller = useRef(null)
+  const nodes = [], pts = []
+  WORLDS.forEach((_, w) => { for (let l = 0; l <= LEVELS_PER_WORLD; l++) { const p = nodePos(w, l); pts.push(p); nodes.push({ w, l, ...p, open: worldOpen(S, w) && levelOpen(S, w, l), stars: S.stars[lid(w, l)] || 0, boss: l === LEVELS_PER_WORLD }) } })
+  const next = nodes.find(n => n.open && !n.stars) || [...nodes].reverse().find(n => n.open) || nodes[0]
+  const total = Object.values(S.stars).reduce((a, b) => a + b, 0), keys = keysLeft(S)
+  useEffect(() => { const el = scroller.current; if (el) el.scrollLeft = Math.max(0, next.x - el.clientWidth / 2) }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  const d = trailPath(pts)
+  return (
+    <div className={styles.mapWrap}>
+      <div className={styles.mapTop}>
+        <button className={styles.alt} onClick={onBack}>Back</button>
+        <span className={styles.mapStat}><i className={styles.starOn} /> {total} / {nodes.length * 3}</span>
+        <button className={styles.houseBtn} onClick={() => { sfx('click'); onBirds() }}><KeyIcon size={24} /> {keys} · Bird House</button>
+      </div>
+      <div className={styles.mapScroll} ref={scroller} onWheel={(e) => { if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) scroller.current.scrollLeft += e.deltaY }}>
+        <div className={styles.map} style={{ width: WORLDS.length * MW, height: MH }}>
+          {WORLDS.map((_, w) => <MapRegion key={w} w={w} />)}
+          <svg className={styles.trail} width={WORLDS.length * MW} height={MH}>
+            <path d={d} fill="none" stroke="#5a3a1a" strokeWidth="30" strokeLinecap="round" opacity="0.5" />
+            <path d={d} fill="none" stroke="#f4d8a0" strokeWidth="22" strokeLinecap="round" />
+            <path d={d} fill="none" stroke="#ffffff" strokeWidth="4" strokeDasharray="4 14" strokeLinecap="round" opacity="0.8" />
+          </svg>
+          {WORLDS.map((Wd, w) => <div key={w} className={styles.banner} style={{ left: w * MW + 30 }}><b>{w + 1}. {Wd.name}</b>{!worldOpen(S, w) && <small>Beat {WORLDS[w - 1].boss} to open!</small>}</div>)}
+          {nodes.map(n => {
+            const key = KEY_LEVELS.includes(n.l) || n.boss, gotKey = n.stars > 0
+            return (
+              <div key={`${n.w}-${n.l}`} className={styles.nodeBox} style={{ left: n.x, top: n.y }}>
+                {key && <span className={styles.nodeKey}><KeyIcon size={n.boss ? 30 : 24} dim={gotKey} />{n.boss && <KeyIcon size={30} dim={gotKey} />}</span>}
+                {n === next && <span className={styles.here}><BirdPic kind="rocco" size={64} /></span>}
+                <button className={`${styles.node} ${n.boss ? styles.bossNode : ''} ${n.stars ? styles.doneNode : ''} ${n === next ? styles.nextNode : ''}`} disabled={!n.open} onClick={() => onPlay(n.w, n.l)}>
+                  {n.open ? <b>{n.boss ? 'BOSS' : n.l + 1}</b> : <span className={styles.lock} />}
+                </button>
+                {n.open && <span className={styles.nodeStars}>{[0, 1, 2].map(k => <i key={k} className={k < n.stars ? styles.starOn : ''} />)}</span>}
+              </div>)
+          })}
+        </div>
+      </div>
     </div>
   )
 }
